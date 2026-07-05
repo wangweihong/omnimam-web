@@ -1,0 +1,877 @@
+openapi: 3.0.3
+info:
+  title: OmniMAM AI Chat API
+  version: 1.0.0
+  description: AI 聊天 S2 契约，覆盖用户个人模型、助手、话题、消息、SSE 生成、翻译、图片附件和快捷短语。
+servers:
+  - url: /api/v1
+tags:
+  - name: AIChat
+    description: AI 聊天、话题、消息、生成、助手、快捷短语和用户模型 API。
+paths:
+  /ai-chat/models:
+    get:
+      tags: [AIChat]
+      operationId: listAiChatModels
+      summary: List current user models
+      description: 读取当前用户在设置/模型管理中启用的模型摘要；调用前需具备系统基础登录态。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 128
+          x-rules:
+            maxLength: 128
+        - name: capability
+          in: query
+          schema:
+            type: string
+            enum: [text, image, vision]
+          x-rules:
+            enum: [text, image, vision]
+      responses:
+        '200':
+          description: 当前用户模型列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIModelListResponse'
+  /ai-chat/assistants:
+    get:
+      tags: [AIChat]
+      operationId: listAiChatAssistants
+      summary: List assistants
+      description: 返回系统助手和当前用户自己的助手。
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 128
+          x-rules:
+            maxLength: 128
+      responses:
+        '200':
+          description: 助手列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantListResponse'
+    post:
+      tags: [AIChat]
+      operationId: createAiChatAssistant
+      summary: Create assistant
+      description: 创建当前用户自己的非系统助手；名称在当前用户范围内唯一。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantUpsertRequest'
+      responses:
+        '200':
+          description: 创建结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResponse'
+  /ai-chat/assistants/{assistant_id}:
+    patch:
+      tags: [AIChat]
+      operationId: updateAiChatAssistant
+      summary: Update assistant
+      description: 更新当前用户自己的助手；系统助手不可删除，普通编辑不得修改系统助手名称。
+      parameters:
+        - $ref: '#/components/parameters/AssistantID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantUpsertRequest'
+      responses:
+        '200':
+          description: 更新结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResponse'
+    delete:
+      tags: [AIChat]
+      operationId: deleteAiChatAssistant
+      summary: Delete assistant
+      description: 删除当前用户自己的非系统助手；系统助手返回 AI_CHAT_SYSTEM_ASSISTANT_PROTECTED。
+      parameters:
+        - $ref: '#/components/parameters/AssistantID'
+      responses:
+        '200':
+          description: 删除结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+  /ai-chat/topics:
+    get:
+      tags: [AIChat]
+      operationId: listAiChatTopics
+      summary: List topics
+      description: 按当前用户隔离返回话题；默认 pinned desc、last_active_at desc。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 160
+          x-rules:
+            maxLength: 160
+      responses:
+        '200':
+          description: 当前用户话题列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicListResponse'
+    post:
+      tags: [AIChat]
+      operationId: createAiChatTopic
+      summary: Create topic
+      description: 创建当前用户话题；可携带当前助手和当前模型。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicCreateRequest'
+      responses:
+        '200':
+          description: 创建的话题或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+  /ai-chat/topics/{topic_id}:
+    patch:
+      tags: [AIChat]
+      operationId: updateAiChatTopic
+      summary: Update topic
+      description: 更新当前用户话题标题、置顶、当前助手或当前模型。
+      parameters:
+        - $ref: '#/components/parameters/TopicID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的话题或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+    delete:
+      tags: [AIChat]
+      operationId: deleteAiChatTopic
+      summary: Delete topic
+      description: 软删除当前用户话题及其消息视图。
+      parameters:
+        - $ref: '#/components/parameters/TopicID'
+      responses:
+        '200':
+          description: 删除结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+  /ai-chat/topics/{topic_id}/messages:
+    get:
+      tags: [AIChat]
+      operationId: listAiChatMessages
+      summary: List topic messages
+      description: 读取当前用户话题消息，按 created_at asc、version asc 排序。
+      parameters:
+        - $ref: '#/components/parameters/TopicID'
+      responses:
+        '200':
+          description: 话题消息列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageListResponse'
+    post:
+      tags: [AIChat]
+      operationId: createAiChatMessage
+      summary: Create message or translation
+      description: operation=chat 时创建 user message、assistant placeholder 和 generation，并返回 text/event-stream；operation=translate 时复用接口返回 JSON 译文，不使用 stream。
+      parameters:
+        - $ref: '#/components/parameters/TopicID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequest'
+      responses:
+        '200':
+          description: 聊天 SSE 或翻译 JSON；业务校验失败可返回标准 JSON error DTO。
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              examples:
+                delta:
+                  value: |
+                    event: delta
+                    data: {"generation_id":"gen_1","message_id":"msg_a","delta":"你好"}
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/TranslationResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+  /ai-chat/generations/{generation_id}/stop:
+    post:
+      tags: [AIChat]
+      operationId: stopAiChatGeneration
+      summary: Stop generation
+      description: 停止当前用户 generation；重复停止返回当前状态。
+      parameters:
+        - $ref: '#/components/parameters/GenerationID'
+      responses:
+        '200':
+          description: 停止后的 generation 状态或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationResponse'
+  /ai-chat/messages/{message_id}/regenerate:
+    post:
+      tags: [AIChat]
+      operationId: regenerateAiChatMessage
+      summary: Regenerate assistant message
+      description: 对 assistant message 重新生成；同 topic active generation 冲突时返回 AI_CHAT_GENERATION_CONFLICT。
+      parameters:
+        - $ref: '#/components/parameters/MessageID'
+      responses:
+        '200':
+          description: SSE 重新生成事件或业务错误。
+          content:
+            text/event-stream:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /ai-chat/messages/{message_id}/edit-regenerate:
+    post:
+      tags: [AIChat]
+      operationId: editRegenerateAiChatMessage
+      summary: Edit user message and regenerate
+      description: 编辑 user message 后截断后续上下文，创建新的 generation，并保留版本/父子关系。
+      parameters:
+        - $ref: '#/components/parameters/MessageID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditRegenerateRequest'
+      responses:
+        '200':
+          description: SSE 重新生成事件或业务错误。
+          content:
+            text/event-stream:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /ai-chat/messages/{message_id}/branch:
+    post:
+      tags: [AIChat]
+      operationId: branchAiChatMessage
+      summary: Branch from message
+      description: 从非最后 assistant message 创建分支话题；从最后 assistant message 继续原话题。
+      parameters:
+        - $ref: '#/components/parameters/MessageID'
+      responses:
+        '200':
+          description: 分支或继续后的话题。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+  /ai-chat/quick-phrases:
+    get:
+      tags: [AIChat]
+      operationId: listAiChatQuickPhrases
+      summary: List quick phrases
+      description: 返回当前用户全局和助手级快捷短语。
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [global, assistant]
+          x-rules:
+            enum: [global, assistant]
+        - name: assistant_id
+          in: query
+          schema:
+            type: string
+            maxLength: 64
+          x-rules:
+            maxLength: 64
+      responses:
+        '200':
+          description: 快捷短语列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickPhraseListResponse'
+    post:
+      tags: [AIChat]
+      operationId: createAiChatQuickPhrase
+      summary: Create quick phrase
+      description: 创建当前用户快捷短语。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickPhraseUpsertRequest'
+      responses:
+        '200':
+          description: 创建结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickPhraseResponse'
+  /ai-chat/quick-phrases/{quick_phrase_id}:
+    patch:
+      tags: [AIChat]
+      operationId: updateAiChatQuickPhrase
+      summary: Update quick phrase
+      description: 更新当前用户快捷短语。
+      parameters:
+        - $ref: '#/components/parameters/QuickPhraseID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickPhraseUpsertRequest'
+      responses:
+        '200':
+          description: 更新结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickPhraseResponse'
+    delete:
+      tags: [AIChat]
+      operationId: deleteAiChatQuickPhrase
+      summary: Delete quick phrase
+      description: 删除当前用户快捷短语。
+      parameters:
+        - $ref: '#/components/parameters/QuickPhraseID'
+      responses:
+        '200':
+          description: 删除结果或业务错误。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      x-rules:
+        minimum: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      x-rules:
+        minimum: 1
+        maximum: 100
+    TopicID:
+      name: topic_id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+      x-rules:
+        required: true
+        maxLength: 64
+    MessageID:
+      name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+      x-rules:
+        required: true
+        maxLength: 64
+    GenerationID:
+      name: generation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+      x-rules:
+        required: true
+        maxLength: 64
+    AssistantID:
+      name: assistant_id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+      x-rules:
+        required: true
+        maxLength: 64
+    QuickPhraseID:
+      name: quick_phrase_id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+      x-rules:
+        required: true
+        maxLength: 64
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+        detail:
+          type: object
+          additionalProperties: true
+        causes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        data:
+          type: object
+          additionalProperties: true
+    DeleteResponse:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+    AIModel:
+      type: object
+      required: [id, name, provider, capabilities, enabled]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum: [text, image, vision]
+        enabled:
+          type: boolean
+        health_status:
+          type: string
+          enum: [unknown, healthy, unhealthy]
+        health_reason:
+          type: string
+        is_default_translation:
+          type: boolean
+    AIModelListResponse:
+      type: object
+      required: [total, items]
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIModel'
+    Assistant:
+      type: object
+      required: [id, name, system, runtime_config]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        system:
+          type: boolean
+        suggested_model_id:
+          type: string
+        use_suggested_model:
+          type: boolean
+        system_prompt:
+          type: string
+        runtime_config:
+          type: object
+          additionalProperties: true
+    AssistantUpsertRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-rules:
+            required: true
+            minLength: 1
+            maxLength: 128
+        suggested_model_id:
+          type: string
+          maxLength: 64
+        use_suggested_model:
+          type: boolean
+        system_prompt:
+          type: string
+          maxLength: 20000
+          x-rules:
+            maxLength: 20000
+        runtime_config:
+          type: object
+          additionalProperties: true
+    AssistantResponse:
+      oneOf:
+        - $ref: '#/components/schemas/Assistant'
+        - $ref: '#/components/schemas/ErrorResponse'
+    AssistantListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assistant'
+    Topic:
+      type: object
+      required: [id, title, pinned, last_active_at]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        pinned:
+          type: boolean
+        assistant_id:
+          type: string
+        model_id:
+          type: string
+        branch_source_topic_id:
+          type: string
+        branch_source_message_id:
+          type: string
+        last_active_at:
+          type: string
+          format: date-time
+    TopicCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+          x-rules:
+            maxLength: 160
+        assistant_id:
+          type: string
+          maxLength: 64
+        model_id:
+          type: string
+          maxLength: 64
+    TopicUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+          x-rules:
+            minLength: 1
+            maxLength: 160
+        pinned:
+          type: boolean
+        assistant_id:
+          type: string
+          maxLength: 64
+        model_id:
+          type: string
+          maxLength: 64
+    TopicResponse:
+      oneOf:
+        - $ref: '#/components/schemas/Topic'
+        - $ref: '#/components/schemas/ErrorResponse'
+    TopicListResponse:
+      type: object
+      required: [total, items]
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+    ImageAttachmentInput:
+      type: object
+      required: [mime_type, size_bytes, base64_data]
+      properties:
+        file_name:
+          type: string
+          maxLength: 255
+        mime_type:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, image/bmp]
+          x-rules:
+            enum: [image/jpeg, image/png, image/webp, image/bmp]
+        size_bytes:
+          type: integer
+          maximum: 5242880
+          x-rules:
+            maximum: 5242880
+        base64_data:
+          type: string
+          description: 前端提交给后端调用 provider 的图片数据；后端不得持久化。
+    ImageAttachmentMeta:
+      type: object
+      required: [id, mime_type, size_bytes, display_mode, stored]
+      properties:
+        id:
+          type: string
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size_bytes:
+          type: integer
+        display_mode:
+          type: string
+          enum: [icon]
+        stored:
+          type: boolean
+          enum: [false]
+    Message:
+      type: object
+      required: [id, topic_id, role, content, status, version]
+      properties:
+        id:
+          type: string
+        topic_id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant, system]
+        content:
+          type: string
+        status:
+          type: string
+          enum: [queued, generating, done, interrupted, failed]
+        version:
+          type: integer
+        parent_message_id:
+          type: string
+        model_snapshot:
+          type: object
+          additionalProperties: true
+        assistant_snapshot:
+          type: object
+          additionalProperties: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageAttachmentMeta'
+    MessageCreateRequest:
+      type: object
+      required: [operation]
+      properties:
+        operation:
+          type: string
+          enum: [chat, translate]
+          x-rules:
+            enum: [chat, translate]
+        client_message_id:
+          type: string
+          maxLength: 128
+        content:
+          type: string
+          maxLength: 20000
+          x-rules:
+            maxLength: 20000
+        assistant_id:
+          type: string
+          maxLength: 64
+        model_id:
+          type: string
+          maxLength: 64
+        slash_command:
+          type: string
+          maxLength: 64
+        target_language:
+          type: string
+          maxLength: 32
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageAttachmentInput'
+    MessageListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+    TranslationResponse:
+      type: object
+      required: [message_id, translated_content, target_language]
+      properties:
+        message_id:
+          type: string
+        source_language:
+          type: string
+        target_language:
+          type: string
+        translated_content:
+          type: string
+        model_snapshot:
+          type: object
+          additionalProperties: true
+    Generation:
+      type: object
+      required: [id, topic_id, assistant_message_id, operation, status]
+      properties:
+        id:
+          type: string
+        topic_id:
+          type: string
+        assistant_message_id:
+          type: string
+        operation:
+          type: string
+          enum: [chat, translate]
+        status:
+          type: string
+          enum: [queued, generating, done, interrupted, failed]
+        error_code:
+          type: string
+        error_message:
+          type: string
+    GenerationResponse:
+      oneOf:
+        - $ref: '#/components/schemas/Generation'
+        - $ref: '#/components/schemas/ErrorResponse'
+    EditRegenerateRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          x-rules:
+            required: true
+            minLength: 1
+            maxLength: 20000
+        client_message_id:
+          type: string
+          maxLength: 128
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageAttachmentInput'
+    QuickPhrase:
+      type: object
+      required: [id, title, content, scope, phrase_type]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        scope:
+          type: string
+          enum: [global, assistant]
+        assistant_id:
+          type: string
+        phrase_type:
+          type: string
+          enum: [text, prompt]
+    QuickPhraseUpsertRequest:
+      type: object
+      required: [title, content, scope]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-rules:
+            required: true
+            minLength: 1
+            maxLength: 128
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          x-rules:
+            required: true
+            minLength: 1
+            maxLength: 20000
+        scope:
+          type: string
+          enum: [global, assistant]
+          x-rules:
+            enum: [global, assistant]
+        assistant_id:
+          type: string
+          maxLength: 64
+        phrase_type:
+          type: string
+          enum: [text, prompt]
+          default: text
+    QuickPhraseResponse:
+      oneOf:
+        - $ref: '#/components/schemas/QuickPhrase'
+        - $ref: '#/components/schemas/ErrorResponse'
+    QuickPhraseListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuickPhrase'
