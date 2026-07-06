@@ -1,0 +1,9 @@
+repo: github.com/wangweihong/omnimam-spec
+commit: 6f90102c4fec1fc6691c24c33196600678707560
+tag:
+domains:
+  - task-center
+updated_at: 2026-07-06
+notes:
+  - upstream has no tag or release for this pinned commit; latest master commit was explicitly selected for task-center contracts
+  - task-center architecture document is not present at ssot/02_architecture/domains/task-center.md

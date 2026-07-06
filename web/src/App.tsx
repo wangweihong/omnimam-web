@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { Archive, BotMessageSquare, CheckCircle2, LayoutDashboard, Network, PanelsTopLeft, RefreshCw, Settings } from "lucide-react";
+import { Archive, BotMessageSquare, CheckCircle2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw, Settings } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
-import { Tasks } from "./pages/Tasks";
+import { TaskCenter } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { SettingsHome } from "./pages/SettingsHome";
@@ -16,7 +16,7 @@ const navItems = [
   { path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
   { path: "/assets", label: "资产", icon: Archive, permission: "asset.read" },
   { path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
-  { path: "/tasks", label: "任务", icon: Network, permission: "task.read" },
+  { path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
   { path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
   { path: "/settings", label: "设置", icon: Settings, permission: "provider.manage" }
 ];
@@ -96,7 +96,17 @@ export function App() {
           <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
           <Route path="/settings" element={<SettingsHome />} />
           <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
-          <Route path="/tasks" element={<Tasks canWrite={hasPermission(me, "task.cancel")} />} />
+          <Route
+            path="/task-center"
+            element={
+              <TaskCenter
+                canOperateRuns={hasPermission(me, "task.run.operate")}
+                canManageDefinitions={hasPermission(me, "task.definition.manage")}
+                canViewOperations={hasPermission(me, "task.operation.admin")}
+              />
+            }
+          />
+          <Route path="/tasks" element={<Navigate to="/task-center" replace />} />
           <Route path="/canvases" element={<Canvases />} />
           <Route path="/canvases/:canvasId" element={<CanvasEditor />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

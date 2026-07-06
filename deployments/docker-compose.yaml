@@ -1,0 +1,18 @@
+# Quick local deployment for OmniMAM Frontend.
+#
+# Build and run the local frontend image:
+#   make compose FRONTEND_VERSION=latest
+#
+# Useful overrides:
+#   FRONTEND_IMAGE=frontend
+#   FRONTEND_VERSION=latest
+#   FRONTEND_REGISTRY_PREFIX=registry.example.com/omnimam
+#   OMNIMAM_FRONTEND_PORT=9990
+
+services:
+  frontend:
+    image: ${OMNIMAM_FRONTEND_IMAGE:-frontend:latest}
+    container_name: omnimam-frontend
+    restart: unless-stopped
+    ports:
+      - "${OMNIMAM_FRONTEND_PORT:-9990}:80"

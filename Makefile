@@ -14,6 +14,14 @@ include scripts/make-rules/common.mk # make sure include common.mk at the first 
 include scripts/make-rules/frontend-image.mk
 include scripts/make-rules/tools.mk
 
+
+.PHONY: compose
+compose: frontend.image
+	@OMNIMAM_FRONTEND_IMAGE=$(FRONTEND_IMAGE_TAG) \
+		docker compose -f deployments/docker-compose.yaml down
+	@OMNIMAM_FRONTEND_IMAGE=$(FRONTEND_IMAGE_TAG) \
+		docker compose -f deployments/docker-compose.yaml up -d
+
 # Usage
 
 define USAGE_OPTIONS

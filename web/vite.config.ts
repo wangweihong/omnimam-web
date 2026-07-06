@@ -1,9 +1,10 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { taskCenterMockPlugin } from "./scripts/task-center-mock";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), taskCenterMockPlugin()],
   resolve: {
     alias: {
       "@omnimam/shared": path.resolve(__dirname, "src/shared")
