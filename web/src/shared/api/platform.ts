@@ -31,8 +31,7 @@ import type {
   ProviderPresetListResponse,
   ProviderTestResponse,
   SystemLLMConfig,
-  SystemLLMConfigListResponse,
-  TaskListResponse
+  SystemLLMConfigListResponse
 } from "./types";
 
 export function getMe() {
@@ -164,14 +163,6 @@ export function renameAsset(assetID: string, name: string) {
 
 export function deleteAsset(assetID: string) {
   return apiClient.delete(`/assets/${assetID}`);
-}
-
-export function listTasks(query: Record<string, string | number | boolean | undefined> = {}) {
-  return apiClient.get<TaskListResponse>("/tasks", { query });
-}
-
-export function cancelTask(taskID: string) {
-  return apiClient.post(`/tasks/${taskID}/cancel`);
 }
 
 export function listCanvases() {

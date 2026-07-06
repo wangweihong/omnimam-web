@@ -347,10 +347,6 @@ export interface AssetChunkUploadCancelResponse {
   deleted: boolean;
 }
 
-export interface TaskListResponse extends ListRet {
-  tasks: Task[];
-}
-
 export interface CanvasListResponse {
   canvases: CanvasRecord[];
 }

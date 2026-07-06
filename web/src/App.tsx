@@ -106,7 +106,6 @@ export function App() {
               />
             }
           />
-          <Route path="/tasks" element={<Navigate to="/task-center" replace />} />
           <Route path="/canvases" element={<Canvases />} />
           <Route path="/canvases/:canvasId" element={<CanvasEditor />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
