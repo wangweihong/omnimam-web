@@ -6,7 +6,7 @@ import { ApiErrorView } from "./components/ApiErrorView";
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
-import { TaskCenter } from "./pages/TaskCenter";
+import { TaskCenter, TaskRunDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
@@ -116,6 +116,14 @@ export function App() {
                 canOperateRuns={hasPermission(me, "task.run.operate")}
                 canManageDefinitions={hasPermission(me, "task.definition.manage")}
                 canViewOperations={hasPermission(me, "task.operation.admin")}
+              />
+            }
+          />
+          <Route
+            path="/task-center/:runId"
+            element={
+              <TaskRunDetail
+                canOperateRuns={hasPermission(me, "task.run.operate")}
               />
             }
           />

@@ -1772,23 +1772,145 @@ select {
   color: var(--text);
 }
 
-.task-center-toolbar input {
-  min-width: 260px;
+.task-table-shell {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.task-table-toolbar,
+.task-table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.task-table-toolbar {
+  border-bottom: 1px solid var(--border);
+}
+
+.task-table-toolbar-right,
+.task-table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.task-table-bulk-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+
+.task-table-bulk-actions.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.task-table-toolbar-right {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.task-selected-count,
+.task-table-footer strong {
+  color: var(--text);
+}
+
+.task-search-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 280px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+}
+
+.task-filter-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+}
+
+.task-filter-field span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.task-search-field input {
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.task-filter-field select {
+  min-height: 34px;
+  padding: 0 30px 0 0;
+  border: 0;
+  outline: 0;
+  background-color: transparent;
+}
+
+.task-table-footer {
+  justify-content: flex-end;
+  min-height: 52px;
+  border-top: 1px solid var(--border);
+}
+
+.task-table-footer label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.task-table-footer select {
+  min-height: 32px;
+  padding: 5px 28px 5px 8px;
 }
 
 .task-center-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.8fr);
-  gap: 16px;
+  gap: 12px;
   align-items: start;
 }
 
 .task-run-table {
   min-width: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.task-run-table .table-head {
+  border-top: 0;
 }
 
 .task-run-table-row {
-  grid-template-columns: minmax(180px, 1.4fr) 110px 132px 70px 70px 110px 112px;
+  grid-template-columns: 36px minmax(360px, 2.4fr) 96px 124px 64px 64px 108px 88px;
 }
 
 .task-run-row {
@@ -1804,6 +1926,18 @@ select {
 .task-run-row.selected,
 .task-run-row:hover {
   background: var(--panel-soft);
+}
+
+.task-select-cell {
+  display: inline-grid;
+  place-items: center;
+}
+
+.task-select-cell input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
 }
 
 .task-run-table-row span {
@@ -1842,11 +1976,51 @@ select {
   justify-content: flex-end;
 }
 
+.task-pagination-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.task-page-arrow {
+  color: var(--text);
+}
+
+.task-page-arrow:disabled {
+  color: var(--muted);
+  opacity: 0.42;
+}
+
+@media (max-width: 900px) {
+  .task-table-toolbar,
+  .task-table-toolbar-right,
+  .task-table-footer {
+    align-items: stretch;
+  }
+
+  .task-table-toolbar-right,
+  .task-search-field {
+    width: 100%;
+  }
+
+  .task-table-toolbar-right select,
+  .task-filter-field {
+    flex: 1 1 140px;
+  }
+
+  .task-table-footer {
+    justify-content: flex-start;
+  }
+}
+
 .task-detail-panel {
-  position: sticky;
-  top: 24px;
   display: grid;
   gap: 16px;
+}
+
+.task-detail-page-panel {
+  max-width: 980px;
 }
 
 .task-detail-head {
@@ -1862,6 +2036,14 @@ select {
 
 .task-detail-head small {
   color: var(--muted);
+}
+
+.task-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
 }
 
 .task-progress {
@@ -1991,16 +2173,6 @@ select {
   display: grid;
   place-items: center;
   color: var(--muted);
-}
-
-@media (max-width: 1100px) {
-  .task-center-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .task-detail-panel {
-    position: static;
-  }
 }
 
 .canvas-card {
