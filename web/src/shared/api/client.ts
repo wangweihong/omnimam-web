@@ -1,7 +1,7 @@
 import type { CoreErrorResponse } from "./types";
 
 export class ApiError extends Error {
-  code: number;
+  code: number | string;
   detail?: string;
   messages?: Record<string, string>;
   causes?: unknown[];
@@ -73,7 +73,11 @@ export class ApiClient {
     if (response.status === 204) {
       return undefined as T;
     }
-    return response.json() as Promise<T>;
+    const data = await response.json();
+    if (isBusinessErrorResponse(data)) {
+      throw new ApiError(response.status, data);
+    }
+    return data as T;
   }
 
   private buildURL(path: string, query?: RequestOptions["query"]): string {
@@ -88,3 +92,9 @@ export class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+function isBusinessErrorResponse(value: unknown): value is CoreErrorResponse {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const body = value as Partial<CoreErrorResponse>;
+  return (typeof body.code === "number" || typeof body.code === "string") && typeof body.message === "string";
+}

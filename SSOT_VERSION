@@ -1,5 +1,5 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 15b2ef030a1a4ac638d0cddd7b353d689ec07455
+commit: 631ec47f9ba2ec7fbc2058776d7e79d4e966e11c
 tag:
 domains:
   - ai-chatting
@@ -8,5 +8,4 @@ domains:
   - task-center
 updated_at: 2026-07-08
 notes:
-  - upstream has no tag or release for this pinned commit; latest master commit was explicitly selected for interface contract alignment
-  - task-center architecture document is not present at ssot/02_architecture/domains/task-center.md
+  - upstream has no tag or release for this pinned commit; commit 631ec47 was explicitly selected for application-platform S1/S2 contract alignment

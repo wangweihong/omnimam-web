@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { Archive, Bot, BotMessageSquare, CheckCircle2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { Dashboard } from "./pages/Dashboard";
@@ -10,21 +11,61 @@ import { TaskCenter, TaskRunDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
+import { ApplicationPlatform } from "./pages/ApplicationPlatform";
 
-const navItems = [
-  { path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
-  { path: "/assets", label: "资产", icon: Archive, permission: "asset.read" },
-  { path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
-  { path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
-  { path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
-  { path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
+type NavPermission = string | string[];
+
+interface NavLeaf {
+  type: "item";
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  permission: NavPermission;
+  feature?: string;
+}
+
+interface NavGroup {
+  type: "group";
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  permission: NavPermission;
+  feature?: string;
+  basePath: string;
+  children: NavLeaf[];
+}
+
+type NavEntry = NavLeaf | NavGroup;
+
+const navItems: NavEntry[] = [
+  { type: "item", path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
+  { type: "item", path: "/assets", label: "资产", icon: Archive, permission: "asset.read" },
+  { type: "item", path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
+  {
+    type: "group",
+    id: "applications",
+    label: "应用平台",
+    icon: Boxes,
+    permission: ["aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"],
+    basePath: "/applications",
+    children: [
+      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: ["aiapp.template.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] },
+      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] }
+    ]
+  },
+  { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
+  { type: "item", path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
+  { type: "item", path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
 ];
 
 export function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   async function loadMe() {
     setLoading(true);
@@ -42,10 +83,29 @@ export function App() {
     void loadMe();
   }, []);
 
-  const visibleNav = useMemo(
-    () => navItems.filter((item) => hasPermission(me, item.permission) && featureEnabled(me?.feature_flags, item.feature || "")),
+  useEffect(() => {
+    setOpenGroup(location.pathname === "/applications" || location.pathname.startsWith("/applications/") ? "applications" : null);
+  }, [location.pathname]);
+
+  const visibleNav = useMemo<NavEntry[]>(
+    () => navItems.reduce<NavEntry[]>((items, item) => {
+      if (!hasNavPermission(me, item.permission) || !featureEnabled(me?.feature_flags, item.feature || "")) return items;
+      if (item.type === "item") return [...items, item];
+      const children = item.children.filter((child) => hasNavPermission(me, child.permission) && featureEnabled(me?.feature_flags, child.feature || ""));
+      return children.length ? [...items, { ...item, children }] : items;
+    }, []),
     [me]
   );
+
+  function handleGroupClick(item: NavGroup) {
+    if (!sidebarExpanded) {
+      setSidebarExpanded(true);
+      setOpenGroup(item.id);
+      navigate(item.children[0].path);
+      return;
+    }
+    setOpenGroup((current) => current === item.id ? null : item.id);
+  }
 
   if (loading) {
     return <div className="boot">正在连接 OmniMAM API...</div>;
@@ -88,11 +148,51 @@ export function App() {
         <nav className="nav-list">
           {visibleNav.map((item) => {
             const Icon = item.icon;
+            if (item.type === "item") {
+              return (
+                <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? "active" : "")} title={item.label} onClick={() => setOpenGroup(null)}>
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            }
+
+            const groupActive = location.pathname === item.basePath || location.pathname.startsWith(`${item.basePath}/`);
+            const expanded = openGroup === item.id;
             return (
-              <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? "active" : "")} title={item.label}>
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </NavLink>
+              <div className={`nav-group ${expanded ? "expanded" : ""} ${groupActive ? "active" : ""}`} key={item.id}>
+                <button
+                  className="nav-group-button"
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={item.label}
+                  title={item.label}
+                  onClick={() => handleGroupClick(item)}
+                >
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                  <ChevronDown className="nav-group-caret" size={15} />
+                </button>
+                <div className="nav-sublist">
+                  {item.children.map((child) => {
+                    const ChildIcon = child.icon;
+                    return (
+                      <NavLink key={child.path} to={child.path} className={({ isActive }) => `nav-subitem ${isActive ? "active" : ""}`} title={child.label} onClick={() => setOpenGroup(item.id)}>
+                        <ChildIcon size={15} />
+                        <span>{child.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+                <div className="nav-flyout" role="menu" aria-label={`${item.label} 子菜单`}>
+                  <strong>{item.label}</strong>
+                  {item.children.map((child) => (
+                    <NavLink key={child.path} to={child.path} className={({ isActive }) => (isActive ? "active" : "")} role="menuitem">
+                      {child.label}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
             );
           })}
         </nav>
@@ -107,6 +207,9 @@ export function App() {
           <Route path="/dashboard" element={<Dashboard me={me} />} />
           <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
           <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
+          <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
+          <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
+          <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
           <Route path="/settings" element={<Navigate to="/providers" replace />} />
           <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
           <Route
@@ -134,4 +237,11 @@ export function App() {
       </main>
     </div>
   );
+}
+
+function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
+  if (Array.isArray(permission)) {
+    return permission.some((item) => hasPermission(me, item));
+  }
+  return hasPermission(me, permission);
 }

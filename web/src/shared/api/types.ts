@@ -2,7 +2,7 @@ export type FeatureFlags = Record<string, boolean>;
 
 export interface CoreErrorResponse {
   data?: unknown;
-  code: number;
+  code: number | string;
   message: string;
   messages?: Record<string, string>;
   detail?: string;
