@@ -1,6 +1,6 @@
 import { type ChangeEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, ChevronLeft, ChevronRight, Clock3, Download, FileText, RefreshCw, RotateCcw, Search, Trash2, Wrench } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Ban, ChevronLeft, ChevronRight, Clock3, Download, FileText, MoreHorizontal, RefreshCw, RotateCcw, Search, Trash2, Wrench } from "lucide-react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   cancel_task_run,
   delete_task_run,
@@ -42,6 +42,8 @@ const terminalStatuses = new Set<TaskRunStatus>(["SUCCESS", "FAILED", "CANCELED"
 const retryableStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
 const failureStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
 const pageSizeOptions = [10, 20, 50, 100];
+const defaultPageSize = 20;
+const listScrollKeyPrefix = "omnimam:task-center:list-scroll:";
 
 type ConfirmAction = "cancel" | "retry" | "delete";
 
@@ -56,19 +58,30 @@ interface TaskCenterProps {
   canViewOperations: boolean;
 }
 
+interface ListQueryState {
+  pageNum: number;
+  pageSize: number;
+  keyword: string;
+  status: TaskRunStatus | "";
+  definitionType: TaskDefinitionType | "";
+}
+
 export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperations }: TaskCenterProps) {
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialListQuery = useMemo(() => parseListQuery(searchParams), []);
   const [runs, setRuns] = useState<TaskRun[]>([]);
   const [total, setTotal] = useState(0);
   const [definitions, setDefinitions] = useState<TaskDefinitionListResponse | null>(null);
   const [health, setHealth] = useState<TaskCenterHealth | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [keyword, setKeyword] = useState("");
-  const [status, setStatus] = useState<TaskRunStatus | "">("");
-  const [definitionType, setDefinitionType] = useState<TaskDefinitionType | "">("");
-  const [pageNum, setPageNum] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
+  const [keyword, setKeyword] = useState(initialListQuery.keyword);
+  const [status, setStatus] = useState<TaskRunStatus | "">(initialListQuery.status);
+  const [definitionType, setDefinitionType] = useState<TaskDefinitionType | "">(initialListQuery.definitionType);
+  const [pageNum, setPageNum] = useState(initialListQuery.pageNum);
+  const [pageSize, setPageSize] = useState(initialListQuery.pageSize);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -129,8 +142,19 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   }
 
   useEffect(() => {
+    setSearchParams(buildListSearchParams({ pageNum, pageSize, keyword, status, definitionType }), { replace: true });
     void load();
   }, [pageNum, pageSize, status, definitionType]);
+
+  useEffect(() => {
+    if (loading) return;
+    const savedScroll = sessionStorage.getItem(getListScrollKey(location.search));
+    if (!savedScroll) return;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: Number(savedScroll), left: 0 });
+      sessionStorage.removeItem(getListScrollKey(location.search));
+    });
+  }, [loading, location.search]);
 
   const summary = useMemo(() => ({
     total,
@@ -153,6 +177,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   function refreshFirstPage() {
     setSelectedIds(new Set());
     if (pageNum === 0) {
+      setSearchParams(buildListSearchParams({ pageNum: 0, pageSize, keyword, status, definitionType }), { replace: true });
       void load(0);
     } else {
       setPageNum(0);
@@ -203,7 +228,8 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   }
 
   function openRun(runId: string) {
-    navigate(`/task-center/${encodeURIComponent(runId)}`);
+    sessionStorage.setItem(getListScrollKey(location.search), String(window.scrollY));
+    navigate(`/task-center/${encodeURIComponent(runId)}${location.search}`);
   }
 
   function handleRunKeyDown(event: KeyboardEvent<HTMLDivElement>, runId: string) {
@@ -391,14 +417,20 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
 export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
   const { runId = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const [run, setRun] = useState<TaskRun | null>(null);
   const [attempts, setAttempts] = useState<TaskAttempt[]>([]);
+  const [attemptTotal, setAttemptTotal] = useState(0);
+  const [attemptPageNum, setAttemptPageNum] = useState(0);
+  const [attemptPageSize, setAttemptPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const confirmCopy = confirm ? getConfirmCopy(confirm) : null;
+  const listPath = `/task-center${location.search}`;
 
   async function loadDetail() {
     if (!runId) return;
@@ -407,10 +439,11 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
     try {
       const [nextRun, attemptResp] = await Promise.all([
         get_task_run({ run_id: runId }),
-        list_task_attempts({ run_id: runId, page_num: 0, page_size: 20 })
+        list_task_attempts({ run_id: runId, page_num: attemptPageNum, page_size: attemptPageSize })
       ]);
       setRun(nextRun);
       setAttempts(attemptResp.items || []);
+      setAttemptTotal(attemptResp.total ?? 0);
     } catch (err) {
       setError(err);
     } finally {
@@ -431,10 +464,11 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
       } else {
         await delete_task_run({ run_id: confirm.run.id });
         toast.success("已删除终态任务", confirm.run.name || confirm.run.id);
-        navigate("/task-center");
+        navigate(listPath);
         return;
       }
       setConfirm(null);
+      setActionMenuOpen(false);
       await loadDetail();
     } catch (err) {
       toast.error(actionTitle(confirm.action), err);
@@ -445,91 +479,183 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
 
   useEffect(() => {
     void loadDetail();
-  }, [runId]);
+  }, [runId, attemptPageNum, attemptPageSize]);
+
+  const attemptPageTotal = Math.max(1, Math.ceil(attemptTotal / attemptPageSize));
+  const currentAttemptPage = Math.min(attemptPageNum, attemptPageTotal - 1);
+  const attemptPageStart = attemptTotal === 0 ? 0 : currentAttemptPage * attemptPageSize + 1;
+  const attemptPageEnd = Math.min(attemptTotal, currentAttemptPage * attemptPageSize + attempts.length);
+
+  function changeAttemptPage(nextPageNum: number) {
+    setAttemptPageNum(Math.max(0, Math.min(attemptPageTotal - 1, nextPageNum)));
+  }
+
+  function changeAttemptPageSize(event: ChangeEvent<HTMLSelectElement>) {
+    setAttemptPageNum(0);
+    setAttemptPageSize(Number(event.target.value));
+  }
 
   return (
-    <section className="task-center-page">
-      <PageHeader
-        title={run?.name || "任务详情"}
-        description={run?.id || "查看 TaskRun 进度、输入输出摘要和执行尝试。"}
-        actions={
-          <>
-            <button className="button" type="button" onClick={() => navigate("/task-center")}>
-              <ArrowLeft size={16} /> 返回列表
-            </button>
-            <button className="button" type="button" onClick={() => void loadDetail()} disabled={loading || !runId}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-          </>
-        }
-      />
+    <section className="task-detail-page" onClick={() => setActionMenuOpen(false)}>
+      <div className="task-detail-nav">
+        <div className="task-detail-breadcrumb">
+          <button className="task-detail-back" type="button" onClick={() => navigate(listPath)}>
+            <ArrowLeft size={17} /> 返回任务列表
+          </button>
+          <span>/</span>
+          <span>任务中心</span>
+          <span>/</span>
+          <strong>详情: {run?.name || run?.id || runId}</strong>
+        </div>
+        <button className="button" type="button" onClick={() => void loadDetail()} disabled={loading || !runId}>
+          <RefreshCw size={16} /> 刷新
+        </button>
+      </div>
 
       <ApiErrorView error={error} title="无法加载任务详情" />
 
       {run ? (
-        <div className="panel task-detail-panel task-detail-page-panel" aria-busy={loading}>
-          <div className="task-detail-head">
-            <div>
-              <h2>{run.name || run.id}</h2>
-              <small>{run.id}</small>
-            </div>
-            <div className="task-detail-actions">
-              <StatusBadge value={run.status} />
-              {canOperateRuns && !terminalStatuses.has(run.status) ? (
-                <button className="icon-button" type="button" title="取消任务" onClick={() => setConfirm({ action: "cancel", run })}>
-                  <Ban size={15} />
-                </button>
-              ) : null}
-              {canOperateRuns && retryableStatuses.has(run.status) ? (
-                <button className="icon-button" type="button" title="重试任务" onClick={() => setConfirm({ action: "retry", run })}>
-                  <RotateCcw size={15} />
-                </button>
-              ) : null}
-              {canOperateRuns && terminalStatuses.has(run.status) ? (
-                <button className="icon-button danger" type="button" title="删除任务" onClick={() => setConfirm({ action: "delete", run })}>
-                  <Trash2 size={15} />
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <ProgressBar value={run.progress} />
-          <div className="task-detail-grid">
-            <Detail label="定义类型" value={run.definition_type} />
-            <Detail label="定义 ID" value={run.definition_id} />
-            <Detail label="命名空间" value={run.namespace || "-"} />
-            <Detail label="项目" value={run.project_id || "-"} />
-            <Detail label="创建人" value={run.created_by || "-"} />
-            <Detail label="开始时间" value={formatTime(run.started_at)} />
-            <Detail label="完成时间" value={formatTime(run.completed_at)} />
-            <Detail label="取消时间" value={formatTime(run.canceled_at)} />
-          </div>
-          {shouldShowRunError(run) ? (
-            <div className="task-error-summary">
-              {run.last_error.code ? <strong>{run.last_error.code}</strong> : null}
-              {run.last_error.message || run.last_error.detail ? (
-                <span>{run.last_error.message || run.last_error.detail}</span>
-              ) : null}
-            </div>
-          ) : null}
-          <JsonBlock title="输入摘要" value={run.input} />
-          <JsonBlock title="输出摘要" value={run.output} />
-          <h2>执行尝试</h2>
-          <div className="task-attempt-list">
-            {attempts.length === 0 ? <span className="muted-text">暂无尝试记录</span> : attempts.map((attempt) => (
-              <div className="task-attempt-item" key={attempt.id}>
-                <div>
-                  <strong>#{attempt.attempt_no}</strong>
-                  <small>{attempt.worker_id || "unassigned"}</small>
+        <div className="task-detail-layout" aria-busy={loading}>
+          <aside className="panel task-detail-control">
+            <section>
+              <div className="task-control-head">
+                <h2>通用信息</h2>
+                <div className="task-action-menu-wrap" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    className="icon-button"
+                    type="button"
+                    title="更多操作"
+                    aria-label="更多操作"
+                    aria-expanded={actionMenuOpen}
+                    onClick={() => setActionMenuOpen((value) => !value)}
+                  >
+                    <MoreHorizontal size={16} />
+                  </button>
+                  {actionMenuOpen ? (
+                    <div className="task-action-menu">
+                      {canOperateRuns && retryableStatuses.has(run.status) ? (
+                        <button type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "retry", run }); }}>
+                          <RotateCcw size={15} /> 重试任务
+                        </button>
+                      ) : null}
+                      {canOperateRuns && !terminalStatuses.has(run.status) ? (
+                        <>
+                          <div className="task-action-menu-separator" />
+                          <button className="danger" type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "cancel", run }); }}>
+                            <Ban size={15} /> 取消任务
+                          </button>
+                        </>
+                      ) : null}
+                      {canOperateRuns && terminalStatuses.has(run.status) ? (
+                        <>
+                          <div className="task-action-menu-separator" />
+                          <button className="danger" type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "delete", run }); }}>
+                            <Trash2 size={15} /> 删除任务
+                          </button>
+                        </>
+                      ) : null}
+                      {!canOperateRuns ? <span>暂无可用操作</span> : null}
+                    </div>
+                  ) : null}
                 </div>
-                <StatusBadge value={attempt.status} />
-                <span>{attempt.failure_type || "-"}</span>
-                <span>{formatTime(attempt.started_at)}</span>
-                <span title={attempt.error?.message || ""}>{attempt.error?.message || attempt.logs_ref || "-"}</span>
               </div>
-            ))}
-          </div>
+              <div className="task-control-list">
+                <Detail label="名称" value={run.name || run.id} />
+                <Detail label="任务 ID" value={run.id} />
+                <Detail label="项目" value={run.project_id || "-"} />
+                <Detail label="命名空间" value={run.namespace || "-"} />
+                <Detail label="创建时间" value={formatTime(run.created_at)} />
+                <Detail label="更新时间" value={formatTime(getRunUpdatedTime(run))} />
+                <Detail label="当前状态" value={run.status} />
+              </div>
+            </section>
+          </aside>
+
+          <main className="task-detail-main">
+            <section className="task-detail-section">
+              <div className="task-detail-section-title">
+                <h2>业务概览</h2>
+              </div>
+              {shouldShowRunError(run) ? (
+                <div className="task-error-summary">
+                  {run.last_error.code ? <strong>{run.last_error.code}</strong> : null}
+                  {run.last_error.message || run.last_error.detail ? (
+                    <span>{run.last_error.message || run.last_error.detail}</span>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="task-overview-grid">
+                <Metric icon={<Clock3 size={17} />} label="进度" value={formatProgress(run.progress)} />
+                <Metric icon={<RotateCcw size={17} />} label="尝试次数" value={`${run.current_attempt}/${run.max_attempts}`} />
+                <Metric icon={<Wrench size={17} />} label="运行结果" value={terminalStatuses.has(run.status) ? "终态" : "进行中"} />
+                <Metric icon={<FileText size={17} />} label="失败类型" value={run.last_error?.failure_type || "-"} />
+              </div>
+            </section>
+
+            <section className="task-detail-section">
+              <div className="task-detail-section-title">
+                <h2>详细档案</h2>
+              </div>
+              <div className="task-detail-grid">
+                <Detail label="定义类型" value={run.definition_type} />
+                <Detail label="定义 ID" value={run.definition_id} />
+                <Detail label="创建人" value={run.created_by || "-"} />
+                <Detail label="父任务" value={run.parent_run_id || "-"} />
+                <Detail label="根任务" value={run.root_run_id || "-"} />
+              </div>
+              <JsonBlock title="输入摘要" value={run.input} />
+              <JsonBlock title="输出摘要" value={run.output} />
+            </section>
+
+            <section className="task-detail-section">
+              <div className="task-detail-section-title">
+                <h2>执行尝试</h2>
+              </div>
+              <div className="task-attempt-table-shell">
+                <div className="table task-attempt-table" aria-busy={loading}>
+                  <div className="table-head task-attempt-table-row">
+                    <span>尝试</span><span>状态</span><span>开始时间</span><span>结束时间</span><span>持续时间</span><span>Worker</span><span>错误 / 日志</span>
+                  </div>
+                  {attempts.length === 0 ? (
+                    <div className="table-row task-empty-row">暂无尝试记录</div>
+                  ) : attempts.map((attempt) => (
+                    <div className="table-row task-attempt-table-row task-attempt-row" key={attempt.id}>
+                      <span><strong>#{attempt.attempt_no}</strong></span>
+                      <span><StatusBadge value={attempt.status} /></span>
+                      <span>{formatTime(attempt.started_at)}</span>
+                      <span>{formatTime(attempt.completed_at)}</span>
+                      <span>{formatDuration(attempt.duration_ms)}</span>
+                      <span title={attempt.worker_id || ""}>{attempt.worker_id || "unassigned"}</span>
+                      <span title={attempt.error?.message || attempt.logs_ref || ""}>{attempt.error?.message || attempt.logs_ref || "-"}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="task-table-footer">
+                  <span>显示 <strong>{attemptPageStart}-{attemptPageEnd}</strong></span>
+                  <span>共 <strong>{attemptTotal}</strong> 条</span>
+                  <label>
+                    每页
+                    <select value={attemptPageSize} onChange={changeAttemptPageSize} disabled={loading}>
+                      {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
+                    </select>
+                  </label>
+                  <span><strong>{attemptTotal === 0 ? 0 : currentAttemptPage + 1}</strong> / <strong>{attemptTotal === 0 ? 0 : attemptPageTotal}</strong> 页</span>
+                  <div className="task-pagination-actions">
+                    <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => changeAttemptPage(currentAttemptPage - 1)} disabled={loading || currentAttemptPage === 0 || attemptTotal === 0}>
+                      <ChevronLeft size={17} />
+                    </button>
+                    <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => changeAttemptPage(currentAttemptPage + 1)} disabled={loading || currentAttemptPage >= attemptPageTotal - 1 || attemptTotal === 0}>
+                      <ChevronRight size={17} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
         </div>
-      ) : null}
+      ) : (
+        <div className="panel task-detail-empty">暂无任务详情</div>
+      )}
 
       {confirm && confirmCopy ? (
         <ConfirmDialog
@@ -649,6 +775,46 @@ function actionTitle(action: ConfirmAction) {
   if (action === "cancel") return "取消任务失败";
   if (action === "retry") return "重试任务失败";
   return "删除任务失败";
+}
+
+function parseListQuery(params: URLSearchParams): ListQueryState {
+  const pageNum = Math.max(0, Number(params.get("page_num") || 0));
+  const requestedPageSize = Number(params.get("page_size") || defaultPageSize);
+  const pageSize = pageSizeOptions.includes(requestedPageSize) ? requestedPageSize : defaultPageSize;
+  const status = params.get("status") || "";
+  const definitionType = params.get("definition_type") || "";
+
+  return {
+    pageNum: Number.isFinite(pageNum) ? pageNum : 0,
+    pageSize,
+    keyword: params.get("keyword") || "",
+    status: taskStatuses.includes(status as TaskRunStatus) ? status as TaskRunStatus : "",
+    definitionType: definitionTypes.includes(definitionType as TaskDefinitionType) ? definitionType as TaskDefinitionType : ""
+  };
+}
+
+function buildListSearchParams(state: ListQueryState) {
+  const params = new URLSearchParams();
+  if (state.pageNum > 0) params.set("page_num", String(state.pageNum));
+  if (state.pageSize !== defaultPageSize) params.set("page_size", String(state.pageSize));
+  if (state.keyword) params.set("keyword", state.keyword);
+  if (state.status) params.set("status", state.status);
+  if (state.definitionType) params.set("definition_type", state.definitionType);
+  return params;
+}
+
+function getListScrollKey(search: string) {
+  return `${listScrollKeyPrefix}${search || "default"}`;
+}
+
+function getRunUpdatedTime(run: TaskRun) {
+  return run.completed_at || run.canceled_at || run.started_at || run.created_at;
+}
+
+function formatDuration(durationMs?: number) {
+  if (durationMs === undefined || durationMs === null) return "-";
+  if (durationMs < 1000) return `${durationMs} ms`;
+  return `${(durationMs / 1000).toFixed(1)} s`;
 }
 
 function formatProgress(value?: number) {
