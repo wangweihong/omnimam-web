@@ -39,6 +39,7 @@ const taskStatuses: TaskRunStatus[] = [
 const definitionTypes: TaskDefinitionType[] = ["ATOMIC", "TASK_GROUP", "DAG_FLOW"];
 const terminalStatuses = new Set<TaskRunStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "LOST"]);
 const retryableStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
+const failureStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
 
 type ConfirmAction = "cancel" | "retry" | "delete";
 
@@ -266,10 +267,12 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
                 <Detail label="完成时间" value={formatTime(selectedRun.completed_at)} />
                 <Detail label="取消时间" value={formatTime(selectedRun.canceled_at)} />
               </div>
-              {selectedRun.last_error ? (
+              {shouldShowRunError(selectedRun) ? (
                 <div className="task-error-summary">
-                  <strong>{selectedRun.last_error.code || "ERR_TASK_RUN"}</strong>
-                  <span>{selectedRun.last_error.message || selectedRun.last_error.detail || "任务执行失败"}</span>
+                  {selectedRun.last_error.code ? <strong>{selectedRun.last_error.code}</strong> : null}
+                  {selectedRun.last_error.message || selectedRun.last_error.detail ? (
+                    <span>{selectedRun.last_error.message || selectedRun.last_error.detail}</span>
+                  ) : null}
                 </div>
               ) : null}
               <JsonBlock title="输入摘要" value={selectedRun.input} />
@@ -348,6 +351,10 @@ function JsonBlock({ title, value }: { title: string; value?: Record<string, unk
       <pre>{JSON.stringify(value, null, 2)}</pre>
     </details>
   );
+}
+
+function shouldShowRunError(run: TaskRun): run is TaskRun & { last_error: NonNullable<TaskRun["last_error"]> } {
+  return failureStatuses.has(run.status) && Boolean(run.last_error?.code || run.last_error?.message || run.last_error?.detail);
 }
 
 function getConfirmCopy(confirm: ConfirmState) {
