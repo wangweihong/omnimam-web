@@ -69,8 +69,8 @@ export interface AtomicTask {
   project_id?: string;
   namespace?: string;
   created_by?: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export type AtomicTaskCreateRequest = AtomicTask;
@@ -89,8 +89,8 @@ export interface TaskGroup {
   project_id?: string;
   namespace?: string;
   created_by?: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export type TaskGroupCreateRequest = TaskGroup;
@@ -111,8 +111,8 @@ export interface DAGFlowTask {
   project_id?: string;
   namespace?: string;
   created_by?: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export type DAGFlowTaskCreateRequest = DAGFlowTask;
@@ -156,7 +156,7 @@ export interface TaskRun {
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   last_error?: TaskError;
-  createdAt: string;
+  created_at: string;
   started_at?: string;
   completed_at?: string;
   canceled_at?: string;

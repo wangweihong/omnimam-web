@@ -902,7 +902,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   }
 
   function showMissingTranslationModel() {
-    toast.warning("未设置默认翻译模型", "请前往模型提供 > 默认模型 > 翻译模型设置。");
+    toast.warning("未设置默认翻译模型", "请前往模型管理 > 默认模型 > 翻译模型设置。");
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -963,7 +963,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       return null;
     }
     if (!isSelectableModel(translationModelOption)) {
-      toast.warning("默认翻译模型异常", translationModelOption.healthReason || "请先在模型设置中检测并恢复模型连接。");
+      toast.warning("默认翻译模型异常", translationModelOption.healthReason || "请先在模型管理中检测并恢复模型连接。");
       return null;
     }
     return translationModelOption;
@@ -1629,7 +1629,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
 
   function selectModel(model: ModelOption) {
     if (!isSelectableModel(model)) {
-      toast.warning("模型当前不可用", model.healthReason || "请先在模型设置中检测并恢复模型连接。");
+      toast.warning("模型当前不可用", model.healthReason || "请先在模型管理中检测并恢复模型连接。");
       return;
     }
     if (modelPickerTarget === "assistant") {

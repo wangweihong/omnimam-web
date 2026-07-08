@@ -17,7 +17,7 @@ interface TaskRun {
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   last_error?: Record<string, unknown>;
-  createdAt: string;
+  created_at: string;
   started_at?: string;
   completed_at?: string;
   canceled_at?: string;
@@ -29,9 +29,9 @@ interface TaskRun {
 
 const now = Date.now();
 const definitions = [
-  { id: "def-asset-index", name: "素材入库分析", definition_type: "ATOMIC", function_ref: "asset.analyze", createdAt: iso(-120), updatedAt: iso(-90) },
-  { id: "def-comfy-batch", name: "ComfyUI 批量生图", definition_type: "TASK_GROUP", group_type: "PARALLEL", children: [], createdAt: iso(-200), updatedAt: iso(-80) },
-  { id: "def-canvas-dag", name: "画布 DAG 执行", definition_type: "DAG_FLOW", nodes: [], edges: [], createdAt: iso(-260), updatedAt: iso(-70) }
+  { id: "def-asset-index", name: "素材入库分析", definition_type: "ATOMIC", function_ref: "asset.analyze", created_at: iso(-120), updated_at: iso(-90) },
+  { id: "def-comfy-batch", name: "ComfyUI 批量生图", definition_type: "TASK_GROUP", group_type: "PARALLEL", children: [], created_at: iso(-200), updated_at: iso(-80) },
+  { id: "def-canvas-dag", name: "画布 DAG 执行", definition_type: "DAG_FLOW", nodes: [], edges: [], created_at: iso(-260), updated_at: iso(-70) }
 ];
 
 const runs: TaskRun[] = [
@@ -46,7 +46,7 @@ const runs: TaskRun[] = [
     progress: 0.62,
     input: { asset_count: 48, source: "asset-library" },
     output: { processed: 30 },
-    createdAt: iso(-45),
+    created_at: iso(-45),
     started_at: iso(-42),
     created_by: "demo-user",
     project_id: "default",
@@ -70,7 +70,7 @@ const runs: TaskRun[] = [
       retryable: true,
       occurred_at: iso(-20)
     },
-    createdAt: iso(-90),
+    created_at: iso(-90),
     started_at: iso(-88),
     completed_at: iso(-20),
     created_by: "demo-user",
@@ -89,7 +89,7 @@ const runs: TaskRun[] = [
     progress: 1,
     input: { canvas_id: "canvas_demo", nodes: 8 },
     output: { asset_ids: ["asset_101", "asset_102"], duration_ms: 184000 },
-    createdAt: iso(-180),
+    created_at: iso(-180),
     started_at: iso(-176),
     completed_at: iso(-8),
     created_by: "demo-user",
@@ -107,7 +107,7 @@ const runs: TaskRun[] = [
     max_attempts: 1,
     progress: 0.76,
     input: { chars: 24000, voice: "narrator" },
-    createdAt: iso(-32),
+    created_at: iso(-32),
     started_at: iso(-31),
     canceled_at: iso(-3),
     created_by: "demo-user",
@@ -216,7 +216,7 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
       max_attempts: body.retry_policy?.max_retries ? body.retry_policy.max_retries + 1 : 1,
       progress: 0,
       input: body.input || {},
-      createdAt: new Date().toISOString(),
+      created_at: new Date().toISOString(),
       created_by: "demo-user",
       project_id: body.project_id || "default",
       namespace: body.namespace || "manual",

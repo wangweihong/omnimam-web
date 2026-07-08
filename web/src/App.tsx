@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { Archive, BotMessageSquare, CheckCircle2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw, Settings } from "lucide-react";
+import { Archive, Bot, BotMessageSquare, CheckCircle2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { Dashboard } from "./pages/Dashboard";
@@ -9,7 +9,6 @@ import { Providers } from "./pages/Providers";
 import { TaskCenter } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
-import { SettingsHome } from "./pages/SettingsHome";
 import { AIChat } from "./pages/AIChat";
 
 const navItems = [
@@ -18,13 +17,14 @@ const navItems = [
   { path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
   { path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
   { path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
-  { path: "/settings", label: "设置", icon: Settings, permission: "provider.manage" }
+  { path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
 ];
 
 export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
   async function loadMe() {
     setLoading(true);
@@ -64,7 +64,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="brand">
           <div className="brand-mark">O</div>
           <div>
@@ -72,6 +72,19 @@ export function App() {
             <span>AI capability hub</span>
           </div>
         </div>
+        <button
+          className="sidebar-toggle"
+          type="button"
+          aria-expanded={sidebarExpanded}
+          aria-label={sidebarExpanded ? "收起导航" : "展开导航"}
+          title={sidebarExpanded ? "收起导航" : "展开导航"}
+          data-tooltip={sidebarExpanded ? "收起导航" : "展开导航"}
+          onClick={() => setSidebarExpanded((value) => !value)}
+        >
+          <svg className="sidebar-toggle-icon" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+            <path d="M476.47 61.98h-94.74v900.04h94.74c91.57 0 165.8-74.23 165.8-165.8V227.78c0-91.57-74.23-165.8-165.8-165.8z m-15.4 335.46l114.42 114.42-114.42 114.42V397.44z" />
+          </svg>
+        </button>
         <nav className="nav-list">
           {visibleNav.map((item) => {
             const Icon = item.icon;
@@ -94,7 +107,7 @@ export function App() {
           <Route path="/dashboard" element={<Dashboard me={me} />} />
           <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
           <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
-          <Route path="/settings" element={<SettingsHome />} />
+          <Route path="/settings" element={<Navigate to="/providers" replace />} />
           <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
           <Route
             path="/task-center"

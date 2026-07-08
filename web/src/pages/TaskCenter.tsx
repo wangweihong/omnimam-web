@@ -222,7 +222,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
               <span><StatusBadge value={run.status} /></span>
               <span>{formatProgress(run.progress)}</span>
               <span>{run.current_attempt}/{run.max_attempts}</span>
-              <span>{formatTime(run.createdAt)}</span>
+              <span>{formatTime(run.created_at)}</span>
               <span className="task-actions" onClick={(event) => event.stopPropagation()}>
                 {canOperateRuns && !terminalStatuses.has(run.status) ? (
                   <button className="icon-button" type="button" title="取消任务" onClick={() => setConfirm({ action: "cancel", run })}>

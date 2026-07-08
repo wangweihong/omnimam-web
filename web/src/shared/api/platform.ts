@@ -1,4 +1,23 @@
 import { apiClient } from "./client";
+import {
+  createModelProvider,
+  createProviderModel as createProviderModelV2,
+  deleteModelProvider,
+  deleteProviderModel as deleteProviderModelV2,
+  getDefaultModel,
+  listModelProviders,
+  listProviderModels as listProviderModelsV2,
+  saveDefaultModel,
+  syncProviderModels as syncProviderModelsV2,
+  testProviderModel,
+  testUnsavedModelProvider,
+  updateModelProvider,
+  updateProviderModel as updateProviderModelV2,
+  type DefaultModelConfig,
+  type HealthCheckResult,
+  type ModelProvider,
+  type ProviderModel as ModelManagementProviderModel
+} from "./generated/model-management-client";
 import type {
   AssetChunkUploadCancelResponse,
   AssetChunkUploadInitResponse,
@@ -24,7 +43,9 @@ import type {
   CanvasWorkflowPackageImportResponse,
   CanvasWorkflowPayload,
   MeResponse,
+  Provider,
   ProviderListResponse,
+  ProviderModel,
   ProviderModelListResponse,
   ProviderModelHealthCheckResponse,
   ProviderModelSyncResponse,
@@ -34,12 +55,92 @@ import type {
   SystemLLMConfigListResponse
 } from "./types";
 
+function toLegacyProvider(provider: ModelProvider): Provider {
+  return {
+    id: provider.id,
+    name: provider.name,
+    type: provider.provider_type,
+    enabled: provider.enabled,
+    base_url: provider.api_base_url,
+    auth_type: provider.auth_type,
+    credential_ref: provider.api_key_ref,
+    config: provider.extra_config || {}
+  };
+}
+
+function toModelProviderInput(input: Record<string, unknown>) {
+  return {
+    name: String(input.name || ""),
+    provider_type: String(input.type || input.provider_type || input.providerType || "openai-compatible"),
+    api_base_url: String(input.base_url || input.api_base_url || input.apiBaseUrl || ""),
+    auth_type: String(input.auth_type || input.authType || "api_key"),
+    api_key_ref: String(input.credential_ref || input.api_key_ref || input.apiKeyRef || input.api_key || ""),
+    enabled: Boolean(input.enabled ?? true),
+    description: String((input.config as Record<string, unknown> | undefined)?.remark || input.description || ""),
+    extra_config: (input.config as Record<string, unknown> | undefined) || (input.extra_config as Record<string, unknown> | undefined) || (input.extraConfig as Record<string, unknown> | undefined) || {}
+  };
+}
+
+function toLegacyProviderModel(model: ModelManagementProviderModel): ProviderModel {
+  return {
+    id: model.id,
+    name: model.display_name || model.model,
+    provider_id: model.provider_id,
+    model: model.model,
+    group_name: model.group || "",
+    health_status: model.health_status,
+    health_reason: model.unhealthy_reason,
+    capabilities: model.capabilities || [],
+    model_types: model.capabilities || [],
+    enabled: model.enabled,
+    default_params: { supports_stream: model.stream_supported }
+  };
+}
+
+function toProviderModelInput(input: Record<string, unknown>) {
+  const capabilities = Array.isArray(input.model_types)
+    ? input.model_types as string[]
+    : Array.isArray(input.capabilities)
+      ? input.capabilities as string[]
+      : [];
+  const defaultParams = input.default_params as Record<string, unknown> | undefined;
+  return {
+    model: String(input.model || ""),
+    display_name: String(input.name || input.display_name || input.displayName || input.model || ""),
+    group: String(input.group_name || input.group || ""),
+    capabilities,
+    stream_supported: Boolean(defaultParams?.supports_stream ?? input.stream_supported ?? input.streamSupported ?? true),
+    enabled: Boolean(input.enabled ?? true)
+  };
+}
+
+function toLegacyProviderTestResponse(result: HealthCheckResult): ProviderTestResponse {
+  return {
+    ok: result.success,
+    message: result.message || (result.success ? "连接正常" : "连接失败"),
+    latency_ms: 0
+  };
+}
+
+function toLegacySystemLLMConfig(config: DefaultModelConfig): SystemLLMConfig {
+  return {
+    id: config.id,
+    purpose: config.usage,
+    provider_id: config.provider_id,
+    model_id: config.model_id,
+    model: config.model?.model,
+    enabled: true
+  };
+}
+
 export function getMe() {
   return apiClient.get<MeResponse>("/me");
 }
 
 export function listProviders() {
-  return apiClient.get<ProviderListResponse>("/providers");
+  return listModelProviders()
+    .then((resp) => ({ total: resp.total, providers: (resp.items || []).map(toLegacyProvider) }))
+    .catch(() => apiClient.get<ProviderListResponse>("/providers"));
 }
 
 export function listProviderPresets() {
@@ -51,52 +152,99 @@ export function installProviderPreset(presetKey: string) {
 }
 
 export function createProvider(input: Record<string, unknown>) {
-  return apiClient.post("/providers", input);
+  return createModelProvider(toModelProviderInput(input))
+    .then(toLegacyProvider)
+    .catch(() => apiClient.post("/providers", input));
 }
 
 export function updateProvider(providerID: string, input: Record<string, unknown>) {
-  return apiClient.patch(`/providers/${providerID}`, input);
+  return updateModelProvider({ provider_id: providerID }, toModelProviderInput(input))
+    .then(toLegacyProvider)
+    .catch(() => apiClient.patch(`/providers/${providerID}`, input));
 }
 
 export function deleteProvider(providerID: string) {
-  return apiClient.delete(`/providers/${providerID}`);
+  return deleteModelProvider({ provider_id: providerID })
+    .catch(() => apiClient.delete(`/providers/${providerID}`));
 }
 
 
 export function testProvider(providerID: string, input: Record<string, unknown>) {
-  return apiClient.post<ProviderTestResponse>(`/providers/${providerID}/test`, input);
+  const request = toModelProviderInput(input);
+  const next = providerID
+    ? testUnsavedModelProvider(request)
+    : testUnsavedModelProvider(request);
+  return next
+    .then(toLegacyProviderTestResponse)
+    .catch(() => apiClient.post<ProviderTestResponse>(`/providers/${providerID}/test`, input));
 }
 
 export function listProviderModels(providerID: string) {
-  return apiClient.get<ProviderModelListResponse>(`/providers/${providerID}/models`);
+  return listProviderModelsV2({ provider_id: providerID })
+    .then((resp) => ({ total: resp.total, models: (resp.items || []).map(toLegacyProviderModel) }))
+    .catch(() => apiClient.get<ProviderModelListResponse>(`/providers/${providerID}/models`));
 }
 
 export function createProviderModel(providerID: string, input: Record<string, unknown>) {
-  return apiClient.post(`/providers/${providerID}/models`, input);
+  return createProviderModelV2({ provider_id: providerID }, toProviderModelInput(input))
+    .then(toLegacyProviderModel)
+    .catch(() => apiClient.post(`/providers/${providerID}/models`, input));
 }
 
 export function updateProviderModel(providerID: string, modelID: string, input: Record<string, unknown>) {
-  return apiClient.patch(`/providers/${providerID}/models/${modelID}`, input);
+  void providerID;
+  return updateProviderModelV2({ model_id: modelID }, toProviderModelInput(input))
+    .then(toLegacyProviderModel)
+    .catch(() => apiClient.patch(`/providers/${providerID}/models/${modelID}`, input));
 }
 
 export function deleteProviderModel(providerID: string, modelID: string) {
-  return apiClient.delete(`/providers/${providerID}/models/${modelID}`);
+  void providerID;
+  return deleteProviderModelV2({ model_id: modelID })
+    .catch(() => apiClient.delete(`/providers/${providerID}/models/${modelID}`));
 }
 
 export function syncProviderModels(providerID: string) {
-  return apiClient.post<ProviderModelSyncResponse>(`/providers/${providerID}/models/sync`, {});
+  return syncProviderModelsV2({ provider_id: providerID })
+    .then((resp) => ({
+      total: resp.total,
+      created: resp.created,
+      updated: resp.updated,
+      skipped: resp.skipped,
+      models: (resp.models || []).map(toLegacyProviderModel)
+    }))
+    .catch(() => apiClient.post<ProviderModelSyncResponse>(`/providers/${providerID}/models/sync`, {}));
 }
 
 export function checkProviderModelHealth(providerID: string, modelID: string) {
-  return apiClient.post<ProviderModelHealthCheckResponse>(`/providers/${providerID}/models/${modelID}/health-check`, {});
+  return testProviderModel({ model_id: modelID })
+    .then(async () => {
+      const resp = await listProviderModelsV2({ provider_id: providerID });
+      const model = (resp.items || []).find((item) => item.id === modelID);
+      return { model: model ? toLegacyProviderModel(model) : toLegacyProviderModel({ id: modelID, provider_id: providerID, model: modelID, display_name: modelID, capabilities: [], stream_supported: true, health_status: "unknown", enabled: true, owner_user_id: "", created_at: "", updated_at: "" }) };
+    })
+    .catch(() => apiClient.post<ProviderModelHealthCheckResponse>(`/providers/${providerID}/models/${modelID}/health-check`, {}));
 }
 
 export function getSystemLLMConfig() {
-  return apiClient.get<SystemLLMConfigListResponse>("/system-llm-config");
+  const usages = ["assistant.default", "quick", "translation"];
+  return Promise.allSettled(usages.map((usage) => getDefaultModel({ usage })))
+    .then((results) => {
+      const configs = results
+        .filter((result): result is PromiseFulfilledResult<DefaultModelConfig> => result.status === "fulfilled")
+        .map((result) => toLegacySystemLLMConfig(result.value));
+      if (!configs.length) throw new Error("No default model config from model-management");
+      return { configs };
+    })
+    .catch(() => apiClient.get<SystemLLMConfigListResponse>("/system-llm-config"));
 }
 
 export function putSystemLLMConfig(configs: SystemLLMConfig[]) {
-  return apiClient.put<SystemLLMConfigListResponse>("/system-llm-config", { configs });
+  return Promise.all(configs.filter((config) => config.enabled !== false).map((config) => (
+    saveDefaultModel({ usage: config.purpose }, { provider_id: config.provider_id, model_id: config.model_id || "" })
+  )))
+    .then((items) => ({ configs: items.map(toLegacySystemLLMConfig) }))
+    .catch(() => apiClient.put<SystemLLMConfigListResponse>("/system-llm-config", { configs }));
 }
 
 export function listAssets(query: Record<string, string | number | boolean | undefined> = {}) {

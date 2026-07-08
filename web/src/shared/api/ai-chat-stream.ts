@@ -1,4 +1,4 @@
-import type { EditRegenerateRequest, ErrorResponse, MessageCreateRequest } from "./generated/ai-chat-client";
+import type { EditRegenerateRequest, ErrorResponse, MessageCreateRequest } from "./ai-chat-compat";
 
 export interface AiChatStreamEvent {
   event: "generation" | "delta" | "done" | "failed" | string;
