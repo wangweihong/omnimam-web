@@ -11,7 +11,7 @@ import { TaskCenter, TaskRunDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
-import { ApplicationPlatform } from "./pages/ApplicationPlatform";
+import { ApplicationPlatform, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 
 type NavPermission = string | string[];
 
@@ -210,6 +210,7 @@ export function App() {
           <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
           <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
           <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
+          <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
           <Route path="/settings" element={<Navigate to="/providers" replace />} />
           <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
           <Route

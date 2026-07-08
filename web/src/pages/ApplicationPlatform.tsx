@@ -1,8 +1,12 @@
-import { type DragEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Eraser, Plus, RefreshCw, Search, Upload, X } from "lucide-react";
+import { type DragEvent, type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Background, Controls, Handle, ReactFlow, type Edge, type Node, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
+import dagre from "@dagrejs/dagre";
+import { ArrowLeft, ChevronLeft, ChevronRight, Eraser, Plus, RefreshCw, Search, Upload, X } from "lucide-react";
 import {
   create_app_template,
   create_application,
+  get_app_template,
   list_app_templates,
   list_applications,
   type AppTemplate,
@@ -13,6 +17,7 @@ import {
 import { ApiErrorView } from "../components/ApiErrorView";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/ToastViewport";
+import "@xyflow/react/dist/style.css";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
@@ -22,6 +27,7 @@ const invalidComfyUIAPIJSONMessage = "非法 ComfyUI API JSON";
 
 export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatformViewMode }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const [applications, setApplications] = useState<Application[]>([]);
   const [templates, setTemplates] = useState<AppTemplate[]>([]);
   const [total, setTotal] = useState(0);
@@ -236,7 +242,7 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
         {viewMode === "applications" ? (
           <ApplicationTable applications={applications} loading={loading} />
         ) : (
-          <TemplateTable templates={templates} loading={loading} />
+          <TemplateTable templates={templates} loading={loading} onOpen={(templateId) => navigate(`/applications/templates/${encodeURIComponent(templateId)}`)} />
         )}
 
         <div className="task-table-footer">
@@ -292,6 +298,159 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
           onCancel={closeDialog}
           onSubmit={handleCreateApplication}
         />
+      ) : null}
+    </section>
+  );
+}
+
+export function ApplicationTemplateDetail() {
+  const { templateId = "" } = useParams();
+  const navigate = useNavigate();
+  const [template, setTemplate] = useState<AppTemplate | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [selectedInputPaths, setSelectedInputPaths] = useState<Set<string>>(() => new Set());
+
+  async function loadTemplate() {
+    if (!templateId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      setTemplate(await get_app_template({ template_id: templateId }));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    setSelectedInputPaths(new Set());
+    void loadTemplate();
+  }, [templateId]);
+
+  const toggleInputPath = useCallback((path: string) => {
+    setSelectedInputPaths((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  const nodeTypes = useMemo<NodeTypes>(() => ({ comfyTemplate: ComfyTemplateNode }), []);
+
+  const graph = useMemo(() => {
+    if (!template || template.kind !== "comfyui") return null;
+    return buildComfyUIGraph(template.config, selectedInputPaths, toggleInputPath);
+  }, [template, selectedInputPaths, toggleInputPath]);
+
+  return (
+    <section className="application-platform-page">
+      <PageHeader
+        title="应用平台 / 模板 / 模板详情"
+        description={template ? `${template.name} 的模板内容、解析变量和引用结构。` : "查看应用模板详情。"}
+        actions={
+          <>
+            <button className="button" type="button" onClick={() => navigate("/applications/templates")}>
+              <ArrowLeft size={16} /> 返回模板
+            </button>
+            <button className="button" type="button" onClick={() => void loadTemplate()} disabled={loading || !templateId}>
+              <RefreshCw size={16} /> 刷新
+            </button>
+          </>
+        }
+      />
+
+      <ApiErrorView error={error} title="无法加载模板详情" />
+
+      {loading ? (
+        <div className="task-table-shell application-detail-loading">正在加载模板详情...</div>
+      ) : template ? (
+        <div className="application-detail-layout">
+          <aside className="application-detail-sidebar">
+            <h3>{template.name}</h3>
+            <dl>
+              <div>
+                <dt>模板 ID</dt>
+                <dd>{template.id}</dd>
+              </div>
+              <div>
+                <dt>类型</dt>
+                <dd>{formatKind(template.kind)}</dd>
+              </div>
+              <div>
+                <dt>归属</dt>
+                <dd>{template.owner_user_id || "-"}</dd>
+              </div>
+              <div>
+                <dt>解析变量</dt>
+                <dd>{template.parsed_fields?.length ?? 0}</dd>
+              </div>
+              <div>
+                <dt>引用应用</dt>
+                <dd>{template.reference_application_count ?? 0}</dd>
+              </div>
+              <div>
+                <dt>创建时间</dt>
+                <dd>{formatTime(template.created_at)}</dd>
+              </div>
+              <div>
+                <dt>更新时间</dt>
+                <dd>{formatTime(template.updated_at)}</dd>
+              </div>
+            </dl>
+          </aside>
+
+          <div className="application-detail-main">
+            {template.kind === "comfyui" ? (
+              <section className="application-detail-section">
+                <div className="application-detail-section-head">
+                  <h3>节点依赖图</h3>
+                  <span>{graph?.nodes.length ?? 0} 个节点 / {graph?.edges.length ?? 0} 条引用 / 已选 {selectedInputPaths.size} 个输入参数</span>
+                </div>
+                {graph?.error ? (
+                  <div className="application-detail-empty">{graph.error}</div>
+                ) : graph && graph.nodes.length > 0 ? (
+                  <div className="comfy-graph-canvas">
+                    <ReactFlow
+                      nodes={graph.nodes}
+                      edges={graph.edges}
+                      nodeTypes={nodeTypes}
+                      fitView
+                      nodesDraggable={false}
+                      nodesConnectable={false}
+                      elementsSelectable={false}
+                      panOnScroll
+                      proOptions={{ hideAttribution: true }}
+                    >
+                      <Background />
+                      <Controls showInteractive={false} />
+                    </ReactFlow>
+                  </div>
+                ) : (
+                  <div className="application-detail-empty">暂无可渲染节点</div>
+                )}
+              </section>
+            ) : null}
+
+            <section className="application-detail-section">
+              <div className="application-detail-section-head">
+                <h3>解析变量</h3>
+                <span>{template.parsed_fields?.length ?? 0} 项</span>
+              </div>
+              <ParsedFieldsTable fields={template.parsed_fields || []} />
+            </section>
+
+            <section className="application-detail-section">
+              <div className="application-detail-section-head">
+                <h3>配置 JSON</h3>
+                <span>只读</span>
+              </div>
+              <pre className="application-json-preview">{JSON.stringify(template.config || {}, null, 2)}</pre>
+            </section>
+          </div>
+        </div>
       ) : null}
     </section>
   );
@@ -538,7 +697,7 @@ function ApplicationTable({ applications, loading }: { applications: Application
   );
 }
 
-function TemplateTable({ templates, loading }: { templates: AppTemplate[]; loading: boolean }) {
+function TemplateTable({ templates, loading, onOpen }: { templates: AppTemplate[]; loading: boolean; onOpen: (templateId: string) => void }) {
   return (
     <div className="table application-platform-table application-platform-template-table" aria-busy={loading}>
       <div className="table-head application-platform-template-row">
@@ -547,7 +706,16 @@ function TemplateTable({ templates, loading }: { templates: AppTemplate[]; loadi
       {templates.length === 0 ? (
         <div className="table-row task-empty-row">暂无应用模板</div>
       ) : templates.map((template) => (
-        <div className="table-row application-platform-template-row" key={template.id}>
+        <div
+          className="table-row application-platform-template-row clickable"
+          key={template.id}
+          role="button"
+          tabIndex={0}
+          onClick={() => onOpen(template.id)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") onOpen(template.id);
+          }}
+        >
           <span>
             <strong>{template.name}</strong>
             <small>{template.id}</small>
@@ -557,6 +725,26 @@ function TemplateTable({ templates, loading }: { templates: AppTemplate[]; loadi
           <span>{template.parsed_fields?.length ?? 0}</span>
           <span>{template.reference_application_count ?? 0}</span>
           <span>{formatTime(template.updated_at)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ParsedFieldsTable({ fields }: { fields: AppTemplate["parsed_fields"] }) {
+  return (
+    <div className="table application-parsed-fields-table">
+      <div className="table-head application-parsed-field-row">
+        <span>路径</span><span>类型</span><span>必填</span><span>显示建议</span>
+      </div>
+      {fields.length === 0 ? (
+        <div className="table-row task-empty-row">暂无解析变量</div>
+      ) : fields.map((field) => (
+        <div className="table-row application-parsed-field-row" key={`${field.source_path}-${field.field_type}`}>
+          <span>{field.source_path}</span>
+          <span>{field.field_type}</span>
+          <span>{field.required ? "是" : "否"}</span>
+          <span>{field.label_hint || "-"}</span>
         </div>
       ))}
     </div>
@@ -608,6 +796,219 @@ function parseFieldMappings(value: string): FieldMappingInput[] {
     }
     return mapping as FieldMappingInput;
   });
+}
+
+interface ComfyNodeInput {
+  name: string;
+  path: string;
+  valueLabel: string;
+  isLinked: boolean;
+  sourceId?: string;
+  outputIndex?: number;
+  targetHandle: string;
+}
+
+interface ComfyNodeData extends Record<string, unknown> {
+  nodeId: string;
+  classType: string;
+  inputs: ComfyNodeInput[];
+  outputHandles: string[];
+  selectedInputPaths: string[];
+  onToggleInput: (path: string) => void;
+}
+
+type ComfyTemplateGraphNode = Node<ComfyNodeData, "comfyTemplate">;
+
+interface ComfyGraphData {
+  nodes: ComfyTemplateGraphNode[];
+  edges: Edge[];
+  error?: string;
+}
+
+function buildComfyUIGraph(config: Record<string, unknown>, selectedInputPaths: Set<string>, onToggleInput: (path: string) => void): ComfyGraphData {
+  try {
+    const apiJson = extractComfyUIApiJson(config);
+    validateComfyUIApiJson(apiJson);
+    const nodeIds = Object.keys(apiJson);
+    const nodeIdSet = new Set(nodeIds);
+    const graph = new dagre.graphlib.Graph();
+    graph.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 86, marginx: 24, marginy: 24 });
+    graph.setDefaultEdgeLabel(() => ({}));
+
+    const outputHandles = new Map<string, Set<number>>();
+    nodeIds.forEach((targetId) => {
+      const node = apiJson[targetId] as Record<string, unknown>;
+      collectComfyUIOutputHandles(node.inputs, nodeIdSet, outputHandles);
+    });
+
+    const nodes: ComfyTemplateGraphNode[] = nodeIds.map((nodeId) => {
+      const node = apiJson[nodeId] as Record<string, unknown>;
+      const classType = String(node.class_type);
+      const inputs = buildComfyNodeInputs(nodeId, node.inputs, nodeIdSet);
+      const nodeHeight = Math.max(104, 78 + inputs.length * 38);
+      graph.setNode(nodeId, { width: 280, height: nodeHeight });
+      return {
+        id: nodeId,
+        type: "comfyTemplate",
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+        draggable: false,
+        selectable: false,
+        data: {
+          nodeId,
+          classType,
+          inputs,
+          outputHandles: Array.from(outputHandles.get(nodeId) || new Set([0])).map((index) => `out-${index}`),
+          selectedInputPaths: Array.from(selectedInputPaths),
+          onToggleInput
+        },
+        position: { x: 0, y: 0 }
+      };
+    });
+
+    const edges: Edge[] = [];
+    nodeIds.forEach((targetId) => {
+      const node = apiJson[targetId] as Record<string, unknown>;
+      collectComfyUIEdges(node.inputs, targetId, nodeIdSet, edges);
+    });
+    edges.forEach((edge) => graph.setEdge(edge.source, edge.target));
+    dagre.layout(graph);
+
+    return {
+      nodes: nodes.map((node) => {
+        const positioned = graph.node(node.id) as { x: number; y: number } | undefined;
+        return {
+          ...node,
+          position: {
+            x: (positioned?.x ?? 0) - 140,
+            y: (positioned?.y ?? 0) - 60
+          }
+        };
+      }),
+      edges
+    };
+  } catch (err) {
+    return { nodes: [], edges: [], error: err instanceof Error ? err.message : "无法渲染 ComfyUI 节点图" };
+  }
+}
+
+function extractComfyUIApiJson(config: Record<string, unknown>): Record<string, unknown> {
+  const raw = config.raw;
+  if (typeof raw === "string") return parseJSONObject(raw, invalidComfyUIAPIJSONMessage);
+  if (isPlainObject(raw)) return raw;
+  return config;
+}
+
+function ComfyTemplateNode({ data }: NodeProps<ComfyTemplateGraphNode>) {
+  const selected = new Set(data.selectedInputPaths);
+  return (
+    <div className="comfy-template-node">
+      <div className="comfy-template-node-head">
+        <strong>{data.classType}</strong>
+        <small>{data.nodeId}</small>
+      </div>
+      <div className="comfy-template-inputs">
+        {data.inputs.map((input) => {
+          const checked = selected.has(input.path);
+          return (
+            <label className={`comfy-template-input ${checked ? "selected" : ""}`} key={input.path}>
+              <Handle className="comfy-template-input-handle" type="target" position={Position.Left} id={input.targetHandle} />
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => data.onToggleInput(input.path)}
+                onClick={(event) => event.stopPropagation()}
+              />
+              <span className="comfy-template-input-name">{input.name}</span>
+              <span className={`comfy-template-input-value ${input.isLinked ? "linked" : ""}`}>{input.valueLabel}</span>
+            </label>
+          );
+        })}
+      </div>
+      {data.outputHandles.map((handle, index) => (
+        <Handle className="comfy-template-output-handle" type="source" position={Position.Right} id={handle} key={handle} style={{ top: 52 + index * 18 }} />
+      ))}
+    </div>
+  );
+}
+
+function buildComfyNodeInputs(nodeId: string, inputs: unknown, nodeIds: Set<string>): ComfyNodeInput[] {
+  if (!isPlainObject(inputs)) return [];
+  return Object.entries(inputs).map(([name, value]) => {
+    const linked = getComfyUIRef(value, nodeIds);
+    const path = `${nodeId}.inputs.${name}`;
+    return {
+      name,
+      path,
+      valueLabel: linked ? `来自 ${linked.sourceId} / 输出 ${linked.outputIndex}` : formatComfyInputValue(value),
+      isLinked: Boolean(linked),
+      sourceId: linked?.sourceId,
+      outputIndex: linked?.outputIndex,
+      targetHandle: inputTargetHandle(name)
+    };
+  });
+}
+
+function collectComfyUIOutputHandles(value: unknown, nodeIds: Set<string>, handles: Map<string, Set<number>>) {
+  const linked = getComfyUIRef(value, nodeIds);
+  if (linked) {
+    if (!handles.has(linked.sourceId)) handles.set(linked.sourceId, new Set());
+    handles.get(linked.sourceId)?.add(linked.outputIndex);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectComfyUIOutputHandles(item, nodeIds, handles));
+    return;
+  }
+  if (isPlainObject(value)) {
+    Object.values(value).forEach((item) => collectComfyUIOutputHandles(item, nodeIds, handles));
+  }
+}
+
+function collectComfyUIEdges(value: unknown, targetId: string, nodeIds: Set<string>, edges: Edge[]) {
+  if (isPlainObject(value)) {
+    Object.entries(value).forEach(([inputName, inputValue]) => {
+      const linked = getComfyUIRef(inputValue, nodeIds);
+      if (linked) {
+        edges.push({
+          id: `${linked.sourceId}-${targetId}-${inputName}-${edges.length}`,
+          source: linked.sourceId,
+          target: targetId,
+          sourceHandle: `out-${linked.outputIndex}`,
+          targetHandle: inputTargetHandle(inputName),
+          animated: false,
+          type: "smoothstep"
+        });
+        return;
+      }
+      collectComfyUIEdges(inputValue, targetId, nodeIds, edges);
+    });
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectComfyUIEdges(item, targetId, nodeIds, edges));
+  }
+}
+
+function getComfyUIRef(value: unknown, nodeIds: Set<string>): { sourceId: string; outputIndex: number } | null {
+  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "number" && nodeIds.has(value[0])) {
+    return { sourceId: value[0], outputIndex: value[1] };
+  }
+  return null;
+}
+
+function inputTargetHandle(inputName: string) {
+  return `in-${inputName.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
+
+function formatComfyInputValue(value: unknown): string {
+  if (typeof value === "string") return value.length > 24 ? `${value.slice(0, 21)}...` : value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (value === null) return "null";
+  if (Array.isArray(value)) return `[${value.length} 项]`;
+  if (isPlainObject(value)) return "{...}";
+  if (value === undefined) return "-";
+  return String(value);
 }
 
 function validateComfyUIApiJson(value: unknown) {
