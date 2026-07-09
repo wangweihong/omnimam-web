@@ -153,8 +153,7 @@ export function installProviderPreset(presetKey: string) {
 
 export function createProvider(input: Record<string, unknown>) {
   return createModelProvider(toModelProviderInput(input))
-    .then(toLegacyProvider)
-    .catch(() => apiClient.post("/providers", input));
+    .then(toLegacyProvider);
 }
 
 export function updateProvider(providerID: string, input: Record<string, unknown>) {
@@ -187,8 +186,7 @@ export function listProviderModels(providerID: string) {
 
 export function createProviderModel(providerID: string, input: Record<string, unknown>) {
   return createProviderModelV2({ provider_id: providerID }, toProviderModelInput(input))
-    .then(toLegacyProviderModel)
-    .catch(() => apiClient.post(`/providers/${providerID}/models`, input));
+    .then(toLegacyProviderModel);
 }
 
 export function updateProviderModel(providerID: string, modelID: string, input: Record<string, unknown>) {

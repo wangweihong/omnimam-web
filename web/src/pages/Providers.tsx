@@ -372,6 +372,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (!model) {
       const err = new Error("模型 ID 不能为空");
       setAddModelError(err);
+      toast.error("模型添加失败", err);
       return;
     }
     const duplicateMessage = findModelDuplicateMessage(selectedProvider, name, model);
