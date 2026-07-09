@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
+import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
@@ -11,7 +11,7 @@ import { TaskCenter, TaskRunDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
-import { ApplicationPlatform, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
+import { ApplicationEngines, ApplicationPlatform, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 
 type NavPermission = string | string[];
 
@@ -46,11 +46,12 @@ const navItems: NavEntry[] = [
     id: "applications",
     label: "应用平台",
     icon: Boxes,
-    permission: ["aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"],
+    permission: ["aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.app_engine.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"],
     basePath: "/applications",
     children: [
       { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: ["aiapp.template.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] },
-      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] }
+      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] },
+      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.app_engine.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] }
     ]
   },
   { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
@@ -211,6 +212,7 @@ export function App() {
           <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
           <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
           <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
+          <Route path="/applications/engines" element={<ApplicationEngines />} />
           <Route path="/settings" element={<Navigate to="/providers" replace />} />
           <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
           <Route

@@ -328,6 +328,8 @@ export interface ListTaskDefinitionsParams {
   definition_type?: TaskDefinitionType;
   project_id?: string;
   namespace?: string;
+  sort_field?: "name" | "created_at" | "updated_at" | "definition_type" | "project_id" | "namespace";
+  sort_order?: "asc" | "desc";
 }
 
 export interface ListTaskRunsParams {
@@ -338,6 +340,8 @@ export interface ListTaskRunsParams {
   definition_type?: TaskDefinitionType;
   root_run_id?: string;
   project_id?: string;
+  sort_field?: "name" | "created_at" | "started_at" | "completed_at" | "status" | "definition_type" | "project_id";
+  sort_order?: "asc" | "desc";
 }
 
 export interface GetTaskRunParams {
@@ -352,6 +356,8 @@ export interface ListTaskAttemptsParams {
   run_id: string;
   page_num?: number;
   page_size?: number;
+  sort_field?: "attempt_no" | "started_at" | "heartbeat_at" | "progress_at" | "completed_at" | "status" | "worker_id";
+  sort_order?: "asc" | "desc";
 }
 
 export interface CancelTaskRunParams {
@@ -387,7 +393,7 @@ export interface RenewExecutionLeaseParams {
 }
 
 export async function list_task_definitions(params: ListTaskDefinitionsParams = {}, options: RequestOptions = {}): Promise<TaskDefinitionListResponse> {
-  return apiClient.get<TaskDefinitionListResponse>("/task-definitions", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","definition_type","project_id","namespace"]) });
+  return apiClient.get<TaskDefinitionListResponse>("/task-definitions", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","definition_type","project_id","namespace","sort_field","sort_order"]) });
 }
 
 export async function create_atomic_task(body: AtomicTaskCreateRequest, options: RequestOptions = {}): Promise<AtomicTask> {
@@ -403,7 +409,7 @@ export async function create_dag_flow_task(body: DAGFlowTaskCreateRequest, optio
 }
 
 export async function list_task_runs(params: ListTaskRunsParams = {}, options: RequestOptions = {}): Promise<TaskRunListResponse> {
-  return apiClient.get<TaskRunListResponse>("/task-runs", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","definition_type","root_run_id","project_id"]) });
+  return apiClient.get<TaskRunListResponse>("/task-runs", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","definition_type","root_run_id","project_id","sort_field","sort_order"]) });
 }
 
 export async function create_task_run(body: TaskRunCreateRequest, options: RequestOptions = {}): Promise<TaskRun> {
@@ -419,7 +425,7 @@ export async function delete_task_run(params: DeleteTaskRunParams, options: Requ
 }
 
 export async function list_task_attempts(params: ListTaskAttemptsParams, options: RequestOptions = {}): Promise<TaskAttemptListResponse> {
-  return apiClient.get<TaskAttemptListResponse>("/task-runs/" + encodeURIComponent(params.run_id) + "/attempts", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+  return apiClient.get<TaskAttemptListResponse>("/task-runs/" + encodeURIComponent(params.run_id) + "/attempts", { ...options, query: pickQuery(params, ["page_num","page_size","sort_field","sort_order"]) });
 }
 
 export async function cancel_task_run(params: CancelTaskRunParams, body: CancelTaskRunRequest, options: RequestOptions = {}): Promise<TaskRun> {

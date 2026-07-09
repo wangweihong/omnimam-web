@@ -146,6 +146,8 @@ export interface ListModelProvidersParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
+  sort_field?: "name" | "created_at" | "updated_at" | "provider_type" | "enabled";
+  sort_order?: "asc" | "desc";
 }
 
 export interface GetModelProviderParams {
@@ -169,6 +171,8 @@ export interface ListProviderModelsParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
+  sort_field?: "model" | "display_name" | "group" | "health_status" | "enabled" | "created_at" | "updated_at";
+  sort_order?: "asc" | "desc";
 }
 
 export interface CreateProviderModelParams {
@@ -202,10 +206,12 @@ export interface SaveDefaultModelParams {
 export interface ListModelOptionsParams {
   usage?: DefaultUsage;
   capability?: string;
+  sort_field?: "provider_name" | "display_name" | "model" | "health_status" | "enabled" | "created_at" | "updated_at";
+  sort_order?: "asc" | "desc";
 }
 
 export async function listModelProviders(params: ListModelProvidersParams = {}, options: RequestOptions = {}): Promise<ModelProviderListResponse> {
-  return apiClient.get<ModelProviderListResponse>("/model-providers", { ...options, query: pickQuery(params, ["page_num","page_size","keyword"]) });
+  return apiClient.get<ModelProviderListResponse>("/model-providers", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","sort_field","sort_order"]) });
 }
 
 export async function createModelProvider(body: ModelProviderCreateRequest, options: RequestOptions = {}): Promise<ModelProvider> {
@@ -233,7 +239,7 @@ export async function testModelProvider(params: TestModelProviderParams, options
 }
 
 export async function listProviderModels(params: ListProviderModelsParams, options: RequestOptions = {}): Promise<ProviderModelListResponse> {
-  return apiClient.get<ProviderModelListResponse>("/model-providers/" + encodeURIComponent(params.provider_id) + "/models", { ...options, query: pickQuery(params, ["page_num","page_size","keyword"]) });
+  return apiClient.get<ProviderModelListResponse>("/model-providers/" + encodeURIComponent(params.provider_id) + "/models", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","sort_field","sort_order"]) });
 }
 
 export async function createProviderModel(params: CreateProviderModelParams, body: ProviderModelCreateRequest, options: RequestOptions = {}): Promise<ProviderModel> {
@@ -265,5 +271,5 @@ export async function saveDefaultModel(params: SaveDefaultModelParams, body: Def
 }
 
 export async function listModelOptions(params: ListModelOptionsParams = {}, options: RequestOptions = {}): Promise<ModelOptionListResponse> {
-  return apiClient.get<ModelOptionListResponse>("/model-options", { ...options, query: pickQuery(params, ["usage","capability"]) });
+  return apiClient.get<ModelOptionListResponse>("/model-options", { ...options, query: pickQuery(params, ["usage","capability","sort_field","sort_order"]) });
 }
