@@ -4,6 +4,7 @@ import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronD
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
+import { ModeToggle } from "./components/mode-toggle";
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
@@ -197,6 +198,9 @@ export function App() {
             );
           })}
         </nav>
+        <div className={`mt-2 flex w-12 shrink-0 justify-center pt-2 max-[920px]:w-full max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
+          <ModeToggle />
+        </div>
         <div className="sidebar-footer">
           <CheckCircle2 size={16} />
           <span>{me?.user?.name || "default-user"}</span>

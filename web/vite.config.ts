@@ -1,12 +1,14 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { taskCenterMockPlugin } from "./scripts/task-center-mock";
 
 export default defineConfig({
-  plugins: [react(), taskCenterMockPlugin()],
+  plugins: [react(), tailwindcss(), taskCenterMockPlugin()],
   resolve: {
     alias: {
+      "@": path.resolve(__dirname, "src"),
       "@omnimam/shared": path.resolve(__dirname, "src/shared")
     }
   },

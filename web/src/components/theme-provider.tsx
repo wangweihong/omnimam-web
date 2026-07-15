@@ -1,0 +1,64 @@
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+
+export type Theme = "light" | "dark" | "system";
+
+interface ThemeProviderProps {
+  children: ReactNode;
+  defaultTheme?: Theme;
+  storageKey?: string;
+}
+
+interface ThemeProviderValue {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+}
+
+const ThemeContext = createContext<ThemeProviderValue | undefined>(undefined);
+
+export function ThemeProvider({
+  children,
+  defaultTheme = "light",
+  storageKey = "omnimam-ui-theme"
+}: ThemeProviderProps) {
+  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme(storageKey) ?? defaultTheme);
+
+  useEffect(() => {
+    const root = window.document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function applyTheme() {
+      const resolvedTheme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      root.classList.remove("light", "dark");
+      root.classList.add(resolvedTheme);
+    }
+
+    applyTheme();
+    if (theme !== "system") return undefined;
+
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [theme]);
+
+  const value = useMemo<ThemeProviderValue>(() => ({
+    theme,
+    setTheme(nextTheme) {
+      window.localStorage.setItem(storageKey, nextTheme);
+      setThemeState(nextTheme);
+    }
+  }), [storageKey, theme]);
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error("useTheme must be used within ThemeProvider");
+  }
+  return context;
+}
+
+function readStoredTheme(storageKey: string): Theme | null {
+  const storedTheme = window.localStorage.getItem(storageKey);
+  return storedTheme === "light" || storedTheme === "dark" || storedTheme === "system" ? storedTheme : null;
+}
