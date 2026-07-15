@@ -70,6 +70,17 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
+import { Textarea } from "../components/ui/textarea";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
@@ -171,6 +182,61 @@ const defaultTemplateContract = "{\n  \"fields\": []\n}";
 const defaultInputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultOutputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultParameterPolicies = "{\n  \n}";
+const semanticVersionSchema = z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, "请输入合法语义版本，例如 1.0.0");
+const jsonObjectTextSchema = z.string().superRefine((value, ctx) => {
+  try {
+    const parsed = JSON.parse(value || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "必须是 JSON object" });
+    }
+  } catch {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "不是合法 JSON" });
+  }
+});
+const requiredTextSchema = z.string().trim().min(1, "必填");
+const positiveNumberSchema = z.number().min(1, "必须大于 0");
+const applicationFormSchema = z.object({
+  name: requiredTextSchema,
+  capability_definition_id: z.string().optional(),
+  visibility: z.enum(["private", "global"]),
+  run_enabled: z.boolean(),
+  canvas_enabled: z.boolean(),
+  copy_enabled: z.boolean(),
+  preset_enabled: z.boolean()
+});
+const applicationVersionFormSchema = z.object({
+  semantic_version: semanticVersionSchema,
+  application_template_version_id: requiredTextSchema,
+  input_schema: jsonObjectTextSchema,
+  output_schema: jsonObjectTextSchema,
+  parameter_policies: jsonObjectTextSchema
+});
+const templateFormSchema = z.object({
+  name: requiredTextSchema.optional(),
+  capability_definition_id: z.string().optional(),
+  capability_source_type: z.enum(["provider_capability", "comfyui_workflow"]),
+  provider_capability_id: z.string().optional(),
+  provider_operation_id: z.string().optional(),
+  workflow_contract_revision: z.string().optional(),
+  comfyui_api_workflow: jsonObjectTextSchema.optional(),
+  comfyui_object_info: jsonObjectTextSchema.optional(),
+  template_contract: jsonObjectTextSchema
+});
+const engineFormSchema = z.object({
+  name: requiredTextSchema,
+  application_engine_type_id: z.string().optional(),
+  base_url: z.string().url("请输入合法 URL"),
+  auth_type: z.enum(["none", "api_key", "bearer_token", "ak_sk"]),
+  auth_config: jsonObjectTextSchema,
+  max_concurrency: positiveNumberSchema,
+  request_timeout_seconds: positiveNumberSchema,
+  task_timeout_seconds: positiveNumberSchema
+});
+const bindingFormSchema = z.object({
+  name: requiredTextSchema,
+  provider_capability_id: z.string().optional(),
+  restrictions: jsonObjectTextSchema
+});
 
 export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatformViewMode }) {
   return viewMode === "applications" ? <ApplicationsPage /> : <TemplatesPage />;
@@ -320,9 +386,9 @@ function ApplicationsPage() {
         <div className="task-table-toolbar">
           <div className="table-toolbar-title"><strong>应用列表</strong></div>
           <div className="task-table-toolbar-right">
-            <label className="task-search-field"><Search size={16} /><input value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." /></label>
-            <label className="task-filter-field"><span>可见性</span><select value={visibility} onChange={(event) => { setVisibility(event.target.value as "" | "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }}><option value="">全部</option><option value="private">private</option><option value="global">global</option></select></label>
-            <label className="task-filter-field"><span>运行</span><select value={runEnabled} onChange={(event) => { setRunEnabled(event.target.value); setState((current) => ({ ...current, pageNum: 0 })); }}><option value="">全部</option><option value="true">允许</option><option value="false">禁用</option></select></label>
+            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." />
+            <SelectField label="可见性" value={visibility || "__all"} onChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["private", "private"], ["global", "global"]]} />
+            <SelectField label="运行" value={runEnabled || "__all"} onChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["true", "允许"], ["false", "禁用"]]} />
           </div>
         </div>
         <ApplicationTable applications={applications} pageNum={currentPage} pageSize={state.pageSize} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} />
@@ -423,7 +489,7 @@ function TemplatesPage() {
         <div className="task-table-toolbar">
           <div className="table-toolbar-title"><strong>模板列表</strong></div>
           <div className="task-table-toolbar-right">
-            <label className="task-search-field"><Search size={16} /><input value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." /></label>
+            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." />
           </div>
         </div>
         <TemplateTable templates={templates} pageNum={currentPage} pageSize={state.pageSize} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} />
@@ -573,9 +639,9 @@ export function ApplicationEngines() {
         <div className="task-table-toolbar">
           <div className="table-toolbar-title"><strong>引擎列表</strong></div>
           <div className="task-table-toolbar-right">
-            <label className="task-search-field"><Search size={16} /><input value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." /></label>
-            <label className="task-filter-field"><span>类型</span><select value={engineTypeFilter} onChange={(event) => { setEngineTypeFilter(event.target.value); setState((current) => ({ ...current, pageNum: 0 })); }}><option value="">全部类型</option>{engineTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
-            <label className="task-filter-field"><span>健康</span><select value={healthFilter} onChange={(event) => { setHealthFilter(event.target.value as EngineHealthStatus | ""); setState((current) => ({ ...current, pageNum: 0 })); }}><option value="">全部状态</option>{healthStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." />
+            <SelectField label="类型" value={engineTypeFilter || "__all"} onChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
+            <SelectField label="健康" value={healthFilter || "__all"} onChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部状态"], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
           </div>
         </div>
         <EngineTable
@@ -990,6 +1056,7 @@ function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: 
 }
 
 function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { application?: Application; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: ApplicationCreateRequest | ApplicationUpdateRequest) => void }) {
+  const validate = useFormGuard(applicationFormSchema);
   const [name, setName] = useState(application?.name || "");
   const [description, setDescription] = useState(application?.description || "");
   const [capabilityDefinitionID, setCapabilityDefinitionID] = useState(application?.capability_definition_id || "");
@@ -1001,6 +1068,11 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({ name, capability_definition_id: capabilityDefinitionID, visibility, run_enabled: runEnabled, canvas_enabled: canvasEnabled, copy_enabled: copyEnabled, preset_enabled: presetEnabled });
+    } catch {
+      return;
+    }
     if (application) {
       onSubmit({ name: name.trim(), description: description.trim() || undefined, visibility, run_enabled: runEnabled, canvas_enabled: canvasEnabled, copy_enabled: copyEnabled, preset_enabled: presetEnabled, resource_version: application.resource_version });
     } else {
@@ -1013,8 +1085,8 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
       <form className="settings-form" onSubmit={submit}>
         <RequiredText label="名称" value={name} onChange={setName} />
         {!application ? <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
-        <label><span>描述</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} /></label>
-        <label><span>可见性</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as "private" | "global")}><option value="private">private</option><option value="global">global</option></select></label>
+        <TextareaField label="描述" value={description} onChange={setDescription} rows={3} />
+        <SelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
         <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
         <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
         <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
@@ -1049,6 +1121,7 @@ type LocalApplicationVersionCreateBody = {
 };
 
 function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalApplicationVersionCreateBody) => void }) {
+  const validate = useFormGuard(applicationVersionFormSchema);
   const [semanticVersion, setSemanticVersion] = useState("1.0.0");
   const [templateVersionID, setTemplateVersionID] = useState("");
   const [inputSchema, setInputSchema] = useState(defaultInputSchema);
@@ -1057,6 +1130,11 @@ function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: b
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({ semantic_version: semanticVersion, application_template_version_id: templateVersionID, input_schema: inputSchema, output_schema: outputSchema, parameter_policies: policies });
+    } catch {
+      return;
+    }
     onSubmit({
       semantic_version: semanticVersion.trim(),
       application_template_version_id: templateVersionID.trim(),
@@ -1134,8 +1212,8 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   return (
     <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <label><RequiredMark label="应用版本" /><select value={versionID} onChange={(event) => setVersionID(event.target.value)} required>{versions.map((version) => <option key={version.id} value={version.id}>{version.semantic_version} / {version.status}</option>)}</select></label>
-        <label><span>指定引擎实例 ID</span><input value={engineID} onChange={(event) => setEngineID(event.target.value)} placeholder="留空由后端选择" /></label>
+        <SelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} />
+        <TextField label="指定引擎实例 ID" value={engineID} onChange={setEngineID} placeholder="留空由后端选择" />
         {loading ? <div className="task-empty-row">正在解析运行表单...</div> : null}
         {formSchema ? (
           <>
@@ -1167,6 +1245,7 @@ type LocalTemplateCreateBody = {
 };
 
 function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateCreateBody) => void }) {
+  const validate = useFormGuard(templateFormSchema);
   const [sourceType, setSourceType] = useState<CapabilitySourceType>("provider_capability");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -1182,6 +1261,21 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({
+        name,
+        capability_definition_id: capabilityDefinitionID,
+        capability_source_type: sourceType,
+        provider_capability_id: providerCapability?.id,
+        provider_operation_id: providerOperationID,
+        workflow_contract_revision: workflowRevision,
+        comfyui_api_workflow: workflowText,
+        comfyui_object_info: objectInfoText,
+        template_contract: templateContractText
+      });
+    } catch {
+      return;
+    }
     const common = {
       name: name.trim(),
       description: description.trim() || undefined,
@@ -1201,12 +1295,12 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
       <form className="settings-form" onSubmit={submit}>
         <RequiredText label="名称" value={name} onChange={setName} />
         <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
-        <label><span>描述</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} /></label>
-        <label><span>来源</span><select value={sourceType} onChange={(event) => setSourceType(event.target.value as CapabilitySourceType)}>{capabilitySourceTypes.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
+        <SelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
         {sourceType === "provider_capability" ? (
           <>
             <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <label><RequiredMark label="Provider Operation" /><select value={providerOperationID} onChange={(event) => setProviderOperationID(event.target.value)} required><option value="">请选择 Operation</option>{operations.map((operation) => <option key={operation.id} value={operation.id}>{operation.id} / {operation.capability_definition_id}</option>)}</select></label>
+            <SelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} />
           </>
         ) : (
           <>
@@ -1225,6 +1319,7 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
 type LocalTemplateVersionCreateBody = Omit<LocalTemplateCreateBody, "name" | "capability_definition_id"> & { name?: string };
 
 function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { template: ApplicationTemplate; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateVersionCreateBody) => void }) {
+  const validate = useFormGuard(templateFormSchema);
   const [sourceType, setSourceType] = useState<CapabilitySourceType>(template.capability_source_type);
   const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
   const [providerOperationID, setProviderOperationID] = useState("");
@@ -1235,6 +1330,19 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({
+        capability_source_type: sourceType,
+        provider_capability_id: providerCapability?.id,
+        provider_operation_id: providerOperationID,
+        workflow_contract_revision: workflowRevision,
+        comfyui_api_workflow: workflowText,
+        comfyui_object_info: objectInfoText,
+        template_contract: templateContractText
+      });
+    } catch {
+      return;
+    }
     const common = {
       capability_source_type: sourceType,
       template_contract: parseJsonObject(templateContractText, "模板契约")
@@ -1249,11 +1357,11 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   return (
     <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <label><span>来源</span><select value={sourceType} onChange={(event) => setSourceType(event.target.value as CapabilitySourceType)}>{capabilitySourceTypes.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <SelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
         {sourceType === "provider_capability" ? (
           <>
             <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <label><RequiredMark label="Provider Operation" /><select value={providerOperationID} onChange={(event) => setProviderOperationID(event.target.value)} required><option value="">请选择 Operation</option>{(providerCapability?.operations || []).map((operation) => <option key={operation.id} value={operation.id}>{operation.id}</option>)}</select></label>
+            <SelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} />
           </>
         ) : (
           <>
@@ -1284,6 +1392,8 @@ type TemplateApplicationCreateBody = {
 };
 
 function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }: { version: LocalTemplateVersion; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: TemplateApplicationCreateBody) => void }) {
+  const validateApp = useFormGuard(applicationFormSchema);
+  const validateVersion = useFormGuard(applicationVersionFormSchema);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"private" | "global">("private");
@@ -1298,6 +1408,12 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validateApp({ name, visibility, run_enabled: runEnabled, canvas_enabled: canvasEnabled, copy_enabled: copyEnabled, preset_enabled: presetEnabled });
+      validateVersion({ semantic_version: semanticVersion, application_template_version_id: version.id, input_schema: inputSchema, output_schema: outputSchema, parameter_policies: policies });
+    } catch {
+      return;
+    }
     onSubmit({
       name: name.trim(),
       description: description.trim() || undefined,
@@ -1318,8 +1434,8 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["模板版本", version.id], ["来源", version.capability_source_type], ["Revision", version.source_revision]]} />
         <RequiredText label="应用名称" value={name} onChange={setName} />
-        <label><span>描述</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} /></label>
-        <label><span>可见性</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as "private" | "global")}><option value="private">private</option><option value="global">global</option></select></label>
+        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
+        <SelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
         <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
         <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
         <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
@@ -1335,6 +1451,7 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
 }
 
 function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: { engine: EngineInstance | null; engineTypes: ApplicationEngineType[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest) => void }) {
+  const validate = useFormGuard(engineFormSchema);
   const [name, setName] = useState(engine?.name || "");
   const [description, setDescription] = useState(engine?.description || "");
   const [engineTypeID, setEngineTypeID] = useState(engine?.application_engine_type_id || engineTypes[0]?.id || "");
@@ -1349,6 +1466,11 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({ name, application_engine_type_id: engineTypeID, base_url: baseURL, auth_type: authType, auth_config: authConfig, max_concurrency: maxConcurrency, request_timeout_seconds: requestTimeout, task_timeout_seconds: taskTimeout });
+    } catch {
+      return;
+    }
     const body = {
       name: name.trim(),
       description: description.trim() || undefined,
@@ -1369,13 +1491,13 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
     <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
         <RequiredText label="名称" value={name} onChange={setName} />
-        {!engine ? <label><RequiredMark label="引擎类型" /><select value={engineTypeID} onChange={(event) => setEngineTypeID(event.target.value)} required><option value="">请选择引擎类型</option>{engineTypes.map((type) => <option key={type.id} value={type.id}>{type.name} / {type.id}</option>)}</select></label> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
+        {!engine ? <SelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
         <RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} />
-        <label><span>描述</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} /></label>
-        <label><RequiredMark label="鉴权类型" /><select value={authType} onChange={(event) => setAuthType(event.target.value as typeof authType)} required><option value="none">none</option><option value="api_key">api_key</option><option value="bearer_token">bearer_token</option><option value="ak_sk">ak_sk</option></select></label>
+        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
+        <SelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
         <JsonField label="鉴权配置" value={authConfig} onChange={setAuthConfig} required />
         <CheckboxField label="启用" checked={enabled} onChange={setEnabled} />
-        <label><span>区域</span><input value={region} onChange={(event) => setRegion(event.target.value)} /></label>
+        <TextField label="区域" value={region} onChange={setRegion} />
         <NumberField label="最大并发" value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
         <NumberField label="请求超时秒数" value={requestTimeout} onChange={setRequestTimeout} min={1} required />
         <NumberField label="任务超时秒数" value={taskTimeout} onChange={setTaskTimeout} min={1} required />
@@ -1386,6 +1508,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
 }
 
 function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { engine: EngineInstance; binding: EngineCapabilityBinding | null; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineCapabilityBindingCreateRequest | EngineCapabilityBindingUpdateRequest) => void }) {
+  const validate = useFormGuard(bindingFormSchema);
   const [name, setName] = useState(binding?.name || "");
   const [description, setDescription] = useState(binding?.description || "");
   const [enabled, setEnabled] = useState(binding?.enabled ?? true);
@@ -1394,6 +1517,11 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      validate({ name, provider_capability_id: capability?.id || binding?.provider_capability_id, restrictions });
+    } catch {
+      return;
+    }
     const base = {
       name: name.trim(),
       description: description.trim() || undefined,
@@ -1409,7 +1537,7 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["引擎实例", engine.name], ["引擎类型", engine.application_engine_type_id]]} />
         <RequiredText label="名称" value={name} onChange={setName} />
-        <label><span>描述</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} /></label>
+        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
         {!binding ? <ProviderCapabilityPicker engineTypeID={engine.application_engine_type_id} selected={capability} onSelect={setCapability} /> : <InfoStrip items={[["ProviderCapability", binding.provider_capability_id], ["Revision", binding.provider_capability_revision]]} />}
         <CheckboxField label="启用" checked={enabled} onChange={setEnabled} />
         <JsonField label="Restrictions" value={restrictions} onChange={setRestrictions} required />
@@ -1423,13 +1551,12 @@ function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engine
   const [open, setOpen] = useState(false);
   return (
     <div className="settings-form">
-      <label>
-        <RequiredMark label="ProviderCapability" />
+      <FormFieldRow label="ProviderCapability" required>
         <div className="input-with-action">
-          <input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder="选择只读能力目录" />
+          <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder="选择只读能力目录" />
           <button className="button" type="button" onClick={() => setOpen(true)}><Search size={16} /> 选择</button>
         </div>
-      </label>
+      </FormFieldRow>
       {selected ? <ProviderCapabilitySummary capability={selected} compact /> : null}
       {open ? <ProviderCapabilityPickerDialog engineTypeID={engineTypeID} onCancel={() => setOpen(false)} onSelect={(capability) => { onSelect(capability); setOpen(false); }} /> : null}
     </div>
@@ -1464,8 +1591,8 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
     <ModalFrame title="选择 ProviderCapability" error={error} busy={loading} onCancel={onCancel} wide>
       <div className="task-table-toolbar">
         <div className="task-table-toolbar-right">
-          <label className="task-search-field"><Search size={16} /><input value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." /></label>
-          <label className="task-filter-field"><span>可用性</span><select value={availability} onChange={(event) => setAvailability(event.target.value as ProviderCapabilityAvailability | "")}><option value="">全部</option>{availabilityOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <SearchField value={keyword} onChange={setKeyword} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." />
+          <SelectField label="可用性" value={availability || "__all"} onChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", "全部"], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
         </div>
       </div>
       <div className="table application-platform-table">
@@ -1509,14 +1636,7 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
   const label = field.ui?.label ? String(field.ui.label) : field.name;
   if (field.options.length > 0) {
     return (
-      <label>
-        {field.required ? <RequiredMark label={label} /> : <span>{label}</span>}
-        <select value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} required={field.required} disabled={Boolean(field.unavailable_reason)}>
-          <option value="">请选择</option>
-          {field.options.map((option, index) => <option key={`${String(option)}-${index}`} value={String(option)}>{String(option)}</option>)}
-        </select>
-        {field.unavailable_reason ? <small>{field.unavailable_reason}</small> : null}
-      </label>
+      <SelectField label={label} value={String(value ?? "__empty")} onChange={(next) => onChange(next === "__empty" ? "" : next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} options={[["__empty", "请选择"], ...field.options.map((option, index) => [String(option), String(option || index)] as [string, string])]} />
     );
   }
   if (field.type === "boolean") {
@@ -1529,11 +1649,7 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
     return <JsonField label={label} value={JSON.stringify(value ?? (field.type === "array" ? [] : {}), null, 2)} onChange={(next) => onChange(JSON.parse(next) as RuntimeValue)} required={field.required} />;
   }
   return (
-    <label>
-      {field.required ? <RequiredMark label={label} /> : <span>{label}</span>}
-      <input value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} required={field.required} disabled={Boolean(field.unavailable_reason)} />
-      {field.unavailable_reason ? <small>{field.unavailable_reason}</small> : null}
-    </label>
+    <TextField label={label} value={String(value ?? "")} onChange={(next) => onChange(next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} />
   );
 }
 
@@ -1544,7 +1660,7 @@ function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, 
     <div className="task-table-footer">
       <span>{loading ? "加载中..." : `显示 ${pageStart}-${pageEnd} / 共 ${total}`}</span>
       <div className="task-pagination">
-        <label><span>每页</span><select value={pageSize} onChange={onPageSize}>{pageSizeOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+        <SelectField label="每页" value={String(pageSize)} onChange={(value) => onPageSize({ target: { value } } as ChangeEvent<HTMLSelectElement>)} options={pageSizeOptions.map((option) => [String(option), String(option)] as [string, string])} />
         <button className="icon-button" type="button" title="上一页" aria-label="上一页" disabled={pageNum <= 0} onClick={() => onPage(Math.max(0, pageNum - 1))}><ChevronLeft size={16} /></button>
         <span>{pageNum + 1} / {pageTotal}</span>
         <button className="icon-button" type="button" title="下一页" aria-label="下一页" disabled={pageNum >= pageTotal - 1} onClick={() => onPage(Math.min(pageTotal - 1, pageNum + 1))}><ChevronRight size={16} /></button>
@@ -1555,61 +1671,133 @@ function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, 
 
 function ModalFrame({ title, error, busy, wide = false, onCancel, children }: { title: string; error: unknown; busy: boolean; wide?: boolean; onCancel: () => void; children: ReactNode }) {
   return (
-    <div className="asset-modal-backdrop" role="presentation" onClick={() => !busy && onCancel()}>
-      <div className={`settings-dialog ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-busy={busy} onClick={(event) => event.stopPropagation()}>
-        <div className="dialog-head">
-          <div><h3>{title}</h3></div>
-          <button className="icon-button button" type="button" title="关闭" aria-label="关闭" disabled={busy} onClick={onCancel}><X size={16} /></button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
+      <DialogContent className="max-h-[85vh] max-w-[768px] overflow-y-auto sm:max-w-[768px]" aria-busy={busy}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{wide ? "填写配置并提交，业务契约保持不变。" : "填写必要信息后提交。"}</DialogDescription>
+        </DialogHeader>
         <ApiErrorView error={error} title="操作失败" />
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function DialogActions({ busy, onCancel, submitLabel, disabled = false }: { busy: boolean; onCancel: () => void; submitLabel: string; disabled?: boolean }) {
   return (
-    <div className="form-actions">
-      <button className="button" type="button" disabled={busy} onClick={onCancel}>取消</button>
-      <button className="button primary" type="submit" disabled={busy || disabled}>{submitLabel}</button>
-    </div>
+    <DialogFooter>
+      <Button variant="outline" type="button" disabled={busy} onClick={onCancel}>取消</Button>
+      <Button type="submit" disabled={busy || disabled}>{submitLabel}</Button>
+    </DialogFooter>
   );
 }
 
 function RequiredText({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label>
-      <RequiredMark label={label} />
-      <input value={value} onChange={(event) => onChange(event.target.value)} required />
-    </label>
-  );
+  return <TextField label={label} value={value} onChange={onChange} required />;
 }
 
-function RequiredMark({ label }: { label: string }) {
-  return <span>{label}<span style={{ color: "#FF3838" }} aria-hidden="true"> *</span></span>;
+function RequiredMark({ label, required = true }: { label: string; required?: boolean }) {
+  return <span>{label}{required ? <span style={{ color: "#FF3838" }} aria-hidden="true"> *</span> : null}</span>;
 }
 
 function CheckboxField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="inline-checkbox"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>{label}</span></label>;
+  return <SwitchField label={label} checked={checked} onChange={onChange} />;
 }
 
 function NumberField({ label, value, onChange, min, required = false }: { label: string; value: number; onChange: (value: number) => void; min?: number; required?: boolean }) {
   return (
-    <label>
-      {required ? <RequiredMark label={label} /> : <span>{label}</span>}
-      <input type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} required={required} />
-    </label>
+    <FormFieldRow label={label} required={required}>
+      <Input type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} aria-required={required} />
+    </FormFieldRow>
   );
 }
 
 function JsonField({ label, value, onChange, required = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
+  const validation = jsonObjectTextSchema.safeParse(value);
   return (
-    <label>
-      {required ? <RequiredMark label={label} /> : <span>{label}</span>}
-      <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={8} spellCheck={false} required={required} />
-    </label>
+    <FormFieldRow label={label} required={required} error={validation.success ? undefined : validation.error.issues[0]?.message}>
+      <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={8} spellCheck={false} aria-required={required} aria-invalid={!validation.success} />
+    </FormFieldRow>
   );
+}
+
+function TextField({ label, value, onChange, placeholder, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; required?: boolean; disabled?: boolean; description?: string }) {
+  return (
+    <FormFieldRow label={label} required={required} description={description}>
+      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-required={required} />
+    </FormFieldRow>
+  );
+}
+
+function TextareaField({ label, value, onChange, rows = 3, required = false, description }: { label: string; value: string; onChange: (value: string) => void; rows?: number; required?: boolean; description?: string }) {
+  return (
+    <FormFieldRow label={label} required={required} description={description}>
+      <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={rows} aria-required={required} />
+    </FormFieldRow>
+  );
+}
+
+function SwitchField({ label, checked, onChange, description }: { label: string; checked: boolean; onChange: (checked: boolean) => void; description?: string }) {
+  const id = `switch-${label.replace(/\\s+/g, "-")}`;
+  return (
+    <Card size="sm" className="form-section-card">
+      <CardContent className="flex items-center justify-between gap-4">
+        <div className="grid gap-1">
+          <Label htmlFor={id}>{label}</Label>
+          {description ? <FormDescription>{description}</FormDescription> : null}
+        </div>
+        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function SelectField({ label, value, onChange, options, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][]; required?: boolean; disabled?: boolean; description?: string }) {
+  return (
+    <FormFieldRow label={label} required={required} description={description}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([optionValue, optionLabel]) => <SelectItem key={optionValue} value={optionValue}>{optionLabel}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </FormFieldRow>
+  );
+}
+
+function SearchField({ value, onChange, onKeyDown, placeholder }: { value: string; onChange: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void; placeholder: string }) {
+  return (
+    <div className="task-search-field">
+      <Search size={16} />
+      <Input value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} placeholder={placeholder} />
+    </div>
+  );
+}
+
+function FormFieldRow({ label, required = false, description, error, children }: { label: string; required?: boolean; description?: string; error?: string; children: ReactNode }) {
+  return (
+    <Card size="sm" className="form-section-card">
+      <CardHeader>
+        <CardTitle><RequiredMark label={label} required={required} /></CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        {children}
+        {error ? <FormError>{error}</FormError> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function FormDescription({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+function FormError({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-destructive">{children}</p>;
 }
 
 function InfoStrip({ items }: { items: [string, ReactNode][] }) {
@@ -1653,6 +1841,21 @@ function parseJsonObject(value: string, label: string): JsonObject {
     if (err instanceof Error) throw err;
     throw new Error(`${label} 不是合法 JSON`);
   }
+}
+
+function useFormGuard<TSchema extends z.ZodTypeAny>(schema: TSchema) {
+  const form = useForm<Record<string, unknown>>({ resolver: zodResolver(schema as never) });
+  return (value: z.input<TSchema>) => {
+    const result = schema.safeParse(value);
+    form.clearErrors();
+    if (!result.success) {
+      result.error.issues.forEach((issue) => {
+        form.setError(issue.path.join(".") as never, { message: issue.message });
+      });
+      throw new Error(result.error.issues[0]?.message || "表单校验失败");
+    }
+    return result.data as z.output<TSchema>;
+  };
 }
 
 function unwrap<T>(value: T | ErrorResponse): T {

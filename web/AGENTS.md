@@ -2,6 +2,16 @@
 ## Frontend UI Rules    
 所有新组件必须放：src/components/ui
 
+## shadcn/ui 与 SaaS 风格
+
+- 当前 Web 已引入 shadcn/ui。新增页面、重构页面和新增表单控件必须优先使用 `src/components/ui` 中的 shadcn 组件与本仓库封装组件，不得在业务页面直接裸写可见原生 `input`、`select`、`textarea`、`checkbox`。
+- 常规文本、数字、搜索等输入使用 `Input`；选项选择使用 `Select`；多行文本、JSON、Prompt、备注使用 `Textarea`；布尔开关使用 `Switch`；表单分区使用 `Card`；字段标题使用 `Label`。
+- shadcn 组件内部实现使用原生 HTML 标签不视为违规；违规对象是业务页面或业务组件中直接暴露的可见原生控件。
+- 隐藏 `file`、`range`、`color` 等 shadcn 标准组件不直接覆盖的特殊控件，必须通过 `src/components/ui` 或业务封装组件承载；如果确需保留原生控件，必须是隐藏控件或有明确封装边界，不能作为裸露可见业务控件直接使用。
+- 新增或重构表单必须使用 `react-hook-form` + `zod` 承担前端输入校验、错误状态和提交前数据整形。zod 只做用户输入层校验，不得新增、删除或改写 SSOT / API 契约字段。
+- shadcn theme 与全局字体必须使用 `Inter, "Noto Sans SC", ui-sans-serif, system-ui` 字体栈；英文优先 Inter，中文使用 Noto Sans SC。
+- 管理类 SaaS 页面应朝 Linear / Vercel 风格收敛：克制、紧凑、清晰、少装饰，优先信息密度和扫描效率；避免营销式 hero、厚重卡片堆叠、过度渐变和装饰性背景。
+
 
 ## 架构原则
 
@@ -34,6 +44,9 @@
 
 ## 表单与必填标识
 
+- 表单默认按 Section Card 组织：每个业务分组使用 `Card`，字段按 `Label / Control / Description / Error` 结构排列；Control 使用 shadcn 表单控件或本仓库封装控件。
+- 字段说明、格式提示、取值范围、JSON 示例等放在 Description；校验失败、提交失败和异步错误必须保留在字段或弹窗内的 Error 区域，不能只依赖 toast。
+- JSON、多行文本、Prompt 和备注字段使用 `Textarea`；布尔值使用 `Switch`；枚举、状态、类型和分页大小选择使用 `Select`；资源引用字段继续遵守“资源选择器”规则。
 - 所有 `required` 或业务上必填的输入项，必须在字段 label 文案旁显示统一红色 `*` 标记；不得仅依赖 placeholder、错误提示或 HTML required 状态表达必填。
 - 必填 `*` 必须紧贴字段 label，不放在输入框内部，不影响输入框对齐；颜色统一使用 `#FF3838`，尺寸和 label 行高协调。
 - 必填 `*` 应设置 `aria-hidden="true"`；必填语义仍由 label、校验和表单逻辑承担。
@@ -100,11 +113,12 @@
 
 ## 弹窗与菜单
 
+- 表单 Dialog 默认使用 shadcn `Dialog`；`DialogContent` 默认最大宽度为 `768px`，最大高度为 `85vh`，内容超过高度时必须在 Dialog 内滚动，页面背景不得跟随滚动造成操作区丢失。
+- 表单 Dialog 内部使用 Section Card + shadcn 表单控件；底部动作区继续遵守本节统一右对齐规则。
 - 确认类弹窗必须优先使用公共 `ConfirmDialog` 或统一动作区组件 `DialogActions`，禁止默认新增 `window.confirm` 或页面级一次性确认弹窗。
 - 如确需新增独立弹窗、菜单或动作区实现，AI 必须先说明必要性、公共组件不适配原因、交互差异和维护风险，并提示用户确认后再实施。
 - 弹窗底部动作区统一右对齐：取消/次要操作在左，确认/主操作/危险操作在最右；危险按钮使用 `danger` tone 或危险样式，但不因危险状态换边。
 - 表单弹窗、确认弹窗、备注弹窗、图片编辑弹窗使用同一动作区布局规则。
 - 右键菜单和下拉菜单中的危险操作必须放在菜单底部；如菜单有分组，危险操作单独成组。
 - S0 原型也必须遵守这些基础交互规则，除非用户明确要求探索替代交互。
-
 
