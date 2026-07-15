@@ -2732,6 +2732,11 @@ select {
   grid-template-columns: 56px minmax(260px, 2fr) minmax(150px, 1fr) 96px 110px 96px 76px minmax(140px, 0.9fr) 132px;
 }
 
+.engine-binding-row,
+.provider-capability-row {
+  grid-template-columns: 56px minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(120px, .8fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(110px, .8fr) 96px;
+}
+
 .table-row.clickable {
   cursor: pointer;
 }
@@ -2749,6 +2754,8 @@ select {
 .application-platform-app-row span,
 .application-platform-template-row span,
 .app-engine-row span,
+.engine-binding-row span,
+.provider-capability-row span,
 .application-run-row span,
 .application-reference-row span,
 .resource-template-picker-row span {
@@ -2764,6 +2771,10 @@ select {
 .application-platform-template-row small,
 .app-engine-row strong,
 .app-engine-row small,
+.engine-binding-row strong,
+.engine-binding-row small,
+.provider-capability-row strong,
+.provider-capability-row small,
 .application-run-row strong,
 .application-run-row small,
 .application-reference-row strong,
@@ -2780,6 +2791,8 @@ select {
 .application-platform-app-row small,
 .application-platform-template-row small,
 .app-engine-row small,
+.engine-binding-row small,
+.provider-capability-row small,
 .application-run-row small,
 .application-reference-row small,
 .resource-template-picker-row small {
@@ -2792,6 +2805,26 @@ select {
 .app-engine-row .task-actions {
   overflow: visible;
   white-space: nowrap;
+}
+
+.input-with-action {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.input-with-action input {
+  flex: 1;
+}
+
+.inline-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-checkbox input {
+  width: auto;
 }
 
 .table-sequence-cell {

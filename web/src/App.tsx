@@ -56,12 +56,12 @@ const navItems: NavEntry[] = [
     id: "applications",
     label: "应用平台",
     icon: Boxes,
-    permission: ["aiapp.adapter.read", "aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.engine.manage_own", "aiapp.admin.manage_all"],
+    permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"],
     basePath: "/applications",
     children: [
-      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: ["aiapp.template.manage_own", "aiapp.admin.manage_all"] },
-      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all"] },
-      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine.manage_own", "aiapp.admin.manage_all"] }
+      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: "aiapp.application.manage" },
+      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
+      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
   { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
@@ -351,7 +351,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname.startsWith("/applications/templates/")) {
     return {
       title: "应用平台 / 模板详情",
-      description: "查看模板能力、版本和应用转换。",
+      description: "查看模板版本，并从已发布模板版本创建应用。",
       status: "Ready",
       layoutMode: "management"
     };
@@ -359,7 +359,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname === "/applications/templates") {
     return {
       title: "应用平台 / 模板",
-      description: "管理工作流模板、能力图和模板到应用的转换。",
+      description: "从 SaaS 能力或 ComfyUI 工作流创建模板。",
       status: "Ready",
       layoutMode: "management"
     };
@@ -367,7 +367,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname === "/applications/engines") {
     return {
       title: "应用平台 / 引擎",
-      description: "管理 AppEngine endpoint、认证、能力、健康状态和并发。",
+      description: "管理引擎实例和实例上下文内的能力绑定。",
       status: "Ready",
       layoutMode: "management"
     };
@@ -375,7 +375,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname.startsWith("/applications")) {
     return {
       title: "应用平台 / 应用",
-      description: "管理应用输入输出、运行引擎、测试运行和正式运行。",
+      description: "管理应用、不可变版本和运行表单。",
       status: "Ready",
       layoutMode: "management"
     };

@@ -186,6 +186,78 @@ const applicationRuns: any[] = [
   { id: "apprun_1001", owner_user_id: "demo-user", application_id: "app_gpt_image", task_run_id: "run_1003", run_mode: "test", requested_engine_id: "engine_openai_primary", resolved_engine_id: "engine_openai_primary", adapter_key: "openai", operation_key: "gpt-image-2.generate", operation_version: "v1", input_snapshot: { prompt: "poster" }, rendered_payload_snapshot: { prompt: "poster", size: "1024x1024" }, output_mapping_snapshot: appOutputMappings, task_status_projection: "SUCCESS", task_resource_version: 3, output_values: [{ output_key: "images", data_type: "image", asset_id: "asset_101", media_type: "image/png", metadata: { width: 1024, height: 1024 } }], created_at: iso(-40), updated_at: iso(-8) }
 ];
 
+const newProviderCapabilities: any[] = [
+  {
+    schema_version: "0.8.0",
+    id: "seedance-official",
+    name: "Seedance 官方能力",
+    description: "目录加载的只读视频生成能力",
+    application_engine_type_id: "byteplus_modelark",
+    revision: "2026-07-15",
+    enabled: true,
+    provider: { vendor: "byteplus" },
+    sources: [{ kind: "yaml", checked_at: "2026-07-15" }],
+    models: [{ id: "seedance-2-pro", provider_model_id: "seedance-2-pro", display_name: "Seedance 2 Pro", family: "seedance", variant: "pro", lifecycle: { status: "active" } }],
+    operations: [{ id: "video.text_to_video", capability_definition_id: "video.text_to_video", execution_mode: "asynchronous", input_media_types: ["text"], output_media_types: ["video"], description: "文生视频" }],
+    variants: [{ id: "seedance-2-pro.text_to_video", model_id: "seedance-2-pro", operation_id: "video.text_to_video", lifecycle: { status: "active" }, input_schema: { type: "object" }, output_schema: { type: "object" } }],
+    labels: {},
+    notes: [],
+    availability: "available",
+    loaded_at: iso(-20)
+  },
+  {
+    schema_version: "0.8.0",
+    id: "broken-provider",
+    name: "不可用能力示例",
+    application_engine_type_id: "byteplus_modelark",
+    revision: "2026-07-14",
+    enabled: true,
+    provider: {},
+    sources: [],
+    models: [],
+    operations: [],
+    variants: [],
+    availability: "unavailable",
+    unavailable_code: "ERR_AIAPP_PROVIDER_CAPABILITY_EXECUTOR_MISSING",
+    unavailable_summary: "缺少 OperationExecutor",
+    loaded_at: iso(-18)
+  }
+];
+
+const newEngineTypes: any[] = [
+  { id: "byteplus_modelark", name: "BytePlus ModelArk", enabled: true, engine_adapter_id: "byteplus-modelark", capability_definition_ids: ["video.text_to_video"], authentication_types: ["api_key", "ak_sk"] },
+  { id: "comfyui", name: "ComfyUI", enabled: true, engine_adapter_id: "comfyui", capability_definition_ids: ["image.generation"], authentication_types: ["none", "api_key"] }
+];
+
+const newEngineInstances: any[] = [
+  { id: "engine_modelark_demo", name: "ModelArk 演示实例", description: "mock", application_engine_type_id: "byteplus_modelark", base_url: "https://ark.cn-beijing.volces.com", auth_type: "api_key", auth_config: { api_key: "mock" }, enabled: true, health_status: "online", last_health_check_at: iso(-5), region: "cn-beijing", max_concurrency: 4, request_timeout_seconds: 60, task_timeout_seconds: 3600, created_at: iso(-120), updated_at: iso(-5), resource_version: 1 },
+  { id: "engine_comfyui_demo", name: "本地 ComfyUI", description: "mock", application_engine_type_id: "comfyui", base_url: "http://127.0.0.1:8188", auth_type: "none", auth_config: {}, enabled: true, health_status: "online", last_health_check_at: iso(-4), region: "local", max_concurrency: 2, request_timeout_seconds: 30, task_timeout_seconds: 3600, created_at: iso(-100), updated_at: iso(-4), resource_version: 1 }
+];
+
+const newEngineBindings: any[] = [
+  { id: "binding_seedance_demo", name: "Seedance 默认绑定", engine_instance_id: "engine_modelark_demo", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", enabled: true, effective_status: "available", restrictions: {}, created_at: iso(-80), updated_at: iso(-6), resource_version: 1 }
+];
+
+const newTemplates: any[] = [
+  { id: "tmpl_seedance", name: "Seedance 文生视频模板", description: "mock", capability_definition_id: "video.text_to_video", capability_source_type: "provider_capability", current_version_id: "tmplver_seedance_1", created_at: iso(-70), updated_at: iso(-50), resource_version: 1 },
+  { id: "tmpl_comfyui", name: "ComfyUI 头像工作流模板", description: "mock", capability_definition_id: "image.generation", capability_source_type: "comfyui_workflow", current_version_id: "tmplver_comfyui_1", created_at: iso(-65), updated_at: iso(-45), resource_version: 1 }
+];
+
+const newTemplateVersions: any[] = [
+  { id: "tmplver_seedance_1", application_template_id: "tmpl_seedance", version: 1, status: "published", capability_source_type: "provider_capability", source_revision: "2026-07-15", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", provider_operation_id: "video.text_to_video", template_contract: { fields: ["prompt", "duration"] }, published_at: iso(-50), created_at: iso(-60), updated_at: iso(-50), resource_version: 1 },
+  { id: "tmplver_comfyui_1", application_template_id: "tmpl_comfyui", version: 1, status: "published", capability_source_type: "comfyui_workflow", source_revision: "workflow-rev-1", workflow_contract_revision: "workflow-rev-1", template_contract: { fields: ["prompt"] }, comfyui_api_workflow: {}, comfyui_object_info: {}, published_at: iso(-45), created_at: iso(-55), updated_at: iso(-45), resource_version: 1 }
+];
+
+const newApplications: any[] = [
+  { id: "app_seedance_demo", name: "Seedance 视频生成", description: "mock", owner_user_id: "demo-user", capability_definition_id: "video.text_to_video", visibility: "global", run_enabled: true, canvas_enabled: true, copy_enabled: false, preset_enabled: false, current_version_id: "appver_seedance_1", created_at: iso(-40), updated_at: iso(-10), resource_version: 1 }
+];
+
+const newApplicationVersions: any[] = [
+  { id: "appver_seedance_1", application_id: "app_seedance_demo", semantic_version: "1.0.0", application_template_version_id: "tmplver_seedance_1", status: "published", input_schema: { type: "object" }, output_schema: { type: "object" }, parameter_policies: {}, published_at: iso(-35), created_at: iso(-38), updated_at: iso(-35), resource_version: 1 }
+];
+
+const newApplicationRuns: any[] = [];
+
 export function taskCenterMockPlugin(): Plugin {
   return {
     name: "omnimam-task-center-mock",
@@ -216,13 +288,13 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "asset.create",
         "canvas.read",
         "provider.manage",
-        "aiapp.adapter.read",
-        "aiapp.template.manage_own",
-        "aiapp.application.manage_own",
-        "aiapp.engine.manage_own",
-        "aiapp.engine.use",
-        "aiapp.run.operate_own",
-        "aiapp.admin.manage_all",
+        "aiapp.provider_capability.read",
+        "aiapp.provider_capability.read_diagnostics",
+        "aiapp.engine_instance.manage",
+        "aiapp.engine_binding.manage",
+        "aiapp.application.read",
+        "aiapp.application.manage",
+        "aiapp.application.run",
         "task.run.operate",
         "task.definition.manage",
         "task.operation.admin"
@@ -231,6 +303,9 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     });
     return true;
   }
+
+  const handledApplicationPlatform = await handleApplicationPlatformV08Mock(method, url, req, res);
+  if (handledApplicationPlatform) return true;
 
   if (method === "GET" && path === "/api/v1/task-center/health") {
     sendJSON(res, {
@@ -627,6 +702,329 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
   }
 
   return false;
+}
+
+async function handleApplicationPlatformV08Mock(method: string, url: URL, req: IncomingMessage, res: ServerResponse) {
+  const path = url.pathname;
+
+  if (method === "GET" && path === "/api/v1/provider-capabilities") {
+    const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+    const engineType = url.searchParams.get("application_engine_type_id");
+    const availability = url.searchParams.get("availability");
+    const items = newProviderCapabilities.filter((item) =>
+      (!keyword || `${item.id} ${item.name}`.toLowerCase().includes(keyword)) &&
+      (!engineType || item.application_engine_type_id === engineType) &&
+      (!availability || item.availability === availability)
+    );
+    sendJSON(res, newList(items, { registry_status: "ready" }));
+    return true;
+  }
+
+  if (method === "GET" && path === "/api/v1/application-engine-types") {
+    sendJSON(res, newList(newEngineTypes));
+    return true;
+  }
+
+  if (path === "/api/v1/engine-instances") {
+    if (method === "GET") {
+      const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+      const engineType = url.searchParams.get("application_engine_type_id");
+      const health = url.searchParams.get("health_status");
+      const items = newEngineInstances.filter((item) =>
+        (!keyword || `${item.id} ${item.name}`.toLowerCase().includes(keyword)) &&
+        (!engineType || item.application_engine_type_id === engineType) &&
+        (!health || item.health_status === health)
+      );
+      sendJSON(res, newList(items));
+      return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req);
+      const now = new Date().toISOString();
+      const engine = { id: `engine_${Math.random().toString(36).slice(2, 8)}`, health_status: "unknown", created_at: now, updated_at: now, resource_version: 1, ...body };
+      newEngineInstances.unshift(engine);
+      sendJSON(res, engine);
+      return true;
+    }
+  }
+
+  const engineMatch = path.match(/^\/api\/v1\/engine-instances\/([^/]+)(?:\/([^/]+))?$/);
+  if (engineMatch) {
+    const engine = newEngineInstances.find((item) => item.id === decodeURIComponent(engineMatch[1]));
+    if (!engine) {
+      sendJSON(res, newError("ERR_AIAPP_ENGINE_INSTANCE_NOT_FOUND", 130420, "引擎实例不存在或不可见。"));
+      return true;
+    }
+    const action = engineMatch[2];
+    if (method === "GET" && !action) {
+      sendJSON(res, engine);
+      return true;
+    }
+    if (method === "PATCH" && !action) {
+      const body = await readJSON(req);
+      Object.assign(engine, body, { updated_at: new Date().toISOString(), resource_version: engine.resource_version + 1 });
+      sendJSON(res, engine);
+      return true;
+    }
+    if (method === "DELETE" && !action) {
+      newEngineInstances.splice(newEngineInstances.indexOf(engine), 1);
+      sendJSON(res, { deleted: true });
+      return true;
+    }
+    if (method === "POST" && action === "health-check") {
+      engine.health_status = "online";
+      engine.last_health_check_at = new Date().toISOString();
+      engine.updated_at = engine.last_health_check_at;
+      sendJSON(res, { engine_instance_id: engine.id, health_status: engine.health_status, checked_at: engine.last_health_check_at });
+      return true;
+    }
+  }
+
+  if (path === "/api/v1/engine-capability-bindings") {
+    if (method === "GET") {
+      const engineID = url.searchParams.get("engine_instance_id");
+      sendJSON(res, newList(newEngineBindings.filter((item) => !engineID || item.engine_instance_id === engineID)));
+      return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req);
+      const capability = newProviderCapabilities.find((item) => item.id === body.provider_capability_id);
+      if (!capability || capability.availability !== "available") {
+        sendJSON(res, newError("ERR_AIAPP_PROVIDER_CAPABILITY_UNAVAILABLE", 130229, "ProviderCapability 当前不可用，不能用于绑定。"));
+        return true;
+      }
+      const now = new Date().toISOString();
+      const binding = { id: `binding_${Math.random().toString(36).slice(2, 8)}`, provider_capability_revision: capability.revision, effective_status: body.enabled ? "available" : "disabled", created_at: now, updated_at: now, resource_version: 1, ...body };
+      newEngineBindings.unshift(binding);
+      sendJSON(res, binding);
+      return true;
+    }
+  }
+
+  const bindingMatch = path.match(/^\/api\/v1\/engine-capability-bindings\/([^/]+)$/);
+  if (bindingMatch) {
+    const binding = newEngineBindings.find((item) => item.id === decodeURIComponent(bindingMatch[1]));
+    if (!binding) {
+      sendJSON(res, newError("ERR_AIAPP_ENGINE_BINDING_NOT_FOUND", 130426, "能力绑定不存在或不可见。"));
+      return true;
+    }
+    if (method === "PATCH") {
+      const body = await readJSON(req);
+      Object.assign(binding, body, { effective_status: body.enabled === false ? "disabled" : "available", updated_at: new Date().toISOString(), resource_version: binding.resource_version + 1 });
+      sendJSON(res, binding);
+      return true;
+    }
+    if (method === "DELETE") {
+      newEngineBindings.splice(newEngineBindings.indexOf(binding), 1);
+      sendJSON(res, { deleted: true });
+      return true;
+    }
+  }
+
+  if (path === "/api/v1/application-templates") {
+    if (method === "GET") {
+      const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+      sendJSON(res, newList(newTemplates.filter((item) => !keyword || `${item.id} ${item.name}`.toLowerCase().includes(keyword))));
+      return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req);
+      const now = new Date().toISOString();
+      const template = { id: `tmpl_${Math.random().toString(36).slice(2, 8)}`, current_version_id: null, created_at: now, updated_at: now, resource_version: 1, ...body };
+      newTemplates.unshift(template);
+      const version = createTemplateVersion(template, body);
+      newTemplateVersions.unshift(version);
+      sendJSON(res, template);
+      return true;
+    }
+  }
+
+  const templateMatch = path.match(/^\/api\/v1\/application-templates\/([^/]+)(?:\/versions)?$/);
+  if (templateMatch) {
+    const template = newTemplates.find((item) => item.id === decodeURIComponent(templateMatch[1]));
+    if (!template) {
+      sendJSON(res, newError("ERR_AIAPP_TEMPLATE_NOT_FOUND", 130640, "模板不存在或不可见。"));
+      return true;
+    }
+    if (method === "GET" && !path.endsWith("/versions")) {
+      sendJSON(res, template);
+      return true;
+    }
+    if (path.endsWith("/versions")) {
+      if (method === "GET") {
+        sendJSON(res, newList(newTemplateVersions.filter((item) => item.application_template_id === template.id)));
+        return true;
+      }
+      if (method === "POST") {
+        const body = await readJSON(req);
+        const version = createTemplateVersion(template, body);
+        newTemplateVersions.unshift(version);
+        sendJSON(res, version);
+        return true;
+      }
+    }
+  }
+
+  const templateVersionPublishMatch = path.match(/^\/api\/v1\/application-template-versions\/([^/]+)\/publish$/);
+  if (method === "POST" && templateVersionPublishMatch) {
+    const version = newTemplateVersions.find((item) => item.id === decodeURIComponent(templateVersionPublishMatch[1]));
+    if (!version) {
+      sendJSON(res, newError("ERR_AIAPP_TEMPLATE_VERSION_NOT_FOUND", 130641, "模板版本不存在或不可见。"));
+      return true;
+    }
+    version.status = "published";
+    version.published_at = new Date().toISOString();
+    version.updated_at = version.published_at;
+    const template = newTemplates.find((item) => item.id === version.application_template_id);
+    if (template) template.current_version_id = version.id;
+    sendJSON(res, version);
+    return true;
+  }
+
+  if (path === "/api/v1/applications") {
+    if (method === "GET") {
+      const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+      const visibility = url.searchParams.get("visibility");
+      const runEnabled = url.searchParams.get("run_enabled");
+      const items = newApplications.filter((item) =>
+        (!keyword || `${item.id} ${item.name}`.toLowerCase().includes(keyword)) &&
+        (!visibility || item.visibility === visibility) &&
+        (!runEnabled || String(item.run_enabled) === runEnabled)
+      );
+      sendJSON(res, newList(items));
+      return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req);
+      const now = new Date().toISOString();
+      const application = { id: `app_${Math.random().toString(36).slice(2, 8)}`, owner_user_id: "demo-user", current_version_id: null, created_at: now, updated_at: now, resource_version: 1, visibility: "private", run_enabled: true, canvas_enabled: true, copy_enabled: false, preset_enabled: false, ...body };
+      newApplications.unshift(application);
+      sendJSON(res, application);
+      return true;
+    }
+  }
+
+  const newApplicationMatch = path.match(/^\/api\/v1\/applications\/([^/]+)(?:\/([^/]+))?$/);
+  if (newApplicationMatch) {
+    const application = newApplications.find((item) => item.id === decodeURIComponent(newApplicationMatch[1]));
+    if (!application) {
+      sendJSON(res, newError("ERR_AIAPP_APPLICATION_NOT_FOUND", 130642, "应用不存在或不可见。"));
+      return true;
+    }
+    const action = newApplicationMatch[2];
+    if (method === "GET" && !action) {
+      sendJSON(res, application);
+      return true;
+    }
+    if (method === "PATCH" && !action) {
+      const body = await readJSON(req);
+      Object.assign(application, body, { updated_at: new Date().toISOString(), resource_version: application.resource_version + 1 });
+      sendJSON(res, application);
+      return true;
+    }
+    if (action === "versions") {
+      if (method === "GET") {
+        sendJSON(res, newList(newApplicationVersions.filter((item) => item.application_id === application.id)));
+        return true;
+      }
+      if (method === "POST") {
+        const body = await readJSON(req);
+        const now = new Date().toISOString();
+        const version = { id: `appver_${Math.random().toString(36).slice(2, 8)}`, application_id: application.id, status: "draft", created_at: now, updated_at: now, resource_version: 1, ...body };
+        newApplicationVersions.unshift(version);
+        sendJSON(res, version);
+        return true;
+      }
+    }
+    if (method === "POST" && action === "runtime-form") {
+      const body = await readJSON(req);
+      sendJSON(res, {
+        application_version_id: body.application_version_id,
+        capability_source_type: "provider_capability",
+        source_revision: "2026-07-15",
+        provider_capability_id: "seedance-official",
+        provider_capability_revision: "2026-07-15",
+        compatible_engine_instance_ids: ["engine_modelark_demo"],
+        fields: [
+          { name: "prompt", type: "string", required: true, value: body.current_values?.prompt || "", options: [], connectable: false, dynamic: false, ui: { label: "提示词" } },
+          { name: "duration", type: "number", required: true, value: body.current_values?.duration || 5, options: [5, 10], connectable: false, dynamic: true, ui: { label: "时长" } }
+        ],
+        changes: [],
+        violations: body.current_values?.prompt === "" ? [{ field: "prompt", code: "required", message: "请输入提示词" }] : [],
+        resolved_at: new Date().toISOString()
+      });
+      return true;
+    }
+    if (method === "POST" && action === "runs") {
+      const body = await readJSON(req);
+      const version = newApplicationVersions.find((item) => item.id === body.application_version_id);
+      const now = new Date().toISOString();
+      const run = { id: `apprun_${Math.random().toString(36).slice(2, 8)}`, application_id: application.id, application_version_id: body.application_version_id, application_template_version_id: version?.application_template_version_id || "unknown", task_run_id: `run_${Math.random().toString(36).slice(2, 8)}`, engine_instance_id: body.engine_instance_id || "engine_modelark_demo", capability_source_type: "provider_capability", source_revision: "2026-07-15", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", provider_operation_id: "video.text_to_video", input_snapshot: body.inputs || {}, execution_snapshot: {}, output_mapping_snapshot: {}, task_creation_status: "created", task_status_projection: "READY", task_resource_version: 1, output_values: [], artifacts: [], created_at: now, updated_at: now, resource_version: 1 };
+      newApplicationRuns.unshift(run);
+      sendJSON(res, run);
+      return true;
+    }
+  }
+
+  const appVersionPublishMatch = path.match(/^\/api\/v1\/application-versions\/([^/]+)\/publish$/);
+  if (method === "POST" && appVersionPublishMatch) {
+    const version = newApplicationVersions.find((item) => item.id === decodeURIComponent(appVersionPublishMatch[1]));
+    if (!version) {
+      sendJSON(res, newError("ERR_AIAPP_APPLICATION_VERSION_NOT_FOUND", 130643, "应用版本不存在或不可见。"));
+      return true;
+    }
+    version.status = "published";
+    version.published_at = new Date().toISOString();
+    version.updated_at = version.published_at;
+    const application = newApplications.find((item) => item.id === version.application_id);
+    if (application) application.current_version_id = version.id;
+    sendJSON(res, version);
+    return true;
+  }
+
+  const appRunMatch = path.match(/^\/api\/v1\/application-runs\/([^/]+)$/);
+  if (method === "GET" && appRunMatch) {
+    const run = newApplicationRuns.find((item) => item.id === decodeURIComponent(appRunMatch[1]));
+    sendJSON(res, run || newError("ERR_AIAPP_APPLICATION_RUN_NOT_FOUND", 130644, "应用运行不存在或不可见。"));
+    return true;
+  }
+
+  return false;
+}
+
+function newList(items: any[], extra: Record<string, unknown> = {}) {
+  return { total: items.length, items, ...extra };
+}
+
+function newError(code: string, value: number, message: string) {
+  return { code, value, message, messages: { "zh-CN": message, "en-US": message }, detail: message, retryable: false };
+}
+
+function createTemplateVersion(template: any, body: any) {
+  const now = new Date().toISOString();
+  const versionNo = newTemplateVersions.filter((item) => item.application_template_id === template.id).length + 1;
+  const sourceRevision = body.capability_source_type === "provider_capability"
+    ? newProviderCapabilities.find((item) => item.id === body.provider_capability_id)?.revision || "unknown"
+    : body.workflow_contract_revision;
+  return {
+    id: `tmplver_${Math.random().toString(36).slice(2, 8)}`,
+    application_template_id: template.id,
+    version: versionNo,
+    status: "draft",
+    capability_source_type: body.capability_source_type,
+    source_revision: sourceRevision,
+    provider_capability_id: body.provider_capability_id || null,
+    provider_capability_revision: body.provider_capability_id ? sourceRevision : null,
+    provider_operation_id: body.provider_operation_id || null,
+    workflow_contract_revision: body.workflow_contract_revision || null,
+    template_contract: body.template_contract || {},
+    comfyui_api_workflow: body.comfyui_api_workflow || null,
+    comfyui_object_info: body.comfyui_object_info || null,
+    published_at: null,
+    created_at: now,
+    updated_at: now,
+    resource_version: 1
+  };
 }
 
 function appList(items: any[]) {
