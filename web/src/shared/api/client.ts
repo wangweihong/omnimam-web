@@ -96,5 +96,6 @@ export const apiClient = new ApiClient();
 function isBusinessErrorResponse(value: unknown): value is CoreErrorResponse {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const body = value as Partial<CoreErrorResponse>;
-  return (typeof body.code === "number" || typeof body.code === "string") && typeof body.message === "string";
+  if (!((typeof body.code === "number" || typeof body.code === "string") && typeof body.message === "string")) return false;
+  return !(body.code === 0 || body.code === "0");
 }

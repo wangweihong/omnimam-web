@@ -12,116 +12,91 @@ function pickQuery<T extends object>(params: T, keys: string[]): Record<string, 
   return query;
 }
 
-export type TemplateKind = "comfyui" | "saas_api";
+export type SourceMode = "direct" | "workflow";
 
-export type AppEngineType = "comfyui" | "saas_api";
+export type ExecutionMode = "synchronous" | "asynchronous";
 
-export type SaaSPlatformType = "modelscope" | "custom_http";
+export type TemplateSourceKind = "comfyui_workflow" | "provider_workflow";
 
-export type CapabilityType = "image_generation" | "image_editing" | "video_generation";
+export type ApplicationSourceType = "template" | "provider_operation";
 
-export type ApplicationRunStatus = "pending" | "running" | "success" | "failed" | "canceled" | "timeout";
+export type RunMode = "test" | "normal";
 
-export interface OperationContract {
-  method?: string;
-  path?: string;
-  request_mapping?: Record<string, unknown>;
-  result_mapping?: Record<string, unknown>;
-  cancel_supported?: boolean;
-  progress_supported?: boolean;
-}
+export type PortDirection = "input" | "output";
 
-export interface HealthCheckConfig {
-  mode?: "http_ping" | "api_call" | "none";
-  path?: string;
-  method?: string;
-  expected_status?: number;
-  payload?: Record<string, unknown>;
-}
+export type PortDataType = "text" | "number" | "boolean" | "enum" | "json" | "image" | "video" | "audio" | "file" | "model_ref" | "array";
 
-export type AppEngineStatus = "active" | "disabled";
+export type Cardinality = "single" | "multiple";
 
-export type AppEngineHealthStatus = "unknown" | "healthy" | "unhealthy";
+export type Materialization = "inline" | "reference" | "asset";
 
-export type AppEngineAuthType = "bearer_token" | "api_key" | "ak_sk" | "none";
+export type EngineStatus = "active" | "disabled";
 
-export interface AppEngineAuthConfig {
-  token?: string;
-  api_key?: string;
-  access_key?: string;
-  secret_key?: string;
-}
+export type EngineHealthStatus = "unknown" | "healthy" | "unhealthy";
 
-export interface AppEngineHealthCheckRequest {
-  engine_type: AppEngineType;
-  saas_platform_type?: SaaSPlatformType;
-  endpoint: string;
-  auth_type: AppEngineAuthType;
-  auth_config?: AppEngineAuthConfig;
-  health_check_config?: HealthCheckConfig;
-}
+export type AuthType = "bearer_token" | "api_key" | "ak_sk" | "none";
 
-export interface AppEngineHealthCheckResult {
-  health_status: AppEngineHealthStatus;
-  checked_at: string;
-  unhealthy_reason?: string;
-  latency_ms?: number;
-  raw_summary?: Record<string, unknown>;
-}
+export type LatestTestStatus = "untested" | "running" | "passed" | "failed";
 
-export interface AppEngine {
-  id: string;
-  owner_user_id: string;
+export interface ProviderAdapter {
+  adapter_key: string;
   name: string;
-  description?: string;
-  engine_type: AppEngineType;
-  saas_platform_type?: SaaSPlatformType;
-  endpoint: string;
-  auth_type: AppEngineAuthType;
-  auth_config: AppEngineAuthConfig;
-  status: AppEngineStatus;
-  health_status: AppEngineHealthStatus;
-  supported_capability_types?: CapabilityType[];
-  health_check_config?: HealthCheckConfig;
-  capability_tags?: string[];
-  reference_run_count: number;
-  last_health_check_at?: string;
-  unhealthy_reason?: string;
-  created_at: string;
-  updated_at: string;
+  platform_type: string;
+  version: string;
+  operation_keys: string[];
+  enabled: boolean;
 }
 
-export interface AppEngineCreateRequest {
+export interface ProviderOperation {
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
   name: string;
-  description?: string;
-  engine_type: AppEngineType;
-  saas_platform_type?: SaaSPlatformType;
-  endpoint: string;
-  auth_type: AppEngineAuthType;
-  auth_config?: AppEngineAuthConfig;
-  capability_tags?: string[];
-  supported_capability_types?: CapabilityType[];
-  health_check_config?: HealthCheckConfig;
+  capability_type: string;
+  source_mode: SourceMode;
+  execution_mode: ExecutionMode;
+  input_schema: Record<string, unknown>;
+  output_schema: Record<string, unknown>;
+  progress_supported: boolean;
+  cancel_supported: boolean;
+  idempotency_supported: boolean;
 }
 
-export interface AppEngineUpdateRequest {
-  name?: string;
-  description?: string;
-  endpoint?: string;
-  saas_platform_type?: SaaSPlatformType;
-  auth_type?: AppEngineAuthType;
-  auth_config?: AppEngineAuthConfig;
-  status?: AppEngineStatus;
-  capability_tags?: string[];
-  supported_capability_types?: CapabilityType[];
-  health_check_config?: HealthCheckConfig;
-}
-
-export interface ParsedField {
-  source_path: string;
-  field_type: string;
+export interface PortDefinition {
+  port_key: string;
+  node_key: string;
+  direction: PortDirection;
+  data_type: PortDataType;
   required: boolean;
-  label_hint?: string;
+  cardinality: Cardinality;
+  media_type?: string;
+  source_path: string;
+  semantic_role?: string;
+  candidate: boolean;
+}
+
+export interface CapabilityNode {
+  node_key: string;
+  node_type: string;
+  name: string;
+  input_ports: PortDefinition[];
+  output_ports: PortDefinition[];
+  resolution_status: "resolved" | "partial" | "unresolved";
+  raw_reference?: Record<string, unknown>;
+}
+
+export interface CapabilityEdge {
+  source_node_key: string;
+  source_port_key: string;
+  target_node_key: string;
+  target_port_key: string;
+}
+
+export interface CapabilityGraph {
+  nodes: CapabilityNode[];
+  edges: CapabilityEdge[];
+  graph_version: string;
+  unresolved_node_count: number;
 }
 
 export interface AppTemplate {
@@ -129,13 +104,14 @@ export interface AppTemplate {
   owner_user_id: string;
   name: string;
   description?: string;
-  kind: TemplateKind;
-  saas_platform_type?: SaaSPlatformType;
-  capability_type?: CapabilityType;
-  operation_key?: string;
-  operation_contract?: OperationContract;
-  config: Record<string, unknown>;
-  parsed_fields: ParsedField[];
+  source_kind: TemplateSourceKind;
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
+  raw_config: Record<string, unknown>;
+  capability_graph: CapabilityGraph;
+  required_node_types: string[];
+  required_model_refs: string[];
   reference_application_count: number;
   created_at: string;
   updated_at: string;
@@ -144,57 +120,91 @@ export interface AppTemplate {
 export interface AppTemplateCreateRequest {
   name: string;
   description?: string;
-  kind: TemplateKind;
-  saas_platform_type?: SaaSPlatformType;
-  capability_type?: CapabilityType;
-  operation_key?: string;
-  operation_contract?: OperationContract;
-  config: Record<string, unknown>;
+  source_kind: TemplateSourceKind;
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
+  raw_config: Record<string, unknown>;
 }
 
-export interface AppTemplateUpdateRequest {
+export interface MetadataUpdateRequest {
   name?: string;
   description?: string;
 }
 
-export interface FieldMappingInput {
-  field_key: string;
-  field_label: string;
-  field_type: string;
+export interface InputMappingInput {
+  input_key: string;
+  input_label: string;
+  source_port_key: string;
   source_path: string;
+  data_type: PortDataType;
   default_value?: unknown;
   sort_order: number;
 }
 
-export type FieldMapping = FieldMappingInput & { id: string; application_id: string; template_id: string; required: boolean; };
+export type InputMapping = InputMappingInput & { id: string; application_id: string; required: boolean; };
 
-export interface FieldMappingSaveRequest {
-  items: FieldMappingInput[];
+export interface OutputMappingInput {
+  output_key: string;
+  output_label: string;
+  source_port_key: string;
+  source_path: string;
+  data_type: PortDataType;
+  cardinality: Cardinality;
+  primary: boolean;
+  materialization: Materialization;
+  sort_order: number;
+}
+
+export type OutputMapping = OutputMappingInput & { id: string; application_id: string; };
+
+export interface InputMappingSaveRequest {
+  items: InputMappingInput[];
+}
+
+export interface OutputMappingSaveRequest {
+  items: OutputMappingInput[];
 }
 
 export interface Application {
   id: string;
   owner_user_id: string;
-  template_id: string;
   name: string;
   description?: string;
-  kind: TemplateKind;
-  saas_platform_type?: SaaSPlatformType;
-  capability_type?: CapabilityType;
-  operation_key?: string;
-  fixed_parameters?: Record<string, unknown>;
+  source_type: ApplicationSourceType;
+  template_id?: string;
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
+  capability_type: string;
+  input_mappings: InputMapping[];
+  output_mappings: OutputMapping[];
+  fixed_parameters: Record<string, unknown>;
+  latest_test_status: LatestTestStatus;
+  last_tested_at?: string;
+  latest_test_failure_summary?: string;
   reference_run_count: number;
-  field_mappings: FieldMapping[];
   created_at: string;
   updated_at: string;
 }
 
-export interface ApplicationCreateRequest {
-  template_id: string;
+export interface ApplicationFromTemplateRequest {
   name: string;
   description?: string;
-  fixed_parameters?: Record<string, unknown>;
-  field_mappings: FieldMappingSaveRequest;
+  input_mappings: InputMappingSaveRequest;
+  output_mappings: OutputMappingSaveRequest;
+  fixed_parameters: Record<string, unknown>;
+}
+
+export interface ApplicationFromOperationRequest {
+  name: string;
+  description?: string;
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
+  input_mappings: InputMappingSaveRequest;
+  output_mappings: OutputMappingSaveRequest;
+  fixed_parameters: Record<string, unknown>;
 }
 
 export interface ApplicationUpdateRequest {
@@ -203,67 +213,192 @@ export interface ApplicationUpdateRequest {
   fixed_parameters?: Record<string, unknown>;
 }
 
+export interface SupportedOperation {
+  operation_key: string;
+  min_version: string;
+  max_version: string;
+}
+
+export interface AuthConfig {
+  bearer_token?: string;
+  api_key?: string;
+  access_key?: string;
+  secret_key?: string;
+}
+
+export interface AppEngine {
+  id: string;
+  owner_user_id: string;
+  name: string;
+  description?: string;
+  adapter_key: string;
+  endpoint: string;
+  auth_type: AuthType;
+  auth_config?: AuthConfig;
+  status: EngineStatus;
+  health_status: EngineHealthStatus;
+  runtime_version?: string;
+  supported_operations: SupportedOperation[];
+  node_types: string[];
+  model_refs: string[];
+  priority: number;
+  max_concurrency: number;
+  current_inflight: number;
+  last_health_check_at?: string;
+  unhealthy_reason?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AvailableEngine {
+  id: string;
+  name: string;
+  adapter_key: string;
+  supported_operations: SupportedOperation[];
+  health_status: EngineHealthStatus;
+  runtime_version: string;
+  max_concurrency: number;
+  current_inflight: number;
+  capability_summary: Record<string, unknown>;
+}
+
+export interface AppEngineCreateRequest {
+  name: string;
+  description?: string;
+  adapter_key: string;
+  endpoint: string;
+  auth_type: AuthType;
+  auth_config?: AuthConfig;
+  supported_operations: SupportedOperation[];
+  node_types?: string[];
+  model_refs?: string[];
+  priority?: number;
+  max_concurrency: number;
+}
+
+export interface AppEngineUpdateRequest {
+  name?: string;
+  description?: string;
+  endpoint?: string;
+  auth_type?: AuthType;
+  auth_config?: AuthConfig;
+  status?: EngineStatus;
+  supported_operations?: SupportedOperation[];
+  node_types?: string[];
+  model_refs?: string[];
+  priority?: number;
+  max_concurrency?: number;
+}
+
 export interface ApplicationRunCreateRequest {
-  app_engine_id: string;
+  app_engine_id?: string;
   input: Record<string, unknown>;
-  schedule_at?: string;
+}
+
+export interface ApplicationOutputValue {
+  output_key: string;
+  data_type: PortDataType;
+  inline_value?: unknown;
+  asset_id?: string;
+  storage_uri?: string;
+  external_url?: string;
+  media_type?: string;
+  metadata: Record<string, unknown>;
 }
 
 export interface ApplicationRun {
   id: string;
   owner_user_id: string;
   application_id: string;
-  app_template_id: string;
-  app_engine_id: string;
   task_run_id: string;
-  kind: TemplateKind;
-  saas_platform_type?: SaaSPlatformType;
-  capability_type?: CapabilityType;
-  operation_key?: string;
+  run_mode: RunMode;
+  requested_engine_id?: string;
+  resolved_engine_id?: string;
+  adapter_key: string;
+  operation_key: string;
+  operation_version: string;
   input_snapshot: Record<string, unknown>;
   rendered_payload_snapshot: Record<string, unknown>;
-  status: ApplicationRunStatus;
-  output_summary?: Record<string, unknown>;
-  failure_reason?: string;
+  output_mapping_snapshot: OutputMappingInput[];
+  task_status_projection: string;
+  task_progress_projection?: Record<string, unknown>;
+  task_resource_version: number;
+  output_values: ApplicationOutputValue[];
+  failure_summary?: string;
   created_at: string;
   updated_at: string;
 }
 
-export interface AppTemplateListResponse {
-  total: number;
-  items: AppTemplate[];
+export interface HealthCheckResult {
+  health_status: EngineHealthStatus;
+  checked_at: string;
+  unhealthy_reason?: string;
+  latency_ms?: number;
+  capability_summary?: Record<string, unknown>;
 }
 
-export interface ApplicationListResponse {
+export interface PageInfo {
+  page_num: number;
+  page_size: number;
   total: number;
-  items: Application[];
-}
-
-export interface FieldMappingListResponse {
-  items: FieldMapping[];
-}
-
-export interface AppEngineListResponse {
-  total: number;
-  items: AppEngine[];
-}
-
-export interface ApplicationRunListResponse {
-  total: number;
-  items: ApplicationRun[];
 }
 
 export interface SuccessResponse {
-  success: boolean;
+  code: number;
+  value: string;
+  message: string;
+}
+
+export type ProviderAdapterListResponse = SuccessResponse & { items: ProviderAdapter[]; page: PageInfo; };
+
+export type ProviderOperationListResponse = SuccessResponse & { items: ProviderOperation[]; };
+
+export type AppTemplateResponse = SuccessResponse & { data: AppTemplate; };
+
+export type AppTemplateListResponse = SuccessResponse & { items: AppTemplate[]; page: PageInfo; };
+
+export type CapabilityGraphResponse = SuccessResponse & { data: CapabilityGraph; };
+
+export type ApplicationResponse = SuccessResponse & { data: Application; };
+
+export type ApplicationListResponse = SuccessResponse & { items: Application[]; page: PageInfo; };
+
+export type InputMappingListResponse = SuccessResponse & { items: InputMapping[]; };
+
+export type OutputMappingListResponse = SuccessResponse & { items: OutputMapping[]; };
+
+export type AvailableEngineListResponse = SuccessResponse & { items: AvailableEngine[]; };
+
+export type AppEngineResponse = SuccessResponse & { data: AppEngine; };
+
+export type AppEngineListResponse = SuccessResponse & { items: AppEngine[]; page: PageInfo; };
+
+export type ApplicationRunResponse = SuccessResponse & { data: ApplicationRun; };
+
+export type ApplicationRunListResponse = SuccessResponse & { items: ApplicationRun[]; page: PageInfo; };
+
+export type HealthCheckResponse = SuccessResponse & { data: HealthCheckResult; };
+
+export interface ListProviderAdaptersParams {
+  page_num?: number;
+  page_size?: number;
+  platform_type?: string;
+  capability_type?: string;
+  enabled?: boolean;
+}
+
+export interface ListProviderOperationsParams {
+  adapter_key: string;
+  source_mode?: SourceMode;
+  capability_type?: string;
 }
 
 export interface ListAppTemplatesParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  kind?: TemplateKind;
-  sort_field?: "name" | "created_at" | "updated_at" | "kind";
-  sort_order?: "asc" | "desc";
+  source_kind?: TemplateSourceKind;
+  adapter_key?: string;
 }
 
 export interface GetAppTemplateParams {
@@ -278,21 +413,24 @@ export interface DeleteAppTemplateParams {
   template_id: string;
 }
 
+export interface GetAppTemplateCapabilityGraphParams {
+  template_id: string;
+}
+
 export interface ListAppTemplateReferencesParams {
   template_id: string;
-  page_num?: number;
-  page_size?: number;
-  sort_field?: "name" | "created_at" | "updated_at" | "kind";
-  sort_order?: "asc" | "desc";
+}
+
+export interface ConvertAppTemplateToApplicationParams {
+  template_id: string;
 }
 
 export interface ListApplicationsParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  kind?: TemplateKind;
-  sort_field?: "name" | "created_at" | "updated_at" | "kind";
-  sort_order?: "asc" | "desc";
+  source_type?: ApplicationSourceType;
+  capability_type?: string;
 }
 
 export interface GetApplicationParams {
@@ -307,42 +445,52 @@ export interface DeleteApplicationParams {
   application_id: string;
 }
 
+export interface ListInputMappingsParams {
+  application_id: string;
+}
+
+export interface SaveInputMappingsParams {
+  application_id: string;
+}
+
+export interface ListOutputMappingsParams {
+  application_id: string;
+}
+
+export interface SaveOutputMappingsParams {
+  application_id: string;
+}
+
+export interface ListAvailableAppEnginesParams {
+  application_id: string;
+}
+
 export interface CreateApplicationRunParams {
+  application_id: string;
+}
+
+export interface CreateApplicationTestRunParams {
   application_id: string;
 }
 
 export interface ListApplicationRunsParams {
   page_num?: number;
   page_size?: number;
-  status?: ApplicationRunStatus;
   application_id?: string;
-  sort_field?: "created_at" | "updated_at" | "status" | "kind";
-  sort_order?: "asc" | "desc";
+  run_mode?: RunMode;
+  task_status?: string;
 }
 
 export interface GetApplicationRunParams {
   run_id: string;
 }
 
-export interface ListFieldMappingsParams {
-  application_id: string;
-  sort_field?: "sort_order" | "field_key" | "field_label" | "field_type" | "source_path";
-  sort_order?: "asc" | "desc";
-}
-
-export interface SaveFieldMappingsParams {
-  application_id: string;
-}
-
 export interface ListAppEnginesParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  engine_type?: AppEngineType;
-  status?: AppEngineStatus;
-  health_status?: AppEngineHealthStatus;
-  sort_field?: "name" | "created_at" | "updated_at" | "engine_type" | "status" | "health_status" | "last_health_check_at";
-  sort_order?: "asc" | "desc";
+  adapter_key?: string;
+  health_status?: EngineHealthStatus;
 }
 
 export interface GetAppEngineParams {
@@ -361,94 +509,122 @@ export interface CheckAppEngineHealthParams {
   app_engine_id: string;
 }
 
+export async function list_provider_adapters(params: ListProviderAdaptersParams = {}, options: RequestOptions = {}): Promise<ProviderAdapterListResponse> {
+  return apiClient.get<ProviderAdapterListResponse>("/provider-adapters", { ...options, query: pickQuery(params, ["page_num","page_size","platform_type","capability_type","enabled"]) });
+}
+
+export async function list_provider_operations(params: ListProviderOperationsParams, options: RequestOptions = {}): Promise<ProviderOperationListResponse> {
+  return apiClient.get<ProviderOperationListResponse>("/provider-adapters/" + encodeURIComponent(params.adapter_key) + "/operations", { ...options, query: pickQuery(params, ["source_mode","capability_type"]) });
+}
+
 export async function list_app_templates(params: ListAppTemplatesParams = {}, options: RequestOptions = {}): Promise<AppTemplateListResponse> {
-  return apiClient.get<AppTemplateListResponse>("/app-templates", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","kind","sort_field","sort_order"]) });
+  return apiClient.get<AppTemplateListResponse>("/app-templates", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","source_kind","adapter_key"]) });
 }
 
-export async function create_app_template(body: AppTemplateCreateRequest, options: RequestOptions = {}): Promise<AppTemplate> {
-  return apiClient.post<AppTemplate>("/app-templates", body, { ...options });
+export async function create_app_template(body: AppTemplateCreateRequest, options: RequestOptions = {}): Promise<AppTemplateResponse> {
+  return apiClient.post<AppTemplateResponse>("/app-templates", body, { ...options });
 }
 
-export async function get_app_template(params: GetAppTemplateParams, options: RequestOptions = {}): Promise<AppTemplate> {
-  return apiClient.get<AppTemplate>("/app-templates/" + encodeURIComponent(params.template_id), { ...options });
+export async function get_app_template(params: GetAppTemplateParams, options: RequestOptions = {}): Promise<AppTemplateResponse> {
+  return apiClient.get<AppTemplateResponse>("/app-templates/" + encodeURIComponent(params.template_id), { ...options });
 }
 
-export async function update_app_template(params: UpdateAppTemplateParams, body: AppTemplateUpdateRequest, options: RequestOptions = {}): Promise<AppTemplate> {
-  return apiClient.patch<AppTemplate>("/app-templates/" + encodeURIComponent(params.template_id), body, { ...options });
+export async function update_app_template(params: UpdateAppTemplateParams, body: MetadataUpdateRequest, options: RequestOptions = {}): Promise<AppTemplateResponse> {
+  return apiClient.patch<AppTemplateResponse>("/app-templates/" + encodeURIComponent(params.template_id), body, { ...options });
 }
 
-export async function delete_app_template(params: DeleteAppTemplateParams, options: RequestOptions = {}): Promise<SuccessResponse> {
-  return apiClient.delete<SuccessResponse>("/app-templates/" + encodeURIComponent(params.template_id), { ...options });
+export async function delete_app_template(params: DeleteAppTemplateParams, options: RequestOptions = {}): Promise<unknown> {
+  return apiClient.delete<unknown>("/app-templates/" + encodeURIComponent(params.template_id), { ...options });
+}
+
+export async function get_app_template_capability_graph(params: GetAppTemplateCapabilityGraphParams, options: RequestOptions = {}): Promise<CapabilityGraphResponse> {
+  return apiClient.get<CapabilityGraphResponse>("/app-templates/" + encodeURIComponent(params.template_id) + "/capability-graph", { ...options });
 }
 
 export async function list_app_template_references(params: ListAppTemplateReferencesParams, options: RequestOptions = {}): Promise<ApplicationListResponse> {
-  return apiClient.get<ApplicationListResponse>("/app-templates/" + encodeURIComponent(params.template_id) + "/references", { ...options, query: pickQuery(params, ["page_num","page_size","sort_field","sort_order"]) });
+  return apiClient.get<ApplicationListResponse>("/app-templates/" + encodeURIComponent(params.template_id) + "/references", { ...options });
+}
+
+export async function convert_app_template_to_application(params: ConvertAppTemplateToApplicationParams, body: ApplicationFromTemplateRequest, options: RequestOptions = {}): Promise<ApplicationResponse> {
+  return apiClient.post<ApplicationResponse>("/app-templates/" + encodeURIComponent(params.template_id) + "/convert-to-application", body, { ...options });
 }
 
 export async function list_applications(params: ListApplicationsParams = {}, options: RequestOptions = {}): Promise<ApplicationListResponse> {
-  return apiClient.get<ApplicationListResponse>("/applications", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","kind","sort_field","sort_order"]) });
+  return apiClient.get<ApplicationListResponse>("/applications", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","source_type","capability_type"]) });
 }
 
-export async function create_application(body: ApplicationCreateRequest, options: RequestOptions = {}): Promise<Application> {
-  return apiClient.post<Application>("/applications", body, { ...options });
+export async function create_application_from_provider_operation(body: ApplicationFromOperationRequest, options: RequestOptions = {}): Promise<ApplicationResponse> {
+  return apiClient.post<ApplicationResponse>("/applications", body, { ...options });
 }
 
-export async function get_application(params: GetApplicationParams, options: RequestOptions = {}): Promise<Application> {
-  return apiClient.get<Application>("/applications/" + encodeURIComponent(params.application_id), { ...options });
+export async function get_application(params: GetApplicationParams, options: RequestOptions = {}): Promise<ApplicationResponse> {
+  return apiClient.get<ApplicationResponse>("/applications/" + encodeURIComponent(params.application_id), { ...options });
 }
 
-export async function update_application(params: UpdateApplicationParams, body: ApplicationUpdateRequest, options: RequestOptions = {}): Promise<Application> {
-  return apiClient.patch<Application>("/applications/" + encodeURIComponent(params.application_id), body, { ...options });
+export async function update_application(params: UpdateApplicationParams, body: ApplicationUpdateRequest, options: RequestOptions = {}): Promise<ApplicationResponse> {
+  return apiClient.patch<ApplicationResponse>("/applications/" + encodeURIComponent(params.application_id), body, { ...options });
 }
 
-export async function delete_application(params: DeleteApplicationParams, options: RequestOptions = {}): Promise<SuccessResponse> {
-  return apiClient.delete<SuccessResponse>("/applications/" + encodeURIComponent(params.application_id), { ...options });
+export async function delete_application(params: DeleteApplicationParams, options: RequestOptions = {}): Promise<unknown> {
+  return apiClient.delete<unknown>("/applications/" + encodeURIComponent(params.application_id), { ...options });
 }
 
-export async function create_application_run(params: CreateApplicationRunParams, body: ApplicationRunCreateRequest, options: RequestOptions = {}): Promise<ApplicationRun> {
-  return apiClient.post<ApplicationRun>("/applications/" + encodeURIComponent(params.application_id) + "/runs", body, { ...options });
+export async function list_input_mappings(params: ListInputMappingsParams, options: RequestOptions = {}): Promise<InputMappingListResponse> {
+  return apiClient.get<InputMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/input-mappings", { ...options });
+}
+
+export async function save_input_mappings(params: SaveInputMappingsParams, body: InputMappingSaveRequest, options: RequestOptions = {}): Promise<InputMappingListResponse> {
+  return apiClient.put<InputMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/input-mappings", body, { ...options });
+}
+
+export async function list_output_mappings(params: ListOutputMappingsParams, options: RequestOptions = {}): Promise<OutputMappingListResponse> {
+  return apiClient.get<OutputMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/output-mappings", { ...options });
+}
+
+export async function save_output_mappings(params: SaveOutputMappingsParams, body: OutputMappingSaveRequest, options: RequestOptions = {}): Promise<OutputMappingListResponse> {
+  return apiClient.put<OutputMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/output-mappings", body, { ...options });
+}
+
+export async function list_available_app_engines(params: ListAvailableAppEnginesParams, options: RequestOptions = {}): Promise<AvailableEngineListResponse> {
+  return apiClient.get<AvailableEngineListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/available-engines", { ...options });
+}
+
+export async function create_application_run(params: CreateApplicationRunParams, body: ApplicationRunCreateRequest, options: RequestOptions = {}): Promise<ApplicationRunResponse> {
+  return apiClient.post<ApplicationRunResponse>("/applications/" + encodeURIComponent(params.application_id) + "/runs", body, { ...options });
+}
+
+export async function create_application_test_run(params: CreateApplicationTestRunParams, body: ApplicationRunCreateRequest, options: RequestOptions = {}): Promise<ApplicationRunResponse> {
+  return apiClient.post<ApplicationRunResponse>("/applications/" + encodeURIComponent(params.application_id) + "/test-runs", body, { ...options });
 }
 
 export async function list_application_runs(params: ListApplicationRunsParams = {}, options: RequestOptions = {}): Promise<ApplicationRunListResponse> {
-  return apiClient.get<ApplicationRunListResponse>("/application-runs", { ...options, query: pickQuery(params, ["page_num","page_size","status","application_id","sort_field","sort_order"]) });
+  return apiClient.get<ApplicationRunListResponse>("/application-runs", { ...options, query: pickQuery(params, ["page_num","page_size","application_id","run_mode","task_status"]) });
 }
 
-export async function get_application_run(params: GetApplicationRunParams, options: RequestOptions = {}): Promise<ApplicationRun> {
-  return apiClient.get<ApplicationRun>("/application-runs/" + encodeURIComponent(params.run_id), { ...options });
-}
-
-export async function list_field_mappings(params: ListFieldMappingsParams, options: RequestOptions = {}): Promise<FieldMappingListResponse> {
-  return apiClient.get<FieldMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/field-mappings", { ...options, query: pickQuery(params, ["sort_field","sort_order"]) });
-}
-
-export async function save_field_mappings(params: SaveFieldMappingsParams, body: FieldMappingSaveRequest, options: RequestOptions = {}): Promise<FieldMappingListResponse> {
-  return apiClient.put<FieldMappingListResponse>("/applications/" + encodeURIComponent(params.application_id) + "/field-mappings", body, { ...options });
+export async function get_application_run(params: GetApplicationRunParams, options: RequestOptions = {}): Promise<ApplicationRunResponse> {
+  return apiClient.get<ApplicationRunResponse>("/application-runs/" + encodeURIComponent(params.run_id), { ...options });
 }
 
 export async function list_app_engines(params: ListAppEnginesParams = {}, options: RequestOptions = {}): Promise<AppEngineListResponse> {
-  return apiClient.get<AppEngineListResponse>("/app-engines", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","engine_type","status","health_status","sort_field","sort_order"]) });
+  return apiClient.get<AppEngineListResponse>("/app-engines", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","adapter_key","health_status"]) });
 }
 
-export async function create_app_engine(body: AppEngineCreateRequest, options: RequestOptions = {}): Promise<AppEngine> {
-  return apiClient.post<AppEngine>("/app-engines", body, { ...options });
+export async function create_app_engine(body: AppEngineCreateRequest, options: RequestOptions = {}): Promise<AppEngineResponse> {
+  return apiClient.post<AppEngineResponse>("/app-engines", body, { ...options });
 }
 
-export async function check_app_engine_health_by_config(body: AppEngineHealthCheckRequest, options: RequestOptions = {}): Promise<AppEngineHealthCheckResult> {
-  return apiClient.post<AppEngineHealthCheckResult>("/app-engines/health-check", body, { ...options });
+export async function get_app_engine(params: GetAppEngineParams, options: RequestOptions = {}): Promise<AppEngineResponse> {
+  return apiClient.get<AppEngineResponse>("/app-engines/" + encodeURIComponent(params.app_engine_id), { ...options });
 }
 
-export async function get_app_engine(params: GetAppEngineParams, options: RequestOptions = {}): Promise<AppEngine> {
-  return apiClient.get<AppEngine>("/app-engines/" + encodeURIComponent(params.app_engine_id), { ...options });
+export async function update_app_engine(params: UpdateAppEngineParams, body: AppEngineUpdateRequest, options: RequestOptions = {}): Promise<AppEngineResponse> {
+  return apiClient.patch<AppEngineResponse>("/app-engines/" + encodeURIComponent(params.app_engine_id), body, { ...options });
 }
 
-export async function update_app_engine(params: UpdateAppEngineParams, body: AppEngineUpdateRequest, options: RequestOptions = {}): Promise<AppEngine> {
-  return apiClient.patch<AppEngine>("/app-engines/" + encodeURIComponent(params.app_engine_id), body, { ...options });
+export async function delete_app_engine(params: DeleteAppEngineParams, options: RequestOptions = {}): Promise<unknown> {
+  return apiClient.delete<unknown>("/app-engines/" + encodeURIComponent(params.app_engine_id), { ...options });
 }
 
-export async function delete_app_engine(params: DeleteAppEngineParams, options: RequestOptions = {}): Promise<SuccessResponse> {
-  return apiClient.delete<SuccessResponse>("/app-engines/" + encodeURIComponent(params.app_engine_id), { ...options });
-}
-
-export async function check_app_engine_health(params: CheckAppEngineHealthParams, options: RequestOptions = {}): Promise<AppEngine> {
-  return apiClient.post<AppEngine>("/app-engines/" + encodeURIComponent(params.app_engine_id) + "/health-check", undefined, { ...options });
+export async function check_app_engine_health(params: CheckAppEngineHealthParams, options: RequestOptions = {}): Promise<HealthCheckResponse> {
+  return apiClient.post<HealthCheckResponse>("/app-engines/" + encodeURIComponent(params.app_engine_id) + "/health-check", undefined, { ...options });
 }

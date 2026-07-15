@@ -153,6 +153,12 @@ export interface TaskRun {
   current_attempt: number;
   max_attempts: number;
   progress: number;
+  resource_version: number;
+  adapter_key?: string;
+  operation_key?: string;
+  operation_version?: string;
+  requested_engine_id?: string;
+  resolved_engine_id?: string;
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   last_error?: TaskError;
@@ -172,6 +178,11 @@ export interface TaskRunCreateRequest {
   parent_run_id?: string;
   root_run_id?: string;
   schedule_at?: string;
+  adapter_key?: string;
+  operation_key?: string;
+  operation_version?: string;
+  requested_engine_id?: string;
+  resolved_engine_id?: string;
   input?: Record<string, unknown>;
   timeout_policy?: TimeoutPolicy;
   retry_policy?: RetryPolicy;

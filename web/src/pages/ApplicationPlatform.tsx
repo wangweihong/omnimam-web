@@ -1,119 +1,162 @@
-import { type DragEvent, type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Background, Controls, Handle, ReactFlow, type Edge, type Node, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
-import dagre from "@dagrejs/dagre";
-import { Activity, AlertCircle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Edit3, Eraser, Eye, EyeOff, Image, Plus, Power, RefreshCw, Search, SlidersHorizontal, Trash2, Upload, Video, Wand2, X } from "lucide-react";
+import {
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ServerCog,
+  Trash2,
+  Upload,
+  X,
+  Wand2
+} from "lucide-react";
 import {
   check_app_engine_health,
-  check_app_engine_health_by_config,
-  create_app_template,
-  create_application,
+  convert_app_template_to_application,
   create_app_engine,
+  create_app_template,
+  create_application_from_provider_operation,
+  create_application_run,
+  create_application_test_run,
   delete_app_engine,
+  delete_app_template,
   get_app_template,
+  get_app_template_capability_graph,
+  list_app_engines,
+  list_app_template_references,
   list_app_templates,
   list_applications,
-  list_app_engines,
+  list_application_runs,
+  list_available_app_engines,
+  list_provider_adapters,
+  list_provider_operations,
+  save_input_mappings,
+  save_output_mappings,
   update_app_engine,
+  update_application,
   type AppEngine,
-  type AppEngineAuthConfig,
-  type AppEngineAuthType,
-  type AppEngineHealthCheckResult,
-  type AppEngineHealthStatus,
-  type AppEngineStatus,
-  type AppEngineType,
+  type AppEngineCreateRequest,
+  type AppEngineUpdateRequest,
   type AppTemplate,
   type Application,
-  type CapabilityType,
-  type FieldMappingInput,
-  type HealthCheckConfig,
-  type OperationContract,
-  type SaaSPlatformType,
-  type TemplateKind
+  type ApplicationSourceType,
+  type ApplicationFromOperationRequest,
+  type ApplicationFromTemplateRequest,
+  type ApplicationRun,
+  type AuthType,
+  type AvailableEngine,
+  type CapabilityGraph,
+  type EngineHealthStatus,
+  type EngineStatus,
+  type InputMappingInput,
+  type OutputMappingInput,
+  type ProviderAdapter,
+  type ProviderOperation,
+  type TemplateSourceKind
 } from "../shared/api/generated/application-platform-client";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
+import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
-import "@xyflow/react/dist/style.css";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
 const pageSizeOptions = [10, 20, 50, 100];
 const defaultPageSize = 20;
-const invalidComfyUIAPIJSONMessage = "非法 ComfyUI API JSON";
-const capabilityOptions: Array<{ value: CapabilityType; label: string; Icon: typeof Image }> = [
-  { value: "image_generation", label: "图像生成", Icon: Image },
-  { value: "image_editing", label: "图像编辑", Icon: Wand2 },
-  { value: "video_generation", label: "视频生成", Icon: Video }
-];
+const sourceKinds: TemplateSourceKind[] = ["comfyui_workflow", "provider_workflow"];
+const sourceTypes = ["template", "provider_operation"] as const;
+const healthStatuses: EngineHealthStatus[] = ["unknown", "healthy", "unhealthy"];
+const authTypes: AuthType[] = ["bearer_token", "api_key", "ak_sk", "none"];
+const engineStatuses: EngineStatus[] = ["active", "disabled"];
+const defaultWorkflowText = "{}";
+const emptyInputMappings = "[\n  {\n    \"input_key\": \"prompt\",\n    \"input_label\": \"提示词\",\n    \"source_port_key\": \"prompt\",\n    \"source_path\": \"prompt\",\n    \"data_type\": \"text\",\n    \"sort_order\": 0\n  }\n]";
+const emptyOutputMappings = "[\n  {\n    \"output_key\": \"result\",\n    \"output_label\": \"结果\",\n    \"source_port_key\": \"result\",\n    \"source_path\": \"result\",\n    \"data_type\": \"image\",\n    \"cardinality\": \"multiple\",\n    \"primary\": true,\n    \"materialization\": \"asset\",\n    \"sort_order\": 0\n  }\n]";
+
+interface ListState {
+  pageNum: number;
+  pageSize: number;
+  keyword: string;
+}
+
+interface DialogState {
+  kind: "template" | "operation-app" | "template-app" | "edit-app" | "input-mappings" | "output-mappings" | "engine" | "run" | null;
+}
+
+interface ConfirmState {
+  title: string;
+  description: string;
+  label: string;
+  onConfirm: () => Promise<void>;
+}
 
 export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatformViewMode }) {
   const toast = useToast();
   const navigate = useNavigate();
+  const [listState, setListState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [applications, setApplications] = useState<Application[]>([]);
   const [templates, setTemplates] = useState<AppTemplate[]>([]);
-  const [templateNameById, setTemplateNameById] = useState<Record<string, string>>({});
   const [total, setTotal] = useState(0);
-  const [keyword, setKeyword] = useState("");
-  const [kind, setKind] = useState<TemplateKind | "">("");
-  const [pageNum, setPageNum] = useState(0);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [adapters, setAdapters] = useState<ProviderAdapter[]>([]);
+  const [operations, setOperations] = useState<ProviderOperation[]>([]);
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [capabilityFilter, setCapabilityFilter] = useState("");
+  const [templateSourceFilter, setTemplateSourceFilter] = useState<TemplateSourceKind | "">("");
+  const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<AppTemplate | null>(null);
+  const [availableEngines, setAvailableEngines] = useState<AvailableEngine[]>([]);
+  const [applicationRuns, setApplicationRuns] = useState<ApplicationRun[]>([]);
+  const [dialog, setDialog] = useState<DialogState>({ kind: null });
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [dialog, setDialog] = useState<"template" | "application" | null>(null);
-  const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<unknown>(null);
-  const [templateName, setTemplateName] = useState("");
-  const [templateDescription, setTemplateDescription] = useState("");
-  const [templateKind, setTemplateKind] = useState<TemplateKind>("comfyui");
-  const [templateSaaSPlatformType, setTemplateSaaSPlatformType] = useState<SaaSPlatformType>("modelscope");
-  const [templateCapabilityType, setTemplateCapabilityType] = useState<CapabilityType>("image_generation");
-  const [templateOperationKey, setTemplateOperationKey] = useState("");
-  const [templateOperationContractText, setTemplateOperationContractText] = useState("{}");
-  const [templateConfigText, setTemplateConfigText] = useState("{}");
-  const [applicationName, setApplicationName] = useState("");
-  const [applicationDescription, setApplicationDescription] = useState("");
-  const [applicationTemplateId, setApplicationTemplateId] = useState("");
-  const [selectedApplicationTemplate, setSelectedApplicationTemplate] = useState<AppTemplate | null>(null);
-  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
-  const [applicationMappingsText, setApplicationMappingsText] = useState("[\n  {\n    \"field_key\": \"\",\n    \"field_label\": \"\",\n    \"field_type\": \"\",\n    \"source_path\": \"\",\n    \"sort_order\": 0\n  }\n]");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
-  const pageTotal = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(pageNum, pageTotal - 1);
-  const pageStart = total === 0 ? 0 : currentPage * pageSize + 1;
-  const rowCount = viewMode === "applications" ? applications.length : templates.length;
-  const pageEnd = Math.min(total, currentPage * pageSize + rowCount);
-  const currentPageIds = useMemo(() => (viewMode === "applications" ? applications.map((application) => application.id) : templates.map((template) => template.id)), [applications, templates, viewMode]);
-  const selectedCount = selectedIds.size;
-  const allCurrentPageSelected = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
-  const someCurrentPageSelected = currentPageIds.some((id) => selectedIds.has(id));
+  const pageItems = viewMode === "applications" ? applications : templates;
+  const pageTotal = Math.max(1, Math.ceil(total / listState.pageSize));
+  const currentPage = Math.min(listState.pageNum, pageTotal - 1);
+  const pageStart = total === 0 ? 0 : currentPage * listState.pageSize + 1;
+  const pageEnd = Math.min(total, currentPage * listState.pageSize + pageItems.length);
 
-  async function load(nextPageNum = pageNum) {
+  async function load(nextPageNum = listState.pageNum) {
     setLoading(true);
     setError(null);
     try {
+      const adapterResp = await list_provider_adapters({
+        page_num: 0,
+        page_size: 100,
+        enabled: true
+      });
+      const nextAdapters = adapterResp.items || [];
+      setAdapters(nextAdapters);
+      const operationResults = await Promise.all(nextAdapters.map((adapter) => list_provider_operations({ adapter_key: adapter.adapter_key })));
+      setOperations(operationResults.flatMap((result) => result.items || []));
+
       if (viewMode === "applications") {
         const resp = await list_applications({
           page_num: nextPageNum,
-          page_size: pageSize,
-          keyword: keyword || undefined,
-          kind: kind || undefined
+          page_size: listState.pageSize,
+          keyword: listState.keyword || undefined,
+          source_type: sourceFilter ? sourceFilter as ApplicationSourceType : undefined,
+          capability_type: capabilityFilter || undefined
         });
-        const items = resp.items || [];
-        setApplications(items);
-        setTotal(resp.total ?? 0);
-        void loadTemplateNames(items);
+        setApplications(resp.items || []);
+        setTotal(resp.page?.total ?? resp.items?.length ?? 0);
       } else {
         const resp = await list_app_templates({
           page_num: nextPageNum,
-          page_size: pageSize,
-          keyword: keyword || undefined,
-          kind: kind || undefined
+          page_size: listState.pageSize,
+          keyword: listState.keyword || undefined,
+          source_kind: templateSourceFilter || undefined
         });
         setTemplates(resp.items || []);
-        setTotal(resp.total ?? 0);
+        setTotal(resp.page?.total ?? resp.items?.length ?? 0);
       }
     } catch (err) {
       setError(err);
@@ -122,45 +165,34 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
     }
   }
 
-  async function loadTemplateNames(items: Application[]) {
-    const templateIds = Array.from(new Set(items.map((item) => item.template_id).filter(Boolean)));
-    const missingIds = templateIds.filter((templateId) => !templateNameById[templateId]);
-    if (missingIds.length === 0) return;
-    const results = await Promise.allSettled(missingIds.map((templateId) => get_app_template({ template_id: templateId })));
-    setTemplateNameById((current) => {
-      const next = { ...current };
-      results.forEach((result, index) => {
-        const templateId = missingIds[index];
-        next[templateId] = result.status === "fulfilled" ? result.value.name : "模板不可用";
-      });
-      return next;
-    });
+  async function loadApplicationDetail(application: Application) {
+    setSelectedApplication(application);
+    setAvailableEngines([]);
+    setApplicationRuns([]);
+    try {
+      const [engineResp, runResp] = await Promise.all([
+        list_available_app_engines({ application_id: application.id }),
+        list_application_runs({ page_num: 0, page_size: 20, application_id: application.id })
+      ]);
+      setAvailableEngines(engineResp.items || []);
+      setApplicationRuns(runResp.items || []);
+    } catch (err) {
+      toast.error("加载应用详情失败", err);
+    }
   }
 
   useEffect(() => {
-    void load();
-  }, [viewMode, pageNum, pageSize, kind]);
-
-  useEffect(() => {
-    setPageNum(0);
-    setSelectedIds(new Set());
+    setListState((current) => ({ ...current, pageNum: 0 }));
+    setSelectedApplication(null);
   }, [viewMode]);
 
   useEffect(() => {
-    setSelectedIds((current) => {
-      const currentPageIdSet = new Set(currentPageIds);
-      const next = new Set(Array.from(current).filter((id) => currentPageIdSet.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }, [currentPageIds]);
+    void load();
+  }, [viewMode, listState.pageNum, listState.pageSize, sourceFilter, capabilityFilter, templateSourceFilter]);
 
   function refreshFirstPage() {
-    setSelectedIds(new Set());
-    if (pageNum === 0) {
-      void load(0);
-    } else {
-      setPageNum(0);
-    }
+    if (listState.pageNum === 0) void load(0);
+    else setListState((current) => ({ ...current, pageNum: 0 }));
   }
 
   function handleKeywordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -170,267 +202,349 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
     }
   }
 
-  function changeKind(nextKind: TemplateKind | "") {
-    setSelectedIds(new Set());
-    setKind(nextKind);
-    setPageNum(0);
-  }
-
   function changePage(nextPageNum: number) {
-    setSelectedIds(new Set());
-    setPageNum(Math.max(0, Math.min(pageTotal - 1, nextPageNum)));
+    setListState((current) => ({ ...current, pageNum: Math.max(0, Math.min(pageTotal - 1, nextPageNum)) }));
   }
 
-  function changePageSize(nextPageSize: number) {
-    setSelectedIds(new Set());
-    setPageSize(nextPageSize);
-    setPageNum(0);
+  function changePageSize(event: ChangeEvent<HTMLSelectElement>) {
+    setListState((current) => ({ ...current, pageNum: 0, pageSize: Number(event.target.value) }));
   }
 
-  function toggleSelection(id: string, checked: boolean) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
-  function toggleCurrentPage(checked: boolean) {
-    setSelectedIds(checked ? new Set(currentPageIds) : new Set());
-  }
-
-  function openCreateTemplateDialog() {
-    setDialogError(null);
-    setTemplateName("");
-    setTemplateDescription("");
-    setTemplateKind((kind || "comfyui") as TemplateKind);
-    setTemplateSaaSPlatformType("modelscope");
-    setTemplateCapabilityType("image_generation");
-    setTemplateOperationKey("");
-    setTemplateOperationContractText("{}");
-    setTemplateConfigText("{}");
-    setDialog("template");
-  }
-
-  function openCreateApplicationDialog() {
-    setDialogError(null);
-    setApplicationName("");
-    setApplicationDescription("");
-    setApplicationTemplateId("");
-    setSelectedApplicationTemplate(null);
-    setTemplatePickerOpen(false);
-    setApplicationMappingsText("[\n  {\n    \"field_key\": \"\",\n    \"field_label\": \"\",\n    \"field_type\": \"\",\n    \"source_path\": \"\",\n    \"sort_order\": 0\n  }\n]");
-    setDialog("application");
-  }
-
-  function closeDialog() {
-    if (saving) return;
-    setDialog(null);
-    setDialogError(null);
-  }
-
-  async function handleCreateTemplate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setDialogError(null);
+  async function runConfirm() {
+    if (!confirm) return;
+    setBusy(true);
     try {
-      if (!templateName.trim()) throw new Error("模板名称不能为空");
-      const config = validateTemplateConfigText(templateConfigText, templateKind);
-      const operationContract = templateKind === "saas_api" ? validateOptionalJsonObject(templateOperationContractText, "操作契约 JSON 必须是合法对象") as OperationContract : undefined;
-      if (templateKind === "saas_api" && !templateOperationKey.trim()) throw new Error("操作标识不能为空");
-      const template = await create_app_template({
-        name: templateName.trim(),
-        description: templateDescription.trim() || undefined,
-        kind: templateKind,
-        saas_platform_type: templateKind === "saas_api" ? templateSaaSPlatformType : undefined,
-        capability_type: templateKind === "saas_api" ? templateCapabilityType : undefined,
-        operation_key: templateKind === "saas_api" ? templateOperationKey.trim() : undefined,
-        operation_contract: templateKind === "saas_api" ? operationContract : undefined,
-        config
-      });
-      toast.success("已创建模板", template.name);
-      setDialog(null);
-      setPageNum(0);
-      await load(0);
+      await confirm.onConfirm();
+      setConfirm(null);
+      await load(listState.pageNum);
     } catch (err) {
-      setDialogError(err);
-      toast.error("创建模板失败", err);
+      toast.error(confirm.title, err);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
-  async function handleCreateApplication(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setDialogError(null);
-    try {
-      if (!applicationName.trim()) throw new Error("应用名称不能为空");
-      if (!applicationTemplateId.trim()) throw new Error("请选择模板");
-      const mappings = parseFieldMappings(applicationMappingsText);
-      const application = await create_application({
-        template_id: applicationTemplateId.trim(),
-        name: applicationName.trim(),
-        description: applicationDescription.trim() || undefined,
-        field_mappings: { items: mappings }
-      });
-      toast.success("已创建应用", application.name);
-      setDialog(null);
-      setPageNum(0);
-      await load(0);
-    } catch (err) {
-      setDialogError(err);
-      toast.error("创建应用失败", err);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const title = viewMode === "applications" ? "应用平台 / 应用" : "应用平台 / 模板";
+  const description = viewMode === "applications" ? "管理应用输入输出、运行引擎、测试运行和正式运行。" : "管理工作流模板、能力图和模板到应用的转换。";
 
   return (
     <section className="application-platform-page">
       <PageHeader
-        title={viewMode === "applications" ? "应用平台 / 应用" : "应用平台 / 模板"}
-        description="管理基于 ComfyUI 工作流和 SaaS API 模板创建的正式应用配置。"
+        title={title}
+        description={description}
         actions={
-          <>
-            <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
+          <div className="page-actions">
+            <button className="button" type="button" onClick={() => void load(listState.pageNum)} disabled={loading}>
               <RefreshCw size={16} /> 刷新
             </button>
-            <button className="button primary" type="button" onClick={viewMode === "applications" ? openCreateApplicationDialog : openCreateTemplateDialog}>
-              <Plus size={16} /> {viewMode === "applications" ? "创建应用" : "创建模板"}
-            </button>
-          </>
+            {viewMode === "templates" ? (
+              <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "template" }); }}>
+                <Plus size={16} /> 新建模板
+              </button>
+            ) : (
+              <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "operation-app" }); }}>
+                <Plus size={16} /> 从操作创建
+              </button>
+            )}
+          </div>
         }
       />
-
       <ApiErrorView error={error} title="无法加载应用平台" />
 
-      <div className="task-table-shell">
+      <div className="task-table-shell application-platform-shell">
         <div className="task-table-toolbar">
-          <BulkActions selectedCount={selectedCount} />
+          <div className="table-toolbar-title">
+            <strong>{viewMode === "applications" ? "应用列表" : "模板列表"}</strong>
+          </div>
           <div className="task-table-toolbar-right">
             <label className="task-search-field">
               <Search size={16} />
               <input
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                value={listState.keyword}
+                onChange={(event) => setListState((current) => ({ ...current, keyword: event.target.value }))}
                 onKeyDown={handleKeywordKeyDown}
-                placeholder={viewMode === "applications" ? "输入应用名称..." : "输入模板名称..."}
+                placeholder="输入关键字筛选..."
               />
             </label>
-            <label className="task-filter-field">
-              <span>类型</span>
-              <select value={kind} onChange={(event) => changeKind(event.target.value as TemplateKind | "")}>
-                <option value="">全部类型</option>
-                <option value="comfyui">ComfyUI</option>
-                <option value="saas_api">SaaS API</option>
-              </select>
-            </label>
+            {viewMode === "applications" ? (
+              <>
+                <label className="task-filter-field">
+                  <span>来源</span>
+                  <select value={sourceFilter} onChange={(event) => { setSourceFilter(event.target.value); setListState((current) => ({ ...current, pageNum: 0 })); }}>
+                    <option value="">全部来源</option>
+                    {sourceTypes.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                <label className="task-filter-field">
+                  <span>能力</span>
+                  <input value={capabilityFilter} onChange={(event) => setCapabilityFilter(event.target.value)} onKeyDown={handleKeywordKeyDown} placeholder="capability_type" />
+                </label>
+              </>
+            ) : (
+              <label className="task-filter-field">
+                <span>来源</span>
+                <select value={templateSourceFilter} onChange={(event) => { setTemplateSourceFilter(event.target.value as TemplateSourceKind | ""); setListState((current) => ({ ...current, pageNum: 0 })); }}>
+                  <option value="">全部来源</option>
+                  {sourceKinds.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+            )}
           </div>
         </div>
 
         {viewMode === "applications" ? (
           <ApplicationTable
             applications={applications}
-            loading={loading}
-            templateNameById={templateNameById}
-            selectedIds={selectedIds}
-            allSelected={allCurrentPageSelected}
-            indeterminate={!allCurrentPageSelected && someCurrentPageSelected}
-            onToggleAll={toggleCurrentPage}
-            onToggleSelection={toggleSelection}
+            pageNum={currentPage}
+            pageSize={listState.pageSize}
+            onOpen={loadApplicationDetail}
+            onRun={(application) => {
+              setSelectedApplication(application);
+              setDialogError(null);
+              setDialog({ kind: "run" });
+              void loadApplicationDetail(application);
+            }}
           />
         ) : (
           <TemplateTable
             templates={templates}
-            loading={loading}
-            selectedIds={selectedIds}
-            allSelected={allCurrentPageSelected}
-            indeterminate={!allCurrentPageSelected && someCurrentPageSelected}
-            onToggleAll={toggleCurrentPage}
-            onToggleSelection={toggleSelection}
-            onOpen={(templateId) => navigate(`/applications/templates/${encodeURIComponent(templateId)}`)}
+            pageNum={currentPage}
+            pageSize={listState.pageSize}
+            onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)}
+            onConvert={(template) => {
+              setSelectedTemplate(template);
+              setDialogError(null);
+              setDialog({ kind: "template-app" });
+            }}
+            onDelete={(template) => setConfirm({
+              title: "删除模板",
+              description: `删除无引用模板：${template.name}`,
+              label: "删除",
+              onConfirm: async () => {
+                await delete_app_template({ template_id: template.id });
+                toast.success("已删除模板", template.name);
+              }
+            })}
           />
         )}
 
-        <div className="task-table-footer">
-          <span>显示 <strong>{pageStart}-{pageEnd}</strong></span>
-          <span>共 <strong>{total}</strong> 条</span>
-          <label>
-            每页
-            <select value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))} disabled={loading}>
-              {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
-            </select>
-          </label>
-          <span><strong>{total === 0 ? 0 : currentPage + 1}</strong> / <strong>{total === 0 ? 0 : pageTotal}</strong> 页</span>
-          <div className="task-pagination-actions">
-            <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => changePage(currentPage - 1)} disabled={loading || currentPage === 0 || total === 0}>
-              <ChevronLeft size={17} />
-            </button>
-            <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => changePage(currentPage + 1)} disabled={loading || currentPage >= pageTotal - 1 || total === 0}>
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
+        <TableFooter
+          pageStart={pageStart}
+          pageEnd={pageEnd}
+          total={total}
+          pageSize={listState.pageSize}
+          pageTotal={pageTotal}
+          currentPage={currentPage}
+          loading={loading}
+          onPage={changePage}
+          onPageSize={changePageSize}
+        />
       </div>
 
-      {dialog === "template" ? (
-        <TemplateCreateDialog
-          busy={saving}
-          error={dialogError}
-          name={templateName}
-          description={templateDescription}
-          kind={templateKind}
-          saasPlatformType={templateSaaSPlatformType}
-          capabilityType={templateCapabilityType}
-          operationKey={templateOperationKey}
-          operationContractText={templateOperationContractText}
-          configText={templateConfigText}
-          onNameChange={setTemplateName}
-          onDescriptionChange={setTemplateDescription}
-          onKindChange={setTemplateKind}
-          onSaaSPlatformTypeChange={setTemplateSaaSPlatformType}
-          onCapabilityTypeChange={setTemplateCapabilityType}
-          onOperationKeyChange={setTemplateOperationKey}
-          onOperationContractTextChange={setTemplateOperationContractText}
-          onConfigTextChange={setTemplateConfigText}
-          onCancel={closeDialog}
-          onSubmit={handleCreateTemplate}
+      {selectedApplication ? (
+        <ApplicationDetailPanel
+          application={selectedApplication}
+          engines={availableEngines}
+          runs={applicationRuns}
+          onRefresh={() => void loadApplicationDetail(selectedApplication)}
+          onEditApplication={() => { setDialogError(null); setDialog({ kind: "edit-app" }); }}
+          onEditInputs={() => { setDialogError(null); setDialog({ kind: "input-mappings" }); }}
+          onEditOutputs={() => { setDialogError(null); setDialog({ kind: "output-mappings" }); }}
+          onRun={() => { setDialogError(null); setDialog({ kind: "run" }); }}
         />
       ) : null}
 
-      {dialog === "application" ? (
-        <ApplicationCreateDialog
-          busy={saving}
+      {dialog.kind === "template" ? (
+        <TemplateDialog
+          adapters={adapters}
+          operations={operations.filter((operation) => operation.source_mode === "workflow")}
+          busy={busy}
           error={dialogError}
-          name={applicationName}
-          description={applicationDescription}
-          selectedTemplate={selectedApplicationTemplate}
-          mappingsText={applicationMappingsText}
-          onNameChange={setApplicationName}
-          onDescriptionChange={setApplicationDescription}
-          onOpenTemplatePicker={() => setTemplatePickerOpen(true)}
-          onClearTemplate={() => {
-            setApplicationTemplateId("");
-            setSelectedApplicationTemplate(null);
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (body) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              const resp = await create_app_template(body);
+              const template = getAppTemplateFromResponse(resp);
+              toast.success("已创建模板", template?.name || body.name);
+              setDialog({ kind: null });
+              try {
+                await load(0);
+              } catch (refreshErr) {
+                toast.error("刷新模板列表失败", refreshErr);
+              }
+            } catch (err) {
+              setDialogError(err);
+              toast.error("创建模板失败", err);
+            } finally {
+              setBusy(false);
+            }
           }}
-          onMappingsTextChange={setApplicationMappingsText}
-          onCancel={closeDialog}
-          onSubmit={handleCreateApplication}
         />
       ) : null}
 
-      {templatePickerOpen ? (
-        <TemplatePickerDialog
-          selectedTemplateId={applicationTemplateId}
-          onCancel={() => setTemplatePickerOpen(false)}
-          onSelect={(template) => {
-            setApplicationTemplateId(template.id);
-            setSelectedApplicationTemplate(template);
-            setTemplateNameById((current) => ({ ...current, [template.id]: template.name }));
-            setTemplatePickerOpen(false);
+      {dialog.kind === "operation-app" ? (
+        <OperationApplicationDialog
+          adapters={adapters}
+          operations={operations.filter((operation) => operation.source_mode === "direct")}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (body) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              const resp = await create_application_from_provider_operation(body);
+              toast.success("已创建应用", resp.data.name);
+              setDialog({ kind: null });
+              await load(0);
+              await loadApplicationDetail(resp.data);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("创建应用失败", err);
+            } finally {
+              setBusy(false);
+            }
           }}
+        />
+      ) : null}
+
+      {dialog.kind === "template-app" && selectedTemplate ? (
+        <TemplateApplicationDialog
+          template={selectedTemplate}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (body) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              const resp = await convert_app_template_to_application({ template_id: selectedTemplate.id }, body);
+              toast.success("已从模板创建应用", resp.data.name);
+              setDialog({ kind: null });
+              await load(0);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("转换应用失败", err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {dialog.kind === "run" && selectedApplication ? (
+        <RunDialog
+          application={selectedApplication}
+          engines={availableEngines}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (runMode, body) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              const resp = runMode === "test"
+                ? await create_application_test_run({ application_id: selectedApplication.id }, body)
+                : await create_application_run({ application_id: selectedApplication.id }, body);
+              toast.success(runMode === "test" ? "已创建测试运行" : "已创建正式运行", resp.data.id);
+              setDialog({ kind: null });
+              await loadApplicationDetail(selectedApplication);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("创建运行失败", err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {dialog.kind === "edit-app" && selectedApplication ? (
+        <ApplicationEditDialog
+          application={selectedApplication}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (body) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              const updated = await update_application({ application_id: selectedApplication.id }, body);
+              toast.success("已保存应用", updated.data.name);
+              setDialog({ kind: null });
+              await loadApplicationDetail(updated.data);
+              await load(listState.pageNum);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("保存应用失败", err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {dialog.kind === "input-mappings" && selectedApplication ? (
+        <MappingDialog
+          title="编辑输入映射"
+          initialValue={selectedApplication.input_mappings.map(stripInputMapping)}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (items) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              await save_input_mappings({ application_id: selectedApplication.id }, { items: items as InputMappingInput[] });
+              toast.success("已保存输入映射", selectedApplication.name);
+              setDialog({ kind: null });
+              await loadApplicationDetail(selectedApplication);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("保存输入映射失败", err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {dialog.kind === "output-mappings" && selectedApplication ? (
+        <MappingDialog
+          title="编辑输出映射"
+          initialValue={selectedApplication.output_mappings.map(stripOutputMapping)}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setDialog({ kind: null })}
+          onSubmit={async (items) => {
+            setBusy(true);
+            setDialogError(null);
+            try {
+              await save_output_mappings({ application_id: selectedApplication.id }, { items: items as OutputMappingInput[] });
+              toast.success("已保存输出映射", selectedApplication.name);
+              setDialog({ kind: null });
+              await loadApplicationDetail(selectedApplication);
+            } catch (err) {
+              setDialogError(err);
+              toast.error("保存输出映射失败", err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {confirm ? (
+        <ConfirmDialog
+          title={confirm.title}
+          description={confirm.description}
+          confirmLabel={confirm.label}
+          tone="danger"
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={runConfirm}
         />
       ) : null}
     </section>
@@ -440,48 +554,37 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
 export function ApplicationEngines() {
   const toast = useToast();
   const [engines, setEngines] = useState<AppEngine[]>([]);
-  const [total, setTotal] = useState(0);
+  const [adapters, setAdapters] = useState<ProviderAdapter[]>([]);
   const [keyword, setKeyword] = useState("");
-  const [engineType, setEngineType] = useState<AppEngineType | "">("");
-  const [status, setStatus] = useState<AppEngineStatus | "">("");
-  const [healthStatus, setHealthStatus] = useState<AppEngineHealthStatus | "">("");
+  const [adapterKey, setAdapterKey] = useState("");
+  const [healthStatus, setHealthStatus] = useState<EngineHealthStatus | "">("");
   const [pageNum, setPageNum] = useState(0);
   const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [testingConfig, setTestingConfig] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [dialogError, setDialogError] = useState<unknown>(null);
-  const [editingEngine, setEditingEngine] = useState<AppEngine | null>(null);
+  const [editing, setEditing] = useState<AppEngine | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [disableTarget, setDisableTarget] = useState<AppEngine | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AppEngine | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const pageTotal = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(pageNum, pageTotal - 1);
   const pageStart = total === 0 ? 0 : currentPage * pageSize + 1;
   const pageEnd = Math.min(total, currentPage * pageSize + engines.length);
-  const currentPageIds = useMemo(() => engines.map((engine) => engine.id), [engines]);
-  const selectedCount = selectedIds.size;
-  const allCurrentPageSelected = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
-  const someCurrentPageSelected = currentPageIds.some((id) => selectedIds.has(id));
 
   async function load(nextPageNum = pageNum) {
     setLoading(true);
     setError(null);
     try {
-      const resp = await list_app_engines({
-        page_num: nextPageNum,
-        page_size: pageSize,
-        keyword: keyword || undefined,
-        engine_type: engineType || undefined,
-        status: status || undefined,
-        health_status: healthStatus || undefined
-      });
-      setEngines(resp.items || []);
-      setTotal(resp.total ?? 0);
+      const [adapterResp, engineResp] = await Promise.all([
+        list_provider_adapters({ page_num: 0, page_size: 100, enabled: true }),
+        list_app_engines({ page_num: nextPageNum, page_size: pageSize, keyword: keyword || undefined, adapter_key: adapterKey || undefined, health_status: healthStatus || undefined })
+      ]);
+      setAdapters(adapterResp.items || []);
+      setEngines(engineResp.items || []);
+      setTotal(engineResp.page?.total ?? engineResp.items?.length ?? 0);
     } catch (err) {
       setError(err);
     } finally {
@@ -491,131 +594,38 @@ export function ApplicationEngines() {
 
   useEffect(() => {
     void load();
-  }, [pageNum, pageSize, engineType, status, healthStatus]);
+  }, [pageNum, pageSize, adapterKey, healthStatus]);
 
-  useEffect(() => {
-    setSelectedIds((current) => {
-      const currentPageIdSet = new Set(currentPageIds);
-      const next = new Set(Array.from(current).filter((id) => currentPageIdSet.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }, [currentPageIds]);
-
-  function handleKeywordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      setSelectedIds(new Set());
-      setPageNum(0);
-      void load(0);
-    }
-  }
-
-  function toggleSelection(id: string, checked: boolean) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
-  function toggleCurrentPage(checked: boolean) {
-    setSelectedIds(checked ? new Set(currentPageIds) : new Set());
-  }
-
-  function openCreateDialog() {
-    setEditingEngine(null);
-    setDialogError(null);
-    setDialogOpen(true);
-  }
-
-  function openEditDialog(engine: AppEngine) {
-    setEditingEngine(engine);
-    setDialogError(null);
-    setDialogOpen(true);
-  }
-
-  async function handleSubmitEngine(input: AppEngineFormValue) {
-    setSaving(true);
+  async function submitEngine(body: AppEngineCreateRequest | AppEngineUpdateRequest) {
+    setBusy(true);
     setDialogError(null);
     try {
-      if (editingEngine) {
-        await update_app_engine({ app_engine_id: editingEngine.id }, input);
-        toast.success("已更新应用引擎", input.name);
-      } else {
-        await create_app_engine(input);
-        toast.success("已创建应用引擎", input.name);
-      }
+      const resp = editing
+        ? await update_app_engine({ app_engine_id: editing.id }, body as AppEngineUpdateRequest)
+        : await create_app_engine(body as AppEngineCreateRequest);
+      toast.success(editing ? "已更新引擎" : "已创建引擎", resp.data.name);
       setDialogOpen(false);
+      setEditing(null);
       await load(pageNum);
     } catch (err) {
       setDialogError(err);
-      toast.error(editingEngine ? "更新应用引擎失败" : "创建应用引擎失败", err);
+      toast.error(editing ? "更新引擎失败" : "创建引擎失败", err);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
-  async function handleDisableEngine() {
-    if (!disableTarget) return;
-    setSaving(true);
+  async function runConfirm() {
+    if (!confirm) return;
+    setBusy(true);
     try {
-      await update_app_engine({ app_engine_id: disableTarget.id }, { status: "disabled" });
-      toast.success("已停用应用引擎", disableTarget.name);
-      setDisableTarget(null);
+      await confirm.onConfirm();
+      setConfirm(null);
       await load(pageNum);
     } catch (err) {
-      toast.error("停用应用引擎失败", err);
+      toast.error(confirm.title, err);
     } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleDeleteEngine() {
-    if (!deleteTarget) return;
-    setSaving(true);
-    try {
-      await delete_app_engine({ app_engine_id: deleteTarget.id });
-      toast.success("已删除应用引擎", deleteTarget.name);
-      setDeleteTarget(null);
-      await load(pageNum);
-    } catch (err) {
-      toast.error("删除应用引擎失败", err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleHealthCheck(engine: AppEngine) {
-    setCheckingId(engine.id);
-    try {
-      await check_app_engine_health({ app_engine_id: engine.id });
-      toast.success("连接测试完成", engine.name);
-      await load(pageNum);
-    } catch (err) {
-      toast.error("连接测试失败", err);
-    } finally {
-      setCheckingId(null);
-    }
-  }
-
-  async function handleConfigHealthCheck(input: AppEngineFormValue) {
-    setTestingConfig(true);
-    try {
-      const result = await check_app_engine_health_by_config({
-        engine_type: input.engine_type,
-        saas_platform_type: input.saas_platform_type,
-        endpoint: input.endpoint,
-        auth_type: input.auth_type,
-        auth_config: input.auth_config,
-        health_check_config: input.health_check_config
-      });
-      toast.success("连接测试完成", formatHealthStatus(result.health_status));
-      return result;
-    } catch (err) {
-      toast.error("连接测试失败", err);
-      throw err;
-    } finally {
-      setTestingConfig(false);
+      setBusy(false);
     }
   }
 
@@ -623,127 +633,90 @@ export function ApplicationEngines() {
     <section className="application-platform-page">
       <PageHeader
         title="应用平台 / 引擎"
-        description="维护应用运行所需的 ComfyUI 与 SaaS API 引擎信息和健康状态。"
+        description="管理 AppEngine endpoint、认证、能力、健康状态和并发。"
         actions={
-          <>
-            <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-            <button className="button primary" type="button" onClick={openCreateDialog}>
-              <Plus size={16} /> 创建引擎
-            </button>
-          </>
+          <div className="page-actions">
+            <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}><RefreshCw size={16} /> 刷新</button>
+            <button className="button primary" type="button" onClick={() => { setEditing(null); setDialogError(null); setDialogOpen(true); }}><Plus size={16} /> 新建引擎</button>
+          </div>
         }
       />
-
       <ApiErrorView error={error} title="无法加载应用引擎" />
 
-      <div className="task-table-shell">
+      <div className="task-table-shell application-platform-shell">
         <div className="task-table-toolbar">
-          <BulkActions selectedCount={selectedCount} />
+          <div className="table-toolbar-title"><strong>引擎列表</strong></div>
           <div className="task-table-toolbar-right">
             <label className="task-search-field">
               <Search size={16} />
-              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={handleKeywordKeyDown} placeholder="输入引擎名称..." />
+              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); pageNum === 0 ? void load(0) : setPageNum(0); } }} placeholder="输入关键字筛选..." />
             </label>
             <label className="task-filter-field">
-              <span>类型</span>
-              <select value={engineType} onChange={(event) => { setSelectedIds(new Set()); setEngineType(event.target.value as AppEngineType | ""); setPageNum(0); }}>
-                <option value="">全部</option>
-                <option value="comfyui">ComfyUI</option>
-                <option value="saas_api">SaaS API</option>
-              </select>
-            </label>
-            <label className="task-filter-field">
-              <span>状态</span>
-              <select value={status} onChange={(event) => { setSelectedIds(new Set()); setStatus(event.target.value as AppEngineStatus | ""); setPageNum(0); }}>
-                <option value="">全部</option>
-                <option value="active">启用</option>
-                <option value="disabled">停用</option>
+              <span>适配器</span>
+              <select value={adapterKey} onChange={(event) => { setAdapterKey(event.target.value); setPageNum(0); }}>
+                <option value="">全部适配器</option>
+                {adapters.map((adapter) => <option key={adapter.adapter_key} value={adapter.adapter_key}>{adapter.name}</option>)}
               </select>
             </label>
             <label className="task-filter-field">
               <span>健康</span>
-              <select value={healthStatus} onChange={(event) => { setSelectedIds(new Set()); setHealthStatus(event.target.value as AppEngineHealthStatus | ""); setPageNum(0); }}>
-                <option value="">全部</option>
-                <option value="unknown">未知</option>
-                <option value="healthy">健康</option>
-                <option value="unhealthy">异常</option>
+              <select value={healthStatus} onChange={(event) => { setHealthStatus(event.target.value as EngineHealthStatus | ""); setPageNum(0); }}>
+                <option value="">全部状态</option>
+                {healthStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
             </label>
           </div>
         </div>
-
-        <AppEngineTable
+        <EngineTable
           engines={engines}
-          loading={loading}
-          checkingId={checkingId}
-          selectedIds={selectedIds}
-          allSelected={allCurrentPageSelected}
-          indeterminate={!allCurrentPageSelected && someCurrentPageSelected}
-          onToggleAll={toggleCurrentPage}
-          onToggleSelection={toggleSelection}
-          onEdit={openEditDialog}
-          onDisable={setDisableTarget}
-          onDelete={setDeleteTarget}
-          onHealthCheck={(engine) => void handleHealthCheck(engine)}
+          pageNum={currentPage}
+          pageSize={pageSize}
+          onEdit={(engine) => { setEditing(engine); setDialogError(null); setDialogOpen(true); }}
+          onHealth={async (engine) => {
+            try {
+              const resp = await check_app_engine_health({ app_engine_id: engine.id });
+              toast.success("健康检查完成", `${resp.data.health_status}${resp.data.latency_ms ? ` / ${resp.data.latency_ms}ms` : ""}`);
+              await load(pageNum);
+            } catch (err) {
+              toast.error("健康检查失败", err);
+            }
+          }}
+          onDelete={(engine) => setConfirm({
+            title: "删除引擎",
+            description: `删除无运行引用引擎：${engine.name}。若后端判断存在引用，将返回禁止删除错误。`,
+            label: "删除",
+            onConfirm: async () => {
+              await delete_app_engine({ app_engine_id: engine.id });
+              toast.success("已删除引擎", engine.name);
+            }
+          })}
         />
-
-        <div className="task-table-footer">
-          <span>显示 <strong>{pageStart}-{pageEnd}</strong></span>
-          <span>共 <strong>{total}</strong> 条</span>
-          <label>
-            每页
-            <select value={pageSize} onChange={(event) => { setSelectedIds(new Set()); setPageSize(Number(event.target.value)); setPageNum(0); }} disabled={loading}>
-              {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
-            </select>
-          </label>
-          <span><strong>{total === 0 ? 0 : currentPage + 1}</strong> / <strong>{total === 0 ? 0 : pageTotal}</strong> 页</span>
-          <div className="task-pagination-actions">
-            <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => { setSelectedIds(new Set()); setPageNum(currentPage - 1); }} disabled={loading || currentPage === 0 || total === 0}>
-              <ChevronLeft size={17} />
-            </button>
-            <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => { setSelectedIds(new Set()); setPageNum(currentPage + 1); }} disabled={loading || currentPage >= pageTotal - 1 || total === 0}>
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
+        <TableFooter
+          pageStart={pageStart}
+          pageEnd={pageEnd}
+          total={total}
+          pageSize={pageSize}
+          pageTotal={pageTotal}
+          currentPage={currentPage}
+          loading={loading}
+          onPage={(nextPage) => setPageNum(Math.max(0, Math.min(pageTotal - 1, nextPage)))}
+          onPageSize={(event) => { setPageNum(0); setPageSize(Number(event.target.value)); }}
+        />
       </div>
 
       {dialogOpen ? (
-        <AppEngineDialog
-          busy={saving}
-          testing={testingConfig}
+        <EngineDialog
+          engine={editing}
+          adapters={adapters}
+          busy={busy}
           error={dialogError}
-          engine={editingEngine}
-          onCancel={() => setDialogOpen(false)}
-          onSubmit={handleSubmitEngine}
-          onTestConnection={handleConfigHealthCheck}
+          onCancel={() => { setDialogOpen(false); setEditing(null); }}
+          onSubmit={submitEngine}
         />
       ) : null}
 
-      {disableTarget ? (
-        <ConfirmDialog
-          title="停用应用引擎"
-          description={`确认停用“${disableTarget.name}”？停用后该引擎不可作为可用运行引擎。`}
-          confirmLabel="停用"
-          tone="danger"
-          busy={saving}
-          onCancel={() => setDisableTarget(null)}
-          onConfirm={handleDisableEngine}
-        />
-      ) : null}
-
-      {deleteTarget ? (
-        <ConfirmDialog
-          title="删除应用引擎"
-          description={`确认删除“${deleteTarget.name}”？如果该引擎已有运行引用，系统会拒绝删除，请改为停用。`}
-          confirmLabel="删除"
-          tone="danger"
-          busy={saving}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={() => void handleDeleteEngine()}
-        />
+      {confirm ? (
+        <ConfirmDialog title={confirm.title} description={confirm.description} confirmLabel={confirm.label} tone="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={runConfirm} />
       ) : null}
     </section>
   );
@@ -752,500 +725,28 @@ export function ApplicationEngines() {
 export function ApplicationTemplateDetail() {
   const { templateId = "" } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [template, setTemplate] = useState<AppTemplate | null>(null);
+  const [graph, setGraph] = useState<CapabilityGraph | null>(null);
+  const [references, setReferences] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [selectedInputPaths, setSelectedInputPaths] = useState<Set<string>>(() => new Set());
 
-  async function loadTemplate() {
+  async function load() {
     if (!templateId) return;
     setLoading(true);
     setError(null);
     try {
-      setTemplate(await get_app_template({ template_id: templateId }));
+      const [templateResp, graphResp, referenceResp] = await Promise.all([
+        get_app_template({ template_id: templateId }),
+        get_app_template_capability_graph({ template_id: templateId }),
+        list_app_template_references({ template_id: templateId })
+      ]);
+      setTemplate(templateResp.data);
+      setGraph(graphResp.data);
+      setReferences(referenceResp.items || []);
     } catch (err) {
       setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    setSelectedInputPaths(new Set());
-    void loadTemplate();
-  }, [templateId]);
-
-  const toggleInputPath = useCallback((path: string) => {
-    setSelectedInputPaths((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  }, []);
-
-  const nodeTypes = useMemo<NodeTypes>(() => ({ comfyTemplate: ComfyTemplateNode }), []);
-
-  const graph = useMemo(() => {
-    if (!template || template.kind !== "comfyui") return null;
-    return buildComfyUIGraph(template.config, selectedInputPaths, toggleInputPath);
-  }, [template, selectedInputPaths, toggleInputPath]);
-
-  return (
-    <section className="application-platform-page">
-      <PageHeader
-        title="应用平台 / 模板 / 模板详情"
-        description={template ? `${template.name} 的模板内容、解析变量和引用结构。` : "查看应用模板详情。"}
-        actions={
-          <>
-            <button className="button" type="button" onClick={() => navigate("/applications/templates")}>
-              <ArrowLeft size={16} /> 返回模板
-            </button>
-            <button className="button" type="button" onClick={() => void loadTemplate()} disabled={loading || !templateId}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-          </>
-        }
-      />
-
-      <ApiErrorView error={error} title="无法加载模板详情" />
-
-      {loading ? (
-        <div className="task-table-shell application-detail-loading">正在加载模板详情...</div>
-      ) : template ? (
-        <div className="application-detail-layout">
-          <aside className="application-detail-sidebar">
-            <h3>{template.name}</h3>
-            <dl>
-              <div>
-                <dt>模板 ID</dt>
-                <dd>{template.id}</dd>
-              </div>
-              <div>
-                <dt>类型</dt>
-                <dd>{formatKind(template.kind)}</dd>
-              </div>
-              {template.kind === "saas_api" ? (
-                <>
-                  <div>
-                    <dt>SaaS 平台</dt>
-                    <dd>{template.saas_platform_type ? formatSaaSPlatformType(template.saas_platform_type) : "-"}</dd>
-                  </div>
-                  <div>
-                    <dt>能力类型</dt>
-                    <dd>{template.capability_type ? formatCapabilityType(template.capability_type) : "-"}</dd>
-                  </div>
-                  <div>
-                    <dt>操作标识</dt>
-                    <dd>{template.operation_key || "-"}</dd>
-                  </div>
-                </>
-              ) : null}
-              <div>
-                <dt>归属</dt>
-                <dd>{template.owner_user_id || "-"}</dd>
-              </div>
-              <div>
-                <dt>解析变量</dt>
-                <dd>{template.parsed_fields?.length ?? 0}</dd>
-              </div>
-              <div>
-                <dt>引用应用</dt>
-                <dd>{template.reference_application_count ?? 0}</dd>
-              </div>
-              <div>
-                <dt>创建时间</dt>
-                <dd>{formatTime(template.created_at)}</dd>
-              </div>
-              <div>
-                <dt>更新时间</dt>
-                <dd>{formatTime(template.updated_at)}</dd>
-              </div>
-            </dl>
-          </aside>
-
-          <div className="application-detail-main">
-            {template.kind === "comfyui" ? (
-              <section className="application-detail-section">
-                <div className="application-detail-section-head">
-                  <h3>节点依赖图</h3>
-                  <span>{graph?.nodes.length ?? 0} 个节点 / {graph?.edges.length ?? 0} 条引用 / 已选 {selectedInputPaths.size} 个输入参数</span>
-                </div>
-                {graph?.error ? (
-                  <div className="application-detail-empty">{graph.error}</div>
-                ) : graph && graph.nodes.length > 0 ? (
-                  <div className="comfy-graph-canvas">
-                    <ReactFlow
-                      nodes={graph.nodes}
-                      edges={graph.edges}
-                      nodeTypes={nodeTypes}
-                      fitView
-                      nodesDraggable={false}
-                      nodesConnectable={false}
-                      elementsSelectable={false}
-                      panOnScroll
-                      proOptions={{ hideAttribution: true }}
-                    >
-                      <Background />
-                      <Controls showInteractive={false} />
-                    </ReactFlow>
-                  </div>
-                ) : (
-                  <div className="application-detail-empty">暂无可渲染节点</div>
-                )}
-              </section>
-            ) : null}
-
-            {template.kind === "saas_api" ? (
-              <section className="application-detail-section">
-                <div className="application-detail-section-head">
-                  <h3>SaaS 操作契约</h3>
-                  <span>{template.operation_key || "只读"}</span>
-                </div>
-                <pre className="application-json-preview">{JSON.stringify(template.operation_contract || {}, null, 2)}</pre>
-              </section>
-            ) : null}
-
-            <section className="application-detail-section">
-              <div className="application-detail-section-head">
-                <h3>解析变量</h3>
-                <span>{template.parsed_fields?.length ?? 0} 项</span>
-              </div>
-              <ParsedFieldsTable fields={template.parsed_fields || []} />
-            </section>
-
-            <section className="application-detail-section">
-              <div className="application-detail-section-head">
-                <h3>配置 JSON</h3>
-                <span>只读</span>
-              </div>
-              <pre className="application-json-preview">{JSON.stringify(template.config || {}, null, 2)}</pre>
-            </section>
-          </div>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-function TemplateCreateDialog({
-  busy,
-  error,
-  name,
-  description,
-  kind,
-  saasPlatformType,
-  capabilityType,
-  operationKey,
-  operationContractText,
-  configText,
-  onNameChange,
-  onDescriptionChange,
-  onKindChange,
-  onSaaSPlatformTypeChange,
-  onCapabilityTypeChange,
-  onOperationKeyChange,
-  onOperationContractTextChange,
-  onConfigTextChange,
-  onCancel,
-  onSubmit
-}: {
-  busy: boolean;
-  error: unknown;
-  name: string;
-  description: string;
-  kind: TemplateKind;
-  saasPlatformType: SaaSPlatformType;
-  capabilityType: CapabilityType;
-  operationKey: string;
-  operationContractText: string;
-  configText: string;
-  onNameChange: (value: string) => void;
-  onDescriptionChange: (value: string) => void;
-  onKindChange: (value: TemplateKind) => void;
-  onSaaSPlatformTypeChange: (value: SaaSPlatformType) => void;
-  onCapabilityTypeChange: (value: CapabilityType) => void;
-  onOperationKeyChange: (value: string) => void;
-  onOperationContractTextChange: (value: string) => void;
-  onConfigTextChange: (value: string) => void;
-  onCancel: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-}) {
-  const [fileError, setFileError] = useState<unknown>(null);
-  const [dragging, setDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  async function uploadConfigFile(file: File | null) {
-    if (!file) return;
-    try {
-      if (!file.name.toLowerCase().endsWith(".json") && file.type !== "application/json") {
-        throw new Error("仅支持 .json 格式文件");
-      }
-      const text = await file.text();
-      validateTemplateConfigText(text, kind);
-      setFileError(null);
-      onConfigTextChange(text);
-      if (!name.trim()) {
-        onNameChange(file.name.replace(/\.json$/i, ""));
-      }
-    } catch (err) {
-      setFileError(err);
-    }
-  }
-
-  function handleDrop(event: DragEvent<HTMLTextAreaElement>) {
-    event.preventDefault();
-    setDragging(false);
-    void uploadConfigFile(event.dataTransfer.files?.[0] ?? null);
-  }
-
-  function handleKindChange(nextKind: TemplateKind) {
-    onKindChange(nextKind);
-    if (!configText.trim()) {
-      setFileError(null);
-      return;
-    }
-    try {
-      validateTemplateConfigText(configText, nextKind);
-      setFileError(null);
-    } catch (err) {
-      setFileError(err);
-    }
-  }
-
-  function handleConfigTextChange(nextText: string) {
-    onConfigTextChange(nextText);
-    if (!nextText.trim()) {
-      setFileError(null);
-      return;
-    }
-    try {
-      validateTemplateConfigText(nextText, kind);
-      setFileError(null);
-    } catch (err) {
-      setFileError(err);
-    }
-  }
-
-  function clearConfigText() {
-    onConfigTextChange("");
-    setFileError(null);
-  }
-
-  return (
-    <div className="asset-modal-backdrop" role="presentation" onMouseDown={onCancel}>
-      <form className="settings-dialog wide" role="dialog" aria-modal="true" aria-busy={busy} onMouseDown={(event) => event.stopPropagation()} onSubmit={onSubmit}>
-        <div className="dialog-head">
-          <h3>创建模板</h3>
-          <button className="icon-button button" type="button" disabled={busy} onClick={onCancel}>
-            <X size={16} />
-          </button>
-        </div>
-        <ApiErrorView error={error} title="无法创建模板" />
-        <ApiErrorView error={fileError} title="无法读取 JSON 文件" />
-        <div className="settings-form two-column">
-          <label>
-            <span className="field-label">名称 <RequiredMark /></span>
-            <input value={name} maxLength={100} required onChange={(event) => onNameChange(event.target.value)} />
-          </label>
-          <label>
-            <span className="field-label">类型 <RequiredMark /></span>
-            <select value={kind} onChange={(event) => handleKindChange(event.target.value as TemplateKind)}>
-              <option value="comfyui">ComfyUI</option>
-              <option value="saas_api">SaaS API</option>
-            </select>
-          </label>
-          {kind === "saas_api" ? (
-            <>
-              <label>
-                <span className="field-label">SaaS 平台类型 <RequiredMark /></span>
-                <select value={saasPlatformType} onChange={(event) => onSaaSPlatformTypeChange(event.target.value as SaaSPlatformType)}>
-                  <option value="modelscope">ModelScope</option>
-                  <option value="custom_http">Custom HTTP</option>
-                </select>
-              </label>
-              <label>
-                <span className="field-label">能力类型 <RequiredMark /></span>
-                <select value={capabilityType} onChange={(event) => onCapabilityTypeChange(event.target.value as CapabilityType)}>
-                  <option value="image_generation">图像生成</option>
-                  <option value="image_editing">图像编辑</option>
-                  <option value="video_generation">视频生成</option>
-                </select>
-              </label>
-              <label className="span-two">
-                <span className="field-label">操作标识 <RequiredMark /></span>
-                <input value={operationKey} required placeholder="modelscope.image_generation" onChange={(event) => onOperationKeyChange(event.target.value)} />
-              </label>
-            </>
-          ) : null}
-          <div className="settings-form-field span-two">
-            <div className="app-json-field-head">
-              <span className="field-label">JSON 配置内容 <RequiredMark /></span>
-              <div className="app-json-actions">
-                <button className="icon-button app-json-icon-action" type="button" title="上传 JSON" aria-label="上传 JSON" data-tooltip="上传 JSON" onClick={() => fileInputRef.current?.click()}>
-                  <Upload size={16} />
-                </button>
-                <input ref={fileInputRef} hidden accept="application/json,.json" type="file" onChange={(event) => void uploadConfigFile(event.target.files?.[0] ?? null)} />
-                <button className="icon-button app-json-icon-action" type="button" title="清空" aria-label="清空" data-tooltip="清空" onClick={clearConfigText}>
-                  <Eraser size={16} />
-                </button>
-              </div>
-            </div>
-            <textarea
-              className={`app-json-textarea ${dragging ? "dragging" : ""}`}
-              value={configText}
-              required
-              onChange={(event) => handleConfigTextChange(event.target.value)}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setDragging(false)}
-              onDrop={handleDrop}
-            />
-          </div>
-          <label className="span-two">
-            <span>描述</span>
-            <input value={description} maxLength={500} onChange={(event) => onDescriptionChange(event.target.value)} />
-          </label>
-          {kind === "saas_api" ? (
-            <label className="span-two">
-              <span>操作契约 JSON</span>
-              <textarea className="app-json-textarea compact" value={operationContractText} onChange={(event) => onOperationContractTextChange(event.target.value)} />
-            </label>
-          ) : null}
-        </div>
-        <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onCancel}>取消</button>
-          <button className="button primary" type="submit" disabled={busy || Boolean(fileError)}>创建</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function ApplicationCreateDialog({
-  busy,
-  error,
-  name,
-  description,
-  selectedTemplate,
-  mappingsText,
-  onNameChange,
-  onDescriptionChange,
-  onOpenTemplatePicker,
-  onClearTemplate,
-  onMappingsTextChange,
-  onCancel,
-  onSubmit
-}: {
-  busy: boolean;
-  error: unknown;
-  name: string;
-  description: string;
-  selectedTemplate: AppTemplate | null;
-  mappingsText: string;
-  onNameChange: (value: string) => void;
-  onDescriptionChange: (value: string) => void;
-  onOpenTemplatePicker: () => void;
-  onClearTemplate: () => void;
-  onMappingsTextChange: (value: string) => void;
-  onCancel: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-}) {
-  return (
-    <div className="asset-modal-backdrop" role="presentation" onMouseDown={onCancel}>
-      <form className="settings-dialog wide" role="dialog" aria-modal="true" aria-busy={busy} onMouseDown={(event) => event.stopPropagation()} onSubmit={onSubmit}>
-        <div className="dialog-head">
-          <h3>创建应用</h3>
-          <button className="icon-button button" type="button" disabled={busy} onClick={onCancel}>
-            <X size={16} />
-          </button>
-        </div>
-        <ApiErrorView error={error} title="无法创建应用" />
-        <div className="settings-form two-column">
-          <label>
-            <span className="field-label">名称 <RequiredMark /></span>
-            <input value={name} maxLength={100} required onChange={(event) => onNameChange(event.target.value)} />
-          </label>
-          <label>
-            <span className="field-label">模板 <RequiredMark /></span>
-            <div className="resource-picker-control">
-              <button className={`resource-picker-value ${selectedTemplate ? "" : "empty"}`} type="button" onClick={onOpenTemplatePicker}>
-                {selectedTemplate ? (
-                  <>
-                    <strong>{selectedTemplate.name}</strong>
-                    <small>{formatKind(selectedTemplate.kind)}</small>
-                  </>
-                ) : (
-                  <span>选择模板</span>
-                )}
-              </button>
-              {selectedTemplate ? (
-                <button className="icon-button app-json-icon-action" type="button" title="清空模板" aria-label="清空模板" data-tooltip="清空模板" onClick={onClearTemplate}>
-                  <X size={15} />
-                </button>
-              ) : null}
-            </div>
-          </label>
-          <label className="span-two">
-            <span className="field-label">字段映射 JSON <RequiredMark /></span>
-            <textarea value={mappingsText} required onChange={(event) => onMappingsTextChange(event.target.value)} />
-          </label>
-          <label className="span-two">
-            <span>描述</span>
-            <input value={description} maxLength={500} onChange={(event) => onDescriptionChange(event.target.value)} />
-          </label>
-        </div>
-        <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onCancel}>取消</button>
-          <button className="button primary" type="submit" disabled={busy}>创建</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function TemplatePickerDialog({
-  selectedTemplateId,
-  onCancel,
-  onSelect
-}: {
-  selectedTemplateId: string;
-  onCancel: () => void;
-  onSelect: (template: AppTemplate) => void;
-}) {
-  const toast = useToast();
-  const [items, setItems] = useState<AppTemplate[]>([]);
-  const [total, setTotal] = useState(0);
-  const [keyword, setKeyword] = useState("");
-  const [kind, setKind] = useState<TemplateKind | "">("");
-  const [pageNum, setPageNum] = useState(0);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-
-  const pageTotal = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(pageNum, pageTotal - 1);
-  const pageStart = total === 0 ? 0 : currentPage * pageSize + 1;
-  const pageEnd = Math.min(total, currentPage * pageSize + items.length);
-
-  async function load(nextPageNum = pageNum) {
-    setLoading(true);
-    setError(null);
-    try {
-      const resp = await list_app_templates({
-        page_num: nextPageNum,
-        page_size: pageSize,
-        keyword: keyword || undefined,
-        kind: kind || undefined
-      });
-      setItems(resp.items || []);
-      setTotal(resp.total ?? 0);
-    } catch (err) {
-      setError(err);
-      toast.error("加载模板列表失败", err);
     } finally {
       setLoading(false);
     }
@@ -1253,1092 +754,771 @@ function TemplatePickerDialog({
 
   useEffect(() => {
     void load();
-  }, [pageNum, pageSize, kind]);
-
-  function refreshFirstPage() {
-    if (pageNum === 0) void load(0);
-    else setPageNum(0);
-  }
-
-  function handleKeywordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      refreshFirstPage();
-    }
-  }
-
-  function changeKind(nextKind: TemplateKind | "") {
-    setKind(nextKind);
-    setPageNum(0);
-  }
-
-  function changePage(nextPageNum: number) {
-    setPageNum(Math.max(0, Math.min(pageTotal - 1, nextPageNum)));
-  }
+  }, [templateId]);
 
   return (
-    <div className="asset-modal-backdrop resource-picker-backdrop" role="presentation" onMouseDown={onCancel}>
-      <div className="settings-dialog wide resource-picker-dialog" role="dialog" aria-modal="true" aria-busy={loading} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="dialog-head">
-          <h3>选择模板</h3>
-          <button className="icon-button button" type="button" disabled={loading} onClick={onCancel}>
-            <X size={16} />
+    <section className="application-platform-page">
+      <div className="task-detail-nav">
+        <div className="task-detail-breadcrumb">
+          <button className="task-detail-back" type="button" onClick={() => navigate("/applications/templates")}>
+            <ChevronLeft size={17} /> 返回模板列表
           </button>
+          <span>/</span>
+          <span>应用平台 / 模板</span>
+          <span>/</span>
+          <strong>{template?.name || templateId}</strong>
         </div>
-        <ApiErrorView error={error} title="无法加载模板列表" />
-        <div className="task-table-shell resource-picker-table-shell">
-          <div className="task-table-toolbar">
-            <div className="task-table-toolbar-right">
-              <label className="task-search-field">
-                <Search size={16} />
-                <input value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={handleKeywordKeyDown} placeholder="输入模板名称..." />
-              </label>
-              <label className="task-filter-field">
-                <span>类型</span>
-                <select value={kind} onChange={(event) => changeKind(event.target.value as TemplateKind | "")}>
-                  <option value="">全部类型</option>
-                  <option value="comfyui">ComfyUI</option>
-                  <option value="saas_api">SaaS API</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          <div className="table application-platform-table resource-template-picker-table" aria-busy={loading}>
-            <div className="table-head resource-template-picker-row">
-              <span className="table-sequence-cell">序号</span><span>模板</span><span>类型</span><span>解析变量</span><span>引用应用</span><span>更新时间</span>
-            </div>
-            {items.length === 0 ? (
-              <div className="table-row task-empty-row">暂无可选模板</div>
-            ) : items.map((template, index) => (
-              <button
-                className={`table-row resource-template-picker-row resource-picker-option ${template.id === selectedTemplateId ? "selected" : ""}`}
-                key={template.id}
-                type="button"
-                onClick={() => onSelect(template)}
-              >
-                <span className="table-sequence-cell">{index + 1}</span>
-                <span>
-                  <strong>{template.name}</strong>
-                  {template.description ? <small>{template.description}</small> : null}
-                </span>
-                <span>
-                  {formatKind(template.kind)}
-                  {template.kind === "saas_api" ? <small>{[template.saas_platform_type ? formatSaaSPlatformType(template.saas_platform_type) : null, template.capability_type ? formatCapabilityType(template.capability_type) : null].filter(Boolean).join(" / ") || "-"}</small> : null}
-                </span>
-                <span>{template.parsed_fields?.length ?? 0}</span>
-                <span>{template.reference_application_count ?? 0}</span>
-                <span>{formatTime(template.updated_at)}</span>
-              </button>
+        <button className="button" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> 刷新</button>
+      </div>
+      <ApiErrorView error={error} title="无法加载模板详情" />
+      {loading && !template ? <div className="panel task-detail-empty">正在加载模板详情...</div> : null}
+      {template ? (
+        <div className="task-detail-layout" aria-busy={loading}>
+          <aside className="panel task-detail-control">
+            <section>
+              <h2>通用信息</h2>
+              <div className="task-control-list">
+                <Detail label="名称" value={template.name} />
+                <Detail label="模板 ID" value={template.id} />
+                <Detail label="描述" value={template.description || "-"} />
+                <Detail label="来源" value={template.source_kind} />
+                <Detail label="Owner" value={template.owner_user_id} />
+                <Detail label="适配器" value={template.adapter_key} />
+                <Detail label="操作" value={`${template.operation_key}@${template.operation_version}`} />
+                <Detail label="引用应用" value={template.reference_application_count} />
+                <Detail label="创建时间" value={formatDateTime(template.created_at)} />
+                <Detail label="更新时间" value={formatDateTime(template.updated_at)} />
+              </div>
+            </section>
+          </aside>
+          <main className="task-detail-main">
+            <section className="task-detail-section">
+              <div className="task-detail-section-title"><h2>模板档案</h2></div>
+              <InfoStrip items={[
+                ["节点依赖", template.required_node_types.length],
+                ["模型引用", template.required_model_refs.length],
+                ["未解析节点", template.capability_graph.unresolved_node_count]
+              ]} />
+              <DependencyList title="Required Node Types" items={template.required_node_types} />
+              <DependencyList title="Required Model Refs" items={template.required_model_refs} />
+              {getWorkflowConfig(template.raw_config) ? <JsonBlock title="Workflow JSON" value={getWorkflowConfig(template.raw_config)} /> : null}
+              <JsonBlock title="Raw Config JSON" value={template.raw_config} />
+            </section>
+            <section className="task-detail-section">
+              <div className="task-detail-section-title"><h2>能力图</h2></div>
+              <div className="capability-node-grid">
+                {(graph?.nodes || []).map((node) => (
+                  <div className="capability-node" key={node.node_key}>
+                    <strong>{node.name}</strong>
+                    <span>{node.node_type}</span>
+                    <StatusBadge value={node.resolution_status} />
+                    <small>输入 {node.input_ports.length} / 输出 {node.output_ports.length}</small>
+                  </div>
+                ))}
+              </div>
+              {graph ? <JsonBlock title="能力图 JSON" value={graph} /> : null}
+            </section>
+            <section className="task-detail-section">
+              <div className="task-detail-section-title"><h2>引用应用</h2></div>
+              <div className="table application-reference-table">
+                <div className="table-head application-reference-row"><span>序号</span><span>应用</span><span>能力</span><span>测试状态</span><span>运行引用</span></div>
+                {references.length === 0 ? <div className="table-row task-empty-row">暂无引用应用</div> : references.map((app, index) => (
+                  <div className="table-row application-reference-row" key={app.id}>
+                    <span className="table-sequence-cell">{index + 1}</span>
+                    <span><strong>{app.name}</strong><small>{app.id}</small></span>
+                    <span>{app.capability_type}</span>
+                    <span><StatusBadge value={app.latest_test_status} /></span>
+                    <span>{app.reference_run_count}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </main>
+        </div>
+      ) : !loading ? <div className="panel task-detail-empty">暂无模板详情</div> : null}
+    </section>
+  );
+}
+
+function ApplicationTable({ applications, pageNum, pageSize, onOpen, onRun }: { applications: Application[]; pageNum: number; pageSize: number; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
+  return (
+    <div className="table application-platform-table" aria-label="应用列表">
+      <div className="table-head application-platform-app-row">
+        <span>序号</span><span>应用</span><span>来源</span><span>能力</span><span>操作</span><span>测试状态</span><span>运行引用</span><span>动作</span>
+      </div>
+      {applications.length === 0 ? <div className="table-row task-empty-row">暂无应用</div> : applications.map((application, index) => (
+        <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} role="button" tabIndex={0}>
+          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span><strong>{application.name}</strong><small>{application.id}</small></span>
+          <span>{application.source_type}</span>
+          <span>{application.capability_type}</span>
+          <span title={application.operation_key}>{application.operation_key}@{application.operation_version}</span>
+          <span><StatusBadge value={application.latest_test_status} /></span>
+          <span>{application.reference_run_count}</span>
+          <span className="task-actions" onClick={(event) => event.stopPropagation()}>
+            <button className="icon-button" type="button" title="创建运行" aria-label="创建运行" onClick={() => onRun(application)}><Play size={15} /></button>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TemplateTable({ templates, pageNum, pageSize, onOpen, onConvert, onDelete }: { templates: AppTemplate[]; pageNum: number; pageSize: number; onOpen: (template: AppTemplate) => void; onConvert: (template: AppTemplate) => void; onDelete: (template: AppTemplate) => void }) {
+  return (
+    <div className="table application-platform-table" aria-label="模板列表">
+      <div className="table-head application-platform-template-row">
+        <span>序号</span><span>模板</span><span>来源</span><span>适配器</span><span>操作</span><span>未解析</span><span>引用</span><span>动作</span>
+      </div>
+      {templates.length === 0 ? <div className="table-row task-empty-row">暂无模板</div> : templates.map((template, index) => (
+        <div className="table-row application-platform-template-row clickable" key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
+          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span><strong>{template.name}</strong><small>{template.id}</small></span>
+          <span>{template.source_kind}</span>
+          <span>{template.adapter_key}</span>
+          <span>{template.operation_key}@{template.operation_version}</span>
+          <span>{template.capability_graph.unresolved_node_count}</span>
+          <span>{template.reference_application_count}</span>
+          <span className="task-actions" onClick={(event) => event.stopPropagation()}>
+            <button className="icon-button" type="button" title="转换为应用" aria-label="转换为应用" onClick={() => onConvert(template)}><Wand2 size={15} /></button>
+            <button className="icon-button danger" type="button" title="删除模板" aria-label="删除模板" onClick={() => onDelete(template)}><Trash2 size={15} /></button>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EngineTable({ engines, pageNum, pageSize, onEdit, onHealth, onDelete }: { engines: AppEngine[]; pageNum: number; pageSize: number; onEdit: (engine: AppEngine) => void; onHealth: (engine: AppEngine) => void; onDelete: (engine: AppEngine) => void }) {
+  return (
+    <div className="table application-platform-table" aria-label="引擎列表">
+      <div className="table-head app-engine-row">
+        <span>序号</span><span>引擎</span><span>适配器</span><span>状态</span><span>健康</span><span>并发</span><span>优先级</span><span>版本</span><span>动作</span>
+      </div>
+      {engines.length === 0 ? <div className="table-row task-empty-row">暂无引擎</div> : engines.map((engine, index) => (
+        <div className="table-row app-engine-row" key={engine.id}>
+          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span><strong>{engine.name}</strong><small>{engine.endpoint}</small></span>
+          <span>{engine.adapter_key}</span>
+          <span><StatusBadge value={engine.status} /></span>
+          <span><StatusBadge value={engine.health_status} /></span>
+          <span>{engine.current_inflight}/{engine.max_concurrency}</span>
+          <span>{engine.priority}</span>
+          <span>{engine.runtime_version || "-"}</span>
+          <span className="task-actions">
+            <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => onEdit(engine)}><ServerCog size={15} /></button>
+            <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => onHealth(engine)}><Activity size={15} /></button>
+            <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => onDelete(engine)}><Trash2 size={15} /></button>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ApplicationDetailPanel({ application, engines, runs, onRefresh, onEditApplication, onEditInputs, onEditOutputs, onRun }: {
+  application: Application;
+  engines: AvailableEngine[];
+  runs: ApplicationRun[];
+  onRefresh: () => void;
+  onEditApplication: () => void;
+  onEditInputs: () => void;
+  onEditOutputs: () => void;
+  onRun: () => void;
+}) {
+  return (
+    <section className="task-detail-section application-detail-panel">
+      <div className="task-detail-section-title">
+        <h2>应用详情：{application.name}</h2>
+        <div className="page-actions">
+          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} /> 刷新详情</button>
+          <button className="button" type="button" onClick={onEditInputs}>编辑输入</button>
+          <button className="button" type="button" onClick={onEditOutputs}>编辑输出</button>
+          <button className="button" type="button" onClick={onRun}><Play size={16} /> 创建运行</button>
+          <button className="button primary" type="button" onClick={onEditApplication}>编辑应用</button>
+        </div>
+      </div>
+      <div className="application-detail-grid">
+        <div className="application-readonly-card">
+          <InfoStrip items={[
+            ["来源", application.source_type],
+            ["适配器", application.adapter_key],
+            ["操作", `${application.operation_key}@${application.operation_version}`],
+            ["测试状态", application.latest_test_status],
+            ["运行引用", application.reference_run_count]
+          ]} />
+          <JsonBlock title="固化参数" value={application.fixed_parameters} />
+        </div>
+        <div className="application-run-side">
+          <div className="available-engine-list">
+            <h3>可用引擎</h3>
+            {engines.length === 0 ? <div className="task-empty-row">无可用引擎，查询成功但当前没有匹配项</div> : engines.map((engine) => (
+              <div className="available-engine-item" key={engine.id}>
+                <strong>{engine.name}</strong>
+                <span>{engine.current_inflight}/{engine.max_concurrency}</span>
+                <StatusBadge value={engine.health_status} />
+              </div>
             ))}
           </div>
-          <div className="task-table-footer">
-            <span>显示 <strong>{pageStart}-{pageEnd}</strong></span>
-            <span>共 <strong>{total}</strong> 条</span>
-            <label>
-              每页
-              <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPageNum(0); }} disabled={loading}>
-                {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
-              </select>
-            </label>
-            <span><strong>{total === 0 ? 0 : currentPage + 1}</strong> / <strong>{total === 0 ? 0 : pageTotal}</strong> 页</span>
-            <div className="task-pagination-actions">
-              <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => changePage(currentPage - 1)} disabled={loading || currentPage === 0 || total === 0}>
-                <ChevronLeft size={17} />
-              </button>
-              <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => changePage(currentPage + 1)} disabled={loading || currentPage >= pageTotal - 1 || total === 0}>
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="form-actions">
-          <button className="button" type="button" onClick={onCancel}>取消</button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function BulkActions({ selectedCount }: { selectedCount: number }) {
-  return (
-    <div className={`task-table-bulk-actions ${selectedCount > 0 ? "visible" : ""}`} aria-hidden={selectedCount === 0}>
-      <span className="task-selected-count">已选 {selectedCount} 项</span>
-      <button
-        className="button"
-        type="button"
-        disabled
-        title="当前暂无批量删除接口"
-        aria-label="当前暂无批量删除接口"
-      >
-        <Trash2 size={15} /> 批量删除
-      </button>
-      <button
-        className="button"
-        type="button"
-        disabled
-        title="当前暂无批量导出接口"
-        aria-label="当前暂无批量导出接口"
-      >
-        <Download size={15} /> 批量导出
-      </button>
-    </div>
-  );
-}
-
-function SelectionCell({
-  checked,
-  disabled,
-  indeterminate,
-  label,
-  onChange
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  indeterminate?: boolean;
-  label: string;
-  onChange: (checked: boolean) => void;
-}) {
-  const ref = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
-  }, [indeterminate]);
-
-  return (
-    <span className="task-select-cell" onClick={(event) => event.stopPropagation()}>
-      <input
-        ref={ref}
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-    </span>
-  );
-}
-
-function ApplicationTable({
-  applications,
-  loading,
-  templateNameById,
-  selectedIds,
-  allSelected,
-  indeterminate,
-  onToggleAll,
-  onToggleSelection
-}: {
-  applications: Application[];
-  loading: boolean;
-  templateNameById: Record<string, string>;
-  selectedIds: Set<string>;
-  allSelected: boolean;
-  indeterminate: boolean;
-  onToggleAll: (checked: boolean) => void;
-  onToggleSelection: (id: string, checked: boolean) => void;
-}) {
-  return (
-    <div className="table application-platform-table application-platform-app-table" aria-busy={loading}>
-      <div className="table-head application-platform-app-row">
-        <span className="table-sequence-cell">序号</span>
-        <SelectionCell checked={allSelected} indeterminate={indeterminate} disabled={applications.length === 0} label="选择当前页应用" onChange={onToggleAll} />
-        <span>应用</span><span>类型</span><span>归属</span><span>模板</span><span>字段映射</span><span>更新时间</span>
+      <div className="application-mapping-grid">
+        <MappingSummary title="输入映射" items={application.input_mappings} labelKey="input_label" pathKey="source_path" />
+        <MappingSummary title="输出映射" items={application.output_mappings} labelKey="output_label" pathKey="source_path" />
       </div>
-      {applications.length === 0 ? (
-        <div className="table-row task-empty-row">暂无应用配置</div>
-      ) : applications.map((application, index) => (
-        <div className="table-row application-platform-app-row" key={application.id}>
+      <ApplicationRunList runs={runs} />
+    </section>
+  );
+}
+
+function ApplicationRunList({ runs }: { runs: ApplicationRun[] }) {
+  return (
+    <div className="table application-run-table">
+      <div className="table-head application-run-row"><span>序号</span><span>运行</span><span>模式</span><span>TaskRun</span><span>状态投影</span><span>引擎</span><span>输出</span></div>
+      {runs.length === 0 ? <div className="table-row task-empty-row">暂无应用运行</div> : runs.map((run, index) => (
+        <div className="table-row application-run-row" key={run.id}>
           <span className="table-sequence-cell">{index + 1}</span>
-          <SelectionCell checked={selectedIds.has(application.id)} label={`选择应用 ${application.name}`} onChange={(checked) => onToggleSelection(application.id, checked)} />
-          <span>
-            <strong>{application.name}</strong>
-            <small>{application.id}</small>
-          </span>
-          <span>{formatKind(application.kind)}</span>
-          <span>{application.owner_user_id || "-"}</span>
-          <span>{templateNameById[application.template_id] || "模板加载中"}</span>
-          <span>{application.field_mappings?.length ?? 0}</span>
-          <span>{formatTime(application.updated_at)}</span>
+          <span><strong>{run.id}</strong><small>rv {run.task_resource_version}</small></span>
+          <span>{run.run_mode}</span>
+          <span>{run.task_run_id}</span>
+          <span><StatusBadge value={run.task_status_projection} /></span>
+          <span>{run.resolved_engine_id || run.requested_engine_id || "auto"}</span>
+          <span>{run.output_values.length ? run.output_values.map((output) => output.asset_id || output.storage_uri || output.external_url || output.output_key).join(", ") : run.failure_summary || "-"}</span>
         </div>
       ))}
     </div>
   );
 }
 
-function AppEngineTable({
-  engines,
-  loading,
-  checkingId,
-  selectedIds,
-  allSelected,
-  indeterminate,
-  onToggleAll,
-  onToggleSelection,
-  onEdit,
-  onDisable,
-  onDelete,
-  onHealthCheck
-}: {
-  engines: AppEngine[];
-  loading: boolean;
-  checkingId: string | null;
-  selectedIds: Set<string>;
-  allSelected: boolean;
-  indeterminate: boolean;
-  onToggleAll: (checked: boolean) => void;
-  onToggleSelection: (id: string, checked: boolean) => void;
-  onEdit: (engine: AppEngine) => void;
-  onDisable: (engine: AppEngine) => void;
-  onDelete: (engine: AppEngine) => void;
-  onHealthCheck: (engine: AppEngine) => void;
-}) {
+function MappingSummary({ title, items, labelKey, pathKey }: { title: string; items: unknown[]; labelKey: string; pathKey: string }) {
   return (
-    <div className="table application-platform-table app-engine-table" aria-busy={loading}>
-      <div className="table-head app-engine-row">
-        <span className="table-sequence-cell">序号</span>
-        <SelectionCell checked={allSelected} indeterminate={indeterminate} disabled={engines.length === 0} label="选择当前页引擎" onChange={onToggleAll} />
-        <span>引擎</span><span>类型</span><span>归属</span><span>Endpoint</span><span>状态</span><span>健康</span><span>能力</span><span>引用</span><span>最近检查</span><span>操作</span>
-      </div>
-      {engines.length === 0 ? (
-        <div className="table-row task-empty-row">暂无应用引擎</div>
-      ) : engines.map((engine, index) => (
-        <div className="table-row app-engine-row" key={engine.id}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <SelectionCell checked={selectedIds.has(engine.id)} label={`选择引擎 ${engine.name}`} onChange={(checked) => onToggleSelection(engine.id, checked)} />
-          <span>
-            <strong>{engine.name}</strong>
-            <small>{engine.id}</small>
-          </span>
-          <span>
-            {formatKind(engine.engine_type)}
-            {engine.saas_platform_type ? <small>{formatSaaSPlatformType(engine.saas_platform_type)}</small> : null}
-          </span>
-          <span>{engine.owner_user_id || "-"}</span>
-          <span title={engine.endpoint}>{engine.endpoint}</span>
-          <span><StatusPill tone={engine.status === "active" ? "success" : "muted"}>{formatEngineStatus(engine.status)}</StatusPill></span>
-          <span><StatusPill tone={engine.health_status === "healthy" ? "success" : engine.health_status === "unhealthy" ? "danger" : "muted"}>{formatHealthStatus(engine.health_status)}</StatusPill></span>
-          <span>
-            {engine.supported_capability_types?.length ? engine.supported_capability_types.map(formatCapabilityType).join(", ") : "-"}
-            {engine.capability_tags?.length ? <small>{engine.capability_tags.join(", ")}</small> : null}
-          </span>
-          <span>{engine.reference_run_count ?? 0}</span>
-          <span>
-            {formatTime(engine.last_health_check_at)}
-            {engine.unhealthy_reason ? <small title={engine.unhealthy_reason}>{engine.unhealthy_reason}</small> : null}
-          </span>
-          <span className="task-actions">
-            <button className="icon-button app-json-icon-action" type="button" title="编辑" aria-label="编辑" data-tooltip="编辑" onClick={() => onEdit(engine)}>
-              <Edit3 size={15} />
-            </button>
-            <button className="icon-button app-json-icon-action" type="button" title="连接测试" aria-label="连接测试" data-tooltip="连接测试" disabled={checkingId === engine.id || engine.status === "disabled"} onClick={() => onHealthCheck(engine)}>
-              <Activity size={15} />
-            </button>
-            {engine.status === "active" ? (
-              <button className="icon-button app-json-icon-action danger" type="button" title="停用" aria-label="停用" data-tooltip="停用" onClick={() => onDisable(engine)}>
-                <Power size={15} />
-              </button>
-            ) : null}
-            <button className="icon-button app-json-icon-action danger" type="button" title="删除" aria-label="删除" data-tooltip="删除" onClick={() => onDelete(engine)}>
-              <Trash2 size={15} />
-            </button>
-          </span>
+    <div className="mapping-summary-panel">
+      <div className="task-detail-section-title"><h3>{title}</h3></div>
+      {items.length === 0 ? <div className="task-empty-row">暂无{title}</div> : (
+        <div className="mapping-summary-list">
+          {items.map((rawItem, index) => {
+            const item = rawItem as Record<string, unknown>;
+            return (
+              <div className="mapping-summary-item" key={`${String(item[labelKey] || item[pathKey] || index)}-${index}`}>
+                <span className="table-sequence-cell">{index + 1}</span>
+                <strong>{String(item[labelKey] || "-")}</strong>
+                <span>{String(item.data_type || "-")}</span>
+                <small>{String(item[pathKey] || "-")}</small>
+              </div>
+            );
+          })}
         </div>
-      ))}
+      )}
     </div>
   );
 }
 
-interface AppEngineFormValue {
-  name: string;
-  description?: string;
-  engine_type: AppEngineType;
-  saas_platform_type?: SaaSPlatformType;
-  endpoint: string;
-  auth_type: AppEngineAuthType;
-  auth_config?: AppEngineAuthConfig;
-  status?: AppEngineStatus;
-  capability_tags?: string[];
-  supported_capability_types?: CapabilityType[];
-  health_check_config?: HealthCheckConfig;
-}
-
-type AppEngineFieldErrors = Partial<Record<"name" | "endpoint" | "saas_platform_type" | "token" | "api_key" | "access_key" | "secret_key" | "health_check_config", string>>;
-
-function AppEngineDialog({
-  busy,
-  testing,
-  error,
-  engine,
-  onCancel,
-  onSubmit,
-  onTestConnection
-}: {
-  busy: boolean;
-  testing: boolean;
-  error: unknown;
-  engine: AppEngine | null;
-  onCancel: () => void;
-  onSubmit: (input: AppEngineFormValue) => void | Promise<void>;
-  onTestConnection: (input: AppEngineFormValue) => Promise<AppEngineHealthCheckResult>;
-}) {
-  const [name, setName] = useState(engine?.name || "");
-  const [description, setDescription] = useState(engine?.description || "");
-  const [engineType, setEngineType] = useState<AppEngineType>(engine?.engine_type || "comfyui");
-  const [saasPlatformType, setSaaSPlatformType] = useState<SaaSPlatformType>(engine?.saas_platform_type || "modelscope");
-  const [endpoint, setEndpoint] = useState(engine?.endpoint || "");
-  const [authType, setAuthType] = useState<AppEngineAuthType>(engine?.auth_type || "none");
-  const [token, setToken] = useState(engine?.auth_config?.token || "");
-  const [apiKey, setApiKey] = useState(engine?.auth_config?.api_key || "");
-  const [accessKey, setAccessKey] = useState(engine?.auth_config?.access_key || "");
-  const [secretKey, setSecretKey] = useState(engine?.auth_config?.secret_key || "");
-  const [status, setStatus] = useState<AppEngineStatus>(engine?.status || "active");
-  const [tags, setTags] = useState(engine?.capability_tags?.join(", ") || "");
-  const [supportedCapabilities, setSupportedCapabilities] = useState<CapabilityType[]>(engine?.supported_capability_types || []);
-  const [healthCheckConfigText, setHealthCheckConfigText] = useState(engine?.health_check_config ? JSON.stringify(engine.health_check_config, null, 2) : "");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [testResult, setTestResult] = useState<AppEngineHealthCheckResult | null>(null);
-  const [testError, setTestError] = useState<unknown>(null);
-  const [credentialsVisible, setCredentialsVisible] = useState(false);
-  const [localError, setLocalError] = useState<unknown>(null);
-  const [fieldErrors, setFieldErrors] = useState<AppEngineFieldErrors>({});
-
-  function clearFieldError(field: keyof AppEngineFieldErrors) {
-    setFieldErrors((current) => {
-      if (!current[field]) return current;
-      const next = { ...current };
-      delete next[field];
-      return next;
-    });
-    setLocalError(null);
-  }
-
-  function clearAuthFieldErrors() {
-    setFieldErrors((current) => {
-      const next = { ...current };
-      delete next.token;
-      delete next.api_key;
-      delete next.access_key;
-      delete next.secret_key;
-      return next;
-    });
-    setLocalError(null);
-  }
-
-  function buildFormValue() {
-    const auth_config = buildAuthConfig(authType, { token, apiKey, accessKey, secretKey });
-    return {
-      name: name.trim(),
-      description: description.trim() || undefined,
-      engine_type: engineType,
-      saas_platform_type: engineType === "saas_api" ? saasPlatformType : undefined,
-      endpoint: endpoint.trim(),
-      auth_type: authType,
-      auth_config,
-      status: engine ? status : undefined,
-      capability_tags: parseCapabilityTags(tags),
-      supported_capability_types: engineType === "saas_api" ? supportedCapabilities : undefined,
-      health_check_config: validateOptionalJsonObject(healthCheckConfigText, "健康检测配置 JSON 必须是合法对象") as HealthCheckConfig | undefined
-    };
-  }
-
-  function validateCurrentForm() {
-    const nextFieldErrors = validateAppEngineForm({ name, endpoint, engineType, saasPlatformType, authType, token, apiKey, accessKey, secretKey, healthCheckConfigText });
-    setFieldErrors(nextFieldErrors);
-    if (nextFieldErrors.health_check_config) setAdvancedOpen(true);
-    if (Object.keys(nextFieldErrors).length > 0) {
-      setLocalError(new Error("请检查标记的输入项"));
-      return false;
-    }
-    return true;
-  }
+function ApplicationEditDialog({ application, busy, error, onCancel, onSubmit }: { application: Application; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: { name?: string; description?: string; fixed_parameters?: Record<string, unknown> }) => void }) {
+  const [name, setName] = useState(application.name);
+  const [description, setDescription] = useState(application.description || "");
+  const [fixedParametersText, setFixedParametersText] = useState(JSON.stringify(application.fixed_parameters || {}, null, 2));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setLocalError(null);
-    if (!validateCurrentForm()) return;
-    onSubmit(buildFormValue());
+    onSubmit({
+      name: name.trim(),
+      description: description.trim() || undefined,
+      fixed_parameters: parseJsonObject(fixedParametersText, "固化参数")
+    });
   }
-
-  async function testConnection() {
-    setLocalError(null);
-    setTestError(null);
-    setTestResult(null);
-    if (!validateCurrentForm()) return;
-    try {
-      setTestResult(await onTestConnection(buildFormValue()));
-    } catch (err) {
-      setTestError(err);
-    }
-  }
-
-  function toggleCapability(capability: CapabilityType) {
-    setSupportedCapabilities((current) => current.includes(capability) ? current.filter((item) => item !== capability) : [...current, capability]);
-  }
-
-  const inputType = credentialsVisible ? "text" : "password";
 
   return (
-    <div className="asset-modal-backdrop" role="presentation" onMouseDown={onCancel}>
-      <form className="settings-dialog wide" role="dialog" aria-modal="true" aria-busy={busy} noValidate onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
-        <div className="dialog-head">
-          <h3>{engine ? "编辑引擎" : "创建引擎"}</h3>
-          <button className="icon-button button" type="button" disabled={busy} onClick={onCancel}>
-            <X size={16} />
-          </button>
-        </div>
-        <ApiErrorView error={error || localError} title={engine ? "无法更新应用引擎" : "无法创建应用引擎"} />
-        <div className="settings-form two-column">
-          <label>
-            <FieldLabel required error={fieldErrors.name}>名称</FieldLabel>
-            <input className={fieldErrors.name ? "field-input-error" : undefined} value={name} maxLength={100} required onChange={(event) => { setName(event.target.value); clearFieldError("name"); }} />
-          </label>
-          <label>
-            <FieldLabel required>类型</FieldLabel>
-            <select value={engineType} onChange={(event) => { setEngineType(event.target.value as AppEngineType); setTestResult(null); setTestError(null); clearFieldError("saas_platform_type"); }}>
-              <option value="comfyui">ComfyUI</option>
-              <option value="saas_api">SaaS API</option>
-            </select>
-          </label>
-          {engineType === "saas_api" ? (
-            <label>
-              <FieldLabel required error={fieldErrors.saas_platform_type}>SaaS 平台类型</FieldLabel>
-              <select className={fieldErrors.saas_platform_type ? "field-input-error" : undefined} value={saasPlatformType} onChange={(event) => { setSaaSPlatformType(event.target.value as SaaSPlatformType); clearFieldError("saas_platform_type"); }}>
-                <option value="modelscope">ModelScope</option>
-                <option value="custom_http">Custom HTTP</option>
-              </select>
-            </label>
-          ) : null}
-          <label className="span-two">
-            <FieldLabel required error={fieldErrors.endpoint}>Endpoint</FieldLabel>
-            <input className={fieldErrors.endpoint ? "field-input-error" : undefined} value={endpoint} required placeholder="https://..." onChange={(event) => { setEndpoint(event.target.value); clearFieldError("endpoint"); }} />
-          </label>
-          <label>
-            <FieldLabel required>认证方式</FieldLabel>
-            <select value={authType} onChange={(event) => { setAuthType(event.target.value as AppEngineAuthType); clearAuthFieldErrors(); }}>
-              <option value="none">无</option>
-              <option value="bearer_token">Bearer Token</option>
-              <option value="api_key">API Key</option>
-              <option value="ak_sk">AK/SK</option>
-            </select>
-          </label>
-          {authType !== "none" ? (
-            <div className="settings-form-field span-two">
-              <div className="app-json-field-head">
-                <FieldLabel required>认证配置</FieldLabel>
-                <button className="icon-button app-json-icon-action" type="button" title={credentialsVisible ? "隐藏凭证" : "显示凭证"} aria-label={credentialsVisible ? "隐藏凭证" : "显示凭证"} data-tooltip={credentialsVisible ? "隐藏凭证" : "显示凭证"} onClick={() => setCredentialsVisible((value) => !value)}>
-                  {credentialsVisible ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              <div className="settings-form two-column nested-form-grid">
-                {authType === "bearer_token" ? (
-                  <label className="span-two">
-                    <FieldLabel required error={fieldErrors.token}>Token</FieldLabel>
-                      <input className={fieldErrors.token ? "field-input-error" : undefined} type={inputType} value={token} required onChange={(event) => { setToken(event.target.value); clearFieldError("token"); }} />
-                    </label>
-                ) : null}
-                {authType === "api_key" ? (
-                  <label className="span-two">
-                    <FieldLabel required error={fieldErrors.api_key}>API Key</FieldLabel>
-                    <input className={fieldErrors.api_key ? "field-input-error" : undefined} type={inputType} value={apiKey} required onChange={(event) => { setApiKey(event.target.value); clearFieldError("api_key"); }} />
-                  </label>
-                ) : null}
-                {authType === "ak_sk" ? (
-                  <>
-                    <label>
-                      <FieldLabel required error={fieldErrors.access_key}>Access Key</FieldLabel>
-                      <input className={fieldErrors.access_key ? "field-input-error" : undefined} type={inputType} value={accessKey} required onChange={(event) => { setAccessKey(event.target.value); clearFieldError("access_key"); }} />
-                    </label>
-                    <label>
-                      <FieldLabel required error={fieldErrors.secret_key}>Secret Key</FieldLabel>
-                      <input className={fieldErrors.secret_key ? "field-input-error" : undefined} type={inputType} value={secretKey} required onChange={(event) => { setSecretKey(event.target.value); clearFieldError("secret_key"); }} />
-                    </label>
-                  </>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-          {engine ? (
-            <label>
-              <span>状态</span>
-              <select value={status} onChange={(event) => setStatus(event.target.value as AppEngineStatus)}>
-                <option value="active">启用</option>
-                <option value="disabled">停用</option>
-              </select>
-            </label>
-          ) : null}
-          <label className="span-two">
-            <span>描述</span>
-            <input value={description} maxLength={500} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <div className="settings-form-field span-two">
-            <button className="advanced-toggle" type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((value) => !value)}>
-              <SlidersHorizontal size={16} />
-              <span>高级配置</span>
-              <ChevronDown className={advancedOpen ? "expanded" : ""} size={16} />
-            </button>
-            {advancedOpen ? (
-              <div className="advanced-panel">
-                {engineType === "saas_api" ? (
-                  <div className="settings-form-field">
-                    <span>支持能力类型</span>
-                    <div className="capability-toggle-group" aria-label="支持能力类型">
-                      {capabilityOptions.map(({ value, label, Icon }) => {
-                        const selected = supportedCapabilities.includes(value);
-                        return (
-                          <button
-                            key={value}
-                            className={`capability-toggle ${selected ? "selected" : ""}`}
-                            type="button"
-                            title={label}
-                            aria-label={label}
-                            aria-pressed={selected}
-                            data-tooltip={label}
-                            onClick={() => toggleCapability(value)}
-                          >
-                            <Icon size={17} />
-                            {selected ? <Check className="capability-toggle-check" size={11} /> : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-                <label>
-                  <span>能力标签</span>
-                  <input value={tags} placeholder="GPU, image, video" onChange={(event) => setTags(event.target.value)} />
-                </label>
-                <label>
-                  <FieldLabel error={fieldErrors.health_check_config}>健康检测配置 JSON</FieldLabel>
-                  <textarea className={`app-json-textarea compact ${fieldErrors.health_check_config ? "field-input-error" : ""}`} value={healthCheckConfigText} placeholder={`{
-  "mode": "http_ping",
-  "path": "/"
-}`} onChange={(event) => { setHealthCheckConfigText(event.target.value); clearFieldError("health_check_config"); }} />
-                </label>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        {testResult ? (
-          <div className="app-engine-test-result">
-            <strong>连接测试结果：{formatHealthStatus(testResult.health_status)}</strong>
-            <span>检测时间：{formatTime(testResult.checked_at)}</span>
-            {typeof testResult.latency_ms === "number" ? <span>延迟：{testResult.latency_ms} ms</span> : null}
-            {testResult.unhealthy_reason ? <span>原因：{testResult.unhealthy_reason}</span> : null}
-          </div>
-        ) : null}
-        <ApiErrorView error={testError} title="连接测试失败" />
-        <div className="form-actions">
-          <button className="button" type="button" disabled={busy || testing} onClick={() => void testConnection()}>
-            <Activity size={16} /> 连接测试
-          </button>
-          <button className="button" type="button" disabled={busy} onClick={onCancel}>取消</button>
-          <button className="button primary" type="submit" disabled={busy}>{engine ? "保存" : "创建"}</button>
-        </div>
+    <ModalFrame title="编辑应用" error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <InfoStrip items={[["应用", application.id], ["来源", application.source_type], ["操作", `${application.operation_key}@${application.operation_version}`]]} />
+        <FormField label="名称" required><input value={name} onChange={(event) => setName(event.target.value)} required /></FormField>
+        <FormField label="描述"><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></FormField>
+        <FormField label="固化参数 JSON" hint="仅保存应用级固化参数，不覆盖已开放输入路径。"><textarea className="app-json-textarea compact" value={fixedParametersText} onChange={(event) => setFixedParametersText(event.target.value)} /></FormField>
+        <DialogActions busy={busy} submitLabel="保存应用" onCancel={onCancel} />
       </form>
-    </div>
+    </ModalFrame>
   );
 }
 
-function TemplateTable({
-  templates,
-  loading,
-  selectedIds,
-  allSelected,
-  indeterminate,
-  onToggleAll,
-  onToggleSelection,
-  onOpen
-}: {
-  templates: AppTemplate[];
-  loading: boolean;
-  selectedIds: Set<string>;
-  allSelected: boolean;
-  indeterminate: boolean;
-  onToggleAll: (checked: boolean) => void;
-  onToggleSelection: (id: string, checked: boolean) => void;
-  onOpen: (templateId: string) => void;
-}) {
+function MappingDialog({ title, initialValue, busy, error, onCancel, onSubmit }: { title: string; initialValue: unknown[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (items: unknown[]) => void }) {
+  const [text, setText] = useState(JSON.stringify(initialValue, null, 2));
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit(parseJsonArray<unknown>(text, title));
+  }
+
   return (
-    <div className="table application-platform-table application-platform-template-table" aria-busy={loading}>
-      <div className="table-head application-platform-template-row">
-        <span className="table-sequence-cell">序号</span>
-        <SelectionCell checked={allSelected} indeterminate={indeterminate} disabled={templates.length === 0} label="选择当前页模板" onChange={onToggleAll} />
-        <span>模板</span><span>类型</span><span>归属</span><span>解析变量</span><span>引用应用</span><span>更新时间</span>
-      </div>
-      {templates.length === 0 ? (
-        <div className="table-row task-empty-row">暂无应用模板</div>
-      ) : templates.map((template, index) => (
-        <div
-          className="table-row application-platform-template-row clickable"
-          key={template.id}
-          role="button"
-          tabIndex={0}
-          onClick={() => onOpen(template.id)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onOpen(template.id);
-          }}
-        >
-          <span className="table-sequence-cell">{index + 1}</span>
-          <SelectionCell checked={selectedIds.has(template.id)} label={`选择模板 ${template.name}`} onChange={(checked) => onToggleSelection(template.id, checked)} />
-          <span>
-            <strong>{template.name}</strong>
-            <small>{template.id}</small>
-          </span>
-          <span>
-            {formatKind(template.kind)}
-            {template.kind === "saas_api" ? <small>{[template.saas_platform_type ? formatSaaSPlatformType(template.saas_platform_type) : null, template.capability_type ? formatCapabilityType(template.capability_type) : null].filter(Boolean).join(" / ") || "-"}</small> : null}
-          </span>
-          <span>{template.owner_user_id || "-"}</span>
-          <span>{template.parsed_fields?.length ?? 0}</span>
-          <span>{template.reference_application_count ?? 0}</span>
-          <span>{formatTime(template.updated_at)}</span>
-        </div>
-      ))}
-    </div>
+    <ModalFrame title={title} error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <FormField label={`${title} JSON`} required><textarea className="app-json-textarea" value={text} onChange={(event) => setText(event.target.value)} required /></FormField>
+        <DialogActions busy={busy} submitLabel="保存" onCancel={onCancel} />
+      </form>
+    </ModalFrame>
   );
 }
 
-function ParsedFieldsTable({ fields }: { fields: AppTemplate["parsed_fields"] }) {
-  return (
-    <div className="table application-parsed-fields-table">
-      <div className="table-head application-parsed-field-row">
-        <span className="table-sequence-cell">序号</span><span>路径</span><span>类型</span><span>必填</span><span>显示建议</span>
-      </div>
-      {fields.length === 0 ? (
-        <div className="table-row task-empty-row">暂无解析变量</div>
-      ) : fields.map((field, index) => (
-        <div className="table-row application-parsed-field-row" key={`${field.source_path}-${field.field_type}`}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <span>{field.source_path}</span>
-          <span>{field.field_type}</span>
-          <span>{field.required ? "是" : "否"}</span>
-          <span>{field.label_hint || "-"}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
+function TemplateDialog({ adapters, operations, busy, error, onCancel, onSubmit }: { adapters: ProviderAdapter[]; operations: ProviderOperation[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: Parameters<typeof create_app_template>[0]) => void }) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [sourceKind, setSourceKind] = useState<TemplateSourceKind>("comfyui_workflow");
+  const [adapterKey, setAdapterKey] = useState("");
+  const [operationId, setOperationId] = useState("");
+  const [workflowText, setWorkflowText] = useState(defaultWorkflowText);
+  const [localError, setLocalError] = useState<unknown>(null);
+  const allowedOperations = operations.filter((operation) => sourceKind === "comfyui_workflow" ? isComfyAdapter(operation.adapter_key, adapters) : !isComfyAdapter(operation.adapter_key, adapters));
+  const availableAdapters = adapters.filter((adapter) => allowedOperations.some((operation) => operation.adapter_key === adapter.adapter_key));
+  const operationOptions = allowedOperations.filter((operation) => operation.adapter_key === adapterKey);
+  const selectedOperation = allowedOperations.find((operation) => operationIdentity(operation) === operationId);
 
-function StatusPill({ tone, children }: { tone: "success" | "danger" | "muted"; children: string }) {
-  return <span className={`status-pill ${tone}`}>{children}</span>;
-}
+  useEffect(() => {
+    if (selectedOperation && selectedOperation.adapter_key === adapterKey) return;
+    const nextOperation = allowedOperations[0];
+    setAdapterKey(nextOperation?.adapter_key || "");
+    setOperationId(nextOperation ? operationIdentity(nextOperation) : "");
+  }, [sourceKind, operations]);
 
-function FieldLabel({ children, required, error }: { children: string; required?: boolean; error?: string }) {
-  return (
-    <span className={`field-label${error ? " has-error" : ""}`}>
-      <span>{children}</span>
-      {required ? <RequiredMark /> : null}
-      {error ? (
-        <span className="field-inline-error" title={error}>
-          <AlertCircle size={12} />
-          {error}
-        </span>
-      ) : null}
-    </span>
-  );
-}
+  useEffect(() => {
+    const nextOperation = allowedOperations.find((operation) => operation.adapter_key === adapterKey);
+    setOperationId(nextOperation ? operationIdentity(nextOperation) : "");
+  }, [adapterKey]);
 
-function formatKind(kind: TemplateKind) {
-  return kind === "saas_api" ? "SaaS API" : "ComfyUI";
-}
-
-function formatSaaSPlatformType(value: SaaSPlatformType) {
-  if (value === "modelscope") return "ModelScope";
-  return "Custom HTTP";
-}
-
-function formatCapabilityType(value: CapabilityType) {
-  if (value === "image_generation") return "图像生成";
-  if (value === "image_editing") return "图像编辑";
-  return "视频生成";
-}
-
-function formatEngineStatus(status: AppEngineStatus) {
-  return status === "active" ? "启用" : "停用";
-}
-
-function formatHealthStatus(status: AppEngineHealthStatus) {
-  if (status === "healthy") return "健康";
-  if (status === "unhealthy") return "异常";
-  return "未知";
-}
-
-function parseCapabilityTags(value: string) {
-  return value.split(",").map((item) => item.trim()).filter(Boolean);
-}
-
-function validateOptionalJsonObject(value: string, message: string): Record<string, unknown> | undefined {
-  if (!value.trim()) return undefined;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    throw new Error(message);
-  }
-  if (!isPlainObject(parsed)) throw new Error(message);
-  return parsed as Record<string, unknown>;
-}
-
-function validateAppEngineForm(value: { name: string; endpoint: string; engineType: AppEngineType; saasPlatformType: SaaSPlatformType; authType: AppEngineAuthType; token: string; apiKey: string; accessKey: string; secretKey: string; healthCheckConfigText: string }): AppEngineFieldErrors {
-  const errors: AppEngineFieldErrors = {};
-  if (!value.name.trim()) errors.name = "引擎名称不能为空";
-  else if (/^\s/.test(value.name)) errors.name = "引擎名称不能以空格开头";
-
-  if (value.engineType === "saas_api" && !value.saasPlatformType) errors.saas_platform_type = "SaaS 平台类型不能为空";
-
-  const endpointError = validateAppEngineEndpoint(value.endpoint);
-  if (endpointError) errors.endpoint = endpointError;
-
-  if (value.authType === "bearer_token" && !value.token.trim()) errors.token = "Token 不能为空";
-  if (value.authType === "api_key" && !value.apiKey.trim()) errors.api_key = "API Key 不能为空";
-  if (value.authType === "ak_sk") {
-    if (!value.accessKey.trim()) errors.access_key = "Access Key 不能为空";
-    if (!value.secretKey.trim()) errors.secret_key = "Secret Key 不能为空";
-  }
-
-  try {
-    validateOptionalJsonObject(value.healthCheckConfigText, "健康检测配置 JSON 必须是合法对象");
-  } catch (err) {
-    errors.health_check_config = err instanceof Error ? err.message : "健康检测配置 JSON 必须是合法对象";
-  }
-  return errors;
-}
-
-function validateAppEngineEndpoint(value: string): string | null {
-  const endpoint = value.trim();
-  if (!endpoint) return "Endpoint 不能为空";
-  const explicitPort = endpoint.match(/^https?:\/\/(?:\[[^\]]+\]|[^/:?#]+):(\d+)(?:[/?#]|$)/i)?.[1];
-  if (explicitPort) {
-    const port = Number(explicitPort);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) return "Endpoint 端口必须在 1-65535 范围内";
-  }
-
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return "Endpoint 必须是合法的 http/https 地址";
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return "Endpoint 必须是合法的 http/https 地址";
-  if (!isValidEndpointHost(url.hostname)) return "Endpoint 主机必须是域名、IP 或 localhost";
-  if (url.port) {
-    const port = Number(url.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) return "Endpoint 端口必须在 1-65535 范围内";
-  }
-  return null;
-}
-
-function isValidEndpointHost(hostname: string) {
-  const host = hostname.replace(/^\[(.*)\]$/, "$1").toLowerCase();
-  if (host === "localhost") return true;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
-    return host.split(".").every((part) => Number(part) >= 0 && Number(part) <= 255);
-  }
-  if (host.includes(":")) return /^[0-9a-f:]+$/i.test(host);
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(host);
-}
-
-function buildAuthConfig(authType: AppEngineAuthType, value: { token: string; apiKey: string; accessKey: string; secretKey: string }): AppEngineAuthConfig | undefined {
-  if (authType === "none") return undefined;
-  if (authType === "bearer_token") {
-    if (!value.token.trim()) throw new Error("Token 不能为空");
-    return { token: value.token.trim() };
-  }
-  if (authType === "api_key") {
-    if (!value.apiKey.trim()) throw new Error("API Key 不能为空");
-    return { api_key: value.apiKey.trim() };
-  }
-  if (!value.accessKey.trim() || !value.secretKey.trim()) throw new Error("Access Key 和 Secret Key 不能为空");
-  return { access_key: value.accessKey.trim(), secret_key: value.secretKey.trim() };
-}
-
-function RequiredMark() {
-  return <span className="required-mark" aria-hidden="true">*</span>;
-}
-
-function formatTime(value?: string) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
-}
-
-function parseJSONObject(value: string, message: string): Record<string, unknown> {
-  const parsed = JSON.parse(value) as unknown;
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(message);
-  }
-  return parsed as Record<string, unknown>;
-}
-
-function validateTemplateConfigText(value: string, kind: TemplateKind): Record<string, unknown> {
-  if (!value.trim()) throw new Error("JSON 配置内容不能为空");
-  const config = parseJSONObject(value, "模板配置必须是 JSON object");
-  if (kind === "comfyui") validateComfyUIApiJson(config);
-  return config;
-}
-
-function parseFieldMappings(value: string): FieldMappingInput[] {
-  const parsed = JSON.parse(value) as unknown;
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error("字段映射必须是非空 JSON array");
-  }
-  return parsed.map((item, index) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
-      throw new Error(`第 ${index + 1} 个字段映射必须是 JSON object`);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedOperation) return;
+    setLocalError(null);
+    try {
+      const parsedConfig = parseJsonObject(workflowText, "原始配置");
+      const rawConfig = sourceKind === "comfyui_workflow" ? { workflow: unwrapWorkflowConfig(parsedConfig) } : parsedConfig;
+      onSubmit({ name: name.trim(), description: description.trim() || undefined, source_kind: sourceKind, adapter_key: selectedOperation.adapter_key, operation_key: selectedOperation.operation_key, operation_version: selectedOperation.operation_version, raw_config: rawConfig });
+    } catch (err) {
+      setLocalError(err);
     }
-    const mapping = item as Partial<FieldMappingInput>;
-    if (!mapping.field_key || !mapping.field_label || !mapping.field_type || !mapping.source_path || typeof mapping.sort_order !== "number") {
-      throw new Error(`第 ${index + 1} 个字段映射缺少必填字段`);
+  }
+
+  async function handleWorkflowFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setLocalError(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      setWorkflowText(JSON.stringify(formatRawConfigForInput(parsed, sourceKind), null, 2));
+    } catch (err) {
+      setLocalError(err instanceof Error ? new Error("上传的 JSON 文件无法解析") : err);
     }
-    return mapping as FieldMappingInput;
-  });
-}
+  }
 
-interface ComfyNodeInput {
-  name: string;
-  path: string;
-  valueLabel: string;
-  isLinked: boolean;
-  sourceId?: string;
-  outputIndex?: number;
-  targetHandle: string;
-}
+  function handleWorkflowPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    if (sourceKind !== "comfyui_workflow") return;
+    const text = event.clipboardData.getData("text");
+    if (!text.trim()) return;
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      const workflowConfig = formatRawConfigForInput(parsed, sourceKind);
+      if (workflowConfig === parsed) return;
+      event.preventDefault();
+      setLocalError(null);
+      setWorkflowText(JSON.stringify(workflowConfig, null, 2));
+    } catch {
+      // Let normal paste continue; submit validation will show a precise JSON error.
+    }
+  }
 
-interface ComfyNodeData extends Record<string, unknown> {
-  nodeId: string;
-  classType: string;
-  inputs: ComfyNodeInput[];
-  outputHandles: string[];
-  selectedInputPaths: string[];
-  onToggleInput: (path: string) => void;
-}
+  function resetRawConfig() {
+    setLocalError(null);
+    setWorkflowText(defaultWorkflowText);
+  }
 
-type ComfyTemplateGraphNode = Node<ComfyNodeData, "comfyTemplate">;
+  const uploadLabel = sourceKind === "comfyui_workflow" ? "上传原始配置 JSON" : "上传 JSON";
 
-interface ComfyGraphData {
-  nodes: ComfyTemplateGraphNode[];
-  edges: Edge[];
-  error?: string;
-}
-
-function buildComfyUIGraph(config: Record<string, unknown>, selectedInputPaths: Set<string>, onToggleInput: (path: string) => void): ComfyGraphData {
-  try {
-    const apiJson = extractComfyUIApiJson(config);
-    validateComfyUIApiJson(apiJson);
-    const nodeIds = Object.keys(apiJson);
-    const nodeIdSet = new Set(nodeIds);
-    const graph = new dagre.graphlib.Graph();
-    graph.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 86, marginx: 24, marginy: 24 });
-    graph.setDefaultEdgeLabel(() => ({}));
-
-    const outputHandles = new Map<string, Set<number>>();
-    nodeIds.forEach((targetId) => {
-      const node = apiJson[targetId] as Record<string, unknown>;
-      collectComfyUIOutputHandles(node.inputs, nodeIdSet, outputHandles);
-    });
-
-    const nodes: ComfyTemplateGraphNode[] = nodeIds.map((nodeId) => {
-      const node = apiJson[nodeId] as Record<string, unknown>;
-      const classType = String(node.class_type);
-      const inputs = buildComfyNodeInputs(nodeId, node.inputs, nodeIdSet);
-      const nodeHeight = Math.max(104, 78 + inputs.length * 38);
-      graph.setNode(nodeId, { width: 280, height: nodeHeight });
-      return {
-        id: nodeId,
-        type: "comfyTemplate",
-        sourcePosition: Position.Right,
-        targetPosition: Position.Left,
-        draggable: false,
-        selectable: false,
-        data: {
-          nodeId,
-          classType,
-          inputs,
-          outputHandles: Array.from(outputHandles.get(nodeId) || new Set([0])).map((index) => `out-${index}`),
-          selectedInputPaths: Array.from(selectedInputPaths),
-          onToggleInput
-        },
-        position: { x: 0, y: 0 }
-      };
-    });
-
-    const edges: Edge[] = [];
-    nodeIds.forEach((targetId) => {
-      const node = apiJson[targetId] as Record<string, unknown>;
-      collectComfyUIEdges(node.inputs, targetId, nodeIdSet, edges);
-    });
-    edges.forEach((edge) => graph.setEdge(edge.source, edge.target));
-    dagre.layout(graph);
-
-    return {
-      nodes: nodes.map((node) => {
-        const positioned = graph.node(node.id) as { x: number; y: number } | undefined;
-        return {
-          ...node,
-          position: {
-            x: (positioned?.x ?? 0) - 140,
-            y: (positioned?.y ?? 0) - 60
+  return (
+    <ModalFrame title="新建工作流模板" error={localError || error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <FormField label="名称" required><input value={name} onChange={(event) => setName(event.target.value)} required /></FormField>
+        <FormField label="来源类型" required><select value={sourceKind} onChange={(event) => setSourceKind(event.target.value as TemplateSourceKind)}>{sourceKinds.map((item) => <option key={item} value={item}>{item}</option>)}</select></FormField>
+        <FormField label="适配器" required>
+          <select value={adapterKey} onChange={(event) => setAdapterKey(event.target.value)} required disabled={availableAdapters.length === 0}>
+            {availableAdapters.map((adapter) => <option key={adapter.adapter_key} value={adapter.adapter_key}>{adapter.name} / {adapter.adapter_key}</option>)}
+          </select>
+        </FormField>
+        <FormField label="操作" required>
+          <select value={operationId} onChange={(event) => setOperationId(event.target.value)} required disabled={operationOptions.length === 0}>
+            {operationOptions.map((operation) => <option key={operationIdentity(operation)} value={operationIdentity(operation)}>{operation.name} / {operation.operation_key}@{operation.operation_version}</option>)}
+          </select>
+        </FormField>
+        {allowedOperations.length === 0 ? <div className="task-empty-row">当前来源类型没有可用 workflow operation</div> : null}
+        <FormField
+          label="原始配置 JSON"
+          required
+          actions={
+            <div className="app-json-actions">
+              <input ref={fileInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => void handleWorkflowFile(event)} />
+              <button className="icon-button app-json-icon-action" type="button" title={uploadLabel} aria-label={uploadLabel} data-tooltip={uploadLabel} onClick={() => fileInputRef.current?.click()} disabled={busy}>
+                <Upload size={16} />
+              </button>
+              <button className="icon-button app-json-icon-action" type="button" title="重置 JSON" aria-label="重置 JSON" data-tooltip="重置 JSON" onClick={resetRawConfig} disabled={busy}>
+                <RotateCcw size={16} />
+              </button>
+            </div>
           }
-        };
-      }),
-      edges
-    };
-  } catch (err) {
-    return { nodes: [], edges: [], error: err instanceof Error ? err.message : "无法渲染 ComfyUI 节点图" };
+        >
+          <textarea className="app-json-textarea" value={workflowText} onChange={(event) => setWorkflowText(event.target.value)} onPaste={handleWorkflowPaste} required />
+        </FormField>
+        <FormField label="描述"><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></FormField>
+        <DialogActions busy={busy} disabled={!selectedOperation} submitLabel="创建模板" onCancel={onCancel} />
+      </form>
+    </ModalFrame>
+  );
+}
+
+function OperationApplicationDialog({ adapters, operations, busy, error, onCancel, onSubmit }: { adapters: ProviderAdapter[]; operations: ProviderOperation[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: ApplicationFromOperationRequest) => void }) {
+  const initialOperation = operations[0];
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [adapterKey, setAdapterKey] = useState(initialOperation?.adapter_key || "");
+  const [operationId, setOperationId] = useState(initialOperation ? `${initialOperation.adapter_key}::${initialOperation.operation_key}::${initialOperation.operation_version}` : "");
+  const [inputMappingsText, setInputMappingsText] = useState(emptyInputMappings);
+  const [outputMappingsText, setOutputMappingsText] = useState(emptyOutputMappings);
+  const [fixedParametersText, setFixedParametersText] = useState("{}");
+  const availableAdapters = adapters.filter((adapter) => operations.some((operation) => operation.adapter_key === adapter.adapter_key));
+  const operationOptions = operations.filter((operation) => operation.adapter_key === adapterKey);
+  const operation = operations.find((item) => operationIdentity(item) === operationId);
+
+  useEffect(() => {
+    if (operation && operation.adapter_key === adapterKey) return;
+    const nextOperation = operationOptions[0];
+    setOperationId(nextOperation ? operationIdentity(nextOperation) : "");
+  }, [adapterKey, operations]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!operation) return;
+    onSubmit({
+      name: name.trim(),
+      description: description.trim() || undefined,
+      adapter_key: operation.adapter_key,
+      operation_key: operation.operation_key,
+      operation_version: operation.operation_version,
+      input_mappings: { items: parseJsonArray<InputMappingInput>(inputMappingsText, "输入映射") },
+      output_mappings: { items: parseJsonArray<OutputMappingInput>(outputMappingsText, "输出映射") },
+      fixed_parameters: parseJsonObject(fixedParametersText, "固化参数")
+    });
   }
-}
 
-function extractComfyUIApiJson(config: Record<string, unknown>): Record<string, unknown> {
-  const raw = config.raw;
-  if (typeof raw === "string") return parseJSONObject(raw, invalidComfyUIAPIJSONMessage);
-  if (isPlainObject(raw)) return raw;
-  return config;
-}
-
-function ComfyTemplateNode({ data }: NodeProps<ComfyTemplateGraphNode>) {
-  const selected = new Set(data.selectedInputPaths);
   return (
-    <div className="comfy-template-node">
-      <div className="comfy-template-node-head">
-        <strong>{data.classType}</strong>
-        <small>{data.nodeId}</small>
+    <ModalFrame title="从 direct 操作创建应用" error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <RequiredLabel>名称</RequiredLabel><input value={name} onChange={(event) => setName(event.target.value)} required />
+        <label>描述</label><textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+        <RequiredLabel>适配器</RequiredLabel>
+        <select value={adapterKey} onChange={(event) => setAdapterKey(event.target.value)} required disabled={availableAdapters.length === 0}>
+          {availableAdapters.map((adapter) => <option key={adapter.adapter_key} value={adapter.adapter_key}>{adapter.name} / {adapter.adapter_key}</option>)}
+        </select>
+        <RequiredLabel>ProviderOperation</RequiredLabel>
+        <select value={operationId} onChange={(event) => setOperationId(event.target.value)} required>
+          {operationOptions.map((item) => <option key={`${item.adapter_key}:${item.operation_key}:${item.operation_version}`} value={`${item.adapter_key}::${item.operation_key}::${item.operation_version}`}>{item.name} / {item.operation_key}@{item.operation_version}</option>)}
+        </select>
+        {operations.length === 0 ? <div className="task-empty-row">暂无 direct ProviderOperation</div> : null}
+        <RequiredLabel>输入映射 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={inputMappingsText} onChange={(event) => setInputMappingsText(event.target.value)} required />
+        <RequiredLabel>输出映射 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={outputMappingsText} onChange={(event) => setOutputMappingsText(event.target.value)} required />
+        <label>固化参数 JSON</label><textarea className="app-json-textarea compact" value={fixedParametersText} onChange={(event) => setFixedParametersText(event.target.value)} />
+        <DialogActions busy={busy} disabled={!operation} submitLabel="创建应用" onCancel={onCancel} />
+      </form>
+    </ModalFrame>
+  );
+}
+
+function TemplateApplicationDialog({ template, busy, error, onCancel, onSubmit }: { template: AppTemplate; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: ApplicationFromTemplateRequest) => void }) {
+  const [name, setName] = useState(`${template.name} 应用`);
+  const [description, setDescription] = useState(template.description || "");
+  const [inputMappingsText, setInputMappingsText] = useState(emptyInputMappings);
+  const [outputMappingsText, setOutputMappingsText] = useState(emptyOutputMappings);
+  const [fixedParametersText, setFixedParametersText] = useState("{}");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit({
+      name: name.trim(),
+      description: description.trim() || undefined,
+      input_mappings: { items: parseJsonArray<InputMappingInput>(inputMappingsText, "输入映射") },
+      output_mappings: { items: parseJsonArray<OutputMappingInput>(outputMappingsText, "输出映射") },
+      fixed_parameters: parseJsonObject(fixedParametersText, "固化参数")
+    });
+  }
+
+  return (
+    <ModalFrame title="从模板创建应用" error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <InfoStrip items={[["模板", template.name], ["适配器", template.adapter_key], ["操作", `${template.operation_key}@${template.operation_version}`]]} />
+        <RequiredLabel>名称</RequiredLabel><input value={name} onChange={(event) => setName(event.target.value)} required />
+        <label>描述</label><textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+        <RequiredLabel>输入映射 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={inputMappingsText} onChange={(event) => setInputMappingsText(event.target.value)} required />
+        <RequiredLabel>输出映射 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={outputMappingsText} onChange={(event) => setOutputMappingsText(event.target.value)} required />
+        <label>固化参数 JSON</label><textarea className="app-json-textarea compact" value={fixedParametersText} onChange={(event) => setFixedParametersText(event.target.value)} />
+        <DialogActions busy={busy} submitLabel="创建应用" onCancel={onCancel} />
+      </form>
+    </ModalFrame>
+  );
+}
+
+function RunDialog({ application, engines, busy, error, onCancel, onSubmit }: { application: Application; engines: AvailableEngine[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (mode: "test" | "normal", body: { app_engine_id?: string; input: Record<string, unknown> }) => void }) {
+  const [mode, setMode] = useState<"test" | "normal">("test");
+  const [engineId, setEngineId] = useState("");
+  const [inputText, setInputText] = useState("{}");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit(mode, { app_engine_id: engineId || undefined, input: parseJsonObject(inputText, "运行输入") });
+  }
+
+  return (
+    <ModalFrame title="创建应用运行" error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <InfoStrip items={[["应用", application.name], ["操作", `${application.operation_key}@${application.operation_version}`], ["可用引擎", engines.length]]} />
+        <RequiredLabel>运行模式</RequiredLabel>
+        <select value={mode} onChange={(event) => setMode(event.target.value as "test" | "normal")}><option value="test">test</option><option value="normal">normal</option></select>
+        <label>引擎</label>
+        <select value={engineId} onChange={(event) => setEngineId(event.target.value)}>
+          <option value="">自动选择</option>
+          {engines.map((engine) => <option key={engine.id} value={engine.id}>{engine.name} / {engine.current_inflight}/{engine.max_concurrency}</option>)}
+        </select>
+        {engines.length === 0 ? <div className="task-empty-row">无可用引擎；仍可提交自动模式，由后端返回 engine_unavailable。</div> : null}
+        <RequiredLabel>运行输入 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={inputText} onChange={(event) => setInputText(event.target.value)} required />
+        <DialogActions busy={busy} submitLabel="创建运行" onCancel={onCancel} />
+      </form>
+    </ModalFrame>
+  );
+}
+
+function EngineDialog({ engine, adapters, busy, error, onCancel, onSubmit }: { engine: AppEngine | null; adapters: ProviderAdapter[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: AppEngineCreateRequest | AppEngineUpdateRequest) => void }) {
+  const [name, setName] = useState(engine?.name || "");
+  const [description, setDescription] = useState(engine?.description || "");
+  const [adapterKey, setAdapterKey] = useState(engine?.adapter_key || adapters[0]?.adapter_key || "");
+  const [endpoint, setEndpoint] = useState(engine?.endpoint || "");
+  const [authType, setAuthType] = useState<AuthType>(engine?.auth_type || "none");
+  const [authConfigText, setAuthConfigText] = useState(JSON.stringify(engine?.auth_config || {}, null, 2));
+  const [status, setStatus] = useState<EngineStatus>(engine?.status || "active");
+  const [supportedOperationsText, setSupportedOperationsText] = useState(JSON.stringify(engine?.supported_operations || [{ operation_key: "", min_version: "v1", max_version: "v1" }], null, 2));
+  const [nodeTypesText, setNodeTypesText] = useState(JSON.stringify(engine?.node_types || [], null, 2));
+  const [modelRefsText, setModelRefsText] = useState(JSON.stringify(engine?.model_refs || [], null, 2));
+  const [priority, setPriority] = useState(engine?.priority ?? 100);
+  const [maxConcurrency, setMaxConcurrency] = useState(engine?.max_concurrency ?? 1);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = {
+      name: name.trim(),
+      description: description.trim() || undefined,
+      adapter_key: adapterKey,
+      endpoint: endpoint.trim(),
+      auth_type: authType,
+      auth_config: parseJsonObject(authConfigText || "{}", "认证配置"),
+      status,
+      supported_operations: parseJsonArray<{ operation_key: string; min_version: string; max_version: string }>(supportedOperationsText, "支持操作"),
+      node_types: parseJsonArray<string>(nodeTypesText, "节点类型"),
+      model_refs: parseJsonArray<string>(modelRefsText, "模型引用"),
+      priority,
+      max_concurrency: maxConcurrency
+    };
+    onSubmit(engine ? body : { ...body, adapter_key: adapterKey, endpoint: endpoint.trim(), auth_type: authType, supported_operations: body.supported_operations, max_concurrency: maxConcurrency });
+  }
+
+  return (
+    <ModalFrame title={engine ? "编辑应用引擎" : "新建应用引擎"} error={error} busy={busy} onCancel={onCancel}>
+      <form className="settings-form" onSubmit={submit}>
+        <RequiredLabel>名称</RequiredLabel><input value={name} onChange={(event) => setName(event.target.value)} required />
+        <label>描述</label><textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+        <RequiredLabel>适配器</RequiredLabel><input value={adapterKey} onChange={(event) => setAdapterKey(event.target.value)} list="engine-adapter-options" required disabled={Boolean(engine)} />
+        <datalist id="engine-adapter-options">{adapters.map((adapter) => <option key={adapter.adapter_key} value={adapter.adapter_key}>{adapter.name}</option>)}</datalist>
+        <RequiredLabel>Endpoint</RequiredLabel><input value={endpoint} onChange={(event) => setEndpoint(event.target.value)} required />
+        <RequiredLabel>认证方式</RequiredLabel><select value={authType} onChange={(event) => setAuthType(event.target.value as AuthType)}>{authTypes.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+        <label>认证配置 JSON</label><textarea className="app-json-textarea compact" value={authConfigText} onChange={(event) => setAuthConfigText(event.target.value)} />
+        {engine ? <><RequiredLabel>状态</RequiredLabel><select value={status} onChange={(event) => setStatus(event.target.value as EngineStatus)}>{engineStatuses.map((item) => <option key={item} value={item}>{item}</option>)}</select></> : null}
+        <RequiredLabel>支持操作 JSON</RequiredLabel><textarea className="app-json-textarea compact" value={supportedOperationsText} onChange={(event) => setSupportedOperationsText(event.target.value)} required />
+        <label>节点类型 JSON</label><textarea className="app-json-textarea compact" value={nodeTypesText} onChange={(event) => setNodeTypesText(event.target.value)} />
+        <label>模型引用 JSON</label><textarea className="app-json-textarea compact" value={modelRefsText} onChange={(event) => setModelRefsText(event.target.value)} />
+        <RequiredLabel>优先级</RequiredLabel><input type="number" value={priority} onChange={(event) => setPriority(Number(event.target.value))} required />
+        <RequiredLabel>最大并发</RequiredLabel><input type="number" min={1} value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number(event.target.value))} required />
+        <DialogActions busy={busy} submitLabel={engine ? "保存引擎" : "创建引擎"} onCancel={onCancel} />
+      </form>
+    </ModalFrame>
+  );
+}
+
+function TableFooter({ pageStart, pageEnd, total, pageSize, pageTotal, currentPage, loading, onPage, onPageSize }: { pageStart: number; pageEnd: number; total: number; pageSize: number; pageTotal: number; currentPage: number; loading: boolean; onPage: (page: number) => void; onPageSize: (event: ChangeEvent<HTMLSelectElement>) => void }) {
+  return (
+    <div className="task-table-footer">
+      <span>显示 <strong>{pageStart}-{pageEnd}</strong></span>
+      <span>共 <strong>{total}</strong> 条</span>
+      <label>每页<select value={pageSize} onChange={onPageSize} disabled={loading}>{pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}</select></label>
+      <span><strong>{total === 0 ? 0 : currentPage + 1}</strong> / <strong>{total === 0 ? 0 : pageTotal}</strong> 页</span>
+      <div className="task-pagination-actions">
+        <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => onPage(currentPage - 1)} disabled={loading || currentPage === 0 || total === 0}><ChevronLeft size={17} /></button>
+        <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => onPage(currentPage + 1)} disabled={loading || currentPage >= pageTotal - 1 || total === 0}><ChevronRight size={17} /></button>
       </div>
-      <div className="comfy-template-inputs">
-        {data.inputs.map((input) => {
-          const checked = selected.has(input.path);
-          return (
-            <label className={`comfy-template-input ${checked ? "selected" : ""}`} key={input.path}>
-              <Handle className="comfy-template-input-handle" type="target" position={Position.Left} id={input.targetHandle} />
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => data.onToggleInput(input.path)}
-                onClick={(event) => event.stopPropagation()}
-              />
-              <span className="comfy-template-input-name">{input.name}</span>
-              <span className={`comfy-template-input-value ${input.isLinked ? "linked" : ""}`}>{input.valueLabel}</span>
-            </label>
-          );
-        })}
-      </div>
-      {data.outputHandles.map((handle, index) => (
-        <Handle className="comfy-template-output-handle" type="source" position={Position.Right} id={handle} key={handle} style={{ top: 52 + index * 18 }} />
-      ))}
     </div>
   );
 }
 
-function buildComfyNodeInputs(nodeId: string, inputs: unknown, nodeIds: Set<string>): ComfyNodeInput[] {
-  if (!isPlainObject(inputs)) return [];
-  return Object.entries(inputs).map(([name, value]) => {
-    const linked = getComfyUIRef(value, nodeIds);
-    const path = `${nodeId}.inputs.${name}`;
-    return {
-      name,
-      path,
-      valueLabel: linked ? `来自 ${linked.sourceId} / 输出 ${linked.outputIndex}` : formatComfyInputValue(value),
-      isLinked: Boolean(linked),
-      sourceId: linked?.sourceId,
-      outputIndex: linked?.outputIndex,
-      targetHandle: inputTargetHandle(name)
-    };
-  });
+function ModalFrame({ title, error, busy, onCancel, children }: { title: string; error: unknown; busy: boolean; onCancel: () => void; children: ReactNode }) {
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div className="dialog-card app-dialog-card" role="dialog" aria-modal="true" aria-busy={busy}>
+        <div className="dialog-header">
+          <h2>{title}</h2>
+          <button className="dialog-close" type="button" title="关闭" aria-label="关闭" onClick={onCancel} disabled={busy}>
+            <X size={18} />
+          </button>
+        </div>
+        <ApiErrorView error={error} title={title} />
+        {children}
+      </div>
+    </div>
+  );
 }
 
-function collectComfyUIOutputHandles(value: unknown, nodeIds: Set<string>, handles: Map<string, Set<number>>) {
-  const linked = getComfyUIRef(value, nodeIds);
-  if (linked) {
-    if (!handles.has(linked.sourceId)) handles.set(linked.sourceId, new Set());
-    handles.get(linked.sourceId)?.add(linked.outputIndex);
-    return;
-  }
-  if (Array.isArray(value)) {
-    value.forEach((item) => collectComfyUIOutputHandles(item, nodeIds, handles));
-    return;
-  }
-  if (isPlainObject(value)) {
-    Object.values(value).forEach((item) => collectComfyUIOutputHandles(item, nodeIds, handles));
-  }
+function DialogActions({ busy, disabled, submitLabel, onCancel }: { busy: boolean; disabled?: boolean; submitLabel: string; onCancel: () => void }) {
+  return (
+    <div className="dialog-actions">
+      <button className="button" type="button" onClick={onCancel} disabled={busy}>取消</button>
+      <button className="button primary" type="submit" disabled={busy || disabled}>{busy ? "处理中..." : submitLabel}</button>
+    </div>
+  );
 }
 
-function collectComfyUIEdges(value: unknown, targetId: string, nodeIds: Set<string>, edges: Edge[]) {
-  if (isPlainObject(value)) {
-    Object.entries(value).forEach(([inputName, inputValue]) => {
-      const linked = getComfyUIRef(inputValue, nodeIds);
-      if (linked) {
-        edges.push({
-          id: `${linked.sourceId}-${targetId}-${inputName}-${edges.length}`,
-          source: linked.sourceId,
-          target: targetId,
-          sourceHandle: `out-${linked.outputIndex}`,
-          targetHandle: inputTargetHandle(inputName),
-          animated: false,
-          type: "smoothstep"
-        });
-        return;
-      }
-      collectComfyUIEdges(inputValue, targetId, nodeIds, edges);
-    });
-    return;
+function FormField({ label, required, actions, children }: { label: string; required?: boolean; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="settings-form-field">
+      <span className="form-field-label-row">
+        <span className="field-label">{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</span>
+        {actions}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function RequiredLabel({ children }: { children: ReactNode }) {
+  return <label className="field-label">{children}<span className="required-mark" aria-hidden="true">*</span></label>;
+}
+
+function Detail({ label, value }: { label: string; value: string | number }) {
+  return <div><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function InfoStrip({ items }: { items: Array<[string, string | number]> }) {
+  return <div className="app-info-strip">{items.map(([label, value]) => <span key={label}>{label}: <strong>{value}</strong></span>)}</div>;
+}
+
+function DependencyList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className="dependency-list">
+      <h3>{title}</h3>
+      {items.length === 0 ? <span className="muted-text">暂无</span> : (
+        <div>
+          {items.map((item) => <span className="dependency-chip" key={item}>{item}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function JsonBlock({ title, value }: { title: string; value?: unknown }) {
+  if (!value) return null;
+  return <details className="task-json-block"><summary>{title}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>;
+}
+
+function stripInputMapping(mapping: Application["input_mappings"][number]): InputMappingInput {
+  return {
+    input_key: mapping.input_key,
+    input_label: mapping.input_label,
+    source_port_key: mapping.source_port_key,
+    source_path: mapping.source_path,
+    data_type: mapping.data_type,
+    default_value: mapping.default_value,
+    sort_order: mapping.sort_order
+  };
+}
+
+function stripOutputMapping(mapping: Application["output_mappings"][number]): OutputMappingInput {
+  return {
+    output_key: mapping.output_key,
+    output_label: mapping.output_label,
+    source_port_key: mapping.source_port_key,
+    source_path: mapping.source_path,
+    data_type: mapping.data_type,
+    cardinality: mapping.cardinality,
+    primary: mapping.primary,
+    materialization: mapping.materialization,
+    sort_order: mapping.sort_order
+  };
+}
+
+function operationIdentity(operation: ProviderOperation) {
+  return `${operation.adapter_key}::${operation.operation_key}::${operation.operation_version}`;
+}
+
+function isComfyAdapter(adapterKey: string, adapters: ProviderAdapter[]) {
+  const adapter = adapters.find((item) => item.adapter_key === adapterKey);
+  return adapterKey.toLowerCase().includes("comfyui") || adapter?.platform_type.toLowerCase() === "comfyui";
+}
+
+function getWorkflowConfig(rawConfig: Record<string, unknown>) {
+  return rawConfig.workflow;
+}
+
+function getAppTemplateFromResponse(response: unknown): AppTemplate | undefined {
+  if (!response || typeof response !== "object" || Array.isArray(response)) return undefined;
+  const body = response as { data?: unknown; name?: unknown };
+  if (isAppTemplate(body.data)) return body.data;
+  if (isAppTemplate(response)) return response;
+  return undefined;
+}
+
+function isAppTemplate(value: unknown): value is AppTemplate {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const template = value as Partial<AppTemplate>;
+  return typeof template.id === "string" && typeof template.name === "string" && typeof template.raw_config === "object";
+}
+
+function formatRawConfigForInput(value: unknown, sourceKind: TemplateSourceKind): Record<string, unknown> {
+  const config = ensureJsonObject(value, "原始配置");
+  return sourceKind === "comfyui_workflow" ? unwrapWorkflowConfig(config) : config;
+}
+
+function unwrapWorkflowConfig(config: Record<string, unknown>): Record<string, unknown> {
+  if ("workflow" in config) {
+    return ensureJsonObject(config.workflow, "workflow");
   }
-  if (Array.isArray(value)) {
-    value.forEach((item) => collectComfyUIEdges(item, targetId, nodeIds, edges));
-  }
+  return config;
 }
 
-function getComfyUIRef(value: unknown, nodeIds: Set<string>): { sourceId: string; outputIndex: number } | null {
-  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "number" && nodeIds.has(value[0])) {
-    return { sourceId: value[0], outputIndex: value[1] };
-  }
-  return null;
+function formatDateTime(value?: string) {
+  if (!value) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
 }
 
-function inputTargetHandle(inputName: string) {
-  return `in-${inputName.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+function parseJsonObject(value: string, label: string): Record<string, unknown> {
+  const parsed = JSON.parse(value || "{}") as unknown;
+  return ensureJsonObject(parsed, label);
 }
 
-function formatComfyInputValue(value: unknown): string {
-  if (typeof value === "string") return value.length > 24 ? `${value.slice(0, 21)}...` : value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (value === null) return "null";
-  if (Array.isArray(value)) return `[${value.length} 项]`;
-  if (isPlainObject(value)) return "{...}";
-  if (value === undefined) return "-";
-  return String(value);
+function parseJsonArray<T>(value: string, label: string): T[] {
+  const parsed = JSON.parse(value || "[]") as unknown;
+  if (!Array.isArray(parsed)) throw new Error(`${label} 必须是 JSON 数组`);
+  return parsed as T[];
 }
 
-function validateComfyUIApiJson(value: unknown) {
-  if (!isPlainObject(value)) throw new Error(invalidComfyUIAPIJSONMessage);
-  if (Array.isArray(value.nodes) || Array.isArray(value.links)) throw new Error(invalidComfyUIAPIJSONMessage);
-
-  const nodeIds = Object.keys(value);
-  if (nodeIds.length === 0) throw new Error(invalidComfyUIAPIJSONMessage);
-  const nodeIdSet = new Set(nodeIds);
-
-  nodeIds.forEach((nodeId) => {
-    if (!nodeId.trim()) throw new Error(invalidComfyUIAPIJSONMessage);
-    const node = value[nodeId];
-    if (!isPlainObject(node)) throw new Error(invalidComfyUIAPIJSONMessage);
-    if (typeof node.class_type !== "string" || !node.class_type.trim()) throw new Error(invalidComfyUIAPIJSONMessage);
-    if (!isPlainObject(node.inputs)) throw new Error(invalidComfyUIAPIJSONMessage);
-    validateComfyUIInputRefs(node.inputs, nodeIdSet);
-  });
-}
-
-function validateComfyUIInputRefs(value: unknown, nodeIds: Set<string>) {
-  if (Array.isArray(value)) {
-    if (value.length === 2 && typeof value[0] === "string" && typeof value[1] === "number" && !nodeIds.has(value[0])) {
-      throw new Error(invalidComfyUIAPIJSONMessage);
-    }
-    value.forEach((item) => validateComfyUIInputRefs(item, nodeIds));
-    return;
-  }
-  if (isPlainObject(value)) {
-    Object.values(value).forEach((item) => validateComfyUIInputRefs(item, nodeIds));
-  }
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+function ensureJsonObject(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} 必须是 JSON 对象`);
+  return value as Record<string, unknown>;
 }

@@ -46,12 +46,12 @@ const navItems: NavEntry[] = [
     id: "applications",
     label: "应用平台",
     icon: Boxes,
-    permission: ["aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.app_engine.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"],
+    permission: ["aiapp.adapter.read", "aiapp.template.manage_own", "aiapp.application.manage_own", "aiapp.engine.manage_own", "aiapp.admin.manage_all"],
     basePath: "/applications",
     children: [
-      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: ["aiapp.template.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] },
-      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] },
-      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.app_engine.manage_own", "aiapp.admin.manage_all", "aiapp.super_admin.manage_all"] }
+      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: ["aiapp.template.manage_own", "aiapp.admin.manage_all"] },
+      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.manage_own", "aiapp.admin.manage_all"] },
+      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine.manage_own", "aiapp.admin.manage_all"] }
     ]
   },
   { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },

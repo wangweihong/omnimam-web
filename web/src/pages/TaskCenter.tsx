@@ -38,6 +38,7 @@ const taskStatuses: TaskRunStatus[] = [
   "LOST"
 ];
 const definitionTypes: TaskDefinitionType[] = ["ATOMIC", "TASK_GROUP", "DAG_FLOW"];
+const taskRunSortFields: TaskRunSortField[] = ["name", "created_at", "started_at", "completed_at", "status", "definition_type", "project_id"];
 const terminalStatuses = new Set<TaskRunStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "LOST"]);
 const retryableStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
 const failureStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
@@ -46,6 +47,9 @@ const defaultPageSize = 20;
 const listScrollKeyPrefix = "omnimam:task-center:list-scroll:";
 
 type ConfirmAction = "cancel" | "retry" | "delete";
+type TaskRunSortField = "name" | "created_at" | "started_at" | "completed_at" | "status" | "definition_type" | "project_id";
+type TaskAttemptSortField = "attempt_no" | "started_at" | "heartbeat_at" | "progress_at" | "completed_at" | "status" | "worker_id";
+type SortOrder = "asc" | "desc";
 
 interface ConfirmState {
   action: ConfirmAction;
@@ -64,6 +68,8 @@ interface ListQueryState {
   keyword: string;
   status: TaskRunStatus | "";
   definitionType: TaskDefinitionType | "";
+  sortField: TaskRunSortField;
+  sortOrder: SortOrder;
 }
 
 export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperations }: TaskCenterProps) {
@@ -82,6 +88,8 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   const [definitionType, setDefinitionType] = useState<TaskDefinitionType | "">(initialListQuery.definitionType);
   const [pageNum, setPageNum] = useState(initialListQuery.pageNum);
   const [pageSize, setPageSize] = useState(initialListQuery.pageSize);
+  const [sortField, setSortField] = useState<TaskRunSortField>(initialListQuery.sortField);
+  const [sortOrder, setSortOrder] = useState<SortOrder>(initialListQuery.sortOrder);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -97,7 +105,9 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
           page_size: pageSize,
           keyword: keyword || undefined,
           status: status || undefined,
-          definition_type: definitionType || undefined
+          definition_type: definitionType || undefined,
+          sort_field: sortField,
+          sort_order: sortOrder
         }),
         canManageDefinitions ? list_task_definitions({ page_num: 0, page_size: 20 }) : Promise.resolve(null),
         canViewOperations ? get_task_center_health() : Promise.resolve(null)
@@ -142,9 +152,9 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   }
 
   useEffect(() => {
-    setSearchParams(buildListSearchParams({ pageNum, pageSize, keyword, status, definitionType }), { replace: true });
+    setSearchParams(buildListSearchParams({ pageNum, pageSize, keyword, status, definitionType, sortField, sortOrder }), { replace: true });
     void load();
-  }, [pageNum, pageSize, status, definitionType]);
+  }, [pageNum, pageSize, status, definitionType, sortField, sortOrder]);
 
   useEffect(() => {
     if (loading) return;
@@ -177,7 +187,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   function refreshFirstPage() {
     setSelectedIds(new Set());
     if (pageNum === 0) {
-      setSearchParams(buildListSearchParams({ pageNum: 0, pageSize, keyword, status, definitionType }), { replace: true });
+      setSearchParams(buildListSearchParams({ pageNum: 0, pageSize, keyword, status, definitionType, sortField, sortOrder }), { replace: true });
       void load(0);
     } else {
       setPageNum(0);
@@ -212,6 +222,17 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     setSelectedIds(new Set());
     setPageNum(0);
     setPageSize(Number(event.target.value));
+  }
+
+  function changeSort(nextField: TaskRunSortField) {
+    setSelectedIds(new Set());
+    setPageNum(0);
+    if (sortField === nextField) {
+      setSortOrder((current) => current === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(nextField);
+      setSortOrder(nextField === "created_at" ? "desc" : "asc");
+    }
   }
 
   function toggleRunSelection(runId: string, checked: boolean) {
@@ -251,13 +272,6 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
         }
       />
       <ApiErrorView error={error} title="无法加载任务中心" />
-
-      <div className="metric-grid task-center-metrics">
-        <Metric icon={<FileText size={17} />} label="运行实例" value={summary.total} />
-        <Metric icon={<Clock3 size={17} />} label="执行中" value={summary.running} />
-        <Metric icon={<Wrench size={17} />} label="异常任务" value={summary.failed} />
-        <Metric icon={<FileText size={17} />} label="任务定义" value={canManageDefinitions ? summary.definitions : "-"} />
-      </div>
 
       {canViewOperations && health ? (
         <div className="panel task-health-panel">
@@ -323,6 +337,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
 
         <div className="table task-run-table" aria-busy={loading}>
           <div className="table-head task-run-table-row">
+            <span>序号</span>
             <SelectionCell
               checked={allCurrentPageSelected}
               indeterminate={!allCurrentPageSelected && someCurrentPageSelected}
@@ -330,11 +345,16 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
               label="选择当前页任务"
               onChange={toggleCurrentPage}
             />
-            <span>任务</span><span>类型</span><span>状态</span><span>进度</span><span>尝试</span><span>创建时间</span><span>操作</span>
+            <SortableHeader label="任务" field="name" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
+            <SortableHeader label="类型" field="definition_type" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
+            <SortableHeader label="状态" field="status" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
+            <span>进度</span><span>尝试</span>
+            <SortableHeader label="创建时间" field="created_at" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
+            <span>操作</span>
           </div>
           {runs.length === 0 ? (
             <div className="table-row task-empty-row">暂无任务运行记录</div>
-          ) : runs.map((run) => (
+          ) : runs.map((run, index) => (
             <div
               className="table-row task-run-table-row task-run-row"
               key={run.id}
@@ -343,6 +363,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
               onClick={() => openRun(run.id)}
               onKeyDown={(event) => handleRunKeyDown(event, run.id)}
             >
+              <span className="table-sequence-cell">{currentPage * pageSize + index + 1}</span>
               <SelectionCell
                 checked={selectedIds.has(run.id)}
                 label={`选择任务 ${run.name || run.id}`}
@@ -424,6 +445,8 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
   const [attemptTotal, setAttemptTotal] = useState(0);
   const [attemptPageNum, setAttemptPageNum] = useState(0);
   const [attemptPageSize, setAttemptPageSize] = useState(10);
+  const [attemptSortField, setAttemptSortField] = useState<TaskAttemptSortField>("attempt_no");
+  const [attemptSortOrder, setAttemptSortOrder] = useState<SortOrder>("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -439,7 +462,7 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
     try {
       const [nextRun, attemptResp] = await Promise.all([
         get_task_run({ run_id: runId }),
-        list_task_attempts({ run_id: runId, page_num: attemptPageNum, page_size: attemptPageSize })
+        list_task_attempts({ run_id: runId, page_num: attemptPageNum, page_size: attemptPageSize, sort_field: attemptSortField, sort_order: attemptSortOrder })
       ]);
       setRun(nextRun);
       setAttempts(attemptResp.items || []);
@@ -479,7 +502,7 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
 
   useEffect(() => {
     void loadDetail();
-  }, [runId, attemptPageNum, attemptPageSize]);
+  }, [runId, attemptPageNum, attemptPageSize, attemptSortField, attemptSortOrder]);
 
   const attemptPageTotal = Math.max(1, Math.ceil(attemptTotal / attemptPageSize));
   const currentAttemptPage = Math.min(attemptPageNum, attemptPageTotal - 1);
@@ -493,6 +516,16 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
   function changeAttemptPageSize(event: ChangeEvent<HTMLSelectElement>) {
     setAttemptPageNum(0);
     setAttemptPageSize(Number(event.target.value));
+  }
+
+  function changeAttemptSort(nextField: TaskAttemptSortField) {
+    setAttemptPageNum(0);
+    if (attemptSortField === nextField) {
+      setAttemptSortOrder((current) => current === "asc" ? "desc" : "asc");
+    } else {
+      setAttemptSortField(nextField);
+      setAttemptSortOrder(nextField === "attempt_no" ? "asc" : "desc");
+    }
   }
 
   return (
@@ -614,12 +647,20 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
               <div className="task-attempt-table-shell">
                 <div className="table task-attempt-table" aria-busy={loading}>
                   <div className="table-head task-attempt-table-row">
-                    <span>尝试</span><span>状态</span><span>开始时间</span><span>结束时间</span><span>持续时间</span><span>Worker</span><span>错误 / 日志</span>
+                    <span>序号</span>
+                    <AttemptSortableHeader label="尝试" field="attempt_no" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
+                    <AttemptSortableHeader label="状态" field="status" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
+                    <AttemptSortableHeader label="开始时间" field="started_at" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
+                    <AttemptSortableHeader label="结束时间" field="completed_at" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
+                    <span>持续时间</span>
+                    <AttemptSortableHeader label="Worker" field="worker_id" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
+                    <span>错误 / 日志</span>
                   </div>
                   {attempts.length === 0 ? (
                     <div className="table-row task-empty-row">暂无尝试记录</div>
-                  ) : attempts.map((attempt) => (
+                  ) : attempts.map((attempt, index) => (
                     <div className="table-row task-attempt-table-row task-attempt-row" key={attempt.id}>
+                      <span className="table-sequence-cell">{currentAttemptPage * attemptPageSize + index + 1}</span>
                       <span><strong>#{attempt.attempt_no}</strong></span>
                       <span><StatusBadge value={attempt.status} /></span>
                       <span>{formatTime(attempt.started_at)}</span>
@@ -705,6 +746,50 @@ function SelectionCell({
   );
 }
 
+function SortableHeader({
+  label,
+  field,
+  sortField,
+  sortOrder,
+  onSort
+}: {
+  label: string;
+  field: TaskRunSortField;
+  sortField: TaskRunSortField;
+  sortOrder: SortOrder;
+  onSort: (field: TaskRunSortField) => void;
+}) {
+  const active = field === sortField;
+  return (
+    <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
+      <span>{label}</span>
+      <small>{active ? sortOrder === "asc" ? "↑" : "↓" : "↕"}</small>
+    </button>
+  );
+}
+
+function AttemptSortableHeader({
+  label,
+  field,
+  sortField,
+  sortOrder,
+  onSort
+}: {
+  label: string;
+  field: TaskAttemptSortField;
+  sortField: TaskAttemptSortField;
+  sortOrder: SortOrder;
+  onSort: (field: TaskAttemptSortField) => void;
+}) {
+  const active = field === sortField;
+  return (
+    <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
+      <span>{label}</span>
+      <small>{active ? sortOrder === "asc" ? "↑" : "↓" : "↕"}</small>
+    </button>
+  );
+}
+
 function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string | number }) {
   return (
     <div className="metric">
@@ -783,13 +868,17 @@ function parseListQuery(params: URLSearchParams): ListQueryState {
   const pageSize = pageSizeOptions.includes(requestedPageSize) ? requestedPageSize : defaultPageSize;
   const status = params.get("status") || "";
   const definitionType = params.get("definition_type") || "";
+  const sortField = params.get("sort_field") || "created_at";
+  const sortOrder = params.get("sort_order") || "desc";
 
   return {
     pageNum: Number.isFinite(pageNum) ? pageNum : 0,
     pageSize,
     keyword: params.get("keyword") || "",
     status: taskStatuses.includes(status as TaskRunStatus) ? status as TaskRunStatus : "",
-    definitionType: definitionTypes.includes(definitionType as TaskDefinitionType) ? definitionType as TaskDefinitionType : ""
+    definitionType: definitionTypes.includes(definitionType as TaskDefinitionType) ? definitionType as TaskDefinitionType : "",
+    sortField: taskRunSortFields.includes(sortField as TaskRunSortField) ? sortField as TaskRunSortField : "created_at",
+    sortOrder: sortOrder === "asc" || sortOrder === "desc" ? sortOrder : "desc"
   };
 }
 
@@ -800,6 +889,8 @@ function buildListSearchParams(state: ListQueryState) {
   if (state.keyword) params.set("keyword", state.keyword);
   if (state.status) params.set("status", state.status);
   if (state.definitionType) params.set("definition_type", state.definitionType);
+  if (state.sortField !== "created_at") params.set("sort_field", state.sortField);
+  if (state.sortOrder !== "desc") params.set("sort_order", state.sortOrder);
   return params;
 }
 
