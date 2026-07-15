@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --panel-soft: #f9fafb;
-  --border: #e5e7eb;
-  --text: #111827;
-  --muted: #6b7280;
-  --muted-strong: #4b5563;
-  --accent: #111827;
-  --accent-soft: #eef2ff;
+  --bg: var(--ui-background);
+  --panel: var(--ui-card);
+  --panel-soft: var(--ui-muted);
+  --border: var(--ui-border);
+  --text: var(--ui-foreground);
+  --muted: var(--ui-muted-foreground);
+  --muted-strong: color-mix(in oklab, var(--ui-foreground) 72%, var(--ui-muted-foreground));
+  --accent: var(--ui-primary);
+  --accent-soft: var(--ui-accent);
   --good: #057a55;
   --bad: #b42318;
   --fluid-ease: cubic-bezier(0.3, 0, 0, 1);
@@ -22,6 +22,10 @@
   --shell-sidebar-active: rgba(255, 255, 255, 0.12);
   --shadow: 0 18px 50px rgba(15, 23, 42, 0.08);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.dark {
+  color-scheme: dark;
 }
 
 * {
@@ -572,7 +576,7 @@ select {
   justify-content: space-between;
   padding: 16px 24px;
   border-bottom: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.88);
+  background: color-mix(in oklab, var(--panel) 88%, transparent);
   backdrop-filter: blur(18px);
   z-index: 10;
 }
@@ -708,7 +712,7 @@ select {
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   border-radius: 8px;
   min-height: 38px;
@@ -864,7 +868,7 @@ select {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--muted-strong);
 }
 
@@ -1001,7 +1005,8 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0 10px;
-  background: #fff;
+  background: var(--panel);
+  color: var(--text);
 }
 
 .search {
@@ -1013,7 +1018,7 @@ select {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .search input {
@@ -1059,7 +1064,7 @@ select {
 
 .asset-row:hover {
   border-color: #cbd5e1;
-  background: #f8fafc;
+  background: var(--panel-soft);
 }
 
 .asset-row.selected {
@@ -1074,7 +1079,7 @@ select {
   place-items: center;
   overflow: hidden;
   border-radius: 8px;
-  background: #eef2f7;
+  background: var(--panel-soft);
 }
 
 .asset-row-thumb img {
@@ -1323,7 +1328,7 @@ select {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -1548,7 +1553,7 @@ select {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   text-align: left;
 }
@@ -1643,7 +1648,7 @@ select {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .provider-search input {
@@ -1651,6 +1656,8 @@ select {
   min-width: 0;
   border: 0;
   outline: 0;
+  color: var(--text);
+  background: transparent;
 }
 
 .provider-section-title {
@@ -1731,7 +1738,7 @@ select {
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   font-size: 14px;
   resize: vertical;
@@ -1766,7 +1773,7 @@ select {
   overflow: auto;
   border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 24px 80px rgba(15, 23, 42, 0.22);
 }
 
@@ -1968,7 +1975,8 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0 10px;
-  background: #fff;
+  background: var(--panel);
+  color: var(--text);
 }
 
 .settings-form textarea {
@@ -2249,7 +2257,7 @@ select {
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -2361,7 +2369,7 @@ select {
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .default-model-title {
@@ -2386,7 +2394,7 @@ select {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .table-head,
@@ -2473,7 +2481,7 @@ select {
   overflow-y: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .task-table-toolbar,
@@ -2541,7 +2549,7 @@ select {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--muted);
 }
 
@@ -2554,7 +2562,7 @@ select {
   padding: 0 0 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--muted);
 }
 
@@ -2570,6 +2578,7 @@ select {
   border: 0;
   outline: 0;
   background: transparent;
+  color: var(--text);
 }
 
 .task-filter-field select {
@@ -2578,6 +2587,7 @@ select {
   border: 0;
   outline: 0;
   background-color: transparent;
+  color: var(--text);
 }
 
 .task-table-footer {
@@ -2596,6 +2606,8 @@ select {
 .task-table-footer select {
   min-height: 32px;
   padding: 5px 28px 5px 8px;
+  color: var(--text);
+  background: var(--panel);
 }
 
 .task-center-page .task-table-toolbar,
@@ -2633,7 +2645,7 @@ select {
   width: 100%;
   border-width: 1px 0 0;
   border-color: var(--border);
-  background: #fff;
+  background: var(--panel);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -2859,7 +2871,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
-  background: #fff;
+  background: var(--panel);
   min-width: 0;
 }
 
@@ -2896,7 +2908,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .app-dialog-card {
@@ -2917,7 +2929,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -3035,7 +3047,7 @@ select {
 .application-detail-section {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .application-detail-sidebar {
@@ -3109,7 +3121,7 @@ select {
 
 .comfy-graph-canvas {
   height: 520px;
-  background: #f8fafc;
+  background: var(--panel-soft);
 }
 
 .comfy-graph-canvas .react-flow__edge-path {
@@ -3122,7 +3134,7 @@ select {
   overflow: hidden;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
 }
@@ -3347,7 +3359,7 @@ select {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .task-detail-breadcrumb {
@@ -3400,7 +3412,7 @@ select {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .task-detail-section-title h2,
@@ -3483,7 +3495,7 @@ select {
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
 }
 
@@ -3635,7 +3647,7 @@ select {
 .task-json-block {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .task-json-block summary {
@@ -3665,7 +3677,7 @@ select {
   overflow-y: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
 }
 
 .task-attempt-table {
@@ -3796,7 +3808,7 @@ select {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
 }
 
@@ -3834,7 +3846,7 @@ select {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
 }
 
@@ -3855,7 +3867,7 @@ select {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 8px 10px;
 }
@@ -3869,7 +3881,7 @@ select {
 .canvas-tabs button {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--muted);
   padding: 8px 10px;
   cursor: pointer;
@@ -3892,7 +3904,7 @@ select {
   background:
     linear-gradient(rgba(17, 24, 39, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(17, 24, 39, 0.035) 1px, transparent 1px),
-    #fff;
+    var(--panel);
   background-size: 32px 32px;
   touch-action: none;
 }
@@ -3939,7 +3951,7 @@ select {
   grid-template-rows: auto 1fr;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 12px 34px rgba(15, 23, 42, 0.12);
   overflow: visible;
 }
@@ -3986,7 +3998,7 @@ select {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 8px 10px;
 }
@@ -4018,7 +4030,7 @@ select {
   gap: 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   cursor: pointer;
 }
@@ -4093,7 +4105,7 @@ select {
   padding: 3px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in oklab, var(--panel) 90%, transparent);
   color: var(--muted);
   font-size: 11px;
   pointer-events: none;
@@ -4134,7 +4146,7 @@ select {
   height: 108px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in oklab, var(--panel) 92%, transparent);
   box-shadow: var(--shadow);
   overflow: hidden;
 }
@@ -4166,7 +4178,7 @@ select {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in oklab, var(--panel) 92%, transparent);
   color: var(--muted);
   font-size: 12px;
 }
@@ -4180,7 +4192,7 @@ select {
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in oklab, var(--panel) 96%, transparent);
   box-shadow: var(--shadow);
 }
 
@@ -4194,7 +4206,7 @@ select {
 .canvas-create-menu button {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   cursor: pointer;
 }
@@ -4221,7 +4233,7 @@ select {
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.98);
+  background: color-mix(in oklab, var(--panel) 98%, transparent);
   box-shadow: var(--shadow);
 }
 
@@ -4243,7 +4255,7 @@ select {
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.98);
+  background: color-mix(in oklab, var(--panel) 98%, transparent);
   box-shadow: var(--shadow);
 }
 
@@ -4259,7 +4271,7 @@ select {
   gap: 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 0 8px;
   cursor: pointer;
@@ -4294,7 +4306,7 @@ select {
   grid-template-rows: auto 1fr;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
   overflow: hidden;
 }
@@ -4334,7 +4346,7 @@ select {
   margin: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 8px 10px;
 }
@@ -4449,7 +4461,7 @@ select {
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   font-size: 12px;
   font-family: inherit;
@@ -4478,7 +4490,7 @@ select {
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
+  background: color-mix(in oklab, var(--panel) 94%, transparent);
   box-shadow: var(--shadow);
   transform: translateY(-50%);
 }
@@ -4518,7 +4530,7 @@ select {
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--panel);
   color: var(--bad);
   box-shadow: var(--shadow);
   opacity: 0;
@@ -4540,7 +4552,7 @@ select {
   height: 16px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
   cursor: nwse-resize;
 }
@@ -4600,7 +4612,7 @@ select {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
 }
 
@@ -4629,7 +4641,7 @@ select {
   gap: 7px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 10px;
   text-align: left;
@@ -4714,7 +4726,7 @@ select {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
 }
 
@@ -4722,7 +4734,7 @@ select {
   position: relative;
   display: grid;
   place-items: center;
-  background: #f3f4f6;
+  background: var(--panel-soft);
   overflow: hidden;
 }
 
@@ -4735,7 +4747,7 @@ select {
 
 .canvas-output-side {
   border-left: 1px solid var(--border);
-  background: #fff;
+  background: var(--panel);
   overflow: auto;
 }
 
@@ -4767,7 +4779,7 @@ select {
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in oklab, var(--panel) 90%, transparent);
   color: var(--text);
   cursor: pointer;
 }
@@ -4802,7 +4814,7 @@ select {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow);
 }
 
@@ -4840,7 +4852,7 @@ select {
   gap: 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   padding: 7px 9px;
   cursor: pointer;
@@ -4867,7 +4879,7 @@ select {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #f3f4f6;
+  background: var(--panel-soft);
 }
 
 .canvas-image-editor-stage img,
@@ -4965,7 +4977,7 @@ select {
   min-height: 120px;
   color: var(--muted);
   border-color: var(--border);
-  background: #fff;
+  background: var(--panel);
 }
 
 @media (max-width: 920px) {
