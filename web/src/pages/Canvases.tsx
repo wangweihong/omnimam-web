@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, FileUp, GitBranch, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import {
@@ -112,28 +112,30 @@ export function Canvases() {
     void load();
   }, []);
 
+  const headerActions = useMemo(() => (
+    <>
+      <button className="button" type="button" onClick={() => void load()}>
+        <RefreshCw size={16} /> 刷新
+      </button>
+      <button className="button" type="button" onClick={() => importInputRef.current?.click()}>
+        <FileUp size={16} /> 导入 JSON
+      </button>
+      <button className="button" type="button" disabled={busy === "classic"} onClick={() => void create("classic")}>
+        <Plus size={16} /> 普通画布
+      </button>
+      <button className="button primary" type="button" disabled={busy === "smart"} onClick={() => void create("smart")}>
+        <Sparkles size={16} /> 智能画布
+      </button>
+      <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importFile} />
+    </>
+  ), [busy]);
+
   return (
     <section>
       <PageHeader
         title="画布"
         description="管理 classic/smart canvas，编辑节点、资产引用和工作流。"
-        actions={
-          <>
-            <button className="button" type="button" onClick={() => void load()}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-            <button className="button" type="button" onClick={() => importInputRef.current?.click()}>
-              <FileUp size={16} /> 导入 JSON
-            </button>
-            <button className="button" type="button" disabled={busy === "classic"} onClick={() => void create("classic")}>
-              <Plus size={16} /> 普通画布
-            </button>
-            <button className="button primary" type="button" disabled={busy === "smart"} onClick={() => void create("smart")}>
-              <Sparkles size={16} /> 智能画布
-            </button>
-            <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importFile} />
-          </>
-        }
+        actions={headerActions}
       />
       <ApiErrorView error={error} />
       <div className="canvas-grid">

@@ -260,16 +260,18 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     }
   }
 
+  const headerActions = useMemo(() => (
+    <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
+      <RefreshCw size={16} /> 刷新
+    </button>
+  ), [loading, pageNum]);
+
   return (
     <section className="task-center-page">
       <PageHeader
         title="任务中心"
         description="查看异步任务运行、进度、失败尝试和运维健康状态。"
-        actions={
-          <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
-            <RefreshCw size={16} /> 刷新
-          </button>
-        }
+        actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载任务中心" />
 

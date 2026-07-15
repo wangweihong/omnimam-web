@@ -1,4 +1,7 @@
 # Web 端开发规则
+## Frontend UI Rules    
+所有新组件必须放：src/components/ui
+
 
 ## 架构原则
 

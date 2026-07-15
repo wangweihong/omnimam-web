@@ -251,22 +251,24 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
     void load();
   }, []);
 
+  const headerActions = useMemo(() => (
+    <>
+      <button className="button" type="button" onClick={() => void load()} disabled={busy}>
+        <RefreshCw size={16} /> 刷新
+      </button>
+      <label className={`button primary ${!canWrite ? "disabled" : ""}`}>
+        <Upload size={16} /> 上传
+        <input type="file" hidden multiple disabled={!canWrite} onChange={(e) => void handleUpload(e.target.files)} />
+      </label>
+    </>
+  ), [busy, canWrite, filters, uploadTags]);
+
   return (
     <section onClick={() => setContextMenu(null)}>
       <PageHeader
         title="资产"
         description="统一平面管理图片、视频、音频、文本和提示词资产；列表只展示 metadata 与 thumbnail。"
-        actions={
-          <>
-            <button className="button" type="button" onClick={() => void load()} disabled={busy}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-            <label className={`button primary ${!canWrite ? "disabled" : ""}`}>
-              <Upload size={16} /> 上传
-              <input type="file" hidden multiple disabled={!canWrite} onChange={(e) => void handleUpload(e.target.files)} />
-            </label>
-          </>
-        }
+        actions={headerActions}
       />
       <ApiErrorView error={error} />
       <div className="toolbar">

@@ -580,12 +580,18 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const headerActions = useMemo(() => (
+    <button className="button" type="button" onClick={() => void load()}>
+      <RefreshCw size={16} /> 刷新
+    </button>
+  ), []);
+
   return (
     <section onClick={() => setContextMenu(null)}>
       <PageHeader
         title="模型管理"
         description="管理模型提供商、API 地址、模型能力标签和系统默认模型。"
-        actions={<button className="button" type="button" onClick={() => void load()}><RefreshCw size={16} /> 刷新</button>}
+        actions={headerActions}
       />
       <ApiErrorView error={pageError} />
 

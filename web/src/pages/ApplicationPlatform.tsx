@@ -226,28 +226,29 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
 
   const title = viewMode === "applications" ? "应用平台 / 应用" : "应用平台 / 模板";
   const description = viewMode === "applications" ? "管理应用输入输出、运行引擎、测试运行和正式运行。" : "管理工作流模板、能力图和模板到应用的转换。";
+  const headerActions = useMemo(() => (
+    <>
+      <button className="button" type="button" onClick={() => void load(listState.pageNum)} disabled={loading}>
+        <RefreshCw size={16} /> 刷新
+      </button>
+      {viewMode === "templates" ? (
+        <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "template" }); }}>
+          <Plus size={16} /> 新建模板
+        </button>
+      ) : (
+        <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "operation-app" }); }}>
+          <Plus size={16} /> 从操作创建
+        </button>
+      )}
+    </>
+  ), [listState.pageNum, loading, viewMode]);
 
   return (
     <section className="application-platform-page">
       <PageHeader
         title={title}
         description={description}
-        actions={
-          <div className="page-actions">
-            <button className="button" type="button" onClick={() => void load(listState.pageNum)} disabled={loading}>
-              <RefreshCw size={16} /> 刷新
-            </button>
-            {viewMode === "templates" ? (
-              <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "template" }); }}>
-                <Plus size={16} /> 新建模板
-              </button>
-            ) : (
-              <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog({ kind: "operation-app" }); }}>
-                <Plus size={16} /> 从操作创建
-              </button>
-            )}
-          </div>
-        }
+        actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载应用平台" />
 
@@ -629,17 +630,23 @@ export function ApplicationEngines() {
     }
   }
 
+  const headerActions = useMemo(() => (
+    <>
+      <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
+        <RefreshCw size={16} /> 刷新
+      </button>
+      <button className="button primary" type="button" onClick={() => { setEditing(null); setDialogError(null); setDialogOpen(true); }}>
+        <Plus size={16} /> 新建引擎
+      </button>
+    </>
+  ), [loading, pageNum]);
+
   return (
     <section className="application-platform-page">
       <PageHeader
         title="应用平台 / 引擎"
         description="管理 AppEngine endpoint、认证、能力、健康状态和并发。"
-        actions={
-          <div className="page-actions">
-            <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}><RefreshCw size={16} /> 刷新</button>
-            <button className="button primary" type="button" onClick={() => { setEditing(null); setDialogError(null); setDialogOpen(true); }}><Plus size={16} /> 新建引擎</button>
-          </div>
-        }
+        actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载应用引擎" />
 
@@ -1389,7 +1396,7 @@ function DialogActions({ busy, disabled, submitLabel, onCancel }: { busy: boolea
   );
 }
 
-function FormField({ label, required, actions, children }: { label: string; required?: boolean; actions?: ReactNode; children: ReactNode }) {
+function FormField({ label, required, hint, actions, children }: { label: string; required?: boolean; hint?: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <label className="settings-form-field">
       <span className="form-field-label-row">
@@ -1397,6 +1404,7 @@ function FormField({ label, required, actions, children }: { label: string; requ
         {actions}
       </span>
       {children}
+      {hint ? <span className="field-hint">{hint}</span> : null}
     </label>
   );
 }

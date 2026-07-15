@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useMemo } from "react";
+import { useWorkspaceHeader } from "./WorkspaceHeaderContext";
 
 interface Props {
   title: string;
@@ -7,13 +9,7 @@ interface Props {
 }
 
 export function PageHeader({ title, description, actions }: Props) {
-  return (
-    <header className="page-header">
-      <div>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
-    </header>
-  );
+  const header = useMemo(() => ({ title, description, actions }), [title, description, actions]);
+  useWorkspaceHeader(header);
+  return null;
 }

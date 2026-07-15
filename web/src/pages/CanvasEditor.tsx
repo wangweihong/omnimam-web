@@ -81,6 +81,7 @@ import {
   type CanvasWorkflowPayload
 } from "@omnimam/shared";
 import { ApiErrorView } from "../components/ApiErrorView";
+import { useWorkspaceHeader } from "../components/WorkspaceHeaderContext";
 
 type DragState =
   | { type: "pan"; sx: number; sy: number; start: CanvasViewport }
@@ -380,6 +381,22 @@ export function CanvasEditor() {
   const connectionsRef = useRef<CanvasConnection[]>([]);
   const selectedRef = useRef<string[]>([]);
   const viewportRef = useRef<CanvasViewport>(DEFAULT_VIEWPORT);
+  const workspaceActionRef = useRef<Record<string, () => void>>({
+    back: () => {},
+    openWorkflow: () => {},
+    openAssetPanel: () => {},
+    openAssetManager: () => {},
+    openPromptTemplate: () => {},
+    openRunSettings: () => {},
+    openLog: () => {},
+    openShortcuts: () => {},
+    undo: () => {},
+    redo: () => {},
+    load: () => {},
+    persist: () => {},
+    run: () => {},
+    runSelectedNode: () => {}
+  });
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const selectedNodes = useMemo(() => nodes.filter((node) => selectedSet.has(node.id)), [nodes, selectedSet]);
@@ -1584,6 +1601,25 @@ export function CanvasEditor() {
     };
   });
 
+  useEffect(() => {
+    workspaceActionRef.current = {
+      back: () => navigate("/canvases"),
+      openWorkflow: () => setWorkflowOpen(true),
+      openAssetPanel: () => setAssetPanelOpen(true),
+      openAssetManager: () => setAssetManagerOpen(true),
+      openPromptTemplate: () => setPromptTemplateOpen(true),
+      openRunSettings: () => setRunSettingsOpen(true),
+      openLog: () => setLogOpen(true),
+      openShortcuts: () => setShortcutOpen(true),
+      undo,
+      redo,
+      load: () => void load(),
+      persist: () => void persist(),
+      run: () => void run(),
+      runSelectedNode: () => void runSelectedNode()
+    };
+  });
+
   const paths = connections
     .map((conn) => {
       const from = nodes.find((node) => node.id === conn.from);
@@ -1596,58 +1632,66 @@ export function CanvasEditor() {
     })
     .filter(Boolean) as { conn: CanvasConnection; a: { x: number; y: number }; b: { x: number; y: number }; d: string }[];
 
+  const headerActions = useMemo(() => (
+    <>
+      <button className="icon-button" type="button" title="返回画布列表" aria-label="返回画布列表" onClick={() => workspaceActionRef.current.back()}>
+        <ArrowLeft size={16} />
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openWorkflow()}>
+        <PackageOpen size={16} /> 工作流
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openAssetPanel()}>
+        <Library size={16} /> 资产
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openAssetManager()}>
+        <Layers size={16} /> 管理
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openPromptTemplate()}>
+        <TextCursorInput size={16} /> 模板
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openRunSettings()}>
+        <Settings2 size={16} /> 参数
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openLog()}>
+        <ListTodo size={16} /> 日志
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.openShortcuts()}>
+        <Keyboard size={16} /> 快捷键
+      </button>
+      <button className="icon-button" type="button" title="撤销" aria-label="撤销" onClick={() => workspaceActionRef.current.undo()}>
+        <Undo2 size={16} />
+      </button>
+      <button className="icon-button" type="button" title="重做" aria-label="重做" onClick={() => workspaceActionRef.current.redo()}>
+        <Redo2 size={16} />
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.load()}>
+        <RefreshCw size={16} /> 刷新
+      </button>
+      <button className="button" type="button" onClick={() => workspaceActionRef.current.persist()}>
+        <Save size={16} /> 保存
+      </button>
+      <button className="button primary" type="button" onClick={() => workspaceActionRef.current.run()}>
+        <Play size={16} /> 运行
+      </button>
+      <button className="button" type="button" disabled={selectedNodes.length !== 1} onClick={() => workspaceActionRef.current.runSelectedNode()}>
+        <Play size={16} /> 运行节点
+      </button>
+    </>
+  ), [selectedNodes.length]);
+
+  const workspaceHeader = useMemo(() => ({
+    title: canvas?.title || "画布",
+    description: `${canvas?.kind || "classic"} canvas`,
+    status,
+    actions: headerActions,
+    layoutMode: "canvas" as const,
+    fullscreenAvailable: true
+  }), [canvas?.kind, canvas?.title, headerActions, status]);
+
+  useWorkspaceHeader(workspaceHeader);
+
   return (
     <section className="canvas-editor-page">
-      <div className="canvas-editor-topbar">
-        <button className="icon-button" type="button" onClick={() => navigate("/canvases")}>
-          <ArrowLeft size={16} />
-        </button>
-        <div className="canvas-editor-title">
-          <strong>{canvas?.title || "画布"}</strong>
-          <span>{canvas?.kind || "classic"} · {status}</span>
-        </div>
-        <div className="canvas-editor-toolbar">
-          <button className="button" type="button" onClick={() => setWorkflowOpen(true)}>
-            <PackageOpen size={16} /> 工作流
-          </button>
-          <button className="button" type="button" onClick={() => setAssetPanelOpen(true)}>
-            <Library size={16} /> 资产
-          </button>
-          <button className="button" type="button" onClick={() => setAssetManagerOpen(true)}>
-            <Layers size={16} /> 管理
-          </button>
-          <button className="button" type="button" onClick={() => setPromptTemplateOpen(true)}>
-            <TextCursorInput size={16} /> 模板
-          </button>
-          <button className="button" type="button" onClick={() => setRunSettingsOpen(true)}>
-            <Settings2 size={16} /> 参数
-          </button>
-          <button className="button" type="button" onClick={() => setLogOpen(true)}>
-            <ListTodo size={16} /> 日志
-          </button>
-          <button className="button" type="button" onClick={() => setShortcutOpen(true)}>
-            <Keyboard size={16} /> 快捷键
-          </button>
-          <button className="icon-button" type="button" title="撤销" onClick={undo}>
-            <Undo2 size={16} />
-          </button>
-          <button className="icon-button" type="button" title="重做" onClick={redo}>
-            <Redo2 size={16} />
-          </button>
-          <button className="button" type="button" onClick={() => void load()}>
-            <RefreshCw size={16} /> 刷新
-          </button>
-          <button className="button" type="button" onClick={() => void persist()}>
-            <Save size={16} /> 保存
-          </button>
-          <button className="button primary" type="button" onClick={() => void run()}>
-            <Play size={16} /> 运行
-          </button>
-          <button className="button" type="button" disabled={selectedNodes.length !== 1} onClick={() => void runSelectedNode()}>
-            <Play size={16} /> 运行节点
-          </button>
-        </div>
-      </div>
       <ApiErrorView error={error} />
       {canvas?.kind === "smart" && (
         <div className="canvas-smart-composer">

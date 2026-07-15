@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, LayoutDashboard, ListChecks, PanelsTopLeft, RefreshCw } from "lucide-react";
+import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
+import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
@@ -38,6 +39,14 @@ interface NavGroup {
 
 type NavEntry = NavLeaf | NavGroup;
 
+interface RouteWorkspaceMeta {
+  title: string;
+  description: string;
+  status: string;
+  layoutMode: WorkspaceLayoutMode;
+  fullscreenAvailable?: boolean;
+}
+
 const navItems: NavEntry[] = [
   { type: "item", path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
   { type: "item", path: "/assets", label: "资产", icon: Archive, permission: "asset.read" },
@@ -61,13 +70,23 @@ const navItems: NavEntry[] = [
 ];
 
 export function App() {
+  return (
+    <WorkspaceHeaderProvider>
+      <AuthenticatedApp />
+    </WorkspaceHeaderProvider>
+  );
+}
+
+function AuthenticatedApp() {
   const location = useLocation();
   const navigate = useNavigate();
+  const registeredHeader = useWorkspaceHeaderState();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [workspaceFullscreen, setWorkspaceFullscreen] = useState(false);
 
   async function loadMe() {
     setLoading(true);
@@ -99,6 +118,20 @@ export function App() {
     [me]
   );
 
+  const routeMeta = useMemo(() => getRouteWorkspaceMeta(location.pathname), [location.pathname]);
+  const workspaceHeader = useMemo<WorkspaceHeaderConfig>(
+    () => ({
+      ...routeMeta,
+      ...(registeredHeader || {}),
+      layoutMode: registeredHeader?.layoutMode || routeMeta.layoutMode,
+      fullscreenAvailable: registeredHeader?.fullscreenAvailable ?? routeMeta.fullscreenAvailable
+    }),
+    [registeredHeader, routeMeta]
+  );
+
+  const layoutMode = workspaceHeader.layoutMode || "management";
+  const canFullscreen = Boolean(workspaceHeader.fullscreenAvailable);
+
   function handleGroupClick(item: NavGroup) {
     if (!sidebarExpanded) {
       setSidebarExpanded(true);
@@ -125,7 +158,7 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell shell-${layoutMode} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
       <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="brand">
           <div className="brand-mark">O</div>
@@ -143,9 +176,7 @@ export function App() {
           data-tooltip={sidebarExpanded ? "收起导航" : "展开导航"}
           onClick={() => setSidebarExpanded((value) => !value)}
         >
-          <svg className="sidebar-toggle-icon" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
-            <path d="M476.47 61.98h-94.74v900.04h94.74c91.57 0 165.8-74.23 165.8-165.8V227.78c0-91.57-74.23-165.8-165.8-165.8z m-15.4 335.46l114.42 114.42-114.42 114.42V397.44z" />
-          </svg>
+          {sidebarExpanded ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
         </button>
         <nav className="nav-list">
           {visibleNav.map((item) => {
@@ -206,41 +237,78 @@ export function App() {
           <span>{me?.user?.name || "default-user"}</span>
         </div>
       </aside>
-      <main className="main">
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<Dashboard me={me} />} />
-          <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
-          <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
-          <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
-          <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
-          <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
-          <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
-          <Route path="/applications/engines" element={<ApplicationEngines />} />
-          <Route path="/settings" element={<Navigate to="/providers" replace />} />
-          <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
-          <Route
-            path="/task-center"
-            element={
-              <TaskCenter
-                canOperateRuns={hasPermission(me, "task.run.operate")}
-                canManageDefinitions={hasPermission(me, "task.definition.manage")}
-                canViewOperations={hasPermission(me, "task.operation.admin")}
-              />
-            }
-          />
-          <Route
-            path="/task-center/:runId"
-            element={
-              <TaskRunDetail
-                canOperateRuns={hasPermission(me, "task.run.operate")}
-              />
-            }
-          />
-          <Route path="/canvases" element={<Canvases />} />
-          <Route path="/canvases/:canvasId" element={<CanvasEditor />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+      <main className="workspace">
+        {!workspaceFullscreen ? (
+          <header className="workspace-header">
+            <div className="workspace-heading">
+              <h1>{workspaceHeader.title}</h1>
+              <div className="workspace-meta">
+                <span>{workspaceHeader.status || "Ready"}</span>
+                {workspaceHeader.description ? <p>{workspaceHeader.description}</p> : null}
+              </div>
+            </div>
+            <div className="workspace-actions">
+              {workspaceHeader.actions}
+              {canFullscreen ? (
+                <button
+                  className="icon-button workspace-fullscreen-toggle"
+                  type="button"
+                  aria-label="进入全屏工作区"
+                  title="进入全屏工作区"
+                  onClick={() => setWorkspaceFullscreen(true)}
+                >
+                  <Maximize2 size={16} />
+                </button>
+              ) : null}
+            </div>
+          </header>
+        ) : (
+          <button
+            className="workspace-exit-fullscreen"
+            type="button"
+            aria-label="退出全屏工作区"
+            title="退出全屏工作区"
+            onClick={() => setWorkspaceFullscreen(false)}
+          >
+            <Minimize2 size={16} />
+          </button>
+        )}
+        <div className="workspace-content">
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard me={me} />} />
+            <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
+            <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
+            <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
+            <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
+            <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
+            <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
+            <Route path="/applications/engines" element={<ApplicationEngines />} />
+            <Route path="/settings" element={<Navigate to="/providers" replace />} />
+            <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
+            <Route
+              path="/task-center"
+              element={
+                <TaskCenter
+                  canOperateRuns={hasPermission(me, "task.run.operate")}
+                  canManageDefinitions={hasPermission(me, "task.definition.manage")}
+                  canViewOperations={hasPermission(me, "task.operation.admin")}
+                />
+              }
+            />
+            <Route
+              path="/task-center/:runId"
+              element={
+                <TaskRunDetail
+                  canOperateRuns={hasPermission(me, "task.run.operate")}
+                />
+              }
+            />
+            <Route path="/canvases" element={<Canvases />} />
+            <Route path="/canvases/:canvasId" element={<CanvasEditor />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </div>
       </main>
     </div>
   );
@@ -251,4 +319,103 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
+}
+
+function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
+  if (pathname.startsWith("/canvases/")) {
+    return {
+      title: "画布",
+      description: "无限画布工作区",
+      status: "Canvas",
+      layoutMode: "canvas",
+      fullscreenAvailable: true
+    };
+  }
+  if (pathname === "/canvases") {
+    return {
+      title: "画布",
+      description: "管理 classic/smart canvas，编辑节点、资产引用和工作流。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/ai-chat") {
+    return {
+      title: "AI 聊天",
+      description: "面向生产工作流的 AI 会话、助手和快捷短语。",
+      status: "AI workflow",
+      layoutMode: "workflow",
+      fullscreenAvailable: true
+    };
+  }
+  if (pathname.startsWith("/applications/templates/")) {
+    return {
+      title: "应用平台 / 模板详情",
+      description: "查看模板能力、版本和应用转换。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/applications/templates") {
+    return {
+      title: "应用平台 / 模板",
+      description: "管理工作流模板、能力图和模板到应用的转换。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/applications/engines") {
+    return {
+      title: "应用平台 / 引擎",
+      description: "管理 AppEngine endpoint、认证、能力、健康状态和并发。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname.startsWith("/applications")) {
+    return {
+      title: "应用平台 / 应用",
+      description: "管理应用输入输出、运行引擎、测试运行和正式运行。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname.startsWith("/task-center/")) {
+    return {
+      title: "任务中心 / 运行详情",
+      description: "查看异步任务运行详情、尝试记录和日志。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/task-center") {
+    return {
+      title: "任务中心",
+      description: "查看异步任务运行、进度、失败尝试和运维健康状态。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/assets") {
+    return {
+      title: "资产",
+      description: "统一平面管理图片、视频、音频、文本和提示词资产。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  if (pathname === "/providers") {
+    return {
+      title: "模型管理",
+      description: "管理模型提供商、API 地址、模型能力标签和系统默认模型。",
+      status: "Ready",
+      layoutMode: "management"
+    };
+  }
+  return {
+    title: "工作台",
+    description: "统一查看 OmniMAM 当前能力、权限和常用入口。",
+    status: "Ready",
+    layoutMode: "management"
+  };
 }
