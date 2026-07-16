@@ -8,8 +8,13 @@ const legacyPermissionAliases: Record<string, string[]> = {
   "aiapp.application.read": ["aiapp.application.manage_own", "aiapp.admin.manage_all"],
   "aiapp.application.manage": ["aiapp.application.manage_own", "aiapp.template.manage_own", "aiapp.admin.manage_all"],
   "aiapp.application.run": ["aiapp.engine.use", "aiapp.run.operate_own", "aiapp.admin.manage_all"],
+  "aiapp.engine_instance.read": ["aiapp.engine.manage_own", "aiapp.application.manage_own", "aiapp.admin.manage_all"],
   "aiapp.engine_instance.manage": ["aiapp.engine.manage_own", "aiapp.admin.manage_all"],
-  "aiapp.engine_binding.manage": ["aiapp.engine.manage_own", "aiapp.admin.manage_all"]
+  "aiapp.engine_binding.manage": ["aiapp.engine.manage_own", "aiapp.admin.manage_all"],
+  "aiapp.comfyui_workflow.read": ["aiapp.application.manage_own", "aiapp.admin.manage_all"],
+  "aiapp.comfyui_workflow.manage": ["aiapp.application.manage_own", "aiapp.admin.manage_all"],
+  "aiapp.comfyui_workflow.validate": ["aiapp.application.manage_own", "aiapp.admin.manage_all"],
+  "aiapp.comfyui_workflow.convert": ["aiapp.application.manage_own", "aiapp.admin.manage_all"]
 };
 
 export function hasPermission(me: MeResponse | null, permission: string) {

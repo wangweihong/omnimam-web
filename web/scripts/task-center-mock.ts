@@ -258,6 +258,67 @@ const newApplicationVersions: any[] = [
 
 const newApplicationRuns: any[] = [];
 
+const newComfyUIWorkflows: any[] = [
+  {
+    id: "workflow_portrait_v1",
+    name: "电商人像精修工作流",
+    description: "SDXL 人像生成、细节修复与高清放大",
+    owner_user_id: "demo-user",
+    source_engine_instance_id: "engine_comfyui_demo",
+    workflow_checksum: `sha256:${"a".repeat(64)}`,
+    lifecycle_status: "active",
+    parse_status: "fully_supported",
+    latest_validation_status: "compatible",
+    converted: false,
+    api_workflow: { "3": { class_type: "KSampler", inputs: { seed: 42, steps: 24 } }, "9": { class_type: "SaveImage", inputs: { filename_prefix: "portrait" } } },
+    visual_workflow: { nodes: [], links: [] },
+    object_info_snapshot: { KSampler: {}, SaveImage: {} },
+    object_info_checksum: `sha256:${"b".repeat(64)}`,
+    parse_summary: { total_nodes: 12, supported_nodes: 12, warning_nodes: 0, unsupported_nodes: 0 },
+    dependencies: [
+      { dependency_type: "model", identifier: "sdxl_base_1.0.safetensors", display_name: "SDXL Base 1.0", required: true, source_node_ids: ["4"] },
+      { dependency_type: "custom_node", identifier: "comfyui-impact-pack", display_name: "Impact Pack", required: true, source_node_ids: ["11"] }
+    ],
+    created_at: iso(-150), updated_at: iso(-12), resource_version: 3
+  },
+  {
+    id: "workflow_video_experiment",
+    name: "产品短视频实验工作流",
+    description: "包含待补充的自定义节点",
+    owner_user_id: "demo-user",
+    source_engine_instance_id: "engine_comfyui_demo",
+    workflow_checksum: `sha256:${"c".repeat(64)}`,
+    lifecycle_status: "archived",
+    parse_status: "manual_configuration_required",
+    latest_validation_status: "incompatible",
+    converted: false,
+    api_workflow: {}, visual_workflow: null, object_info_snapshot: {}, object_info_checksum: `sha256:${"d".repeat(64)}`,
+    parse_summary: { total_nodes: 18, supported_nodes: 15, warning_nodes: 2, unsupported_nodes: 1 },
+    dependencies: [{ dependency_type: "custom_node", identifier: "video-helper-suite", display_name: "Video Helper Suite", required: true, source_node_ids: ["17"] }],
+    archived_at: iso(-8), created_at: iso(-210), updated_at: iso(-8), resource_version: 2
+  }
+];
+
+const newWorkflowNodes: any[] = [
+  { node_id: "3", class_type: "KSampler", title: "KSampler", display_name: "采样器", inputs: [{ name: "seed" }, { name: "steps" }], outputs: [{ name: "LATENT" }], parse_status: "fully_supported", errors: [], warnings: [] },
+  { node_id: "6", class_type: "CLIPTextEncode", title: "Positive Prompt", display_name: "正向提示词", inputs: [{ name: "text" }], outputs: [{ name: "CONDITIONING" }], parse_status: "fully_supported", errors: [], warnings: [] },
+  { node_id: "9", class_type: "SaveImage", title: "Save Image", display_name: "保存图像", inputs: [{ name: "images" }], outputs: [{ name: "IMAGE" }], parse_status: "fully_supported", errors: [], warnings: [] }
+];
+
+const newWorkflowInputs: any[] = [
+  { node_id: "6", input_name: "text", classification: "exposable", data_type: "STRING", current_value: "studio portrait", required: true, options: [] },
+  { node_id: "3", input_name: "seed", classification: "exposable", data_type: "INT", current_value: 42, required: false, minimum: 0, maximum: 4294967295, step: 1, options: [] },
+  { node_id: "3", input_name: "steps", classification: "fixed_only", data_type: "INT", current_value: 24, required: true, minimum: 1, maximum: 100, step: 1, options: [] }
+];
+
+const newWorkflowOutputs: any[] = [
+  { node_id: "9", output_index: 0, output_name: "image", data_type: "IMAGE", extractable: true, media_type: "image" }
+];
+
+const newWorkflowValidations: any[] = [
+  { id: "validation_portrait_local", workflow_id: "workflow_portrait_v1", owner_user_id: "demo-user", engine_instance_id: "engine_comfyui_demo", status: "compatible", comfyui_version: "0.3.44", object_info_checksum: `sha256:${"e".repeat(64)}`, object_info_snapshot: {}, node_summary: { total: 12, compatible: 12 }, dependency_summary: { required: 2, satisfied: 2 }, errors: [], warnings: [], validated_at: iso(-15), created_at: iso(-15), updated_at: iso(-15), resource_version: 1 }
+];
+
 export function taskCenterMockPlugin(): Plugin {
   return {
     name: "omnimam-task-center-mock",
@@ -290,8 +351,13 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "provider.manage",
         "aiapp.provider_capability.read",
         "aiapp.provider_capability.read_diagnostics",
+        "aiapp.engine_instance.read",
         "aiapp.engine_instance.manage",
         "aiapp.engine_binding.manage",
+        "aiapp.comfyui_workflow.read",
+        "aiapp.comfyui_workflow.manage",
+        "aiapp.comfyui_workflow.validate",
+        "aiapp.comfyui_workflow.convert",
         "aiapp.application.read",
         "aiapp.application.manage",
         "aiapp.application.run",
@@ -723,6 +789,85 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
   if (method === "GET" && path === "/api/v1/application-engine-types") {
     sendJSON(res, newList(newEngineTypes));
     return true;
+  }
+
+  if (path === "/api/v1/comfyui-workflows") {
+    if (method === "GET") {
+      const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+      const lifecycle = url.searchParams.get("lifecycle_status");
+      const parseStatus = url.searchParams.get("parse_status");
+      const validationStatus = url.searchParams.get("latest_validation_status");
+      const converted = url.searchParams.get("converted");
+      const items = newComfyUIWorkflows.filter((item) =>
+        (!keyword || `${item.id} ${item.name}`.toLowerCase().includes(keyword)) &&
+        (!lifecycle || item.lifecycle_status === lifecycle) &&
+        (!parseStatus || item.parse_status === parseStatus) &&
+        (!validationStatus || item.latest_validation_status === validationStatus) &&
+        (converted === null || item.converted === (converted === "true"))
+      );
+      sendJSON(res, newList(items));
+      return true;
+    }
+    if (method === "POST") {
+      const now = new Date().toISOString();
+      const workflow = { ...newComfyUIWorkflows[0], id: `workflow_${Math.random().toString(36).slice(2, 8)}`, name: "新导入工作流", latest_validation_status: "not_validated", converted: false, created_at: now, updated_at: now, resource_version: 1 };
+      newComfyUIWorkflows.unshift(workflow);
+      sendJSON(res, { workflow, duplicate_content: false, duplicate_workflow_ids: [] });
+      return true;
+    }
+  }
+
+  const workflowValidationDetailMatch = path.match(/^\/api\/v1\/comfyui-workflow-validations\/([^/]+)$/);
+  if (method === "GET" && workflowValidationDetailMatch) {
+    const validation = newWorkflowValidations.find((item) => item.id === decodeURIComponent(workflowValidationDetailMatch[1]));
+    sendJSON(res, validation || newError("ERR_AIAPP_COMFYUI_VALIDATION_NOT_FOUND", 131227, "兼容性校验记录不存在。"));
+    return true;
+  }
+
+  const workflowMatch = path.match(/^\/api\/v1\/comfyui-workflows\/([^/]+)(?:\/([^/]+))?$/);
+  if (workflowMatch) {
+    const workflow = newComfyUIWorkflows.find((item) => item.id === decodeURIComponent(workflowMatch[1]));
+    if (!workflow) {
+      sendJSON(res, newError("ERR_AIAPP_COMFYUI_WORKFLOW_NOT_FOUND", 131225, "ComfyUI 工作流不存在或不可见。"));
+      return true;
+    }
+    const action = workflowMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, workflow); return true; }
+    if (method === "PATCH" && !action) {
+      const body = await readJSON(req);
+      Object.assign(workflow, body, { updated_at: new Date().toISOString(), resource_version: workflow.resource_version + 1 });
+      sendJSON(res, workflow);
+      return true;
+    }
+    if (method === "POST" && action === "archive") {
+      workflow.lifecycle_status = "archived"; workflow.archived_at = new Date().toISOString(); workflow.updated_at = workflow.archived_at; workflow.resource_version += 1;
+      sendJSON(res, workflow); return true;
+    }
+    if (method === "POST" && action === "restore") {
+      workflow.lifecycle_status = "active"; workflow.archived_at = null; workflow.updated_at = new Date().toISOString(); workflow.resource_version += 1;
+      sendJSON(res, workflow); return true;
+    }
+    if (method === "GET" && action === "nodes") { sendJSON(res, newList(newWorkflowNodes)); return true; }
+    if (method === "GET" && action === "input-candidates") { sendJSON(res, newList(newWorkflowInputs)); return true; }
+    if (method === "GET" && action === "output-candidates") { sendJSON(res, newList(newWorkflowOutputs)); return true; }
+    if (method === "GET" && action === "dependencies") { sendJSON(res, newList(workflow.dependencies || [])); return true; }
+    if (action === "validations") {
+      if (method === "GET") { sendJSON(res, newList(newWorkflowValidations.filter((item) => item.workflow_id === workflow.id))); return true; }
+      if (method === "POST") {
+        const body = await readJSON(req); const now = new Date().toISOString();
+        const validation = { ...newWorkflowValidations[0], id: `validation_${Math.random().toString(36).slice(2, 8)}`, workflow_id: workflow.id, engine_instance_id: body.engine_instance_id, validated_at: now, created_at: now, updated_at: now };
+        newWorkflowValidations.unshift(validation); workflow.latest_validation_status = "compatible"; workflow.updated_at = now;
+        sendJSON(res, validation); return true;
+      }
+    }
+    if (method === "POST" && action === "convert-to-application-template") {
+      const body = await readJSON(req); const now = new Date().toISOString();
+      const template = { id: `tmpl_${Math.random().toString(36).slice(2, 8)}`, name: body.name, description: body.description, capability_definition_id: body.capability_definition_id, capability_source_type: "comfyui_workflow", current_version_id: null, created_at: now, updated_at: now, resource_version: 1 };
+      const version = { id: `tmplver_${Math.random().toString(36).slice(2, 8)}`, application_template_id: template.id, version: 1, status: "draft", capability_source_type: "comfyui_workflow", source_revision: workflow.workflow_checksum, workflow_contract_revision: `sha256:${"f".repeat(64)}`, source_comfyui_workflow_id: workflow.id, source_workflow_validation_id: body.workflow_validation_id, template_contract: body.template_contract, comfyui_api_workflow: workflow.api_workflow, comfyui_object_info: workflow.object_info_snapshot, comfyui_dependencies: workflow.dependencies, created_at: now, updated_at: now, resource_version: 1 };
+      template.current_version_id = version.id; newTemplates.unshift(template); newTemplateVersions.unshift(version); workflow.converted = true; workflow.converted_application_template_id = template.id; workflow.converted_template_version_id = version.id; workflow.converted_at = now;
+      sendJSON(res, { workflow_id: workflow.id, application_template: template, application_template_version: version, workflow_contract_revision: version.workflow_contract_revision });
+      return true;
+    }
   }
 
   if (path === "/api/v1/engine-instances") {

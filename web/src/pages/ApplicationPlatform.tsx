@@ -29,6 +29,7 @@ import {
   create_engine_instance,
   delete_engine_capability_binding,
   delete_engine_instance,
+  get_engine_instance,
   get_application,
   get_application_template,
   list_application_engine_types,
@@ -49,6 +50,7 @@ import {
   type ApplicationCreateRequest,
   type ApplicationEngineType,
   type ApplicationTemplate,
+  type ApplicationTemplateCreateRequest,
   type ApplicationUpdateRequest,
   type CapabilitySourceType,
   type EngineCapabilityBinding,
@@ -57,6 +59,7 @@ import {
   type EngineHealthStatus,
   type EngineInstance,
   type EngineInstanceCreateRequest,
+  type EngineInstanceSummary,
   type EngineInstanceUpdateRequest,
   type ErrorResponse,
   type ProviderCapability,
@@ -78,6 +81,7 @@ import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTable
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -227,10 +231,18 @@ const engineFormSchema = z.object({
   application_engine_type_id: z.string().optional(),
   base_url: z.string().url("请输入合法 URL"),
   auth_type: z.enum(["none", "api_key", "bearer_token", "ak_sk"]),
-  auth_config: jsonObjectTextSchema,
+  api_key: z.string().optional(),
+  bearer_token: z.string().optional(),
+  access_key: z.string().optional(),
+  secret_key: z.string().optional(),
   max_concurrency: positiveNumberSchema,
   request_timeout_seconds: positiveNumberSchema,
   task_timeout_seconds: positiveNumberSchema
+}).superRefine((value, ctx) => {
+  if (value.auth_type === "api_key" && !value.api_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["api_key"], message: "请输入 API Key" });
+  if (value.auth_type === "bearer_token" && !value.bearer_token?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["bearer_token"], message: "请输入 Bearer Token" });
+  if (value.auth_type === "ak_sk" && !value.access_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["access_key"], message: "请输入 Access Key" });
+  if (value.auth_type === "ak_sk" && !value.secret_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["secret_key"], message: "请输入 Secret Key" });
 });
 const bindingFormSchema = z.object({
   name: requiredTextSchema,
@@ -367,25 +379,20 @@ function ApplicationsPage() {
     }
   }
 
-  const headerActions = useMemo(() => (
-    <>
-      <button className="button" type="button" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw size={16} /> 刷新</button>
-      <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建应用</button>
-    </>
-  ), [currentPage, loading]);
-
   return (
     <section className="application-platform-page">
-      <PageHeader
-        title="应用平台 / 应用"
-        actions={headerActions}
-      />
+      <PageHeader title="应用平台 / 应用" />
       <ApiErrorView error={error} title="无法加载应用" />
       <ListShell className="application-platform-shell">
         <ListToolbar leading={<strong>应用列表</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." aria-label="搜索应用" />
           <ListSelectFilter label="可见性" value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["private", "private"], ["global", "global"]]} />
           <ListSelectFilter label="运行" value={runEnabled || "__all"} onValueChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["true", "允许"], ["false", "禁用"]]} />
+          <Tooltip>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新应用列表" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>刷新应用列表</TooltipContent>
+          </Tooltip>
+          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建应用</button>
         </ListToolbar>
         <ListTableViewport><ApplicationTable applications={applications} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
         <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
@@ -466,23 +473,18 @@ function TemplatesPage() {
     }
   }
 
-  const headerActions = useMemo(() => (
-    <>
-      <button className="button" type="button" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw size={16} /> 刷新</button>
-      <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建模板</button>
-    </>
-  ), [currentPage, loading]);
-
   return (
     <section className="application-platform-page">
-      <PageHeader
-        title="应用平台 / 模板"
-        actions={headerActions}
-      />
+      <PageHeader title="应用平台 / 模板" />
       <ApiErrorView error={error} title="无法加载模板" />
       <ListShell className="application-platform-shell">
         <ListToolbar leading={<strong>模板列表</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." aria-label="搜索应用模板" />
+          <Tooltip>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新模板列表" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>刷新模板列表</TooltipContent>
+          </Tooltip>
+          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建模板</button>
         </ListToolbar>
         <ListTableViewport><TemplateTable templates={templates} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} /></ListTableViewport>
         <TableFooter total={total} itemCount={templates.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
@@ -496,9 +498,9 @@ export function ApplicationEngines() {
   const toast = useToast();
   const [state, setState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [engineTypes, setEngineTypes] = useState<ApplicationEngineType[]>([]);
-  const [engines, setEngines] = useState<EngineInstance[]>([]);
+  const [engines, setEngines] = useState<EngineInstanceSummary[]>([]);
   const [bindings, setBindings] = useState<EngineCapabilityBinding[]>([]);
-  const [selected, setSelected] = useState<EngineInstance | null>(null);
+  const [selected, setSelected] = useState<EngineInstanceSummary | null>(null);
   const [engineTypeFilter, setEngineTypeFilter] = useState("");
   const [healthFilter, setHealthFilter] = useState<EngineHealthStatus | "">("");
   const [total, setTotal] = useState(0);
@@ -538,7 +540,7 @@ export function ApplicationEngines() {
     }
   }
 
-  async function loadBindings(engine: EngineInstance) {
+  async function loadBindings(engine: EngineInstanceSummary) {
     setSelected(engine);
     setDetailLoading(true);
     try {
@@ -612,31 +614,34 @@ export function ApplicationEngines() {
     }
   }
 
-  const headerActions = useMemo(() => (
-    <>
-      <button className="button" type="button" disabled={loading} onClick={() => void load(currentPage)}><RefreshCw size={16} /> 刷新</button>
-      <button className="button primary" type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} /> 新建引擎</button>
-    </>
-  ), [currentPage, loading]);
-
   return (
     <section className="application-platform-page">
-      <PageHeader
-        title="应用平台 / 引擎"
-        actions={headerActions}
-      />
+      <PageHeader title="应用平台 / 引擎" />
       <ApiErrorView error={error} title="无法加载引擎实例" />
       <ListShell className="application-platform-shell">
         <ListToolbar leading={<strong>引擎列表</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." aria-label="搜索引擎" />
           <ListSelectFilter label="类型" value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
           <ListSelectFilter label="健康" value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部状态"], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
+          <Tooltip>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新引擎列表" disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>刷新引擎列表</TooltipContent>
+          </Tooltip>
+          <button className="button primary" type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} /> 新建引擎</button>
         </ListToolbar>
         <ListTableViewport>
         <EngineTable
           engines={engines}
           onOpen={loadBindings}
-          onEdit={(engine) => { setEditingEngine(engine); setDialogError(null); setDialog("engine"); }}
+          onEdit={async (engine) => {
+            setDialogError(null);
+            try {
+              setEditingEngine(unwrap(await get_engine_instance({ engine_instance_id: engine.id })));
+              setDialog("engine");
+            } catch (err) {
+              toast.error("加载引擎详情失败", err);
+            }
+          }}
           onHealth={async (engine) => {
             try {
               const result = unwrap(await check_engine_instance_health({ engine_instance_id: engine.id }));
@@ -875,23 +880,22 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
 }
 
 function EngineTable({ engines, onOpen, onEdit, onHealth, onDelete }: {
-  engines: EngineInstance[];
-  onOpen: (engine: EngineInstance) => void;
-  onEdit: (engine: EngineInstance) => void;
-  onHealth: (engine: EngineInstance) => void;
-  onDelete: (engine: EngineInstance) => void;
+  engines: EngineInstanceSummary[];
+  onOpen: (engine: EngineInstanceSummary) => void;
+  onEdit: (engine: EngineInstanceSummary) => void;
+  onHealth: (engine: EngineInstanceSummary) => void;
+  onDelete: (engine: EngineInstanceSummary) => void;
 }) {
   return (
     <div className="table application-platform-table" aria-label="引擎列表">
-      <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>类型</span><span>启用</span><span>健康</span><span>并发</span><span>区域</span><span>动作</span></div>
+      <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span><span>动作</span></div>
       {engines.length === 0 ? <div className="table-row task-empty-row">暂无引擎</div> : engines.map((engine, index) => (
         <div className="table-row app-engine-row clickable" key={engine.id} onClick={() => onOpen(engine)} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
-          <span><strong>{engine.name}</strong><small>{engine.base_url}</small></span>
+          <span><strong>{engine.name}</strong><small>{engine.description || engine.id}</small></span>
           <span>{engine.application_engine_type_id}</span>
           <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
           <span><StatusBadge value={engine.health_status} /></span>
-          <span>{engine.max_concurrency ?? "-"}</span>
           <span>{engine.region || "-"}</span>
           <span className="task-actions" onClick={(event) => event.stopPropagation()}>
             <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => onEdit(engine)}><ServerCog size={15} /></button>
@@ -943,7 +947,7 @@ function ApplicationDetail({ application, versions, runs, loading, onRefresh, on
 }
 
 function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, onEdit, onDelete }: {
-  engine: EngineInstance;
+  engine: EngineInstanceSummary;
   bindings: EngineCapabilityBinding[];
   loading: boolean;
   onRefresh: () => void;
@@ -1291,30 +1295,15 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   );
 }
 
-type LocalTemplateCreateBody = {
-  name: string;
-  description?: string;
-  capability_definition_id: string;
-  capability_source_type: CapabilitySourceType;
-  provider_capability_id?: string;
-  provider_operation_id?: string;
-  workflow_contract_revision?: string;
-  comfyui_api_workflow?: JsonObject;
-  comfyui_object_info?: JsonObject;
-  template_contract: JsonObject;
-};
+type LocalTemplateCreateBody = ApplicationTemplateCreateRequest;
 
 function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateCreateBody) => void }) {
   const validate = useFormGuard(templateFormSchema);
-  const [sourceType, setSourceType] = useState<CapabilitySourceType>("provider_capability");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [capabilityDefinitionID, setCapabilityDefinitionID] = useState("");
   const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
   const [providerOperationID, setProviderOperationID] = useState("");
-  const [workflowRevision, setWorkflowRevision] = useState("");
-  const [workflowText, setWorkflowText] = useState(defaultJson);
-  const [objectInfoText, setObjectInfoText] = useState(defaultJson);
   const [templateContractText, setTemplateContractText] = useState(defaultTemplateContract);
 
   const operations = providerCapability?.operations || [];
@@ -1325,12 +1314,9 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
       validate({
         name,
         capability_definition_id: capabilityDefinitionID,
-        capability_source_type: sourceType,
+        capability_source_type: "provider_capability",
         provider_capability_id: providerCapability?.id,
         provider_operation_id: providerOperationID,
-        workflow_contract_revision: workflowRevision,
-        comfyui_api_workflow: workflowText,
-        comfyui_object_info: objectInfoText,
         template_contract: templateContractText
       });
     } catch {
@@ -1340,14 +1326,12 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
       name: name.trim(),
       description: description.trim() || undefined,
       capability_definition_id: capabilityDefinitionID.trim(),
-      capability_source_type: sourceType,
+      capability_source_type: "provider_capability" as const,
+      provider_capability_id: providerCapability?.id || "",
+      provider_operation_id: providerOperationID,
       template_contract: parseJsonObject(templateContractText, "模板契约")
     };
-    if (sourceType === "provider_capability") {
-      onSubmit({ ...common, provider_capability_id: providerCapability?.id || "", provider_operation_id: providerOperationID });
-    } else {
-      onSubmit({ ...common, workflow_contract_revision: workflowRevision.trim(), comfyui_api_workflow: parseJsonObject(workflowText, "ComfyUI API Workflow"), comfyui_object_info: parseJsonObject(objectInfoText, "object_info") });
-    }
+    onSubmit(common);
   }
 
   return (
@@ -1361,19 +1345,9 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
         </FormSection>
         <FormSection title="能力来源">
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
-            {sourceType === "provider_capability" ? (
-              <>
-                <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} /></FormGridItem>
-                <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
-              </>
-            ) : (
-              <>
-                <FormGridItem fullWidth><RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} /></FormGridItem>
-                <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
-                <FormGridItem fullWidth><JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required /></FormGridItem>
-              </>
-            )}
+            <FormGridItem fullWidth><InfoStrip items={[["来源", "provider_capability"]]} /></FormGridItem>
+            <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); const operation = capability.operations[0]; setProviderOperationID(operation?.id || ""); setCapabilityDefinitionID(operation?.capability_definition_id || ""); }} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => { setProviderOperationID(value === "__empty" ? "" : value); const operation = operations.find((item) => item.id === value); if (operation) setCapabilityDefinitionID(operation.capability_definition_id); }} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
             <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
           </FormGrid>
         </FormSection>
@@ -1388,16 +1362,24 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
   );
 }
 
-type LocalTemplateVersionCreateBody = Omit<LocalTemplateCreateBody, "name" | "capability_definition_id"> & { name?: string };
+type LocalTemplateVersionCreateBody = {
+  capability_source_type: CapabilitySourceType;
+  provider_capability_id?: string;
+  provider_operation_id?: string;
+  comfyui_api_workflow?: JsonObject;
+  comfyui_object_info?: JsonObject;
+  comfyui_dependencies?: unknown[];
+  template_contract: JsonObject;
+};
 
 function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { template: ApplicationTemplate; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateVersionCreateBody) => void }) {
   const validate = useFormGuard(templateFormSchema);
   const [sourceType, setSourceType] = useState<CapabilitySourceType>(template.capability_source_type);
   const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
   const [providerOperationID, setProviderOperationID] = useState("");
-  const [workflowRevision, setWorkflowRevision] = useState("");
   const [workflowText, setWorkflowText] = useState(defaultJson);
   const [objectInfoText, setObjectInfoText] = useState(defaultJson);
+  const [dependenciesText, setDependenciesText] = useState("[]");
   const [templateContractText, setTemplateContractText] = useState(defaultTemplateContract);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1407,7 +1389,6 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
         capability_source_type: sourceType,
         provider_capability_id: providerCapability?.id,
         provider_operation_id: providerOperationID,
-        workflow_contract_revision: workflowRevision,
         comfyui_api_workflow: workflowText,
         comfyui_object_info: objectInfoText,
         template_contract: templateContractText
@@ -1422,7 +1403,9 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
     if (sourceType === "provider_capability") {
       onSubmit({ ...common, provider_capability_id: providerCapability?.id || "", provider_operation_id: providerOperationID });
     } else {
-      onSubmit({ ...common, workflow_contract_revision: workflowRevision.trim(), comfyui_api_workflow: parseJsonObject(workflowText, "ComfyUI API Workflow"), comfyui_object_info: parseJsonObject(objectInfoText, "object_info") });
+      const dependencies = JSON.parse(dependenciesText);
+      if (!Array.isArray(dependencies)) throw new Error("ComfyUI Dependencies 必须是 JSON array");
+      onSubmit({ ...common, comfyui_api_workflow: parseJsonObject(workflowText, "ComfyUI API Workflow"), comfyui_object_info: parseJsonObject(objectInfoText, "object_info"), comfyui_dependencies: dependencies });
     }
   }
 
@@ -1439,9 +1422,9 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
               </>
             ) : (
               <>
-                <FormGridItem fullWidth><RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} /></FormGridItem>
                 <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
                 <FormGridItem fullWidth><JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required /></FormGridItem>
+                <FormGridItem fullWidth><TextareaField label="ComfyUI Dependencies" value={dependenciesText} onChange={setDependenciesText} required rows={5} description="JSON array" /></FormGridItem>
               </>
             )}
             <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
@@ -1552,7 +1535,10 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   const [engineTypeID, setEngineTypeID] = useState(engine?.application_engine_type_id || engineTypes[0]?.id || "");
   const [baseURL, setBaseURL] = useState(engine?.base_url || "");
   const [authType, setAuthType] = useState<"none" | "api_key" | "bearer_token" | "ak_sk">(engine?.auth_type || "none");
-  const [authConfig, setAuthConfig] = useState(JSON.stringify(engine?.auth_config || {}, null, 2));
+  const [apiKey, setApiKey] = useState(authValue(engine?.auth_config, "api_key"));
+  const [bearerToken, setBearerToken] = useState(authValue(engine?.auth_config, "bearer_token"));
+  const [accessKey, setAccessKey] = useState(authValue(engine?.auth_config, "access_key"));
+  const [secretKey, setSecretKey] = useState(authValue(engine?.auth_config, "secret_key"));
   const [enabled, setEnabled] = useState(engine?.enabled ?? true);
   const [region, setRegion] = useState(engine?.region || "");
   const [maxConcurrency, setMaxConcurrency] = useState(engine?.max_concurrency || 1);
@@ -1562,16 +1548,20 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      validate({ name, application_engine_type_id: engineTypeID, base_url: baseURL, auth_type: authType, auth_config: authConfig, max_concurrency: maxConcurrency, request_timeout_seconds: requestTimeout, task_timeout_seconds: taskTimeout });
+      validate({ name, application_engine_type_id: engineTypeID, base_url: baseURL, auth_type: authType, api_key: apiKey, bearer_token: bearerToken, access_key: accessKey, secret_key: secretKey, max_concurrency: maxConcurrency, request_timeout_seconds: requestTimeout, task_timeout_seconds: taskTimeout });
     } catch {
       return;
     }
+    const auth_config = authType === "api_key" ? { api_key: apiKey.trim() }
+      : authType === "bearer_token" ? { bearer_token: bearerToken.trim() }
+        : authType === "ak_sk" ? { access_key: accessKey.trim(), secret_key: secretKey.trim() }
+          : undefined;
     const body = {
       name: name.trim(),
       description: description.trim() || undefined,
       base_url: baseURL.trim(),
       auth_type: authType,
-      auth_config: parseJsonObject(authConfig, "鉴权配置"),
+      ...(auth_config ? { auth_config } : {}),
       enabled,
       region: region.trim() || undefined,
       max_concurrency: maxConcurrency,
@@ -1594,9 +1584,11 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
         <FormSection title="连接与运行">
           <FormGrid>
             <FormGridItem fullWidth><RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} /></FormGridItem>
-            <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
+            <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={(engineTypes.find((item) => item.id === engineTypeID)?.authentication_types || ["none"]).map((item) => [item, item] as [string, string])} />
             <NumberField label="最大并发" value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
-            <FormGridItem fullWidth><JsonField label="鉴权配置" value={authConfig} onChange={setAuthConfig} required rows={4} /></FormGridItem>
+            {authType === "api_key" ? <FormGridItem fullWidth><RequiredText label="API Key" value={apiKey} onChange={setApiKey} inputType="password" /></FormGridItem> : null}
+            {authType === "bearer_token" ? <FormGridItem fullWidth><RequiredText label="Bearer Token" value={bearerToken} onChange={setBearerToken} inputType="password" /></FormGridItem> : null}
+            {authType === "ak_sk" ? <><RequiredText label="Access Key" value={accessKey} onChange={setAccessKey} inputType="password" /><RequiredText label="Secret Key" value={secretKey} onChange={setSecretKey} inputType="password" /></> : null}
             <FormGridItem fullWidth><CheckboxField label="启用" checked={enabled} onChange={setEnabled} required /></FormGridItem>
           </FormGrid>
         </FormSection>
@@ -1619,7 +1611,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   );
 }
 
-function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { engine: EngineInstance; binding: EngineCapabilityBinding | null; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineCapabilityBindingCreateRequest | EngineCapabilityBindingUpdateRequest) => void }) {
+function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { engine: EngineInstanceSummary; binding: EngineCapabilityBinding | null; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineCapabilityBindingCreateRequest | EngineCapabilityBindingUpdateRequest) => void }) {
   const validate = useFormGuard(bindingFormSchema);
   const [name, setName] = useState(binding?.name || "");
   const [description, setDescription] = useState(binding?.description || "");
@@ -1800,8 +1792,8 @@ function DialogActions({ busy, onCancel, submitLabel, disabled = false }: { busy
   );
 }
 
-function RequiredText({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <TextField label={label} value={value} onChange={onChange} required />;
+function RequiredText({ label, value, onChange, inputType = "text" }: { label: string; value: string; onChange: (value: string) => void; inputType?: "text" | "password" }) {
+  return <TextField label={label} value={value} onChange={onChange} required inputType={inputType} />;
 }
 
 function RequiredMark({ label, required = true }: { label: string; required?: boolean }) {
@@ -1829,10 +1821,10 @@ function JsonField({ label, value, onChange, required = false, rows = 8 }: { lab
   );
 }
 
-function TextField({ label, value, onChange, placeholder, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; required?: boolean; disabled?: boolean; description?: string }) {
+function TextField({ label, value, onChange, placeholder, required = false, disabled = false, description, inputType = "text" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; required?: boolean; disabled?: boolean; description?: string; inputType?: "text" | "password" }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
-      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-label={label} aria-required={required} />
+      <Input type={inputType} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
@@ -2119,4 +2111,10 @@ function formatDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
+}
+
+function authValue(config: EngineInstance["auth_config"], key: "api_key" | "bearer_token" | "access_key" | "secret_key") {
+  if (!config || typeof config !== "object" || !(key in config)) return "";
+  const value = config[key as keyof typeof config];
+  return typeof value === "string" ? value : "";
 }

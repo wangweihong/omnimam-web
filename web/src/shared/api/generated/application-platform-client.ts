@@ -11,6 +11,14 @@ function pickQuery<T extends object>(params: T, keys: string[]): Record<string, 
   keys.forEach((key) => { query[key] = values[key]; });
   return query;
 }
+function toFormData(value: object): FormData {
+  const form = new FormData();
+  Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+    if (item === undefined || item === null) return;
+    form.append(key, item instanceof Blob ? item : String(item));
+  });
+  return form;
+}
 
 export type ProviderCapabilityAvailability = "available" | "disabled" | "unavailable";
 
@@ -85,7 +93,7 @@ export interface ProviderCapabilityListResponse {
 }
 
 export interface ProviderCapabilityLoadResult {
-  provider_capability_id?: string;
+  provider_capability_id?: string | null;
   source_file: string;
   result: "loaded" | "disabled" | "failed";
   error_code?: string;
@@ -116,6 +124,19 @@ export interface ApplicationEngineTypeListResponse {
 
 export type EngineHealthStatus = "unknown" | "online" | "offline" | "degraded";
 
+export interface ApiKeyAuthConfig {
+  api_key: string;
+}
+
+export interface BearerTokenAuthConfig {
+  bearer_token: string;
+}
+
+export interface AkSkAuthConfig {
+  access_key: string;
+  secret_key: string;
+}
+
 export interface EngineInstance {
   id: string;
   name: string;
@@ -123,10 +144,10 @@ export interface EngineInstance {
   application_engine_type_id: string;
   base_url: string;
   auth_type: "none" | "api_key" | "bearer_token" | "ak_sk";
-  auth_config?: Record<string, unknown>;
+  auth_config?: ApiKeyAuthConfig | BearerTokenAuthConfig | AkSkAuthConfig;
   enabled: boolean;
   health_status: EngineHealthStatus;
-  last_health_check_at?: string;
+  last_health_check_at?: string | null;
   unhealthy_reason?: string;
   region?: string;
   max_concurrency?: number;
@@ -143,7 +164,7 @@ export interface EngineInstanceCreateRequest {
   application_engine_type_id: string;
   base_url: string;
   auth_type: "none" | "api_key" | "bearer_token" | "ak_sk";
-  auth_config: Record<string, unknown>;
+  auth_config?: ApiKeyAuthConfig | BearerTokenAuthConfig | AkSkAuthConfig;
   enabled: boolean;
   region?: string;
   max_concurrency: number;
@@ -156,7 +177,7 @@ export interface EngineInstanceUpdateRequest {
   description?: string;
   base_url?: string;
   auth_type?: "none" | "api_key" | "bearer_token" | "ak_sk";
-  auth_config?: Record<string, unknown>;
+  auth_config?: ApiKeyAuthConfig | BearerTokenAuthConfig | AkSkAuthConfig;
   enabled?: boolean;
   region?: string;
   max_concurrency?: number;
@@ -167,7 +188,17 @@ export interface EngineInstanceUpdateRequest {
 
 export interface EngineInstanceListResponse {
   total: number;
-  items: EngineInstance[];
+  items: EngineInstanceSummary[];
+}
+
+export interface EngineInstanceSummary {
+  id: string;
+  name: string;
+  description?: string;
+  application_engine_type_id: string;
+  enabled: boolean;
+  health_status: EngineHealthStatus;
+  region?: string;
 }
 
 export interface EngineHealthCheckResult {
@@ -214,19 +245,265 @@ export interface EngineCapabilityBindingListResponse {
   items: EngineCapabilityBinding[];
 }
 
+export type ComfyUIWorkflowLifecycleStatus = "active" | "archived";
+
+export type ComfyUIWorkflowParseStatus = "fully_supported" | "partially_supported" | "manual_configuration_required" | "unsupported";
+
+export type ComfyUIWorkflowValidationStatus = "compatible" | "incompatible" | "failed";
+
+export type ComfyUIWorkflowLatestValidationStatus = "not_validated" | "compatible" | "incompatible" | "failed";
+
+export interface ComfyUIWorkflow {
+  id: string;
+  name: string;
+  description?: string;
+  owner_user_id: string;
+  source_engine_instance_id: string;
+  workflow_checksum: string;
+  lifecycle_status: ComfyUIWorkflowLifecycleStatus;
+  parse_status: ComfyUIWorkflowParseStatus;
+  latest_validation_status: ComfyUIWorkflowLatestValidationStatus;
+  converted: boolean;
+  converted_application_template_id?: string | null;
+  converted_template_version_id?: string | null;
+  converted_at?: string | null;
+  archived_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  resource_version: number;
+}
+
+export type ComfyUIWorkflowDetail = ComfyUIWorkflow & { api_workflow: Record<string, unknown>; visual_workflow?: Record<string, unknown> | null; object_info_snapshot: Record<string, unknown>; object_info_checksum?: string; parse_summary: ComfyUIWorkflowParseSummary; dependencies: ComfyUIWorkflowDependency[]; };
+
+export interface ComfyUIWorkflowImportRequest {
+  name: string;
+  description?: string;
+  source_engine_instance_id: string;
+  api_workflow_file: Blob;
+  visual_workflow_file?: Blob;
+}
+
+export interface ComfyUIWorkflowImportResult {
+  workflow: ComfyUIWorkflow;
+  duplicate_content: boolean;
+  duplicate_workflow_ids: string[];
+}
+
+export interface ComfyUIWorkflowUpdateRequest {
+  name?: string;
+  description?: string;
+  resource_version: number;
+}
+
+export interface ResourceVersionRequest {
+  resource_version: number;
+}
+
+export interface ComfyUIWorkflowListResponse {
+  total: number;
+  items: ComfyUIWorkflow[];
+}
+
+export interface ComfyUIWorkflowParseSummary {
+  total_nodes: number;
+  supported_nodes: number;
+  warning_nodes: number;
+  unsupported_nodes: number;
+}
+
+export interface ComfyUIWorkflowNode {
+  node_id: string;
+  class_type: string;
+  title?: string;
+  display_name?: string;
+  position?: Record<string, unknown>;
+  inputs: Record<string, unknown>[];
+  outputs: Record<string, unknown>[];
+  parse_status: ComfyUIWorkflowParseStatus;
+  errors?: ComfyUIWorkflowDiagnostic[];
+  warnings?: ComfyUIWorkflowDiagnostic[];
+}
+
+export interface ComfyUIWorkflowNodeListResponse {
+  total: number;
+  items: ComfyUIWorkflowNode[];
+}
+
+export interface ComfyUIWorkflowInputCandidate {
+  node_id: string;
+  input_name: string;
+  classification: "exposable" | "fixed_only" | "connection" | "hidden" | "unsupported";
+  data_type: string;
+  current_value: unknown;
+  required?: boolean;
+  options?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  step?: number;
+  source_node_id?: string;
+  source_output_index?: number;
+}
+
+export interface ComfyUIWorkflowInputCandidateListResponse {
+  total: number;
+  items: ComfyUIWorkflowInputCandidate[];
+}
+
+export interface ComfyUIWorkflowOutputCandidate {
+  node_id: string;
+  output_index: number;
+  output_name?: string;
+  data_type: string;
+  extractable: boolean;
+  media_type?: string;
+}
+
+export interface ComfyUIWorkflowOutputCandidateListResponse {
+  total: number;
+  items: ComfyUIWorkflowOutputCandidate[];
+}
+
+export interface ComfyUIWorkflowDependency {
+  dependency_type: "model" | "lora" | "custom_node" | "file" | "other";
+  identifier: string;
+  display_name?: string;
+  required: boolean;
+  source_node_ids?: string[];
+}
+
+export interface ComfyUIWorkflowDependencyListResponse {
+  total: number;
+  items: ComfyUIWorkflowDependency[];
+}
+
+export interface ComfyUIWorkflowValidationCreateRequest {
+  engine_instance_id: string;
+}
+
+export interface ComfyUIWorkflowDiagnostic {
+  code: string;
+  message: string;
+  node_id?: string | null;
+  field_name?: string | null;
+  detail?: Record<string, unknown>;
+}
+
+export interface ComfyUIWorkflowValidation {
+  id: string;
+  name?: string;
+  description?: string;
+  workflow_id: string;
+  owner_user_id: string;
+  engine_instance_id: string;
+  status: ComfyUIWorkflowValidationStatus;
+  comfyui_version?: string;
+  object_info_checksum?: string | null;
+  object_info_snapshot?: Record<string, unknown> | null;
+  node_summary: Record<string, unknown>;
+  dependency_summary: Record<string, unknown>;
+  errors: ComfyUIWorkflowDiagnostic[];
+  warnings: ComfyUIWorkflowDiagnostic[];
+  validated_at: string;
+  created_at: string;
+  updated_at: string;
+  resource_version: number;
+}
+
+export interface ComfyUIWorkflowValidationListResponse {
+  total: number;
+  items: ComfyUIWorkflowValidation[];
+}
+
+export interface ComfyUIWorkflowConvertRequest {
+  name: string;
+  description?: string;
+  capability_definition_id: string;
+  workflow_validation_id: string;
+  template_contract: ComfyUIWorkflowTemplateContract;
+  idempotency_key: string;
+}
+
+export interface ComfyUIWorkflowTemplateContract {
+  inputs: ComfyUITemplateInput[];
+  fixed_parameters: ComfyUITemplateFixedParameter[];
+  parameter_mappings: ComfyUITemplateParameterMapping[];
+  outputs: ComfyUITemplateOutput[];
+  engine_restrictions: ComfyUITemplateEngineRestrictions;
+}
+
+export interface ComfyUITemplateInput {
+  key: string;
+  label?: string;
+  description?: string;
+  data_type: string;
+  required: boolean;
+  connectable: boolean;
+  default_value?: unknown;
+  interaction?: Record<string, unknown>;
+}
+
+export interface ComfyUITemplateFixedParameter {
+  node_id: string;
+  input_name: string;
+  value: unknown;
+}
+
+export interface ComfyUITemplateMappingTarget {
+  node_id: string;
+  input_name: string;
+}
+
+export interface ComfyUITemplateParameterMapping {
+  input_key: string;
+  conversion_type: "DIRECT" | "FIXED_VALUE" | "ENUM_MAP" | "MULTI_TARGET_MAP" | "ASPECT_RATIO_TO_SIZE" | "BOOLEAN_SWITCH" | "CONDITIONAL" | "RANGE_SCALE" | "CONCAT" | "TEMPLATE_STRING";
+  targets: ComfyUITemplateMappingTarget[];
+  config?: Record<string, unknown>;
+}
+
+export interface ComfyUITemplateOutput {
+  key: string;
+  label?: string;
+  node_id: string;
+  output_index: number;
+  data_type: string;
+  media_type?: "image" | "video" | "audio" | "text" | "pdf" | "other";
+}
+
+export interface ComfyUITemplateEngineRestrictions {
+  allowed_engine_instance_ids?: string;
+  allowed_regions?: string;
+  require_enabled?: boolean;
+  required_health_status?: "online" | "degraded";
+}
+
+export interface ComfyUIWorkflowConvertResult {
+  workflow_id: string;
+  application_template: ApplicationTemplate;
+  application_template_version: ApplicationTemplateVersion;
+  workflow_contract_revision: string;
+}
+
 export interface ApplicationTemplate {
   id: string;
   name: string;
   description?: string;
   capability_definition_id: string;
   capability_source_type: CapabilitySourceType;
-  current_version_id?: string;
+  current_version_id?: string | null;
   created_at: string;
   updated_at: string;
   resource_version: number;
 }
 
-export type ApplicationTemplateCreateRequest = unknown | unknown;
+export interface ApplicationTemplateCreateRequest {
+  name: string;
+  description?: string;
+  capability_definition_id: string;
+  capability_source_type: "provider_capability";
+  provider_capability_id: string;
+  provider_operation_id: string;
+  template_contract: Record<string, unknown>;
+}
 
 export interface ApplicationTemplateListResponse {
   total: number;
@@ -255,7 +532,7 @@ export interface Application {
   canvas_enabled: boolean;
   copy_enabled: boolean;
   preset_enabled: boolean;
-  current_version_id?: string;
+  current_version_id?: string | null;
   created_at: string;
   updated_at: string;
   resource_version: number;
@@ -305,7 +582,7 @@ export interface ApplicationVersion {
   input_schema: Record<string, unknown>;
   output_schema: Record<string, unknown>;
   parameter_policies: Record<string, unknown>;
-  published_at?: string;
+  published_at?: string | null;
   created_at: string;
   updated_at: string;
   resource_version: number;
@@ -334,7 +611,7 @@ export interface RuntimeFormField {
   dynamic: boolean;
   depends_on?: string[];
   on_invalid?: "reset" | "fallback" | "clamp" | "reject";
-  unavailable_reason?: string;
+  unavailable_reason?: string | null;
   ui?: Record<string, unknown>;
 }
 
@@ -353,7 +630,7 @@ export interface RuntimeFormViolation {
   current_value?: RuntimeValue;
 }
 
-export type RuntimeValue = string | number | boolean | Record<string, unknown> | unknown[];
+export type RuntimeValue = string | number | boolean | Record<string, unknown> | unknown[] | null;
 
 export interface ApplicationRunCreateRequest {
   application_version_id: string;
@@ -372,9 +649,9 @@ export interface ApplicationArtifact {
   media_type: "image" | "video" | "audio" | "text" | "pdf" | "other";
   content_ref: string;
   registration_status: "pending" | "registered" | "failed";
-  asset_id?: string;
-  registration_error_code?: string;
-  registration_failure_detail?: string;
+  asset_id?: string | null;
+  registration_error_code?: string | null;
+  registration_failure_detail?: string | null;
   created_at: string;
   updated_at: string;
   resource_version: number;
@@ -461,6 +738,77 @@ export interface UpdateEngineCapabilityBindingParams {
 
 export interface DeleteEngineCapabilityBindingParams {
   binding_id: string;
+}
+
+export interface ListComfyuiWorkflowsParams {
+  page_num?: number;
+  page_size?: number;
+  keyword?: string;
+  search_fields?: string;
+  sort_field?: string;
+  sort_order?: "asc" | "desc";
+  created_after?: string;
+  created_before?: string;
+  lifecycle_status?: ComfyUIWorkflowLifecycleStatus;
+  parse_status?: ComfyUIWorkflowParseStatus;
+  latest_validation_status?: ComfyUIWorkflowLatestValidationStatus;
+  converted?: boolean;
+  source_engine_instance_id?: string;
+  owner_user_id?: string;
+}
+
+export interface GetComfyuiWorkflowParams {
+  workflow_id: string;
+}
+
+export interface UpdateComfyuiWorkflowMetadataParams {
+  workflow_id: string;
+}
+
+export interface ArchiveComfyuiWorkflowParams {
+  workflow_id: string;
+}
+
+export interface RestoreComfyuiWorkflowParams {
+  workflow_id: string;
+}
+
+export interface ListComfyuiWorkflowNodesParams {
+  workflow_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface ListComfyuiWorkflowInputCandidatesParams {
+  workflow_id: string;
+}
+
+export interface ListComfyuiWorkflowOutputCandidatesParams {
+  workflow_id: string;
+}
+
+export interface ListComfyuiWorkflowDependenciesParams {
+  workflow_id: string;
+}
+
+export interface ListComfyuiWorkflowValidationsParams {
+  workflow_id: string;
+  page_num?: number;
+  page_size?: number;
+  sort_field?: string;
+  sort_order?: "asc" | "desc";
+}
+
+export interface ValidateComfyuiWorkflowParams {
+  workflow_id: string;
+}
+
+export interface GetComfyuiWorkflowValidationParams {
+  workflow_validation_id: string;
+}
+
+export interface ConvertComfyuiWorkflowToApplicationTemplateParams {
+  workflow_id: string;
 }
 
 export interface ListApplicationTemplatesParams {
@@ -596,6 +944,62 @@ export async function update_engine_capability_binding(params: UpdateEngineCapab
 
 export async function delete_engine_capability_binding(params: DeleteEngineCapabilityBindingParams, options: RequestOptions = {}): Promise<DeleteResult> {
   return apiClient.delete<DeleteResult>("/engine-capability-bindings/" + encodeURIComponent(params.binding_id), { ...options });
+}
+
+export async function list_comfyui_workflows(params: ListComfyuiWorkflowsParams = {}, options: RequestOptions = {}): Promise<ComfyUIWorkflowListResponse> {
+  return apiClient.get<ComfyUIWorkflowListResponse>("/comfyui-workflows", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","lifecycle_status","parse_status","latest_validation_status","converted","source_engine_instance_id","owner_user_id"]) });
+}
+
+export async function import_comfyui_workflow(body: ComfyUIWorkflowImportRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowImportResult | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowImportResult | ErrorResponse>("/comfyui-workflows", toFormData(body), { ...options });
+}
+
+export async function get_comfyui_workflow(params: GetComfyuiWorkflowParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowDetail | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowDetail | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id), { ...options });
+}
+
+export async function update_comfyui_workflow_metadata(params: UpdateComfyuiWorkflowMetadataParams, body: ComfyUIWorkflowUpdateRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflow | ErrorResponse> {
+  return apiClient.patch<ComfyUIWorkflow | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id), body, { ...options });
+}
+
+export async function archive_comfyui_workflow(params: ArchiveComfyuiWorkflowParams, body: ResourceVersionRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflow | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflow | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/archive", body, { ...options });
+}
+
+export async function restore_comfyui_workflow(params: RestoreComfyuiWorkflowParams, body: ResourceVersionRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflow | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflow | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/restore", body, { ...options });
+}
+
+export async function list_comfyui_workflow_nodes(params: ListComfyuiWorkflowNodesParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowNodeListResponse | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowNodeListResponse | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/nodes", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function list_comfyui_workflow_input_candidates(params: ListComfyuiWorkflowInputCandidatesParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowInputCandidateListResponse | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowInputCandidateListResponse | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/input-candidates", { ...options });
+}
+
+export async function list_comfyui_workflow_output_candidates(params: ListComfyuiWorkflowOutputCandidatesParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowOutputCandidateListResponse | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowOutputCandidateListResponse | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/output-candidates", { ...options });
+}
+
+export async function list_comfyui_workflow_dependencies(params: ListComfyuiWorkflowDependenciesParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowDependencyListResponse | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowDependencyListResponse | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/dependencies", { ...options });
+}
+
+export async function list_comfyui_workflow_validations(params: ListComfyuiWorkflowValidationsParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowValidationListResponse | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowValidationListResponse | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/validations", { ...options, query: pickQuery(params, ["page_num","page_size","sort_field","sort_order"]) });
+}
+
+export async function validate_comfyui_workflow(params: ValidateComfyuiWorkflowParams, body: ComfyUIWorkflowValidationCreateRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowValidation | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowValidation | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/validations", body, { ...options });
+}
+
+export async function get_comfyui_workflow_validation(params: GetComfyuiWorkflowValidationParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowValidation | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowValidation | ErrorResponse>("/comfyui-workflow-validations/" + encodeURIComponent(params.workflow_validation_id), { ...options });
+}
+
+export async function convert_comfyui_workflow_to_application_template(params: ConvertComfyuiWorkflowToApplicationTemplateParams, body: ComfyUIWorkflowConvertRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowConvertResult | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowConvertResult | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/convert-to-application-template", body, { ...options });
 }
 
 export async function list_application_templates(params: ListApplicationTemplatesParams = {}, options: RequestOptions = {}): Promise<ApplicationTemplateListResponse> {

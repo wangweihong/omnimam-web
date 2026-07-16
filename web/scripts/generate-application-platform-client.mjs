@@ -21,7 +21,9 @@ for (const [route, methods] of Object.entries(doc.paths ?? {})) {
       method,
       operationId: operation.operationId,
       parameters: operation.parameters ?? [],
-      requestBody: operation.requestBody?.content?.["application/json"]?.schema,
+      requestBody: operation.requestBody?.content?.["application/json"]?.schema
+        ?? operation.requestBody?.content?.["multipart/form-data"]?.schema,
+      requestMediaType: operation.requestBody?.content?.["multipart/form-data"] ? "multipart/form-data" : "application/json",
       responseSchema: operation.responses?.["200"]?.content?.["application/json"]?.schema
     });
   }
@@ -46,31 +48,35 @@ function quoteKey(name) {
 
 function schemaType(schema, fallback = "unknown") {
   if (!schema) return fallback;
-  if (schema.$ref) return refName(schema.$ref);
-  if (schema.oneOf) return schema.oneOf.map((item) => schemaType(item)).join(" | ");
-  if (schema.allOf) return schema.allOf.map((item) => schemaType(item)).join(" & ");
-  if (schema.enum) return schema.enum.map((value) => JSON.stringify(value)).join(" | ");
-  if (schema.type === "array") {
+  let type;
+  if (schema.$ref) type = refName(schema.$ref);
+  else if (schema.oneOf) type = schema.oneOf.map((item) => schemaType(item)).join(" | ");
+  else if (schema.allOf) type = schema.allOf.map((item) => schemaType(item)).join(" & ");
+  else if (schema.enum) type = schema.enum.map((value) => JSON.stringify(value)).join(" | ");
+  else if (schema.type === "array") {
     const item = schemaType(schema.items);
-    return item.includes(" | ") ? `(${item})[]` : `${item}[]`;
-  }
-  if (schema.type === "integer" || schema.type === "number") return "number";
-  if (schema.type === "boolean") return "boolean";
-  if (schema.type === "string") return "string";
-  if (schema.type === "object") {
-    if (!schema.properties) return "Record<string, unknown>";
-    const required = new Set(schema.required ?? []);
-    return `{ ${Object.entries(schema.properties).map(([name, property]) => `${quoteKey(name)}${required.has(name) ? "" : "?"}: ${schemaType(property)};`).join(" ")} }`;
-  }
-  return fallback;
+    type = item.includes(" | ") ? `(${item})[]` : `${item}[]`;
+  } else if (schema.type === "integer" || schema.type === "number") type = "number";
+  else if (schema.type === "boolean") type = "boolean";
+  else if (schema.type === "string" && schema.format === "binary") type = "Blob";
+  else if (schema.type === "string") type = "string";
+  else if (schema.type === "object") {
+    if (!schema.properties) type = "Record<string, unknown>";
+    else {
+      const required = new Set(schema.required ?? []);
+      type = `{ ${Object.entries(schema.properties).map(([name, property]) => `${quoteKey(name)}${required.has(name) ? "" : "?"}: ${schemaType(property)};`).join(" ")} }`;
+    }
+  } else type = fallback;
+  return schema.nullable ? `${type} | null` : type;
 }
 
 function emitSchema(name, schema) {
-  if (schema.oneOf || schema.allOf || schema.type !== "object") return `export type ${name} = ${schemaType(schema)};\n`;
+  if (schema.oneOf || schema.type !== "object") return `export type ${name} = ${schemaType(schema)};\n`;
   const required = new Set(schema.required ?? []);
   const fields = Object.entries(schema.properties ?? {}).map(([name, property]) => `  ${quoteKey(name)}${required.has(name) ? "" : "?"}: ${schemaType(property)};`);
   if (schema.additionalProperties) fields.push("  [key: string]: unknown;");
-  return `export interface ${name} {\n${fields.join("\n")}\n}\n`;
+  const ownType = `{\n${fields.join("\n")}\n}`;
+  return `export interface ${name} ${ownType}\n`;
 }
 
 function toPascalCase(value) {
@@ -122,7 +128,8 @@ function emitOperation(operation) {
   const method = operation.method.toLowerCase();
   const queryNames = queryParameters(operation).map((item) => item.name);
   const query = queryNames.length ? `, query: pickQuery(params, ${JSON.stringify(queryNames)})` : "";
-  const bodyArg = requestType ? "body, " : ["post", "patch", "put"].includes(method) ? "undefined, " : "";
+  const serializedBody = operation.requestMediaType === "multipart/form-data" ? "toFormData(body)" : "body";
+  const bodyArg = requestType ? `${serializedBody}, ` : ["post", "patch", "put"].includes(method) ? "undefined, " : "";
   return `export async function ${operation.operationId}(${args.join(", ")}): Promise<${responseType}> {
   return apiClient.${method}<${responseType}>(${routeExpression(operation.route)}, ${bodyArg}{ ...options${query} });
 }
@@ -142,6 +149,14 @@ const lines = [
   "  const values = params as Record<string, QueryValue>;",
   "  keys.forEach((key) => { query[key] = values[key]; });",
   "  return query;",
+  "}",
+  "function toFormData(value: object): FormData {",
+  "  const form = new FormData();",
+  "  Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {",
+  "    if (item === undefined || item === null) return;",
+  "    form.append(key, item instanceof Blob ? item : String(item));",
+  "  });",
+  "  return form;",
   "}",
   ""
 ];
