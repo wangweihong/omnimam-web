@@ -1681,12 +1681,11 @@ export function CanvasEditor() {
 
   const workspaceHeader = useMemo(() => ({
     title: canvas?.title || "画布",
-    description: `${canvas?.kind || "classic"} canvas`,
     status,
     actions: headerActions,
     layoutMode: "canvas" as const,
     fullscreenAvailable: true
-  }), [canvas?.kind, canvas?.title, headerActions, status]);
+  }), [canvas?.title, headerActions, status]);
 
   useWorkspaceHeader(workspaceHeader);
 

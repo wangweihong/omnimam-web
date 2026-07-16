@@ -615,11 +615,6 @@ select {
   font-weight: 650;
 }
 
-.workspace-meta p {
-  min-width: 0;
-  margin: 0;
-}
-
 .workspace-actions {
   min-width: 0;
   display: flex;

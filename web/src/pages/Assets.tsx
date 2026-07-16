@@ -267,7 +267,6 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
     <section onClick={() => setContextMenu(null)}>
       <PageHeader
         title="资产"
-        description="统一平面管理图片、视频、音频、文本和提示词资产；列表只展示 metadata 与 thumbnail。"
         actions={headerActions}
       />
       <ApiErrorView error={error} />

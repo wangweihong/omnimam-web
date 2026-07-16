@@ -4,12 +4,11 @@ import { useWorkspaceHeader } from "./WorkspaceHeaderContext";
 
 interface Props {
   title: string;
-  description: string;
   actions?: ReactNode;
 }
 
-export function PageHeader({ title, description, actions }: Props) {
-  const header = useMemo(() => ({ title, description, actions }), [title, description, actions]);
+export function PageHeader({ title, actions }: Props) {
+  const header = useMemo(() => ({ title, actions }), [title, actions]);
   useWorkspaceHeader(header);
   return null;
 }

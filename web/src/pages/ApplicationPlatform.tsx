@@ -70,7 +70,7 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -378,7 +378,6 @@ function ApplicationsPage() {
     <section className="application-platform-page">
       <PageHeader
         title="应用平台 / 应用"
-        description="管理应用元数据、不可变版本和运行入口。"
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载应用" />
@@ -478,7 +477,6 @@ function TemplatesPage() {
     <section className="application-platform-page">
       <PageHeader
         title="应用平台 / 模板"
-        description="从 SaaS 能力或 ComfyUI 工作流创建模板，并发布不可变模板版本。"
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载模板" />
@@ -625,7 +623,6 @@ export function ApplicationEngines() {
     <section className="application-platform-page">
       <PageHeader
         title="应用平台 / 引擎"
-        description="管理引擎实例，并在实例上下文内绑定只读平台能力。"
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载引擎实例" />
@@ -1149,7 +1146,7 @@ function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: b
   }
 
   return (
-    <ModalFrame title="新建并发布应用版本" error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title="新建并发布应用版本" error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="版本信息">
           <FormGrid>
@@ -1252,7 +1249,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   );
 
   return (
-    <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel} wide>
+    <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="运行配置">
           <FormGrid>
@@ -1354,7 +1351,7 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
   }
 
   return (
-    <ModalFrame title="新建模板" error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title="新建模板" error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="基本信息">
           <FormGrid>
@@ -1430,7 +1427,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   }
 
   return (
-    <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="版本能力来源">
           <FormGrid>
@@ -1509,7 +1506,7 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
   }
 
   return (
-    <ModalFrame title="从模板创建应用" error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title="从模板创建应用" error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["模板版本", version.id], ["来源", version.capability_source_type], ["Revision", version.source_revision]]} />
         <FormSection title="应用与版本">
@@ -1586,7 +1583,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   }
 
   return (
-    <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="基本信息">
           <FormGrid>
@@ -1648,7 +1645,7 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
   }
 
   return (
-    <ModalFrame title={binding ? "编辑能力绑定" : "新建能力绑定"} error={error} busy={busy} onCancel={onCancel} wide>
+    <ModalFrame title={binding ? "编辑能力绑定" : "新建能力绑定"} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["引擎实例", engine.name], ["引擎类型", engine.application_engine_type_id]]} />
         <FormSection title="绑定配置">
@@ -1711,7 +1708,7 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
   }, [availability, engineTypeID]);
 
   return (
-    <ModalFrame title="选择 ProviderCapability" error={error} busy={loading} onCancel={onCancel} wide>
+    <ModalFrame title="选择 ProviderCapability" error={error} busy={loading} onCancel={onCancel}>
       <ListShell>
         <ListToolbar>
           <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." aria-label="搜索 Provider Capability" />
@@ -1780,13 +1777,12 @@ function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, 
   return <ListPagination total={total} itemCount={itemCount} pageIndex={pageNum} pageSize={pageSize} pageCount={pageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={onPage} onPageSizeChange={onPageSize} />;
 }
 
-function ModalFrame({ title, error, busy, wide = false, onCancel, children }: { title: string; error: unknown; busy: boolean; wide?: boolean; onCancel: () => void; children: ReactNode }) {
+function ModalFrame({ title, error, busy, onCancel, children }: { title: string; error: unknown; busy: boolean; onCancel: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="max-h-[85vh] max-w-[768px] overflow-y-auto sm:max-w-[768px]" aria-busy={busy}>
+      <DialogContent className="max-h-[85vh] max-w-[768px] overflow-y-auto sm:max-w-[768px]" aria-busy={busy} aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{wide ? "填写配置并提交，业务契约保持不变。" : "填写必要信息后提交。"}</DialogDescription>
         </DialogHeader>
         <ApiErrorView error={error} title="操作失败" />
         {children}

@@ -41,8 +41,6 @@ type NavEntry = NavLeaf | NavGroup;
 
 interface RouteWorkspaceMeta {
   title: string;
-  description: string;
-  status: string;
   layoutMode: WorkspaceLayoutMode;
   fullscreenAvailable?: boolean;
 }
@@ -242,10 +240,7 @@ function AuthenticatedApp() {
           <header className="workspace-header">
             <div className="workspace-heading">
               <h1>{workspaceHeader.title}</h1>
-              <div className="workspace-meta">
-                <span>{workspaceHeader.status || "Ready"}</span>
-                {workspaceHeader.description ? <p>{workspaceHeader.description}</p> : null}
-              </div>
+              {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
             </div>
             <div className="workspace-actions">
               {workspaceHeader.actions}
@@ -325,8 +320,6 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname.startsWith("/canvases/")) {
     return {
       title: "画布",
-      description: "无限画布工作区",
-      status: "Canvas",
       layoutMode: "canvas",
       fullscreenAvailable: true
     };
@@ -334,16 +327,12 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname === "/canvases") {
     return {
       title: "画布",
-      description: "管理 classic/smart canvas，编辑节点、资产引用和工作流。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/ai-chat") {
     return {
       title: "AI 聊天",
-      description: "面向生产工作流的 AI 会话、助手和快捷短语。",
-      status: "AI workflow",
       layoutMode: "workflow",
       fullscreenAvailable: true
     };
@@ -351,71 +340,53 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname.startsWith("/applications/templates/")) {
     return {
       title: "应用平台 / 模板详情",
-      description: "查看模板版本，并从已发布模板版本创建应用。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/applications/templates") {
     return {
       title: "应用平台 / 模板",
-      description: "从 SaaS 能力或 ComfyUI 工作流创建模板。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/applications/engines") {
     return {
       title: "应用平台 / 引擎",
-      description: "管理引擎实例和实例上下文内的能力绑定。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname.startsWith("/applications")) {
     return {
       title: "应用平台 / 应用",
-      description: "管理应用、不可变版本和运行表单。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname.startsWith("/task-center/")) {
     return {
       title: "任务中心 / 运行详情",
-      description: "查看异步任务运行详情、尝试记录和日志。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/task-center") {
     return {
       title: "任务中心",
-      description: "查看异步任务运行、进度、失败尝试和运维健康状态。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/assets") {
     return {
       title: "资产",
-      description: "统一平面管理图片、视频、音频、文本和提示词资产。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   if (pathname === "/providers") {
     return {
       title: "模型管理",
-      description: "管理模型提供商、API 地址、模型能力标签和系统默认模型。",
-      status: "Ready",
       layoutMode: "management"
     };
   }
   return {
     title: "工作台",
-    description: "统一查看 OmniMAM 当前能力、权限和常用入口。",
-    status: "Ready",
     layoutMode: "management"
   };
 }

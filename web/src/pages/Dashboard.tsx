@@ -10,7 +10,7 @@ interface Props {
 export function Dashboard({ me }: Props) {
   return (
     <section>
-      <PageHeader title="工作台" description="统一查看 OmniMAM 当前能力、权限和常用入口。" />
+      <PageHeader title="工作台" />
       <div className="metric-grid">
         <Metric icon={<Archive />} label="资产平面" value="Asset metadata" />
         <Metric icon={<Bot />} label="模型服务" value="Provider adapters" />

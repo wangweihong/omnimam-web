@@ -288,7 +288,6 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     <section className="task-center-page">
       <PageHeader
         title="任务中心"
-        description="查看异步任务运行、进度、失败尝试和运维健康状态。"
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载任务中心" />

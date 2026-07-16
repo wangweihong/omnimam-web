@@ -134,7 +134,6 @@ export function Canvases() {
     <section>
       <PageHeader
         title="画布"
-        description="管理 classic/smart canvas，编辑节点、资产引用和工作流。"
         actions={headerActions}
       />
       <ApiErrorView error={error} />

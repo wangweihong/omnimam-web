@@ -4,7 +4,6 @@ export type WorkspaceLayoutMode = "management" | "canvas" | "workflow";
 
 export interface WorkspaceHeaderConfig {
   title?: string;
-  description?: string;
   status?: string;
   actions?: ReactNode;
   layoutMode?: WorkspaceLayoutMode;
