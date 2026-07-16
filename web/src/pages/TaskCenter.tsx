@@ -1,5 +1,5 @@
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, ChevronLeft, ChevronRight, Clock3, Download, FileText, MoreHorizontal, RefreshCw, RotateCcw, Search, Trash2, Wrench } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Ban, Clock3, Download, FileText, LoaderCircle, MoreHorizontal, RefreshCw, RotateCcw, Trash2, Wrench } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   cancel_task_run,
@@ -22,6 +22,18 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Checkbox } from "../components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from "../components/ui/dropdown-menu";
+import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 
 const taskStatuses: TaskRunStatus[] = [
   "PENDING",
@@ -94,6 +106,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState<unknown>(null);
 
   async function load(nextPageNum = pageNum) {
     setLoading(true);
@@ -131,6 +144,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   async function runConfirmedAction() {
     if (!confirm) return;
     setActionBusy(true);
+    setActionError(null);
     try {
       if (confirm.action === "cancel") {
         const updated = await cancel_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起取消" });
@@ -145,6 +159,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
       setConfirm(null);
       await load(pageNum);
     } catch (err) {
+      setActionError(err);
       toast.error(actionTitle(confirm.action), err);
     } finally {
       setActionBusy(false);
@@ -175,8 +190,6 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
 
   const pageTotal = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(pageNum, pageTotal - 1);
-  const pageStart = total === 0 ? 0 : currentPage * pageSize + 1;
-  const pageEnd = Math.min(total, currentPage * pageSize + runs.length);
   const currentPageIds = useMemo(() => runs.map((run) => run.id), [runs]);
   const selectedCount = selectedIds.size;
   const allCurrentPageSelected = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
@@ -218,10 +231,10 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     setPageNum(Math.max(0, Math.min(pageTotal - 1, nextPageNum)));
   }
 
-  function changePageSize(event: ChangeEvent<HTMLSelectElement>) {
+  function changePageSize(nextPageSize: number) {
     setSelectedIds(new Set());
     setPageNum(0);
-    setPageSize(Number(event.target.value));
+    setPageSize(nextPageSize);
   }
 
   function changeSort(nextField: TaskRunSortField) {
@@ -248,6 +261,11 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     setSelectedIds(checked ? new Set(currentPageIds) : new Set());
   }
 
+  function openConfirm(nextConfirm: ConfirmState) {
+    setActionError(null);
+    setConfirm(nextConfirm);
+  }
+
   function openRun(runId: string) {
     sessionStorage.setItem(getListScrollKey(location.search), String(window.scrollY));
     navigate(`/task-center/${encodeURIComponent(runId)}${location.search}`);
@@ -261,9 +279,9 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
   }
 
   const headerActions = useMemo(() => (
-    <button className="button" type="button" onClick={() => void load(pageNum)} disabled={loading}>
-      <RefreshCw size={16} /> 刷新
-    </button>
+    <Button variant="outline" type="button" onClick={() => void load(pageNum)} disabled={loading}>
+      <RefreshCw className={loading ? "animate-spin" : ""} /> 刷新
+    </Button>
   ), [loading, pageNum]);
 
   return (
@@ -276,68 +294,40 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
       <ApiErrorView error={error} title="无法加载任务中心" />
 
       {canViewOperations && health ? (
-        <div className="panel task-health-panel">
-          <span>Scheduler: <strong>{health.scheduler_status || "-"}</strong></span>
-          <span>Watchdog: <strong>{health.watchdog_status || "-"}</strong></span>
-          <span>Worker 在线: <strong>{health.worker_online_total ?? 0}</strong></span>
-          <span>Ready: <strong>{health.queue_ready_total ?? 0}</strong></span>
-          <span>Running: <strong>{health.task_running_total ?? 0}</strong></span>
-          <span>Retrying: <strong>{health.task_retrying_total ?? 0}</strong></span>
-          <span>Lease 过期: <strong>{health.lease_expired_total ?? 0}</strong></span>
-        </div>
+        <Card size="sm" className="task-health-panel" aria-label="任务中心健康状态">
+          <span className="task-health-label">运行健康</span>
+          <span>Scheduler <strong>{health.scheduler_status || "-"}</strong></span>
+          <span>Watchdog <strong>{health.watchdog_status || "-"}</strong></span>
+          <span>Worker 在线 <strong>{health.worker_online_total ?? 0}</strong></span>
+          <span>Ready <strong>{health.queue_ready_total ?? 0}</strong></span>
+          <span>Running <strong>{health.task_running_total ?? 0}</strong></span>
+          <span>Retrying <strong>{health.task_retrying_total ?? 0}</strong></span>
+          <span>Lease 过期 <strong>{health.lease_expired_total ?? 0}</strong></span>
+        </Card>
       ) : null}
 
-      <div className="task-table-shell">
-        <div className="task-table-toolbar">
-          <div className={`task-table-bulk-actions ${selectedCount > 0 ? "visible" : ""}`} aria-hidden={selectedCount === 0}>
+      <ListShell>
+        <ListToolbar leading={<div className={`task-table-bulk-actions ${selectedCount > 0 ? "visible" : ""}`} aria-hidden={selectedCount === 0}>
             <span className="task-selected-count">已选 {selectedCount} 项</span>
-            <button
-              className="button"
-              type="button"
-              disabled
-              title="当前暂未开放批量删除"
-              aria-label="当前暂未开放批量删除"
-            >
-              <Trash2 size={15} /> 批量删除
-            </button>
-            <button
-              className="button"
-              type="button"
-              disabled
-              title="当前暂未开放批量导出"
-              aria-label="当前暂未开放批量导出"
-            >
-              <Download size={15} /> 批量导出
-            </button>
-          </div>
-          <div className="task-table-toolbar-right">
-            <label className="task-search-field">
-              <Search size={16} />
-              <input
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                onKeyDown={handleKeywordKeyDown}
-                placeholder="输入关键字筛选..."
-              />
-            </label>
-            <label className="task-filter-field">
-              <span>状态</span>
-              <select value={status} onChange={(event) => changeStatus(event.target.value as TaskRunStatus | "")}>
-                <option value="">全部状态</option>
-                {taskStatuses.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label className="task-filter-field">
-              <span>类型</span>
-              <select value={definitionType} onChange={(event) => changeDefinitionType(event.target.value as TaskDefinitionType | "")}>
-                <option value="">全部类型</option>
-                {definitionTypes.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-          </div>
-        </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span><Button variant="outline" size="icon" type="button" disabled aria-label="批量删除不可用"><Trash2 /></Button></span>
+              </TooltipTrigger>
+              <TooltipContent>当前契约暂未提供批量删除</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span><Button variant="outline" size="icon" type="button" disabled aria-label="批量导出不可用"><Download /></Button></span>
+              </TooltipTrigger>
+              <TooltipContent>当前契约暂未提供批量导出</TooltipContent>
+            </Tooltip>
+          </div>}>
+          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={handleKeywordKeyDown} placeholder="输入关键字筛选..." aria-label="搜索任务" />
+          <ListSelectFilter label="状态" value={status || "__all"} onValueChange={(value) => changeStatus(value === "__all" ? "" : value as TaskRunStatus)} options={[["__all", "全部状态"], ...taskStatuses.map((item) => [item, item] as const)]} />
+          <ListSelectFilter label="类型" value={definitionType || "__all"} onValueChange={(value) => changeDefinitionType(value === "__all" ? "" : value as TaskDefinitionType)} options={[["__all", "全部类型"], ...definitionTypes.map((item) => [item, item] as const)]} />
+        </ListToolbar>
 
-        <div className="table task-run-table" aria-busy={loading}>
+        <ListTableViewport><div className="table task-run-table" aria-busy={loading}>
           <div className="table-head task-run-table-row">
             <span>序号</span>
             <SelectionCell
@@ -354,7 +344,11 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
             <SortableHeader label="创建时间" field="created_at" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
             <span>操作</span>
           </div>
-          {runs.length === 0 ? (
+          {loading && runs.length === 0 ? (
+            <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />正在加载任务运行...</div>
+          ) : error && runs.length === 0 ? (
+            <div className="table-row task-empty-row">任务数据暂不可用，请重试</div>
+          ) : runs.length === 0 ? (
             <div className="table-row task-empty-row">暂无任务运行记录</div>
           ) : runs.map((run, index) => (
             <div
@@ -365,7 +359,7 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
               onClick={() => openRun(run.id)}
               onKeyDown={(event) => handleRunKeyDown(event, run.id)}
             >
-              <span className="table-sequence-cell">{currentPage * pageSize + index + 1}</span>
+              <span className="table-sequence-cell">{index + 1}</span>
               <SelectionCell
                 checked={selectedIds.has(run.id)}
                 label={`选择任务 ${run.name || run.id}`}
@@ -382,45 +376,21 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
               <span>{formatTime(run.created_at)}</span>
               <span className="task-actions" onClick={(event) => event.stopPropagation()}>
                 {canOperateRuns && !terminalStatuses.has(run.status) ? (
-                  <button className="icon-button" type="button" title="取消任务" onClick={() => setConfirm({ action: "cancel", run })}>
-                    <Ban size={15} />
-                  </button>
+                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`取消任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "cancel", run })}><Ban /></Button></TooltipTrigger><TooltipContent>取消任务</TooltipContent></Tooltip>
                 ) : null}
                 {canOperateRuns && retryableStatuses.has(run.status) ? (
-                  <button className="icon-button" type="button" title="重试任务" onClick={() => setConfirm({ action: "retry", run })}>
-                    <RotateCcw size={15} />
-                  </button>
+                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`重试任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "retry", run })}><RotateCcw /></Button></TooltipTrigger><TooltipContent>重试任务</TooltipContent></Tooltip>
                 ) : null}
                 {canOperateRuns && terminalStatuses.has(run.status) ? (
-                  <button className="icon-button danger" type="button" title="删除任务" onClick={() => setConfirm({ action: "delete", run })}>
-                    <Trash2 size={15} />
-                  </button>
+                  <Tooltip><TooltipTrigger asChild><Button variant="destructive" size="icon-sm" type="button" aria-label={`删除任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "delete", run })}><Trash2 /></Button></TooltipTrigger><TooltipContent>删除任务</TooltipContent></Tooltip>
                 ) : null}
               </span>
             </div>
           ))}
-        </div>
+        </div></ListTableViewport>
 
-        <div className="task-table-footer">
-          <span>显示 <strong>{pageStart}-{pageEnd}</strong></span>
-          <span>共 <strong>{total}</strong> 条</span>
-          <label>
-            每页
-            <select value={pageSize} onChange={changePageSize} disabled={loading}>
-              {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
-            </select>
-          </label>
-          <span><strong>{total === 0 ? 0 : currentPage + 1}</strong> / <strong>{total === 0 ? 0 : pageTotal}</strong> 页</span>
-          <div className="task-pagination-actions">
-            <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => changePage(currentPage - 1)} disabled={loading || currentPage === 0 || total === 0}>
-              <ChevronLeft size={17} />
-            </button>
-            <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => changePage(currentPage + 1)} disabled={loading || currentPage >= pageTotal - 1 || total === 0}>
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
-      </div>
+        <ListPagination total={total} itemCount={runs.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={changePage} onPageSizeChange={changePageSize} />
+      </ListShell>
 
       {confirm && confirmCopy ? (
         <ConfirmDialog
@@ -429,7 +399,8 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
           confirmLabel={confirmCopy.confirmLabel}
           tone={confirm.action === "delete" || confirm.action === "cancel" ? "danger" : "default"}
           busy={actionBusy}
-          onCancel={() => setConfirm(null)}
+          error={actionError}
+          onCancel={() => { setActionError(null); setConfirm(null); }}
           onConfirm={runConfirmedAction}
         />
       ) : null}
@@ -453,7 +424,8 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [actionError, setActionError] = useState<unknown>(null);
+  const [actionTooltipOpen, setActionTooltipOpen] = useState(false);
   const confirmCopy = confirm ? getConfirmCopy(confirm) : null;
   const listPath = `/task-center${location.search}`;
 
@@ -479,6 +451,7 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
   async function runConfirmedAction() {
     if (!confirm) return;
     setActionBusy(true);
+    setActionError(null);
     try {
       if (confirm.action === "cancel") {
         const updated = await cancel_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起取消" });
@@ -493,9 +466,9 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
         return;
       }
       setConfirm(null);
-      setActionMenuOpen(false);
       await loadDetail();
     } catch (err) {
+      setActionError(err);
       toast.error(actionTitle(confirm.action), err);
     } finally {
       setActionBusy(false);
@@ -508,16 +481,14 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
 
   const attemptPageTotal = Math.max(1, Math.ceil(attemptTotal / attemptPageSize));
   const currentAttemptPage = Math.min(attemptPageNum, attemptPageTotal - 1);
-  const attemptPageStart = attemptTotal === 0 ? 0 : currentAttemptPage * attemptPageSize + 1;
-  const attemptPageEnd = Math.min(attemptTotal, currentAttemptPage * attemptPageSize + attempts.length);
 
   function changeAttemptPage(nextPageNum: number) {
     setAttemptPageNum(Math.max(0, Math.min(attemptPageTotal - 1, nextPageNum)));
   }
 
-  function changeAttemptPageSize(event: ChangeEvent<HTMLSelectElement>) {
+  function changeAttemptPageSize(nextPageSize: number) {
     setAttemptPageNum(0);
-    setAttemptPageSize(Number(event.target.value));
+    setAttemptPageSize(nextPageSize);
   }
 
   function changeAttemptSort(nextField: TaskAttemptSortField) {
@@ -530,69 +501,47 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
     }
   }
 
+  function openConfirm(nextConfirm: ConfirmState) {
+    setActionError(null);
+    setConfirm(nextConfirm);
+  }
+
   return (
-    <section className="task-detail-page" onClick={() => setActionMenuOpen(false)}>
+    <section className="task-detail-page">
       <div className="task-detail-nav">
         <div className="task-detail-breadcrumb">
-          <button className="task-detail-back" type="button" onClick={() => navigate(listPath)}>
-            <ArrowLeft size={17} /> 返回任务列表
-          </button>
+          <Button className="task-detail-back" variant="ghost" type="button" onClick={() => navigate(listPath)}><ArrowLeft /> 返回任务列表</Button>
           <span>/</span>
           <span>任务中心</span>
           <span>/</span>
           <strong>详情: {run?.name || run?.id || runId}</strong>
         </div>
-        <button className="button" type="button" onClick={() => void loadDetail()} disabled={loading || !runId}>
-          <RefreshCw size={16} /> 刷新
-        </button>
+        <Button variant="outline" type="button" onClick={() => void loadDetail()} disabled={loading || !runId}><RefreshCw className={loading ? "animate-spin" : ""} /> 刷新</Button>
       </div>
 
       <ApiErrorView error={error} title="无法加载任务详情" />
 
       {run ? (
         <div className="task-detail-layout" aria-busy={loading}>
-          <aside className="panel task-detail-control">
+          <Card size="sm" className="task-detail-control">
             <section>
               <div className="task-control-head">
                 <h2>通用信息</h2>
-                <div className="task-action-menu-wrap" onClick={(event) => event.stopPropagation()}>
-                  <button
-                    className="icon-button"
-                    type="button"
-                    title="更多操作"
-                    aria-label="更多操作"
-                    aria-expanded={actionMenuOpen}
-                    onClick={() => setActionMenuOpen((value) => !value)}
-                  >
-                    <MoreHorizontal size={16} />
-                  </button>
-                  {actionMenuOpen ? (
-                    <div className="task-action-menu">
-                      {canOperateRuns && retryableStatuses.has(run.status) ? (
-                        <button type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "retry", run }); }}>
-                          <RotateCcw size={15} /> 重试任务
-                        </button>
-                      ) : null}
-                      {canOperateRuns && !terminalStatuses.has(run.status) ? (
-                        <>
-                          <div className="task-action-menu-separator" />
-                          <button className="danger" type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "cancel", run }); }}>
-                            <Ban size={15} /> 取消任务
-                          </button>
-                        </>
-                      ) : null}
-                      {canOperateRuns && terminalStatuses.has(run.status) ? (
-                        <>
-                          <div className="task-action-menu-separator" />
-                          <button className="danger" type="button" onClick={() => { setActionMenuOpen(false); setConfirm({ action: "delete", run }); }}>
-                            <Trash2 size={15} /> 删除任务
-                          </button>
-                        </>
-                      ) : null}
-                      {!canOperateRuns ? <span>暂无可用操作</span> : null}
-                    </div>
-                  ) : null}
-                </div>
+                {canOperateRuns ? (
+                  <DropdownMenu onOpenChange={(open) => { if (open) setActionTooltipOpen(false); }}>
+                    <Tooltip open={actionTooltipOpen} onOpenChange={setActionTooltipOpen}>
+                      <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" type="button" aria-label="打开任务操作菜单"><MoreHorizontal /></Button></DropdownMenuTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent>任务操作</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" className="w-44">
+                      {retryableStatuses.has(run.status) ? <DropdownMenuItem onSelect={() => openConfirm({ action: "retry", run })}><RotateCcw />重试任务</DropdownMenuItem> : null}
+                      {!terminalStatuses.has(run.status) ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => openConfirm({ action: "cancel", run })}><Ban />取消任务</DropdownMenuItem></> : null}
+                      {terminalStatuses.has(run.status) ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => openConfirm({ action: "delete", run })}><Trash2 />删除任务</DropdownMenuItem></> : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
               </div>
               <div className="task-control-list">
                 <Detail label="名称" value={run.name || run.id} />
@@ -604,10 +553,10 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
                 <Detail label="当前状态" value={run.status} />
               </div>
             </section>
-          </aside>
+          </Card>
 
           <main className="task-detail-main">
-            <section className="task-detail-section">
+            <Card size="sm" className="task-detail-section">
               <div className="task-detail-section-title">
                 <h2>业务概览</h2>
               </div>
@@ -625,9 +574,9 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
                 <Metric icon={<Wrench size={17} />} label="运行结果" value={terminalStatuses.has(run.status) ? "终态" : "进行中"} />
                 <Metric icon={<FileText size={17} />} label="失败类型" value={run.last_error?.failure_type || "-"} />
               </div>
-            </section>
+            </Card>
 
-            <section className="task-detail-section">
+            <Card size="sm" className="task-detail-section">
               <div className="task-detail-section-title">
                 <h2>详细档案</h2>
               </div>
@@ -640,14 +589,14 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
               </div>
               <JsonBlock title="输入摘要" value={run.input} />
               <JsonBlock title="输出摘要" value={run.output} />
-            </section>
+            </Card>
 
-            <section className="task-detail-section">
+            <Card size="sm" className="task-detail-section">
               <div className="task-detail-section-title">
                 <h2>执行尝试</h2>
               </div>
-              <div className="task-attempt-table-shell">
-                <div className="table task-attempt-table" aria-busy={loading}>
+              <ListShell className="task-attempt-table-shell">
+                <ListTableViewport><div className="table task-attempt-table" aria-busy={loading}>
                   <div className="table-head task-attempt-table-row">
                     <span>序号</span>
                     <AttemptSortableHeader label="尝试" field="attempt_no" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
@@ -662,7 +611,7 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
                     <div className="table-row task-empty-row">暂无尝试记录</div>
                   ) : attempts.map((attempt, index) => (
                     <div className="table-row task-attempt-table-row task-attempt-row" key={attempt.id}>
-                      <span className="table-sequence-cell">{currentAttemptPage * attemptPageSize + index + 1}</span>
+                      <span className="table-sequence-cell">{index + 1}</span>
                       <span><strong>#{attempt.attempt_no}</strong></span>
                       <span><StatusBadge value={attempt.status} /></span>
                       <span>{formatTime(attempt.started_at)}</span>
@@ -672,31 +621,15 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
                       <span title={attempt.error?.message || attempt.logs_ref || ""}>{attempt.error?.message || attempt.logs_ref || "-"}</span>
                     </div>
                   ))}
-                </div>
-                <div className="task-table-footer">
-                  <span>显示 <strong>{attemptPageStart}-{attemptPageEnd}</strong></span>
-                  <span>共 <strong>{attemptTotal}</strong> 条</span>
-                  <label>
-                    每页
-                    <select value={attemptPageSize} onChange={changeAttemptPageSize} disabled={loading}>
-                      {pageSizeOptions.map((option) => <option key={option} value={option}>{option} 条</option>)}
-                    </select>
-                  </label>
-                  <span><strong>{attemptTotal === 0 ? 0 : currentAttemptPage + 1}</strong> / <strong>{attemptTotal === 0 ? 0 : attemptPageTotal}</strong> 页</span>
-                  <div className="task-pagination-actions">
-                    <button className="icon-button task-page-arrow" type="button" title="上一页" onClick={() => changeAttemptPage(currentAttemptPage - 1)} disabled={loading || currentAttemptPage === 0 || attemptTotal === 0}>
-                      <ChevronLeft size={17} />
-                    </button>
-                    <button className="icon-button task-page-arrow" type="button" title="下一页" onClick={() => changeAttemptPage(currentAttemptPage + 1)} disabled={loading || currentAttemptPage >= attemptPageTotal - 1 || attemptTotal === 0}>
-                      <ChevronRight size={17} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+                </div></ListTableViewport>
+                <ListPagination total={attemptTotal} itemCount={attempts.length} pageIndex={currentAttemptPage} pageSize={attemptPageSize} pageCount={attemptPageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={changeAttemptPage} onPageSizeChange={changeAttemptPageSize} />
+              </ListShell>
+            </Card>
           </main>
         </div>
-      ) : (
+      ) : loading ? (
+        <Card size="sm" className="task-detail-empty"><LoaderCircle size={18} className="animate-spin" />正在加载任务详情...</Card>
+      ) : error ? null : (
         <div className="panel task-detail-empty">暂无任务详情</div>
       )}
 
@@ -707,7 +640,8 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
           confirmLabel={confirmCopy.confirmLabel}
           tone={confirm.action === "delete" || confirm.action === "cancel" ? "danger" : "default"}
           busy={actionBusy}
-          onCancel={() => setConfirm(null)}
+          error={actionError}
+          onCancel={() => { setActionError(null); setConfirm(null); }}
           onConfirm={runConfirmedAction}
         />
       ) : null}
@@ -728,21 +662,13 @@ function SelectionCell({
   label: string;
   onChange: (checked: boolean) => void;
 }) {
-  const ref = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
-  }, [indeterminate]);
-
   return (
     <span className="task-select-cell" onClick={(event) => event.stopPropagation()}>
-      <input
-        ref={ref}
-        type="checkbox"
+      <Checkbox
         aria-label={label}
-        checked={checked}
+        checked={indeterminate ? "indeterminate" : checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
+        onCheckedChange={(value) => onChange(value === true)}
       />
     </span>
   );
@@ -765,7 +691,7 @@ function SortableHeader({
   return (
     <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
       <span>{label}</span>
-      <small>{active ? sortOrder === "asc" ? "↑" : "↓" : "↕"}</small>
+      {active ? sortOrder === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={12} />}
     </button>
   );
 }
@@ -787,7 +713,7 @@ function AttemptSortableHeader({
   return (
     <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
       <span>{label}</span>
-      <small>{active ? sortOrder === "asc" ? "↑" : "↓" : "↕"}</small>
+      {active ? sortOrder === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={12} />}
     </button>
   );
 }

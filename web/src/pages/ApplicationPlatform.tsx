@@ -1,11 +1,10 @@
-import { type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
   Boxes,
   Check,
   ChevronLeft,
-  ChevronRight,
   FileCode2,
   Link2,
   Play,
@@ -75,6 +74,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
@@ -382,18 +382,15 @@ function ApplicationsPage() {
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载应用" />
-      <div className="task-table-shell application-platform-shell">
-        <div className="task-table-toolbar">
-          <div className="table-toolbar-title"><strong>应用列表</strong></div>
-          <div className="task-table-toolbar-right">
-            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." />
-            <SelectField label="可见性" value={visibility || "__all"} onChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["private", "private"], ["global", "global"]]} />
-            <SelectField label="运行" value={runEnabled || "__all"} onChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["true", "允许"], ["false", "禁用"]]} />
-          </div>
-        </div>
-        <ApplicationTable applications={applications} pageNum={currentPage} pageSize={state.pageSize} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} />
-        <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(event) => setState((current) => ({ ...current, pageNum: 0, pageSize: Number(event.target.value) }))} />
-      </div>
+      <ListShell className="application-platform-shell">
+        <ListToolbar leading={<strong>应用列表</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." aria-label="搜索应用" />
+          <ListSelectFilter label="可见性" value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["private", "private"], ["global", "global"]]} />
+          <ListSelectFilter label="运行" value={runEnabled || "__all"} onValueChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["true", "允许"], ["false", "禁用"]]} />
+        </ListToolbar>
+        <ListTableViewport><ApplicationTable applications={applications} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
+        <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
+      </ListShell>
 
       {selected ? (
         <ApplicationDetail
@@ -485,16 +482,13 @@ function TemplatesPage() {
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载模板" />
-      <div className="task-table-shell application-platform-shell">
-        <div className="task-table-toolbar">
-          <div className="table-toolbar-title"><strong>模板列表</strong></div>
-          <div className="task-table-toolbar-right">
-            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." />
-          </div>
-        </div>
-        <TemplateTable templates={templates} pageNum={currentPage} pageSize={state.pageSize} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} />
-        <TableFooter total={total} itemCount={templates.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(event) => setState((current) => ({ ...current, pageNum: 0, pageSize: Number(event.target.value) }))} />
-      </div>
+      <ListShell className="application-platform-shell">
+        <ListToolbar leading={<strong>模板列表</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." aria-label="搜索应用模板" />
+        </ListToolbar>
+        <ListTableViewport><TemplateTable templates={templates} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} /></ListTableViewport>
+        <TableFooter total={total} itemCount={templates.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
+      </ListShell>
       {dialog === "create" ? <TemplateDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitTemplate} /> : null}
     </section>
   );
@@ -635,19 +629,15 @@ export function ApplicationEngines() {
         actions={headerActions}
       />
       <ApiErrorView error={error} title="无法加载引擎实例" />
-      <div className="task-table-shell application-platform-shell">
-        <div className="task-table-toolbar">
-          <div className="table-toolbar-title"><strong>引擎列表</strong></div>
-          <div className="task-table-toolbar-right">
-            <SearchField value={state.keyword} onChange={(value) => setState((current) => ({ ...current, keyword: value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." />
-            <SelectField label="类型" value={engineTypeFilter || "__all"} onChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
-            <SelectField label="健康" value={healthFilter || "__all"} onChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部状态"], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
-          </div>
-        </div>
+      <ListShell className="application-platform-shell">
+        <ListToolbar leading={<strong>引擎列表</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." aria-label="搜索引擎" />
+          <ListSelectFilter label="类型" value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
+          <ListSelectFilter label="健康" value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部状态"], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
+        </ListToolbar>
+        <ListTableViewport>
         <EngineTable
           engines={engines}
-          pageNum={currentPage}
-          pageSize={state.pageSize}
           onOpen={loadBindings}
           onEdit={(engine) => { setEditingEngine(engine); setDialogError(null); setDialog("engine"); }}
           onHealth={async (engine) => {
@@ -671,8 +661,9 @@ export function ApplicationEngines() {
             }
           })}
         />
-        <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(event) => setState((current) => ({ ...current, pageNum: 0, pageSize: Number(event.target.value) }))} />
-      </div>
+        </ListTableViewport>
+        <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
+      </ListShell>
 
       {selected ? (
         <EngineBindingPanel
@@ -845,13 +836,13 @@ export function ApplicationTemplateDetail() {
   );
 }
 
-function ApplicationTable({ applications, pageNum, pageSize, onOpen, onRun }: { applications: Application[]; pageNum: number; pageSize: number; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
+function ApplicationTable({ applications, onOpen, onRun }: { applications: Application[]; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
   return (
     <div className="table application-platform-table" aria-label="应用列表">
       <div className="table-head application-platform-app-row"><span>序号</span><span>应用</span><span>能力定义</span><span>可见性</span><span>运行</span><span>画布</span><span>当前版本</span><span>动作</span></div>
       {applications.length === 0 ? <div className="table-row task-empty-row">暂无应用</div> : applications.map((application, index) => (
         <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{application.name}</strong><small>{application.id}</small></span>
           <span>{application.capability_definition_id}</span>
           <span><StatusBadge value={application.visibility} /></span>
@@ -867,13 +858,13 @@ function ApplicationTable({ applications, pageNum, pageSize, onOpen, onRun }: { 
   );
 }
 
-function TemplateTable({ templates, pageNum, pageSize, onOpen }: { templates: ApplicationTemplate[]; pageNum: number; pageSize: number; onOpen: (template: ApplicationTemplate) => void }) {
+function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]; onOpen: (template: ApplicationTemplate) => void }) {
   return (
     <div className="table application-platform-table" aria-label="模板列表">
       <div className="table-head application-platform-template-row"><span>序号</span><span>模板</span><span>能力定义</span><span>来源</span><span>当前版本</span><span>更新时间</span><span>动作</span></div>
       {templates.length === 0 ? <div className="table-row task-empty-row">暂无模板</div> : templates.map((template, index) => (
         <div className="table-row application-platform-template-row clickable" key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{template.name}</strong><small>{template.id}</small></span>
           <span>{template.capability_definition_id}</span>
           <span><StatusBadge value={template.capability_source_type} /></span>
@@ -886,10 +877,8 @@ function TemplateTable({ templates, pageNum, pageSize, onOpen }: { templates: Ap
   );
 }
 
-function EngineTable({ engines, pageNum, pageSize, onOpen, onEdit, onHealth, onDelete }: {
+function EngineTable({ engines, onOpen, onEdit, onHealth, onDelete }: {
   engines: EngineInstance[];
-  pageNum: number;
-  pageSize: number;
   onOpen: (engine: EngineInstance) => void;
   onEdit: (engine: EngineInstance) => void;
   onHealth: (engine: EngineInstance) => void;
@@ -900,7 +889,7 @@ function EngineTable({ engines, pageNum, pageSize, onOpen, onEdit, onHealth, onD
       <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>类型</span><span>启用</span><span>健康</span><span>并发</span><span>区域</span><span>动作</span></div>
       {engines.length === 0 ? <div className="table-row task-empty-row">暂无引擎</div> : engines.map((engine, index) => (
         <div className="table-row app-engine-row clickable" key={engine.id} onClick={() => onOpen(engine)} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{pageNum * pageSize + index + 1}</span>
+          <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{engine.name}</strong><small>{engine.base_url}</small></span>
           <span>{engine.application_engine_type_id}</span>
           <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
@@ -1086,7 +1075,7 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
         <RequiredText label="名称" value={name} onChange={setName} />
         {!application ? <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
         <TextareaField label="描述" value={description} onChange={setDescription} rows={3} />
-        <SelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+        <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
         <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
         <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
         <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
@@ -1212,7 +1201,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   return (
     <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <SelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} />
+        <FormSelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} />
         <TextField label="指定引擎实例 ID" value={engineID} onChange={setEngineID} placeholder="留空由后端选择" />
         {loading ? <div className="task-empty-row">正在解析运行表单...</div> : null}
         {formSchema ? (
@@ -1296,11 +1285,11 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
         <RequiredText label="名称" value={name} onChange={setName} />
         <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
         <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <SelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
+        <FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
         {sourceType === "provider_capability" ? (
           <>
             <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <SelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} />
+            <FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} />
           </>
         ) : (
           <>
@@ -1357,11 +1346,11 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   return (
     <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <SelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
+        <FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
         {sourceType === "provider_capability" ? (
           <>
             <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <SelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} />
+            <FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} />
           </>
         ) : (
           <>
@@ -1435,7 +1424,7 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
         <InfoStrip items={[["模板版本", version.id], ["来源", version.capability_source_type], ["Revision", version.source_revision]]} />
         <RequiredText label="应用名称" value={name} onChange={setName} />
         <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <SelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+        <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
         <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
         <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
         <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
@@ -1491,10 +1480,10 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
     <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
         <RequiredText label="名称" value={name} onChange={setName} />
-        {!engine ? <SelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
+        {!engine ? <FormSelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
         <RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} />
         <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <SelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
+        <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
         <JsonField label="鉴权配置" value={authConfig} onChange={setAuthConfig} required />
         <CheckboxField label="启用" checked={enabled} onChange={setEnabled} />
         <TextField label="区域" value={region} onChange={setRegion} />
@@ -1589,13 +1578,12 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
 
   return (
     <ModalFrame title="选择 ProviderCapability" error={error} busy={loading} onCancel={onCancel} wide>
-      <div className="task-table-toolbar">
-        <div className="task-table-toolbar-right">
-          <SearchField value={keyword} onChange={setKeyword} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." />
-          <SelectField label="可用性" value={availability || "__all"} onChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", "全部"], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
-        </div>
-      </div>
-      <div className="table application-platform-table">
+      <ListShell>
+        <ListToolbar>
+          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." aria-label="搜索 Provider Capability" />
+          <ListSelectFilter label="可用性" value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", "全部"], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
+        </ListToolbar>
+        <ListTableViewport><div className="table application-platform-table">
         <div className="table-head provider-capability-row"><span>序号</span><span>能力</span><span>类型</span><span>状态</span><span>模型</span><span>Operation</span><span>Variant</span><span>动作</span></div>
         {items.length === 0 ? <div className="table-row task-empty-row">暂无能力</div> : items.map((capability, index) => (
           <div className="table-row provider-capability-row" key={capability.id}>
@@ -1609,7 +1597,8 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
             <span className="task-actions"><button className="icon-button" type="button" title={capability.availability === "available" ? "选择能力" : capability.unavailable_summary || "能力不可绑定"} aria-label="选择能力" disabled={capability.availability !== "available"} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
           </div>
         ))}
-      </div>
+        </div></ListTableViewport>
+      </ListShell>
     </ModalFrame>
   );
 }
@@ -1636,7 +1625,7 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
   const label = field.ui?.label ? String(field.ui.label) : field.name;
   if (field.options.length > 0) {
     return (
-      <SelectField label={label} value={String(value ?? "__empty")} onChange={(next) => onChange(next === "__empty" ? "" : next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} options={[["__empty", "请选择"], ...field.options.map((option, index) => [String(option), String(option || index)] as [string, string])]} />
+      <FormSelectField label={label} value={String(value ?? "__empty")} onChange={(next) => onChange(next === "__empty" ? "" : next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} options={[["__empty", "请选择"], ...field.options.map((option, index) => [String(option), String(option || index)] as [string, string])]} />
     );
   }
   if (field.type === "boolean") {
@@ -1653,20 +1642,8 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
   );
 }
 
-function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, onPage, onPageSize }: { total: number; itemCount: number; pageNum: number; pageSize: number; pageTotal: number; loading: boolean; onPage: (pageNum: number) => void; onPageSize: (event: ChangeEvent<HTMLSelectElement>) => void }) {
-  const pageStart = total === 0 ? 0 : pageNum * pageSize + 1;
-  const pageEnd = Math.min(total, pageNum * pageSize + itemCount);
-  return (
-    <div className="task-table-footer">
-      <span>{loading ? "加载中..." : `显示 ${pageStart}-${pageEnd} / 共 ${total}`}</span>
-      <div className="task-pagination">
-        <SelectField label="每页" value={String(pageSize)} onChange={(value) => onPageSize({ target: { value } } as ChangeEvent<HTMLSelectElement>)} options={pageSizeOptions.map((option) => [String(option), String(option)] as [string, string])} />
-        <button className="icon-button" type="button" title="上一页" aria-label="上一页" disabled={pageNum <= 0} onClick={() => onPage(Math.max(0, pageNum - 1))}><ChevronLeft size={16} /></button>
-        <span>{pageNum + 1} / {pageTotal}</span>
-        <button className="icon-button" type="button" title="下一页" aria-label="下一页" disabled={pageNum >= pageTotal - 1} onClick={() => onPage(Math.min(pageTotal - 1, pageNum + 1))}><ChevronRight size={16} /></button>
-      </div>
-    </div>
-  );
+function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, onPage, onPageSize }: { total: number; itemCount: number; pageNum: number; pageSize: number; pageTotal: number; loading: boolean; onPage: (pageNum: number) => void; onPageSize: (pageSize: number) => void }) {
+  return <ListPagination total={total} itemCount={itemCount} pageIndex={pageNum} pageSize={pageSize} pageCount={pageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={onPage} onPageSizeChange={onPageSize} />;
 }
 
 function ModalFrame({ title, error, busy, wide = false, onCancel, children }: { title: string; error: unknown; busy: boolean; wide?: boolean; onCancel: () => void; children: ReactNode }) {
@@ -1753,7 +1730,7 @@ function SwitchField({ label, checked, onChange, description }: { label: string;
   );
 }
 
-function SelectField({ label, value, onChange, options, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][]; required?: boolean; disabled?: boolean; description?: string }) {
+function FormSelectField({ label, value, onChange, options, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][]; required?: boolean; disabled?: boolean; description?: string }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
@@ -1765,15 +1742,6 @@ function SelectField({ label, value, onChange, options, required = false, disabl
         </SelectContent>
       </Select>
     </FormFieldRow>
-  );
-}
-
-function SearchField({ value, onChange, onKeyDown, placeholder }: { value: string; onChange: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void; placeholder: string }) {
-  return (
-    <div className="task-search-field">
-      <Search size={16} />
-      <Input value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} placeholder={placeholder} />
-    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, X } from "lucide-react";
+import { toastErrorDetail } from "./ToastViewport";
 
 interface ConfirmDialogProps {
   title: string;
@@ -7,6 +8,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
+  error?: unknown;
   closeOnBackdrop?: boolean;
   tone?: "default" | "danger";
   onCancel: () => void;
@@ -19,6 +21,7 @@ export function ConfirmDialog({
   confirmLabel = "确认",
   cancelLabel = "取消",
   busy = false,
+  error,
   closeOnBackdrop = true,
   tone = "default",
   onCancel,
@@ -51,6 +54,12 @@ export function ConfirmDialog({
             <X size={16} />
           </button>
         </div>
+        {error ? (
+          <div className="confirm-dialog-error" role="alert">
+            <AlertCircle size={16} />
+            <span>{toastErrorDetail(error)}</span>
+          </div>
+        ) : null}
         <div className="form-actions">
           <button className="button" type="button" disabled={busy} onClick={onCancel}>
             {cancelLabel}
