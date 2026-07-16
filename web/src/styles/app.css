@@ -25,6 +25,7 @@
 }
 
 /* Application Platform / ComfyUI workflows */
+.workflow-table { font-size: 13px; }
 .workflow-table .workflow-row { grid-template-columns: 56px minmax(220px, 1.6fr) 110px minmax(150px, 1fr) minmax(130px, 1fr) 90px 170px; }
 .workflow-row > span:first-child { text-align: center; }
 .workflow-row strong, .workflow-row small { display: block; }

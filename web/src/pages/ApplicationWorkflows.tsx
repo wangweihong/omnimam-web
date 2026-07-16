@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Archive, ChevronLeft, FileUp, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -66,8 +66,8 @@ const importSchema = z.object({
   name: z.string().trim().min(1, "请输入工作流名称"),
   description: z.string(),
   source_engine_instance_id: z.string().min(1, "请选择来源实例"),
-  api_workflow_file: z.instanceof(File, { message: "请选择 API Workflow JSON 文件" }),
-  visual_workflow_file: z.instanceof(File).optional()
+  api_workflow_file: z.custom<File>((value) => value instanceof File, { message: "请选择 API Workflow JSON 文件" }),
+  visual_workflow_file: z.custom<File>((value) => value instanceof File, { message: "请选择有效的普通 Workflow JSON 文件" }).optional()
 });
 
 const metadataSchema = z.object({ name: z.string().trim().min(1, "请输入名称"), description: z.string() });
@@ -172,13 +172,13 @@ export function ApplicationWorkflows({ permissions }: { permissions: WorkflowPer
           </ListToolbar>
           <ListTableViewport>
             <div className="table application-platform-table workflow-table">
-              <div className="table-row table-header workflow-row"><span>序号</span><span>名称</span><span>生命周期</span><span>解析</span><span>最新校验</span><span>转换</span><span>更新时间</span></div>
+              <div className="table-head workflow-row"><span>序号</span><span>名称</span><span>生命周期</span><span>解析</span><span>最新校验</span><span>转换</span><span>更新时间</span></div>
               {workflows.map((workflow, index) => (
                 <div className="table-row workflow-row clickable" key={workflow.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/workflows/${encodeURIComponent(workflow.id)}`)} onKeyDown={(event) => { if (event.key === "Enter") navigate(`/applications/workflows/${encodeURIComponent(workflow.id)}`); }}>
                   <span>{index + 1}</span><span><strong>{workflow.name}</strong><small>{workflow.workflow_checksum}</small></span><span><StatusBadge value={workflow.lifecycle_status} /></span><span><StatusBadge value={workflow.parse_status} /></span><span><StatusBadge value={workflow.latest_validation_status} /></span><span>{workflow.converted ? "已转换" : "未转换"}</span><span>{formatTime(workflow.updated_at)}</span>
                 </div>
               ))}
-              {!loading && workflows.length === 0 ? <div className="empty-state">没有符合条件的工作流</div> : null}
+              {!loading && workflows.length === 0 ? <div className="table-row task-empty-row">暂无符合条件的工作流</div> : null}
             </div>
           </ListTableViewport>
           <ListPagination total={total} itemCount={workflows.length} pageIndex={pageNum} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizes} onPageChange={setPageNum} onPageSizeChange={(value) => { setPageSize(value); setPageNum(0); }} />
@@ -324,8 +324,10 @@ export function ApplicationWorkflowDetail({ permissions }: { permissions: Workfl
 }
 
 function ImportDialog({ engines, busy, error, onCancel, onSubmit }: { engines: EngineInstanceSummary[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (values: ImportValues) => void }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<ImportValues>({ resolver: zodResolver(importSchema), defaultValues: { name: "", description: "", source_engine_instance_id: "" } });
-  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}><DialogContent className="workflow-dialog"><DialogHeader><DialogTitle>导入 ComfyUI 工作流</DialogTitle></DialogHeader><form onSubmit={handleSubmit(onSubmit)}><ApiErrorView error={error} title="导入失败" /><FormSection title="基本信息"><FormGrid><Field label="名称" required error={errors.name?.message}><Input {...register("name")} /></Field><Field label="来源 ComfyUI 实例" required error={errors.source_engine_instance_id?.message}><Select value={watch("source_engine_instance_id")} onValueChange={(value) => setValue("source_engine_instance_id", value, { shouldValidate: true })}><SelectTrigger><SelectValue placeholder="选择实例" /></SelectTrigger><SelectContent>{engines.map((engine) => <SelectItem key={engine.id} value={engine.id}>{engine.name} / {engine.health_status}</SelectItem>)}</SelectContent></Select></Field><FormGridItem fullWidth><Field label="描述"><Textarea {...register("description")} rows={2} /></Field></FormGridItem></FormGrid></FormSection><FormSection title="工作流文件"><FormGrid><FormGridItem fullWidth><FileField label="API Workflow JSON" required error={errors.api_workflow_file?.message} onChange={(file) => setValue("api_workflow_file", file as File, { shouldValidate: true })} /></FormGridItem><FormGridItem fullWidth><FileField label="普通 Workflow JSON" onChange={(file) => setValue("visual_workflow_file", file, { shouldValidate: true })} /></FormGridItem></FormGrid></FormSection><DialogFooter><Button variant="outline" type="button" onClick={onCancel} disabled={busy}>取消</Button><Button type="submit" disabled={busy}><FileUp />{busy ? "导入中..." : "导入"}</Button></DialogFooter></form></DialogContent></Dialog>;
+  const { register, handleSubmit, resetField, setValue, watch, formState: { errors } } = useForm<ImportValues>({ resolver: zodResolver(importSchema), defaultValues: { name: "", description: "", source_engine_instance_id: "" } });
+  const nameErrorId = useId();
+  const sourceErrorId = useId();
+  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}><DialogContent className="workflow-dialog"><DialogHeader><DialogTitle>导入 ComfyUI 工作流</DialogTitle></DialogHeader><form onSubmit={handleSubmit(onSubmit)}><ApiErrorView error={error} title="导入失败" /><FormSection title="基本信息"><FormGrid><Field label="名称" required error={errors.name?.message} errorId={nameErrorId}><Input {...register("name")} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? nameErrorId : undefined} /></Field><Field label="来源 ComfyUI 实例" required error={errors.source_engine_instance_id?.message} errorId={sourceErrorId}><Select value={watch("source_engine_instance_id")} onValueChange={(value) => setValue("source_engine_instance_id", value, { shouldValidate: true })}><SelectTrigger aria-invalid={Boolean(errors.source_engine_instance_id)} aria-describedby={errors.source_engine_instance_id ? sourceErrorId : undefined}><SelectValue placeholder="选择实例" /></SelectTrigger><SelectContent>{engines.map((engine) => <SelectItem key={engine.id} value={engine.id}>{engine.name} / {engine.health_status}</SelectItem>)}</SelectContent></Select></Field><FormGridItem fullWidth><Field label="描述"><Textarea {...register("description")} rows={2} /></Field></FormGridItem></FormGrid></FormSection><FormSection title="工作流文件"><FormGrid><FormGridItem fullWidth><FileField label="API Workflow JSON" required error={errors.api_workflow_file?.message} onChange={(file) => file ? setValue("api_workflow_file", file, { shouldValidate: true }) : resetField("api_workflow_file")} /></FormGridItem><FormGridItem fullWidth><FileField label="普通 Workflow JSON" error={errors.visual_workflow_file?.message} onChange={(file) => setValue("visual_workflow_file", file, { shouldValidate: true })} /></FormGridItem></FormGrid></FormSection><DialogFooter><Button variant="outline" type="button" onClick={onCancel} disabled={busy}>取消</Button><Button type="submit" disabled={busy}><FileUp />{busy ? "导入中..." : "导入"}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function MetadataDialog({ workflow, busy, error, onCancel, onSubmit }: { workflow: ComfyUIWorkflow; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (values: MetadataValues) => void }) {
@@ -383,8 +385,8 @@ function CandidateList<T extends ComfyUIWorkflowInputCandidate | ComfyUIWorkflow
   return <div className="workflow-candidate-list">{items.map((item) => { const id = output ? outputID(item as ComfyUIWorkflowOutputCandidate) : inputID(item as ComfyUIWorkflowInputCandidate); return <div className="workflow-candidate-row" key={id}><Checkbox checked={selected.has(id)} onCheckedChange={() => onToggle(id)} />{render(item)}</div>; })}{items.length === 0 ? <div className="empty-state">没有可用候选项</div> : null}</div>;
 }
 
-function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) { return <div className="field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <small className="field-error">{error}</small> : null}</div>; }
-function FileField({ label, required, error, onChange }: { label: string; required?: boolean; error?: string; onChange: (file: File | undefined) => void }) { const [name, setName] = useState(""); return <Field label={label} required={required} error={error}><label className="workflow-file-picker"><FileUp /><span>{name || "选择 JSON 文件"}</span><input hidden type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; setName(file?.name || ""); onChange(file); }} /></label></Field>; }
+function Field({ label, required, error, errorId, children }: { label: string; required?: boolean; error?: string; errorId?: string; children: ReactNode }) { return <div className="field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <small className="field-error" id={errorId}>{error}</small> : null}</div>; }
+function FileField({ label, required, error, onChange }: { label: string; required?: boolean; error?: string; onChange: (file: File | undefined) => void }) { const [name, setName] = useState(""); const errorId = useId(); return <Field label={label} required={required} error={error} errorId={errorId}><label className="workflow-file-picker"><FileUp /><span>{name || "选择 JSON 文件"}</span><input hidden type="file" accept="application/json,.json" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} onChange={(event) => { const file = event.target.files?.[0]; setName(file?.name || ""); onChange(file); }} /></label></Field>; }
 function DataSection({ title, empty, children }: { title: string; empty: string; children: ReactNode }) { const values = Array.isArray(children) ? children : [children]; return <FormSection title={title}><div className="workflow-section-table">{children}{values.length <= 1 ? <div className="empty-state">{empty}</div> : null}</div></FormSection>; }
 function Detail({ label, value }: { label: string; value: ReactNode }) { return <div className="workflow-detail-field"><span>{label}</span><strong>{value}</strong></div>; }
 function Summary({ label, value }: { label: string; value: number }) { return <div><span>{label}</span><strong>{value}</strong></div>; }
