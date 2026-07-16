@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, GitBranch, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw } from "lucide-react";
+import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, GitBranch, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
@@ -15,6 +15,7 @@ import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
 import { ApplicationEngines, ApplicationPlatform, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
+import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
 
 type NavPermission = string | string[];
 
@@ -55,9 +56,10 @@ const navItems: NavEntry[] = [
     id: "applications",
     label: "应用平台",
     icon: Boxes,
-    permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read"],
+    permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
     basePath: "/applications",
     children: [
+      { type: "item", path: "/applications/provider-capabilities", label: "Provider 能力", icon: Workflow, permission: "aiapp.provider_capability.read" },
       { type: "item", path: "/applications/workflows", label: "工作流", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
       { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: "aiapp.application.manage" },
       { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
@@ -277,6 +279,8 @@ function AuthenticatedApp() {
             <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
             <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
             <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
+            <Route path="/applications/provider-capabilities" element={<ProviderCapabilities />} />
+            <Route path="/applications/provider-capabilities/:providerCapabilityId" element={<ProviderCapabilityDetail />} />
             <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
             <Route path="/applications/workflows" element={<ApplicationWorkflows permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage") }} />} />
             <Route path="/applications/workflows/:workflowId" element={<ApplicationWorkflowDetail permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage") }} />} />
@@ -343,6 +347,12 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/applications/workflows/")) {
     return { title: "应用平台 / 工作流详情", layoutMode: "management" };
+  }
+  if (pathname.startsWith("/applications/provider-capabilities/")) {
+    return { title: "应用平台 / Provider 能力详情", layoutMode: "management" };
+  }
+  if (pathname === "/applications/provider-capabilities") {
+    return { title: "应用平台 / Provider 能力", layoutMode: "management" };
   }
   if (pathname === "/applications/workflows") {
     return { title: "应用平台 / 工作流", layoutMode: "management" };
