@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
@@ -70,8 +70,8 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
@@ -1072,14 +1072,29 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
   return (
     <ModalFrame title={application ? "编辑应用" : "新建应用"} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <RequiredText label="名称" value={name} onChange={setName} />
-        {!application ? <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
-        <TextareaField label="描述" value={description} onChange={setDescription} rows={3} />
-        <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
-        <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
-        <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
-        <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
-        <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
+        <FormSection title="基本信息">
+          <FormGrid>
+            <RequiredText label="名称" value={name} onChange={setName} />
+            {!application ? <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
+          </FormGrid>
+        </FormSection>
+        <MoreSettings configuredCount={countConfigured(
+          Boolean(description.trim()),
+          visibility !== "private",
+          !runEnabled,
+          !canvasEnabled,
+          copyEnabled,
+          presetEnabled
+        )}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={3} /></FormGridItem>
+            <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
+            <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
+            <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
+            <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel={application ? "保存" : "创建"} />
       </form>
     </ModalFrame>
@@ -1136,11 +1151,19 @@ function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: b
   return (
     <ModalFrame title="新建并发布应用版本" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
-        <RequiredText label="模板版本 ID" value={templateVersionID} onChange={setTemplateVersionID} />
-        <JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required />
-        <JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required />
-        <JsonField label="参数策略" value={policies} onChange={setPolicies} required />
+        <FormSection title="版本信息">
+          <FormGrid>
+            <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
+            <RequiredText label="模板版本 ID" value={templateVersionID} onChange={setTemplateVersionID} />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="版本契约">
+          <FormGrid>
+            <FormGridItem fullWidth><JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label="参数策略" value={policies} onChange={setPolicies} required /></FormGridItem>
+          </FormGrid>
+        </FormSection>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建并发布" />
       </form>
     </ModalFrame>
@@ -1157,6 +1180,10 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<unknown>(null);
+  const runtimeFieldOrder = useRef<string[]>([]);
+  const runtimeFieldPlacement = useRef(new Map<string, "required" | "optional">());
+  const runtimeFieldDefaults = useRef(new Map<string, RuntimeValue>());
+  const runtimeVersionID = useRef(versionID);
 
   async function resolve(nextValues = values) {
     if (!versionID) return;
@@ -1164,6 +1191,25 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
     setLocalError(null);
     try {
       const schema = asRuntimeForm(unwrap(await resolve_application_runtime_form({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, current_values: nextValues })));
+      if (runtimeVersionID.current !== versionID) {
+        runtimeVersionID.current = versionID;
+        runtimeFieldOrder.current = [];
+        runtimeFieldPlacement.current.clear();
+        runtimeFieldDefaults.current.clear();
+      }
+      if (runtimeFieldOrder.current.length === 0) {
+        runtimeFieldOrder.current = [...schema.fields]
+          .sort((left, right) => Number(right.required) - Number(left.required))
+          .map((field) => field.name);
+      }
+      schema.fields.forEach((field) => {
+        if (!runtimeFieldPlacement.current.has(field.name)) {
+          runtimeFieldPlacement.current.set(field.name, field.required ? "required" : "optional");
+          runtimeFieldDefaults.current.set(field.name, field.value);
+        }
+        if (!runtimeFieldOrder.current.includes(field.name)) runtimeFieldOrder.current.push(field.name);
+      });
+      schema.fields.sort((left, right) => runtimeFieldOrder.current.indexOf(left.name) - runtimeFieldOrder.current.indexOf(right.name));
       setFormSchema(schema);
       const resolvedValues = { ...nextValues };
       schema.fields.forEach((field) => {
@@ -1198,22 +1244,50 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
     }
   }
 
+  const requiredRuntimeFields = formSchema?.fields.filter((field) => runtimeFieldPlacement.current.get(field.name) === "required") || [];
+  const optionalRuntimeFields = formSchema?.fields.filter((field) => runtimeFieldPlacement.current.get(field.name) !== "required") || [];
+  const optionalRuntimeConfiguredCount = countConfigured(
+    Boolean(engineID),
+    ...optionalRuntimeFields.map((field) => !runtimeValuesEqual(values[field.name], runtimeFieldDefaults.current.get(field.name)))
+  );
+
   return (
     <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <FormSelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} />
-        <TextField label="指定引擎实例 ID" value={engineID} onChange={setEngineID} placeholder="留空由后端选择" />
+        <FormSection title="运行配置">
+          <FormGrid>
+            <FormGridItem fullWidth><FormSelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
+          </FormGrid>
+        </FormSection>
         {loading ? <div className="task-empty-row">正在解析运行表单...</div> : null}
         {formSchema ? (
           <>
             <InfoStrip items={[["来源", formSchema.capability_source_type], ["Revision", formSchema.source_revision], ["兼容引擎", formSchema.compatible_engine_instance_ids.length]]} />
             {formSchema.changes.length ? <NoticeList title="系统修正" items={formSchema.changes.map((change) => `${change.field}: ${change.strategy} / ${change.reason}`)} /> : null}
             {formSchema.violations.length ? <NoticeList title="未解决违规" tone="danger" items={formSchema.violations.map((violation) => `${violation.field}: ${violation.message}`)} /> : null}
-            {formSchema.fields.map((field) => (
-              <RuntimeField key={field.name} field={field} value={values[field.name]} onChange={(value) => { const next = { ...values, [field.name]: value }; setValues(next); if (field.dynamic) void resolve(next); }} />
-            ))}
+            {requiredRuntimeFields.length ? (
+              <FormSection title="必填参数">
+                <FormGrid>
+                  {requiredRuntimeFields.map((field) => (
+                    <FormGridItem key={field.name} fullWidth={isLongRuntimeField(field)}>
+                      <RuntimeField field={field} value={values[field.name]} onChange={(value) => { const next = { ...values, [field.name]: value }; setValues(next); if (field.dynamic) void resolve(next); }} />
+                    </FormGridItem>
+                  ))}
+                </FormGrid>
+              </FormSection>
+            ) : null}
           </>
         ) : null}
+        <MoreSettings configuredCount={optionalRuntimeConfiguredCount} forceOpen={optionalRuntimeFields.some((field) => field.required)}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextField label="指定引擎实例 ID" value={engineID} onChange={setEngineID} placeholder="留空由后端选择" /></FormGridItem>
+            {optionalRuntimeFields.map((field) => (
+              <FormGridItem key={field.name} fullWidth={isLongRuntimeField(field)}>
+                <RuntimeField field={field} value={values[field.name]} onChange={(value) => { const next = { ...values, [field.name]: value }; setValues(next); if (field.dynamic) void resolve(next); }} />
+              </FormGridItem>
+            ))}
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy || submitting} onCancel={onCancel} submitLabel="创建运行" disabled={!formSchema || formSchema.violations.length > 0 || !versionID} />
       </form>
     </ModalFrame>
@@ -1282,23 +1356,35 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
   return (
     <ModalFrame title="新建模板" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <RequiredText label="名称" value={name} onChange={setName} />
-        <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
-        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
-        {sourceType === "provider_capability" ? (
-          <>
-            <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} />
-          </>
-        ) : (
-          <>
-            <RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} />
-            <JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required />
-            <JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required />
-          </>
-        )}
-        <JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required />
+        <FormSection title="基本信息">
+          <FormGrid>
+            <RequiredText label="名称" value={name} onChange={setName} />
+            <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="能力来源">
+          <FormGrid>
+            <FormGridItem fullWidth><FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
+            {sourceType === "provider_capability" ? (
+              <>
+                <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} /></FormGridItem>
+                <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
+              </>
+            ) : (
+              <>
+                <FormGridItem fullWidth><RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} /></FormGridItem>
+                <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
+                <FormGridItem fullWidth><JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required /></FormGridItem>
+              </>
+            )}
+            <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
+          </FormGrid>
+        </FormSection>
+        <MoreSettings configuredCount={countConfigured(Boolean(description.trim()))}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建模板" />
       </form>
     </ModalFrame>
@@ -1346,20 +1432,24 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   return (
     <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} />
-        {sourceType === "provider_capability" ? (
-          <>
-            <ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} />
-            <FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} />
-          </>
-        ) : (
-          <>
-            <RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} />
-            <JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required />
-            <JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required />
-          </>
-        )}
-        <JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required />
+        <FormSection title="版本能力来源">
+          <FormGrid>
+            <FormGridItem fullWidth><FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
+            {sourceType === "provider_capability" ? (
+              <>
+                <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} /></FormGridItem>
+                <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} /></FormGridItem>
+              </>
+            ) : (
+              <>
+                <FormGridItem fullWidth><RequiredText label="Workflow Contract Revision" value={workflowRevision} onChange={setWorkflowRevision} /></FormGridItem>
+                <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
+                <FormGridItem fullWidth><JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required /></FormGridItem>
+              </>
+            )}
+            <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
+          </FormGrid>
+        </FormSection>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建版本" />
       </form>
     </ModalFrame>
@@ -1422,17 +1512,36 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
     <ModalFrame title="从模板创建应用" error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["模板版本", version.id], ["来源", version.capability_source_type], ["Revision", version.source_revision]]} />
-        <RequiredText label="应用名称" value={name} onChange={setName} />
-        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
-        <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
-        <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
-        <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
-        <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
-        <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
-        <JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required />
-        <JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required />
-        <JsonField label="参数策略" value={policies} onChange={setPolicies} required />
+        <FormSection title="应用与版本">
+          <FormGrid>
+            <RequiredText label="应用名称" value={name} onChange={setName} />
+            <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="版本契约">
+          <FormGrid>
+            <FormGridItem fullWidth><JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label="参数策略" value={policies} onChange={setPolicies} required /></FormGridItem>
+          </FormGrid>
+        </FormSection>
+        <MoreSettings configuredCount={countConfigured(
+          Boolean(description.trim()),
+          visibility !== "private",
+          !runEnabled,
+          !canvasEnabled,
+          copyEnabled,
+          presetEnabled
+        )}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
+            <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
+            <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
+            <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建并发布应用" />
       </form>
     </ModalFrame>
@@ -1479,17 +1588,34 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   return (
     <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
-        <RequiredText label="名称" value={name} onChange={setName} />
-        {!engine ? <FormSelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
-        <RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} />
-        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
-        <JsonField label="鉴权配置" value={authConfig} onChange={setAuthConfig} required />
-        <CheckboxField label="启用" checked={enabled} onChange={setEnabled} />
-        <TextField label="区域" value={region} onChange={setRegion} />
-        <NumberField label="最大并发" value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
-        <NumberField label="请求超时秒数" value={requestTimeout} onChange={setRequestTimeout} min={1} required />
-        <NumberField label="任务超时秒数" value={taskTimeout} onChange={setTaskTimeout} min={1} required />
+        <FormSection title="基本信息">
+          <FormGrid>
+            <RequiredText label="名称" value={name} onChange={setName} />
+            {!engine ? <FormSelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
+          </FormGrid>
+        </FormSection>
+        <FormSection title="连接与运行">
+          <FormGrid>
+            <FormGridItem fullWidth><RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} /></FormGridItem>
+            <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={[["none", "none"], ["api_key", "api_key"], ["bearer_token", "bearer_token"], ["ak_sk", "ak_sk"]]} />
+            <NumberField label="最大并发" value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
+            <FormGridItem fullWidth><JsonField label="鉴权配置" value={authConfig} onChange={setAuthConfig} required rows={4} /></FormGridItem>
+            <FormGridItem fullWidth><CheckboxField label="启用" checked={enabled} onChange={setEnabled} required /></FormGridItem>
+          </FormGrid>
+        </FormSection>
+        <MoreSettings configuredCount={countConfigured(
+          Boolean(description.trim()),
+          Boolean(region.trim()),
+          requestTimeout !== 60,
+          taskTimeout !== 3600
+        )}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <TextField label="区域" value={region} onChange={setRegion} />
+            <NumberField label="请求超时秒数" value={requestTimeout} onChange={setRequestTimeout} min={1} />
+            <NumberField label="任务超时秒数" value={taskTimeout} onChange={setTaskTimeout} min={1} />
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel={engine ? "保存" : "创建"} />
       </form>
     </ModalFrame>
@@ -1525,11 +1651,19 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
     <ModalFrame title={binding ? "编辑能力绑定" : "新建能力绑定"} error={error} busy={busy} onCancel={onCancel} wide>
       <form className="settings-form" onSubmit={submit}>
         <InfoStrip items={[["引擎实例", engine.name], ["引擎类型", engine.application_engine_type_id]]} />
-        <RequiredText label="名称" value={name} onChange={setName} />
-        <TextareaField label="描述" value={description} onChange={setDescription} rows={2} />
-        {!binding ? <ProviderCapabilityPicker engineTypeID={engine.application_engine_type_id} selected={capability} onSelect={setCapability} /> : <InfoStrip items={[["ProviderCapability", binding.provider_capability_id], ["Revision", binding.provider_capability_revision]]} />}
-        <CheckboxField label="启用" checked={enabled} onChange={setEnabled} />
-        <JsonField label="Restrictions" value={restrictions} onChange={setRestrictions} required />
+        <FormSection title="绑定配置">
+          <FormGrid>
+            <RequiredText label="名称" value={name} onChange={setName} />
+            <CheckboxField label="启用" checked={enabled} onChange={setEnabled} required />
+            <FormGridItem fullWidth>{!binding ? <ProviderCapabilityPicker engineTypeID={engine.application_engine_type_id} selected={capability} onSelect={setCapability} /> : <InfoStrip items={[["ProviderCapability", binding.provider_capability_id], ["Revision", binding.provider_capability_revision]]} />}</FormGridItem>
+            <FormGridItem fullWidth><JsonField label="Restrictions" value={restrictions} onChange={setRestrictions} required rows={4} /></FormGridItem>
+          </FormGrid>
+        </FormSection>
+        <MoreSettings configuredCount={countConfigured(Boolean(description.trim()))}>
+          <FormGrid>
+            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+          </FormGrid>
+        </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel={binding ? "保存" : "创建绑定"} disabled={!binding && !capability} />
       </form>
     </ModalFrame>
@@ -1539,7 +1673,7 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
 function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engineTypeID?: string; selected: ProviderCapability | null; onSelect: (capability: ProviderCapability) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="settings-form">
+    <div className="grid gap-3">
       <FormFieldRow label="ProviderCapability" required>
         <div className="input-with-action">
           <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder="选择只读能力目录" />
@@ -1629,7 +1763,7 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
     );
   }
   if (field.type === "boolean") {
-    return <CheckboxField label={label} checked={Boolean(value)} onChange={(next) => onChange(next)} />;
+    return <CheckboxField label={label} checked={Boolean(value)} onChange={(next) => onChange(next)} required={field.required} />;
   }
   if (field.type === "number" || field.type === "integer") {
     return <NumberField label={label} value={Number(value ?? 0)} onChange={(next) => onChange(next)} required={field.required} />;
@@ -1678,23 +1812,23 @@ function RequiredMark({ label, required = true }: { label: string; required?: bo
   return <span>{label}{required ? <span style={{ color: "#FF3838" }} aria-hidden="true"> *</span> : null}</span>;
 }
 
-function CheckboxField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <SwitchField label={label} checked={checked} onChange={onChange} />;
+function CheckboxField({ label, checked, onChange, required = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; required?: boolean }) {
+  return <SwitchField label={label} checked={checked} onChange={onChange} required={required} />;
 }
 
 function NumberField({ label, value, onChange, min, required = false }: { label: string; value: number; onChange: (value: number) => void; min?: number; required?: boolean }) {
   return (
     <FormFieldRow label={label} required={required}>
-      <Input type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} aria-required={required} />
+      <Input type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
 
-function JsonField({ label, value, onChange, required = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
+function JsonField({ label, value, onChange, required = false, rows = 8 }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; rows?: number }) {
   const validation = jsonObjectTextSchema.safeParse(value);
   return (
     <FormFieldRow label={label} required={required} error={validation.success ? undefined : validation.error.issues[0]?.message}>
-      <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={8} spellCheck={false} aria-required={required} aria-invalid={!validation.success} />
+      <Textarea className={rows <= 4 ? "!min-h-[96px]" : undefined} value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} aria-label={label} aria-required={required} aria-invalid={!validation.success} />
     </FormFieldRow>
   );
 }
@@ -1702,7 +1836,7 @@ function JsonField({ label, value, onChange, required = false }: { label: string
 function TextField({ label, value, onChange, placeholder, required = false, disabled = false, description }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; required?: boolean; disabled?: boolean; description?: string }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
-      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-required={required} />
+      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
@@ -1710,23 +1844,21 @@ function TextField({ label, value, onChange, placeholder, required = false, disa
 function TextareaField({ label, value, onChange, rows = 3, required = false, description }: { label: string; value: string; onChange: (value: string) => void; rows?: number; required?: boolean; description?: string }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
-      <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={rows} aria-required={required} />
+      <Textarea className="!min-h-[72px] font-sans" value={value} onChange={(event) => onChange(event.target.value)} rows={rows} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
 
-function SwitchField({ label, checked, onChange, description }: { label: string; checked: boolean; onChange: (checked: boolean) => void; description?: string }) {
+function SwitchField({ label, checked, onChange, description, required = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; description?: string; required?: boolean }) {
   const id = `switch-${label.replace(/\\s+/g, "-")}`;
   return (
-    <Card size="sm" className="form-section-card">
-      <CardContent className="flex items-center justify-between gap-4">
-        <div className="grid gap-1">
-          <Label htmlFor={id}>{label}</Label>
-          {description ? <FormDescription>{description}</FormDescription> : null}
-        </div>
-        <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      </CardContent>
-    </Card>
+    <div className="flex min-h-10 items-center justify-between gap-4 rounded-lg border px-3 py-2">
+      <div className="grid gap-1">
+        <Label htmlFor={id}><RequiredMark label={label} required={required} /></Label>
+        {description ? <FormDescription>{description}</FormDescription> : null}
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} aria-required={required} />
+    </div>
   );
 }
 
@@ -1734,7 +1866,7 @@ function FormSelectField({ label, value, onChange, options, required = false, di
   return (
     <FormFieldRow label={label} required={required} description={description}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger className="w-full">
+        <SelectTrigger className="w-full" aria-label={label} aria-required={required}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -1747,16 +1879,12 @@ function FormSelectField({ label, value, onChange, options, required = false, di
 
 function FormFieldRow({ label, required = false, description, error, children }: { label: string; required?: boolean; description?: string; error?: string; children: ReactNode }) {
   return (
-    <Card size="sm" className="form-section-card">
-      <CardHeader>
-        <CardTitle><RequiredMark label={label} required={required} /></CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-      </CardHeader>
-      <CardContent className="grid gap-2">
-        {children}
-        {error ? <FormError>{error}</FormError> : null}
-      </CardContent>
-    </Card>
+    <div className="grid gap-2">
+      <Label><RequiredMark label={label} required={required} /></Label>
+      {description ? <FormDescription>{description}</FormDescription> : null}
+      {children}
+      {error ? <FormError>{error}</FormError> : null}
+    </div>
   );
 }
 
@@ -1809,6 +1937,26 @@ function parseJsonObject(value: string, label: string): JsonObject {
     if (err instanceof Error) throw err;
     throw new Error(`${label} 不是合法 JSON`);
   }
+}
+
+function countConfigured(...values: boolean[]) {
+  return values.filter(Boolean).length;
+}
+
+function runtimeValuesEqual(left: unknown, right: unknown) {
+  if (left === right) return true;
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
+function isLongRuntimeField(field: LocalRuntimeFormField) {
+  if (field.type === "object" || field.type === "array") return true;
+  const ui = asRecord(field.ui);
+  const control = asString(ui.control || ui.widget).toLowerCase();
+  return ["textarea", "json", "prompt"].includes(control);
 }
 
 function useFormGuard<TSchema extends z.ZodTypeAny>(schema: TSchema) {
