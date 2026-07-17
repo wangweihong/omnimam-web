@@ -1,136 +1,44 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
-type TaskRunStatus = "PENDING" | "READY" | "CLAIMED" | "RUNNING" | "RETRYING" | "CANCEL_REQUESTED" | "PAUSED" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT" | "LOST";
-type TaskDefinitionType = "ATOMIC" | "TASK_GROUP" | "DAG_FLOW";
-
-interface TaskRun {
-  id: string;
-  name: string;
-  description?: string;
-  definition_type: TaskDefinitionType;
-  definition_id: string;
-  status: TaskRunStatus;
-  current_attempt: number;
-  max_attempts: number;
-  progress: number;
-  input?: Record<string, unknown>;
-  output?: Record<string, unknown>;
-  last_error?: Record<string, unknown>;
-  created_at: string;
-  started_at?: string;
-  completed_at?: string;
-  canceled_at?: string;
-  created_by?: string;
-  project_id?: string;
-  namespace?: string;
-  tags?: string;
-}
-
 const now = Date.now();
-const definitions = [
-  { id: "def-asset-index", name: "素材入库分析", definition_type: "ATOMIC", function_ref: "asset.analyze", created_at: iso(-120), updated_at: iso(-90) },
-  { id: "def-comfy-batch", name: "ComfyUI 批量生图", definition_type: "TASK_GROUP", group_type: "PARALLEL", children: [], created_at: iso(-200), updated_at: iso(-80) },
-  { id: "def-canvas-dag", name: "画布 DAG 执行", definition_type: "DAG_FLOW", nodes: [], edges: [], created_at: iso(-260), updated_at: iso(-70) }
+const atomicTasks: any[] = [
+  { id: "atomic_1001", key: "thumbnail", name: "生成素材缩略图", function_ref: "thumbnail.generate", arguments: { asset_id: "asset_101", profile_version: "v2" }, retry_policy: { max_attempts: 3, backoff_type: "EXPONENTIAL" }, status: "RUNNING", progress: 0.62, resource_version: 4, current_attempt: 1, output: { processed: true }, project_id: "default", namespace: "asset", created_by: "demo-user", created_at: iso(-45), updated_at: iso(-1), started_at: iso(-42) },
+  { id: "atomic_1002", key: "comfy-poll", name: "轮询 ComfyUI 作业", function_ref: "comfyui.poll", arguments: { application_run_id: "apprun_1002" }, retry_policy: { max_attempts: 3 }, status: "FAILED", progress: 0.48, resource_version: 8, current_attempt: 2, last_error: { code: "ERR_WORKFLOW_RUNTIME_REJECTED", message: "工作流运行时拒绝请求。", retryable: true, occurred_at: iso(-20) }, project_id: "default", namespace: "application", created_by: "demo-user", created_at: iso(-90), updated_at: iso(-20), started_at: iso(-88), completed_at: iso(-20) },
+  { id: "atomic_1003", key: "canvas-output", name: "下载画布制品", function_ref: "comfyui.download_artifact", arguments: { canvas_run_id: "canvasrun_1003" }, status: "SUCCESS", progress: 1, resource_version: 3, current_attempt: 1, output: { asset_ids: ["asset_101", "asset_102"] }, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1001", child_key: "download", project_id: "default", namespace: "canvas", created_by: "demo-user", created_at: iso(-180), updated_at: iso(-8), started_at: iso(-176), completed_at: iso(-8) },
+  { id: "atomic_1004", key: "health-engine", name: "检测 EngineInstance", function_ref: "application.engine.health_check", arguments: { engine_instance_id: "engine_modelark_demo" }, status: "BLOCKED", progress: 0, resource_version: 1, current_attempt: 0, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1002", child_key: "engine_modelark_demo", project_id: "default", namespace: "system", created_by: "task-center", created_at: iso(-8), updated_at: iso(-8) }
 ];
 
-const runs: TaskRun[] = [
-  {
-    id: "run_1001",
-    name: "批量素材标签生成",
-    definition_type: "ATOMIC",
-    definition_id: "def-asset-index",
-    status: "RUNNING",
-    current_attempt: 1,
-    max_attempts: 3,
-    progress: 0.62,
-    input: { asset_count: 48, source: "asset-library" },
-    output: { processed: 30 },
-    created_at: iso(-45),
-    started_at: iso(-42),
-    created_by: "demo-user",
-    project_id: "default",
-    namespace: "asset",
-    tags: "asset,tagging"
-  },
-  {
-    id: "run_1002",
-    name: "小说分镜提示词生成",
-    definition_type: "TASK_GROUP",
-    definition_id: "def-comfy-batch",
-    status: "FAILED",
-    current_attempt: 2,
-    max_attempts: 3,
-    progress: 0.48,
-    input: { chapter: 12, style: "cinematic" },
-    last_error: {
-      code: "ERR_TASK_WORKER_NOT_AVAILABLE",
-      message: "Worker 不存在、不可用或能力不匹配。",
-      failure_type: "WORKER_LOST",
-      retryable: true,
-      occurred_at: iso(-20)
-    },
-    created_at: iso(-90),
-    started_at: iso(-88),
-    completed_at: iso(-20),
-    created_by: "demo-user",
-    project_id: "default",
-    namespace: "application",
-    tags: "llm,prompt"
-  },
-  {
-    id: "run_1003",
-    name: "画布节点 DAG 执行",
-    definition_type: "DAG_FLOW",
-    definition_id: "def-canvas-dag",
-    status: "SUCCESS",
-    current_attempt: 1,
-    max_attempts: 2,
-    progress: 1,
-    input: { canvas_id: "canvas_demo", nodes: 8 },
-    output: { asset_ids: ["asset_101", "asset_102"], duration_ms: 184000 },
-    created_at: iso(-180),
-    started_at: iso(-176),
-    completed_at: iso(-8),
-    created_by: "demo-user",
-    project_id: "default",
-    namespace: "canvas",
-    tags: "canvas,dag"
-  },
-  {
-    id: "run_1004",
-    name: "长文本 TTS 合成",
-    definition_type: "ATOMIC",
-    definition_id: "def-tts-long",
-    status: "CANCEL_REQUESTED",
-    current_attempt: 1,
-    max_attempts: 1,
-    progress: 0.76,
-    input: { chars: 24000, voice: "narrator" },
-    created_at: iso(-32),
-    started_at: iso(-31),
-    canceled_at: iso(-3),
-    created_by: "demo-user",
-    project_id: "default",
-    namespace: "media",
-    tags: "tts"
-  }
+const atomicAttempts: Record<string, any[]> = {
+  atomic_1001: [{ id: "attempt_1001_1", atomic_task_id: "atomic_1001", attempt_no: 1, runtime_task_id: "runtime_task_1", status: "RUNNING", external_job_id: "thumb_101", logs_ref: "logs/atomic/1001/1", started_at: iso(-42), created_at: iso(-43) }],
+  atomic_1002: [
+    { id: "attempt_1002_1", atomic_task_id: "atomic_1002", attempt_no: 1, runtime_task_id: "runtime_task_2a", status: "FAILED", external_job_id: "prompt_2201", logs_ref: "logs/atomic/1002/1", started_at: iso(-88), completed_at: iso(-64), duration_ms: 1440000, created_at: iso(-89) },
+    { id: "attempt_1002_2", atomic_task_id: "atomic_1002", attempt_no: 2, runtime_task_id: "runtime_task_2b", status: "FAILED", external_job_id: "prompt_2201", logs_ref: "logs/atomic/1002/2", started_at: iso(-42), completed_at: iso(-20), duration_ms: 1320000, error: atomicTasks[1].last_error, created_at: iso(-43) }
+  ],
+  atomic_1003: [{ id: "attempt_1003_1", atomic_task_id: "atomic_1003", attempt_no: 1, runtime_task_id: "runtime_task_3", status: "SUCCESS", started_at: iso(-176), completed_at: iso(-8), duration_ms: 10080000, created_at: iso(-177) }],
+  atomic_1004: []
+};
+
+const taskGroups: any[] = [
+  { id: "group_1001", name: "批量生成预览图", description: "并行处理素材", mode: "PARALLEL", tasks: [{ key: "preview-a", function_ref: "thumbnail.generate" }, { key: "preview-b", function_ref: "thumbnail.generate" }], strategy: { fail_fast: true, cancel_on_failure: false, max_parallelism: 2 }, project_id: "default", namespace: "asset", status: "RUNNING", progress: 0.5, summary: { total: 2, pending: 0, blocked: 0, running: 1, success: 1, failed: 0, canceled: 0, skipped: 0 }, result: { "preview-a": { asset_id: "asset_101" } }, resource_version: 3, created_at: iso(-35), updated_at: iso(-2) },
+  { id: "group_1002", name: "串行转码任务", mode: "SERIAL", tasks: [{ key: "probe", function_ref: "media.probe" }, { key: "transcode", function_ref: "media.transcode" }], strategy: { fail_fast: true, max_parallelism: 1 }, project_id: "default", namespace: "media", status: "FAILED", progress: 0.5, summary: { total: 2, pending: 0, blocked: 0, running: 0, success: 1, failed: 1, canceled: 0, skipped: 0 }, resource_version: 5, created_at: iso(-110), updated_at: iso(-70) }
 ];
 
-const attempts: Record<string, unknown[]> = {
-  run_1001: [
-    { id: "attempt_1001_1", run_id: "run_1001", attempt_no: 1, worker_id: "worker-gpu-01", lease_id: "lease_1001", status: "RUNNING", started_at: iso(-42), heartbeat_at: iso(-1), progress_at: iso(-1), retryable: true }
+const dagTaskGroups: any[] = [
+  { id: "dag_1001", name: "画布图像生成", description: "提交、轮询与制品下载", nodes: [{ key: "submit", task: { key: "submit", function_ref: "comfyui.submit" } }, { key: "poll", task: { key: "poll", function_ref: "comfyui.poll" } }, { key: "download", task: { key: "download", function_ref: "comfyui.download_artifact" } }], edges: [{ from_node: "submit", to_node: "poll" }, { from_node: "poll", to_node: "download" }], input: { prompt: "cinematic portrait" }, output_mapping: { asset: "download.asset_id" }, canvas_version_id: "canvas_version_12", project_id: "default", namespace: "canvas", status: "SUCCESS", progress: 1, summary: { total: 3, pending: 0, blocked: 0, running: 0, success: 3, failed: 0, canceled: 0, skipped: 0 }, result: { asset_id: "asset_102" }, runtime_definition_name: "canvas-12-d34db33f", runtime_definition_version: 1, runtime_definition_hash: "d34db33f", resource_version: 9, created_at: iso(-180), updated_at: iso(-8) }
+];
+
+const taskSchedules: any[] = [
+  { id: "schedule_1001", name: "Engine 健康检测", description: "检测到期且启用的 EngineInstance", trigger_type: "CRON", cron_expression: "0/30 * * * * *", time_zone: "Asia/Shanghai", target: { type: "DAG_TASK_GROUP", template: { planner: "application.engine.health_planner", max_parallelism: 16 } }, project_id: "default", namespace: "system", status: "ACTIVE", summary: { total_triggered: 128, running: 1, success: 123, failed: 2, canceled: 0, skipped_overlap: 2 }, next_trigger_at: iso(0.5), resource_version: 12, created_at: iso(-600), updated_at: iso(-1) },
+  { id: "schedule_1002", name: "一次性素材索引", trigger_type: "RUN_AT", run_at: iso(120), time_zone: "UTC", target: { type: "ATOMIC_TASK", template: { key: "reindex", function_ref: "asset.reindex" } }, project_id: "default", namespace: "asset", status: "PAUSED", summary: { total_triggered: 0, running: 0, success: 0, failed: 0, canceled: 0, skipped_overlap: 0 }, resource_version: 2, created_at: iso(-20), updated_at: iso(-5) }
+];
+
+const scheduleExecutions: Record<string, any[]> = {
+  schedule_1001: [
+    { id: "schedule_exec_1001", schedule_id: "schedule_1001", scheduled_at: iso(-1), triggered_at: iso(-1), target_type: "DAG_TASK_GROUP", target_id: "dag_1002", runtime_execution_id: "runtime_health_128", status: "RUNNING", created_at: iso(-1) },
+    { id: "schedule_exec_1000", schedule_id: "schedule_1001", scheduled_at: iso(-1.5), triggered_at: iso(-1.5), target_type: "DAG_TASK_GROUP", status: "SKIPPED_OVERLAP", reason: "上一轮仍在运行", completed_at: iso(-1.5), created_at: iso(-1.5) }
   ],
-  run_1002: [
-    { id: "attempt_1002_1", run_id: "run_1002", attempt_no: 1, worker_id: "worker-llm-02", lease_id: "lease_1002_1", status: "WORKER_LOST", started_at: iso(-88), completed_at: iso(-64), failure_type: "WORKER_LOST", retryable: true, logs_ref: "logs/task/run_1002/1", external_job_id: "ext_2201", error: runs[1].last_error },
-    { id: "attempt_1002_2", run_id: "run_1002", attempt_no: 2, worker_id: "worker-llm-03", lease_id: "lease_1002_2", status: "FAILED", started_at: iso(-42), completed_at: iso(-20), failure_type: "EXTERNAL_EXECUTOR_ERROR", retryable: true, logs_ref: "logs/task/run_1002/2", external_job_id: "ext_2202", error: { code: "ERR_TASK_ATTEMPT_UPDATE_REJECTED", message: "当前执行尝试不允许更新任务结果。", failure_type: "EXTERNAL_EXECUTOR_ERROR", retryable: true, occurred_at: iso(-20) } }
-  ],
-  run_1003: [
-    { id: "attempt_1003_1", run_id: "run_1003", attempt_no: 1, worker_id: "worker-canvas-01", lease_id: "lease_1003", status: "SUCCESS", started_at: iso(-176), completed_at: iso(-8), duration_ms: 184000, retryable: false, output_snapshot: { asset_ids: ["asset_101", "asset_102"] } }
-  ],
-  run_1004: [
-    { id: "attempt_1004_1", run_id: "run_1004", attempt_no: 1, worker_id: "worker-audio-01", lease_id: "lease_1004", status: "RUNNING", started_at: iso(-31), heartbeat_at: iso(-1), progress_at: iso(-2), retryable: false, external_job_id: "tts_7788" }
-  ]
+  schedule_1002: []
 };
 
 const appSuccess = { code: 0, value: "success", message: "success" };
@@ -183,7 +91,7 @@ const appEngines: any[] = [
   { id: "engine_comfy_local", owner_user_id: "demo-user", name: "本地 ComfyUI", adapter_key: "comfyui", endpoint: "http://127.0.0.1:8188", auth_type: "none", status: "active", health_status: "healthy", runtime_version: "0.3", supported_operations: [{ operation_key: "comfyui.workflow.run", min_version: "v1", max_version: "v1" }], node_types: ["TextInput", "ImageOutput"], model_refs: ["sdxl"], priority: 20, max_concurrency: 2, current_inflight: 0, last_health_check_at: iso(-8), created_at: iso(-220), updated_at: iso(-8) }
 ];
 const applicationRuns: any[] = [
-  { id: "apprun_1001", owner_user_id: "demo-user", application_id: "app_gpt_image", task_run_id: "run_1003", run_mode: "test", requested_engine_id: "engine_openai_primary", resolved_engine_id: "engine_openai_primary", adapter_key: "openai", operation_key: "gpt-image-2.generate", operation_version: "v1", input_snapshot: { prompt: "poster" }, rendered_payload_snapshot: { prompt: "poster", size: "1024x1024" }, output_mapping_snapshot: appOutputMappings, task_status_projection: "SUCCESS", task_resource_version: 3, output_values: [{ output_key: "images", data_type: "image", asset_id: "asset_101", media_type: "image/png", metadata: { width: 1024, height: 1024 } }], created_at: iso(-40), updated_at: iso(-8) }
+  { id: "apprun_1001", owner_user_id: "demo-user", application_id: "app_gpt_image", atomic_task_id: "atomic_1003", run_mode: "test", requested_engine_id: "engine_openai_primary", resolved_engine_id: "engine_openai_primary", adapter_key: "openai", operation_key: "gpt-image-2.generate", operation_version: "v1", input_snapshot: { prompt: "poster" }, rendered_payload_snapshot: { prompt: "poster", size: "1024x1024" }, output_mapping_snapshot: appOutputMappings, task_status_projection: "SUCCESS", task_resource_version: 3, output_values: [{ output_key: "images", data_type: "image", asset_id: "asset_101", media_type: "image/png", metadata: { width: 1024, height: 1024 } }], created_at: iso(-40), updated_at: iso(-8) }
 ];
 
 const newProviderCapabilities: any[] = [
@@ -361,8 +269,9 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "aiapp.application.read",
         "aiapp.application.manage",
         "aiapp.application.run",
-        "task.run.operate",
-        "task.definition.manage",
+        "task.atomic.operate",
+        "task.group.operate",
+        "task.schedule.manage",
         "task.operation.admin"
       ],
       feature_flags: { ai_chat_system: true }
@@ -373,18 +282,71 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
   const handledApplicationPlatform = await handleApplicationPlatformV08Mock(method, url, req, res);
   if (handledApplicationPlatform) return true;
 
-  if (method === "GET" && path === "/api/v1/task-center/health") {
-    sendJSON(res, {
-      scheduler_status: "ONLINE",
-      worker_online_total: 3,
-      worker_lost_total: 1,
-      queue_ready_total: runs.filter((run) => run.status === "READY").length,
-      task_running_total: runs.filter((run) => ["CLAIMED", "RUNNING", "CANCEL_REQUESTED"].includes(run.status)).length,
-      task_retrying_total: runs.filter((run) => run.status === "RETRYING").length,
-      lease_expired_total: 1,
-      watchdog_status: "SCANNING"
-    });
-    return true;
+  if (path === "/api/v1/atomic-tasks") {
+    if (method === "GET") { sendJSON(res, taskList(atomicTasks, url)); return true; }
+    if (method === "POST") {
+      const body = await readJSON(req); const timestamp = new Date().toISOString();
+      const task = { ...body, id: `atomic_${Math.random().toString(36).slice(2, 8)}`, status: "PENDING", progress: 0, current_attempt: 0, resource_version: 1, created_by: "demo-user", created_at: timestamp, updated_at: timestamp };
+      atomicTasks.unshift(task); atomicAttempts[task.id] = []; sendJSON(res, task); return true;
+    }
+  }
+
+  const atomicMatch = path.match(/^\/api\/v1\/atomic-tasks\/([^/]+)(?:\/([^/]+))?$/);
+  if (atomicMatch) {
+    const task = atomicTasks.find((item) => item.id === decodeURIComponent(atomicMatch[1]));
+    if (!task) { sendJSON(res, taskError("ERR_ATOMIC_TASK_NOT_FOUND", 140405, "AtomicTask 不存在或当前调用方不可见。")); return true; }
+    const action = atomicMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, task); return true; }
+    if (method === "GET" && action === "attempts") { sendJSON(res, taskList(atomicAttempts[task.id] || [], url)); return true; }
+    if (method === "POST" && action === "cancel") { task.status = "CANCEL_REQUESTED"; task.updated_at = new Date().toISOString(); task.resource_version += 1; sendJSON(res, task); return true; }
+    if (method === "POST" && action === "retry") { const retried = retryResource(task, "atomic"); atomicTasks.unshift(retried); atomicAttempts[retried.id] = []; sendJSON(res, retried); return true; }
+  }
+
+  if (path === "/api/v1/task-groups") {
+    if (method === "GET") { sendJSON(res, taskList(taskGroups, url)); return true; }
+    if (method === "POST") { const body = await readJSON(req); const group = createGroupResource(body, "group"); taskGroups.unshift(group); sendJSON(res, group); return true; }
+  }
+  const groupMatch = path.match(/^\/api\/v1\/task-groups\/([^/]+)(?:\/([^/]+))?$/);
+  if (groupMatch) {
+    const group = taskGroups.find((item) => item.id === decodeURIComponent(groupMatch[1]));
+    if (!group) { sendJSON(res, taskError("ERR_TASK_GROUP_NOT_FOUND", 140408, "TaskGroup 不存在或当前调用方不可见。")); return true; }
+    const action = groupMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, group); return true; }
+    if (method === "GET" && action === "tasks") { sendJSON(res, taskList(groupChildren(group), url)); return true; }
+    if (method === "POST" && action === "cancel") { group.status = "CANCEL_REQUESTED"; group.updated_at = new Date().toISOString(); sendJSON(res, group); return true; }
+    if (method === "POST" && action === "retry") { const retried = retryResource(group, "group"); taskGroups.unshift(retried); sendJSON(res, retried); return true; }
+  }
+
+  if (path === "/api/v1/dag-task-groups") {
+    if (method === "GET") { sendJSON(res, taskList(dagTaskGroups, url)); return true; }
+    if (method === "POST") { const body = await readJSON(req); const dag = createGroupResource(body, "dag"); dagTaskGroups.unshift(dag); sendJSON(res, dag); return true; }
+  }
+  const dagMatch = path.match(/^\/api\/v1\/dag-task-groups\/([^/]+)(?:\/([^/]+))?$/);
+  if (dagMatch) {
+    const dag = dagTaskGroups.find((item) => item.id === decodeURIComponent(dagMatch[1]));
+    if (!dag) { sendJSON(res, taskError("ERR_DAG_TASK_GROUP_NOT_FOUND", 140409, "DAGTaskGroup 不存在或当前调用方不可见。")); return true; }
+    const action = dagMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, dag); return true; }
+    if (method === "GET" && action === "tasks") { sendJSON(res, taskList(groupChildren(dag), url)); return true; }
+    if (method === "POST" && action === "cancel") { dag.status = "CANCEL_REQUESTED"; dag.updated_at = new Date().toISOString(); sendJSON(res, dag); return true; }
+    if (method === "POST" && action === "retry") { const retried = retryResource(dag, "dag"); dagTaskGroups.unshift(retried); sendJSON(res, retried); return true; }
+  }
+
+  if (path === "/api/v1/task-schedules") {
+    if (method === "GET") { sendJSON(res, taskList(taskSchedules, url)); return true; }
+    if (method === "POST") { const body = await readJSON(req); const timestamp = new Date().toISOString(); const schedule = { ...body, id: `schedule_${Math.random().toString(36).slice(2, 8)}`, status: "ACTIVE", summary: { total_triggered: 0, running: 0, success: 0, failed: 0, canceled: 0, skipped_overlap: 0 }, resource_version: 1, created_at: timestamp, updated_at: timestamp }; taskSchedules.unshift(schedule); scheduleExecutions[schedule.id] = []; sendJSON(res, schedule); return true; }
+  }
+  const scheduleMatch = path.match(/^\/api\/v1\/task-schedules\/([^/]+)(?:\/([^/]+))?$/);
+  if (scheduleMatch) {
+    const schedule = taskSchedules.find((item) => item.id === decodeURIComponent(scheduleMatch[1]));
+    if (!schedule) { sendJSON(res, taskError("ERR_TASK_SCHEDULE_NOT_FOUND", 141401, "TaskSchedule 不存在或当前调用方不可见。")); return true; }
+    const action = scheduleMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, schedule); return true; }
+    if (method === "PATCH" && !action) { Object.assign(schedule, await readJSON(req), { updated_at: new Date().toISOString(), resource_version: schedule.resource_version + 1 }); sendJSON(res, schedule); return true; }
+    if (method === "DELETE" && !action) { schedule.status = "DELETED"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, { success: true }); return true; }
+    if (method === "GET" && action === "executions") { sendJSON(res, taskList(scheduleExecutions[schedule.id] || [], url)); return true; }
+    if (method === "POST" && action === "pause") { schedule.status = "PAUSED"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
+    if (method === "POST" && action === "resume") { schedule.status = "ACTIVE"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
   }
 
   if (method === "GET" && path === "/api/v1/provider-adapters") {
@@ -656,115 +618,6 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
       sendJSON(res, appData({ health_status: "healthy", checked_at: engine.last_health_check_at, latency_ms: 42, capability_summary: { operations: engine.supported_operations.length } }));
       return true;
     }
-  }
-
-  if (method === "GET" && path === "/api/v1/task-definitions") {
-    sendJSON(res, { total: definitions.length, items: definitions });
-    return true;
-  }
-
-  if (method === "GET" && path === "/api/v1/task-runs") {
-    const status = url.searchParams.get("status");
-    const definitionType = url.searchParams.get("definition_type");
-    const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
-    const items = runs.filter((run) => (
-      (!status || run.status === status) &&
-      (!definitionType || run.definition_type === definitionType) &&
-      (!keyword || `${run.id} ${run.name} ${run.tags || ""}`.toLowerCase().includes(keyword))
-    ));
-    sendJSON(res, { total: items.length, items });
-    return true;
-  }
-
-  if (method === "POST" && path === "/api/v1/task-runs") {
-    const body = await readJSON(req);
-    const run: TaskRun = {
-      id: `run_${Math.random().toString(36).slice(2, 8)}`,
-      name: "手动创建任务",
-      definition_type: body.definition_type || "ATOMIC",
-      definition_id: body.definition_id || "def-asset-index",
-      status: "READY",
-      current_attempt: 0,
-      max_attempts: body.retry_policy?.max_retries ? body.retry_policy.max_retries + 1 : 1,
-      progress: 0,
-      input: body.input || {},
-      created_at: new Date().toISOString(),
-      created_by: "demo-user",
-      project_id: body.project_id || "default",
-      namespace: body.namespace || "manual",
-      tags: body.tags
-    };
-    runs.unshift(run);
-    attempts[run.id] = [];
-    sendJSON(res, run);
-    return true;
-  }
-
-  const runMatch = path.match(/^\/api\/v1\/task-runs\/([^/]+)(?:\/([^/]+))?$/);
-  if (runMatch) {
-    const run = runs.find((item) => item.id === decodeURIComponent(runMatch[1]));
-    if (!run) {
-      sendJSON(res, taskError("ERR_TASK_RUN_NOT_FOUND", 140400, "任务运行不存在或当前用户不可见。"), 404);
-      return true;
-    }
-    const action = runMatch[2];
-    if (method === "GET" && !action) {
-      sendJSON(res, run);
-      return true;
-    }
-    if (method === "DELETE" && !action) {
-      const index = runs.indexOf(run);
-      if (["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "LOST"].includes(run.status)) {
-        runs.splice(index, 1);
-        sendJSON(res, { success: true });
-      } else {
-        sendJSON(res, taskError("ERR_TASK_RUN_STATE_BLOCKED", 140401, "任务当前状态不允许执行该操作。"), 409);
-      }
-      return true;
-    }
-    if (method === "GET" && action === "attempts") {
-      sendJSON(res, { total: attempts[run.id]?.length || 0, items: attempts[run.id] || [] });
-      return true;
-    }
-    if (method === "POST" && action === "cancel") {
-      if (["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "LOST"].includes(run.status)) {
-        sendJSON(res, taskError("ERR_TASK_RUN_STATE_BLOCKED", 140401, "任务当前状态不允许执行该操作。"), 409);
-      } else {
-        run.status = "CANCEL_REQUESTED";
-        run.canceled_at = new Date().toISOString();
-        sendJSON(res, run);
-      }
-      return true;
-    }
-    if (method === "POST" && action === "retry") {
-      if (!["FAILED", "TIMEOUT", "LOST"].includes(run.status)) {
-        sendJSON(res, taskError("ERR_TASK_RUN_STATE_BLOCKED", 140401, "任务当前状态不允许执行该操作。"), 409);
-      } else {
-        run.status = "RETRYING";
-        run.progress = 0;
-        run.current_attempt += 1;
-        run.last_error = undefined;
-        sendJSON(res, run);
-      }
-      return true;
-    }
-  }
-
-  if (method === "POST" && path === "/api/v1/workers") {
-    const body = await readJSON(req);
-    sendJSON(res, {
-      id: `worker_${Math.random().toString(36).slice(2, 8)}`,
-      worker_type: body.worker_type || "mock",
-      status: "ONLINE",
-      capabilities: body.capabilities || "mock",
-      labels: body.labels || "dev",
-      max_concurrency: body.max_concurrency || 1,
-      running_count: 0,
-      heartbeat_at: new Date().toISOString(),
-      registered_at: new Date().toISOString(),
-      last_seen_at: new Date().toISOString()
-    });
-    return true;
   }
 
   return false;
@@ -1104,7 +957,7 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
       const body = await readJSON(req);
       const version = newApplicationVersions.find((item) => item.id === body.application_version_id);
       const now = new Date().toISOString();
-      const run = { id: `apprun_${Math.random().toString(36).slice(2, 8)}`, application_id: application.id, application_version_id: body.application_version_id, application_template_version_id: version?.application_template_version_id || "unknown", task_run_id: `run_${Math.random().toString(36).slice(2, 8)}`, engine_instance_id: body.engine_instance_id || "engine_modelark_demo", capability_source_type: "provider_capability", source_revision: "2026-07-15", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", provider_operation_id: "video.text_to_video", input_snapshot: body.inputs || {}, execution_snapshot: {}, output_mapping_snapshot: {}, task_creation_status: "created", task_status_projection: "READY", task_resource_version: 1, output_values: [], artifacts: [], created_at: now, updated_at: now, resource_version: 1 };
+      const run = { id: `apprun_${Math.random().toString(36).slice(2, 8)}`, application_id: application.id, application_version_id: body.application_version_id, application_template_version_id: version?.application_template_version_id || "unknown", atomic_task_id: `atomic_${Math.random().toString(36).slice(2, 8)}`, engine_instance_id: body.engine_instance_id || "engine_modelark_demo", capability_source_type: "provider_capability", source_revision: "2026-07-15", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", provider_operation_id: "video.text_to_video", input_snapshot: body.inputs || {}, execution_snapshot: {}, output_mapping_snapshot: {}, task_creation_status: "created", task_status_projection: "READY", task_resource_version: 1, output_values: [], artifacts: [], created_at: now, updated_at: now, resource_version: 1 };
       newApplicationRuns.unshift(run);
       sendJSON(res, run);
       return true;
@@ -1212,34 +1065,31 @@ function createApplication(body: any) {
 
 function createApplicationRun(application: any, runMode: "test" | "normal", body: any) {
   const engine = body.app_engine_id ? appEngines.find((item) => item.id === body.app_engine_id) : appEngines.find((item) => item.adapter_key === application.adapter_key);
-  const runId = `run_${Math.random().toString(36).slice(2, 8)}`;
-  const taskRun: TaskRun = {
-    id: runId,
+  const atomicTaskId = `atomic_${Math.random().toString(36).slice(2, 8)}`;
+  const timestamp = new Date().toISOString();
+  const task = {
+    id: atomicTaskId,
+    key: `application-${application.id}`,
     name: `${application.name} ${runMode}`,
-    definition_type: "ATOMIC",
-    definition_id: `app.${application.id}`,
+    function_ref: "application.execute",
     status: "READY",
     current_attempt: 0,
-    max_attempts: 1,
     progress: 0,
-    adapter_key: application.adapter_key,
-    operation_key: application.operation_key,
-    operation_version: application.operation_version,
-    requested_engine_id: body.app_engine_id,
-    resolved_engine_id: engine?.id,
-    input: body.input || {},
-    created_at: new Date().toISOString(),
+    resource_version: 1,
+    arguments: { application_id: application.id, input: body.input || {}, requested_engine_id: body.app_engine_id, resolved_engine_id: engine?.id },
+    created_at: timestamp,
+    updated_at: timestamp,
     created_by: "demo-user",
     project_id: "default",
     namespace: "application"
-  } as TaskRun;
-  runs.unshift(taskRun);
-  attempts[runId] = [];
+  };
+  atomicTasks.unshift(task);
+  atomicAttempts[atomicTaskId] = [];
   const appRun = {
     id: `apprun_${Math.random().toString(36).slice(2, 8)}`,
     owner_user_id: "demo-user",
     application_id: application.id,
-    task_run_id: runId,
+    atomic_task_id: atomicTaskId,
     run_mode: runMode,
     requested_engine_id: body.app_engine_id,
     resolved_engine_id: engine?.id,
@@ -1257,6 +1107,75 @@ function createApplicationRun(application: any, runMode: "test" | "normal", body
   };
   applicationRuns.unshift(appRun);
   return appRun;
+}
+
+function taskList(items: any[], url: URL) {
+  const status = url.searchParams.get("status");
+  const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+  const pageNum = Math.max(0, Number(url.searchParams.get("page_num")) || 0);
+  const pageSize = Math.max(1, Number(url.searchParams.get("page_size")) || 20);
+  const filtered = items.filter((item) => (!status || item.status === status) && (!keyword || `${item.id} ${item.name || ""} ${item.function_ref || ""}`.toLowerCase().includes(keyword)));
+  return { total: filtered.length, items: filtered.slice(pageNum * pageSize, (pageNum + 1) * pageSize) };
+}
+
+function retryResource(resource: any, type: "atomic" | "group" | "dag") {
+  const timestamp = new Date().toISOString();
+  const id = `${type}_${Math.random().toString(36).slice(2, 8)}`;
+  return {
+    ...resource,
+    id,
+    status: "PENDING",
+    progress: 0,
+    current_attempt: type === "atomic" ? 0 : resource.current_attempt,
+    last_error: undefined,
+    retry_of_task_id: type === "atomic" ? resource.id : resource.retry_of_task_id,
+    root_task_id: type === "atomic" ? resource.root_task_id || resource.id : resource.root_task_id,
+    retry_of_id: type === "atomic" ? resource.retry_of_id : resource.id,
+    resource_version: 1,
+    created_at: timestamp,
+    updated_at: timestamp,
+    started_at: undefined,
+    completed_at: undefined
+  };
+}
+
+function createGroupResource(body: any, type: "group" | "dag") {
+  const timestamp = new Date().toISOString();
+  const total = type === "group" ? body.tasks?.length || 0 : body.nodes?.length || 0;
+  return {
+    ...body,
+    id: `${type}_${Math.random().toString(36).slice(2, 8)}`,
+    status: "PENDING",
+    progress: 0,
+    summary: { total, pending: total, blocked: 0, running: 0, success: 0, failed: 0, canceled: 0, skipped: 0 },
+    runtime_definition_name: type === "dag" ? `dag-${Math.random().toString(36).slice(2, 8)}` : undefined,
+    runtime_definition_version: type === "dag" ? 1 : undefined,
+    resource_version: 1,
+    created_at: timestamp,
+    updated_at: timestamp
+  };
+}
+
+function groupChildren(group: any) {
+  const templates = group.tasks || group.nodes?.map((node: any) => ({ ...node.task, key: node.key })) || [];
+  return templates.map((template: any, index: number) => ({
+    ...template,
+    id: `${group.id}_${template.key}`,
+    name: template.name || template.key,
+    status: index < (group.summary?.success || 0) ? "SUCCESS" : group.status === "FAILED" && index === (group.summary?.success || 0) ? "FAILED" : group.status === "SUCCESS" ? "SUCCESS" : "RUNNING",
+    progress: index < (group.summary?.success || 0) ? 1 : group.progress || 0,
+    current_attempt: 1,
+    owner_type: group.id.startsWith("dag_") ? "DAG_TASK_GROUP" : "TASK_GROUP",
+    owner_id: group.id,
+    child_key: template.key,
+    project_id: group.project_id,
+    namespace: group.namespace,
+    resource_version: 1,
+    created_at: group.created_at,
+    updated_at: group.updated_at,
+    started_at: group.created_at,
+    completed_at: group.status === "SUCCESS" ? group.updated_at : undefined
+  }));
 }
 
 function taskError(code: string, value: number, message: string) {

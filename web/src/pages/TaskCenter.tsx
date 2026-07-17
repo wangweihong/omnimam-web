@@ -1,21 +1,37 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Ban, Clock3, Download, FileText, LoaderCircle, MoreHorizontal, RefreshCw, RotateCcw, Trash2, Wrench } from "lucide-react";
+import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Ban, LoaderCircle, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  cancel_task_run,
-  delete_task_run,
-  get_task_center_health,
-  get_task_run,
-  list_task_attempts,
-  list_task_definitions,
-  list_task_runs,
-  retry_task_run,
+  cancel_atomic_task,
+  cancel_dag_task_group,
+  cancel_task_group,
+  delete_task_schedule,
+  get_atomic_task,
+  get_dag_task_group,
+  get_task_group,
+  get_task_schedule,
+  list_atomic_task_attempts,
+  list_atomic_tasks,
+  list_dag_task_group_tasks,
+  list_dag_task_groups,
+  list_task_group_tasks,
+  list_task_groups,
+  list_task_schedule_executions,
+  list_task_schedules,
+  pause_task_schedule,
+  resume_task_schedule,
+  retry_atomic_task,
+  retry_dag_task_group,
+  retry_task_group,
+  type AtomicTask,
+  type AtomicTaskStatus,
+  type DAGTaskGroup,
+  type GroupStatus,
+  type ScheduleExecution,
   type TaskAttempt,
-  type TaskCenterHealth,
-  type TaskDefinitionListResponse,
-  type TaskDefinitionType,
-  type TaskRun,
-  type TaskRunStatus
+  type TaskGroup,
+  type TaskSchedule,
+  type TaskScheduleStatus
 } from "@omnimam/shared";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -24,7 +40,6 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
-import { Checkbox } from "../components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,107 +48,75 @@ import {
   DropdownMenuTrigger
 } from "../components/ui/dropdown-menu";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 
-const taskStatuses: TaskRunStatus[] = [
-  "PENDING",
-  "READY",
-  "CLAIMED",
-  "RUNNING",
-  "RETRYING",
-  "CANCEL_REQUESTED",
-  "PAUSED",
-  "SUCCESS",
-  "FAILED",
-  "CANCELED",
-  "TIMEOUT",
-  "LOST"
-];
-const definitionTypes: TaskDefinitionType[] = ["ATOMIC", "TASK_GROUP", "DAG_FLOW"];
-const taskRunSortFields: TaskRunSortField[] = ["name", "created_at", "started_at", "completed_at", "status", "definition_type", "project_id"];
-const terminalStatuses = new Set<TaskRunStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "LOST"]);
-const retryableStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
-const failureStatuses = new Set<TaskRunStatus>(["FAILED", "TIMEOUT", "LOST"]);
+const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
+const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
+const scheduleStatuses: TaskScheduleStatus[] = ["ACTIVE", "PAUSED", "COMPLETED", "DELETED"];
 const pageSizeOptions = [10, 20, 50, 100];
-const defaultPageSize = 20;
-const listScrollKeyPrefix = "omnimam:task-center:list-scroll:";
+const terminalAtomicStatuses = new Set<AtomicTaskStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"]);
+const terminalGroupStatuses = new Set<GroupStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT"]);
+const retryableStatuses = new Set<string>(["FAILED", "CANCELED", "TIMEOUT"]);
 
-type ConfirmAction = "cancel" | "retry" | "delete";
-type TaskRunSortField = "name" | "created_at" | "started_at" | "completed_at" | "status" | "definition_type" | "project_id";
-type TaskAttemptSortField = "attempt_no" | "started_at" | "heartbeat_at" | "progress_at" | "completed_at" | "status" | "worker_id";
-type SortOrder = "asc" | "desc";
+type TaskView = "atomic" | "groups" | "dags" | "schedules";
+type TaskResource = AtomicTask | TaskGroup | DAGTaskGroup | TaskSchedule;
+type RelatedResource = AtomicTask | TaskAttempt | ScheduleExecution;
+type ConfirmAction = "cancel" | "retry" | "pause" | "resume" | "delete";
+
+interface TaskPermissions {
+  canOperateAtomic: boolean;
+  canOperateGroups: boolean;
+  canManageSchedules: boolean;
+}
 
 interface ConfirmState {
   action: ConfirmAction;
-  run: TaskRun;
+  view: TaskView;
+  item: TaskResource;
 }
 
-interface TaskCenterProps {
-  canOperateRuns: boolean;
-  canManageDefinitions: boolean;
-  canViewOperations: boolean;
-}
-
-interface ListQueryState {
-  pageNum: number;
-  pageSize: number;
-  keyword: string;
-  status: TaskRunStatus | "";
-  definitionType: TaskDefinitionType | "";
-  sortField: TaskRunSortField;
-  sortOrder: SortOrder;
-}
-
-export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperations }: TaskCenterProps) {
+export function TaskCenter(props: TaskPermissions) {
   const toast = useToast();
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialListQuery = useMemo(() => parseListQuery(searchParams), []);
-  const [runs, setRuns] = useState<TaskRun[]>([]);
+  const initialView = parseView(searchParams.get("view"));
+  const [view, setView] = useState<TaskView>(initialView);
+  const [items, setItems] = useState<TaskResource[]>([]);
   const [total, setTotal] = useState(0);
-  const [definitions, setDefinitions] = useState<TaskDefinitionListResponse | null>(null);
-  const [health, setHealth] = useState<TaskCenterHealth | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [keyword, setKeyword] = useState(initialListQuery.keyword);
-  const [status, setStatus] = useState<TaskRunStatus | "">(initialListQuery.status);
-  const [definitionType, setDefinitionType] = useState<TaskDefinitionType | "">(initialListQuery.definitionType);
-  const [pageNum, setPageNum] = useState(initialListQuery.pageNum);
-  const [pageSize, setPageSize] = useState(initialListQuery.pageSize);
-  const [sortField, setSortField] = useState<TaskRunSortField>(initialListQuery.sortField);
-  const [sortOrder, setSortOrder] = useState<SortOrder>(initialListQuery.sortOrder);
+  const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
+  const [status, setStatus] = useState(searchParams.get("status") || "");
+  const [pageNum, setPageNum] = useState(Math.max(0, Number(searchParams.get("page_num")) || 0));
+  const [pageSize, setPageSize] = useState(normalizePageSize(Number(searchParams.get("page_size"))));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
+
+  const allowedViews = useMemo(() => availableViews(props), [props.canManageSchedules, props.canOperateAtomic, props.canOperateGroups]);
+
+  useEffect(() => {
+    if (!allowedViews.includes(view)) setView(allowedViews[0] || "atomic");
+  }, [allowedViews, view]);
 
   async function load(nextPageNum = pageNum) {
     setLoading(true);
     setError(null);
     try {
-      const [runResp, definitionResp, healthResp] = await Promise.all([
-        list_task_runs({
-          page_num: nextPageNum,
-          page_size: pageSize,
-          keyword: keyword || undefined,
-          status: status || undefined,
-          definition_type: definitionType || undefined,
-          sort_field: sortField,
-          sort_order: sortOrder
-        }),
-        canManageDefinitions ? list_task_definitions({ page_num: 0, page_size: 20 }) : Promise.resolve(null),
-        canViewOperations ? get_task_center_health() : Promise.resolve(null)
-      ]);
-      const nextRuns = runResp.items || [];
-      setRuns(nextRuns);
-      setTotal(runResp.total ?? 0);
-      setDefinitions(definitionResp);
-      setHealth(healthResp);
-      setSelectedIds((current) => {
-        const currentPageIds = new Set(nextRuns.map((run) => run.id));
-        return new Set([...current].filter((id) => currentPageIds.has(id)));
-      });
+      const common = { page_num: nextPageNum, page_size: pageSize, keyword: keyword || undefined };
+      let response: { total: number; items: TaskResource[] };
+      if (view === "atomic") {
+        response = await list_atomic_tasks({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
+      } else if (view === "groups") {
+        response = await list_task_groups({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
+      } else if (view === "dags") {
+        response = await list_dag_task_groups({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
+      } else {
+        response = await list_task_schedules({ ...common, status: (status || undefined) as TaskScheduleStatus | undefined });
+      }
+      setItems(response.items || []);
+      setTotal(response.total ?? 0);
     } catch (err) {
       setError(err);
     } finally {
@@ -141,305 +124,149 @@ export function TaskCenter({ canOperateRuns, canManageDefinitions, canViewOperat
     }
   }
 
+  useEffect(() => {
+    setSearchParams(buildSearchParams({ view, keyword, status, pageNum, pageSize }), { replace: true });
+    void load();
+  }, [view, status, pageNum, pageSize]);
+
+  function switchView(nextView: string) {
+    setView(parseView(nextView));
+    setStatus("");
+    setPageNum(0);
+    setItems([]);
+  }
+
+  function submitSearch() {
+    setSearchParams(buildSearchParams({ view, keyword, status, pageNum: 0, pageSize }), { replace: true });
+    if (pageNum === 0) void load(0); else setPageNum(0);
+  }
+
+  function openItem(item: TaskResource) {
+    navigate(`/task-center/${view}/${encodeURIComponent(item.id)}?${buildSearchParams({ view, keyword, status, pageNum, pageSize })}`);
+  }
+
   async function runConfirmedAction() {
     if (!confirm) return;
     setActionBusy(true);
     setActionError(null);
     try {
-      if (confirm.action === "cancel") {
-        const updated = await cancel_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起取消" });
-        toast.success("已请求取消任务", updated.name || updated.id);
-      } else if (confirm.action === "retry") {
-        const updated = await retry_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起重试", retry_mode: "FAILED_ONLY" });
-        toast.success("已请求重试任务", updated.name || updated.id);
-      } else {
-        await delete_task_run({ run_id: confirm.run.id });
-        toast.success("已删除终态任务", confirm.run.name || confirm.run.id);
-      }
+      await executeAction(confirm.action, confirm.view, confirm.item.id);
+      toast.success(actionSuccessCopy(confirm.action), resourceName(confirm.item));
       setConfirm(null);
-      await load(pageNum);
+      await load();
     } catch (err) {
       setActionError(err);
-      toast.error(actionTitle(confirm.action), err);
+      toast.error(actionErrorCopy(confirm.action), err);
     } finally {
       setActionBusy(false);
     }
   }
 
-  useEffect(() => {
-    setSearchParams(buildListSearchParams({ pageNum, pageSize, keyword, status, definitionType, sortField, sortOrder }), { replace: true });
-    void load();
-  }, [pageNum, pageSize, status, definitionType, sortField, sortOrder]);
-
-  useEffect(() => {
-    if (loading) return;
-    const savedScroll = sessionStorage.getItem(getListScrollKey(location.search));
-    if (!savedScroll) return;
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: Number(savedScroll), left: 0 });
-      sessionStorage.removeItem(getListScrollKey(location.search));
-    });
-  }, [loading, location.search]);
-
-  const summary = useMemo(() => ({
-    total,
-    running: runs.filter((run) => ["CLAIMED", "RUNNING", "RETRYING", "CANCEL_REQUESTED"].includes(run.status)).length,
-    failed: runs.filter((run) => ["FAILED", "TIMEOUT", "LOST"].includes(run.status)).length,
-    definitions: definitions?.total ?? 0
-  }), [definitions?.total, runs, total]);
-
-  const pageTotal = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(pageNum, pageTotal - 1);
-  const currentPageIds = useMemo(() => runs.map((run) => run.id), [runs]);
-  const selectedCount = selectedIds.size;
-  const allCurrentPageSelected = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
-  const someCurrentPageSelected = currentPageIds.some((id) => selectedIds.has(id));
-
-  const confirmCopy = confirm ? getConfirmCopy(confirm) : null;
-
-  function refreshFirstPage() {
-    setSelectedIds(new Set());
-    if (pageNum === 0) {
-      setSearchParams(buildListSearchParams({ pageNum: 0, pageSize, keyword, status, definitionType, sortField, sortOrder }), { replace: true });
-      void load(0);
-    } else {
-      setPageNum(0);
-    }
-  }
-
-  function handleKeywordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      refreshFirstPage();
-    }
-  }
-
-  function changeStatus(nextStatus: TaskRunStatus | "") {
-    setSelectedIds(new Set());
-    setStatus(nextStatus);
-    setPageNum(0);
-  }
-
-  function changeDefinitionType(nextDefinitionType: TaskDefinitionType | "") {
-    setSelectedIds(new Set());
-    setDefinitionType(nextDefinitionType);
-    setPageNum(0);
-  }
-
-  function changePage(nextPageNum: number) {
-    setSelectedIds(new Set());
-    setPageNum(Math.max(0, Math.min(pageTotal - 1, nextPageNum)));
-  }
-
-  function changePageSize(nextPageSize: number) {
-    setSelectedIds(new Set());
-    setPageNum(0);
-    setPageSize(nextPageSize);
-  }
-
-  function changeSort(nextField: TaskRunSortField) {
-    setSelectedIds(new Set());
-    setPageNum(0);
-    if (sortField === nextField) {
-      setSortOrder((current) => current === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(nextField);
-      setSortOrder(nextField === "created_at" ? "desc" : "asc");
-    }
-  }
-
-  function toggleRunSelection(runId: string, checked: boolean) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (checked) next.add(runId);
-      else next.delete(runId);
-      return next;
-    });
-  }
-
-  function toggleCurrentPage(checked: boolean) {
-    setSelectedIds(checked ? new Set(currentPageIds) : new Set());
-  }
-
-  function openConfirm(nextConfirm: ConfirmState) {
-    setActionError(null);
-    setConfirm(nextConfirm);
-  }
-
-  function openRun(runId: string) {
-    sessionStorage.setItem(getListScrollKey(location.search), String(window.scrollY));
-    navigate(`/task-center/${encodeURIComponent(runId)}${location.search}`);
-  }
-
-  function handleRunKeyDown(event: KeyboardEvent<HTMLDivElement>, runId: string) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openRun(runId);
-    }
-  }
-
-  const headerActions = useMemo(() => (
-    <Button variant="outline" type="button" onClick={() => void load(pageNum)} disabled={loading}>
-      <RefreshCw className={loading ? "animate-spin" : ""} /> 刷新
-    </Button>
-  ), [loading, pageNum]);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(pageNum, pageCount - 1);
+  const confirmCopy = confirm ? confirmationCopy(confirm) : null;
+  const statuses = view === "atomic" ? atomicStatuses : view === "schedules" ? scheduleStatuses : groupStatuses;
 
   return (
     <section className="task-center-page">
-      <PageHeader
-        title="任务中心"
-        actions={headerActions}
-      />
-      <ApiErrorView error={error} title="无法加载任务中心" />
-
-      {canViewOperations && health ? (
-        <Card size="sm" className="task-health-panel" aria-label="任务中心健康状态">
-          <span className="task-health-label">运行健康</span>
-          <span>Scheduler <strong>{health.scheduler_status || "-"}</strong></span>
-          <span>Watchdog <strong>{health.watchdog_status || "-"}</strong></span>
-          <span>Worker 在线 <strong>{health.worker_online_total ?? 0}</strong></span>
-          <span>Ready <strong>{health.queue_ready_total ?? 0}</strong></span>
-          <span>Running <strong>{health.task_running_total ?? 0}</strong></span>
-          <span>Retrying <strong>{health.task_retrying_total ?? 0}</strong></span>
-          <span>Lease 过期 <strong>{health.lease_expired_total ?? 0}</strong></span>
-        </Card>
-      ) : null}
-
+      <PageHeader title="任务中心" />
+      <Tabs value={view} onValueChange={switchView}>
+        <TabsList variant="line" aria-label="任务中心资源类型">
+          {allowedViews.includes("atomic") ? <TabsTrigger value="atomic">原子任务</TabsTrigger> : null}
+          {allowedViews.includes("groups") ? <TabsTrigger value="groups">任务组</TabsTrigger> : null}
+          {allowedViews.includes("dags") ? <TabsTrigger value="dags">DAG 任务组</TabsTrigger> : null}
+          {allowedViews.includes("schedules") ? <TabsTrigger value="schedules">调度计划</TabsTrigger> : null}
+        </TabsList>
+      </Tabs>
+      <ApiErrorView error={error} title={`无法加载${viewLabel(view)}`} />
       <ListShell>
-        <ListToolbar leading={<div className={`task-table-bulk-actions ${selectedCount > 0 ? "visible" : ""}`} aria-hidden={selectedCount === 0}>
-            <span className="task-selected-count">已选 {selectedCount} 项</span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span><Button variant="outline" size="icon" type="button" disabled aria-label="批量删除不可用"><Trash2 /></Button></span>
-              </TooltipTrigger>
-              <TooltipContent>当前契约暂未提供批量删除</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span><Button variant="outline" size="icon" type="button" disabled aria-label="批量导出不可用"><Download /></Button></span>
-              </TooltipTrigger>
-              <TooltipContent>当前契约暂未提供批量导出</TooltipContent>
-            </Tooltip>
-          </div>}>
-          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={handleKeywordKeyDown} placeholder="输入关键字筛选..." aria-label="搜索任务" />
-          <ListSelectFilter label="状态" value={status || "__all"} onValueChange={(value) => changeStatus(value === "__all" ? "" : value as TaskRunStatus)} options={[["__all", "全部状态"], ...taskStatuses.map((item) => [item, item] as const)]} />
-          <ListSelectFilter label="类型" value={definitionType || "__all"} onValueChange={(value) => changeDefinitionType(value === "__all" ? "" : value as TaskDefinitionType)} options={[["__all", "全部类型"], ...definitionTypes.map((item) => [item, item] as const)]} />
+        <ListToolbar>
+          <ListSearchField
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }}
+            placeholder={`搜索${viewLabel(view)}...`}
+            aria-label={`搜索${viewLabel(view)}`}
+          />
+          <ListSelectFilter
+            label="状态"
+            value={status || "__all"}
+            onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
+            options={[["__all", "全部状态"], ...statuses.map((item) => [item, item] as const)]}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" size="icon" type="button" aria-label={`刷新${viewLabel(view)}`} disabled={loading} onClick={() => void load()}>
+                <RefreshCw className={loading ? "animate-spin" : ""} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>刷新{viewLabel(view)}</TooltipContent>
+          </Tooltip>
         </ListToolbar>
-
-        <ListTableViewport><div className="table task-run-table" aria-busy={loading}>
-          <div className="table-head task-run-table-row">
-            <span>序号</span>
-            <SelectionCell
-              checked={allCurrentPageSelected}
-              indeterminate={!allCurrentPageSelected && someCurrentPageSelected}
-              disabled={runs.length === 0}
-              label="选择当前页任务"
-              onChange={toggleCurrentPage}
-            />
-            <SortableHeader label="任务" field="name" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
-            <SortableHeader label="类型" field="definition_type" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
-            <SortableHeader label="状态" field="status" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
-            <span>进度</span><span>尝试</span>
-            <SortableHeader label="创建时间" field="created_at" sortField={sortField} sortOrder={sortOrder} onSort={changeSort} />
-            <span>操作</span>
-          </div>
-          {loading && runs.length === 0 ? (
-            <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />正在加载任务运行...</div>
-          ) : error && runs.length === 0 ? (
-            <div className="table-row task-empty-row">任务数据暂不可用，请重试</div>
-          ) : runs.length === 0 ? (
-            <div className="table-row task-empty-row">暂无任务运行记录</div>
-          ) : runs.map((run, index) => (
-            <div
-              className="table-row task-run-table-row task-run-row"
-              key={run.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => openRun(run.id)}
-              onKeyDown={(event) => handleRunKeyDown(event, run.id)}
-            >
-              <span className="table-sequence-cell">{index + 1}</span>
-              <SelectionCell
-                checked={selectedIds.has(run.id)}
-                label={`选择任务 ${run.name || run.id}`}
-                onChange={(checked) => toggleRunSelection(run.id, checked)}
-              />
-              <span>
-                <strong>{run.name || run.id}</strong>
-                <small>{run.id}</small>
-              </span>
-              <span>{run.definition_type}</span>
-              <span><StatusBadge value={run.status} /></span>
-              <span>{formatProgress(run.progress)}</span>
-              <span>{run.current_attempt}/{run.max_attempts}</span>
-              <span>{formatTime(run.created_at)}</span>
-              <span className="task-actions" onClick={(event) => event.stopPropagation()}>
-                {canOperateRuns && !terminalStatuses.has(run.status) ? (
-                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`取消任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "cancel", run })}><Ban /></Button></TooltipTrigger><TooltipContent>取消任务</TooltipContent></Tooltip>
-                ) : null}
-                {canOperateRuns && retryableStatuses.has(run.status) ? (
-                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`重试任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "retry", run })}><RotateCcw /></Button></TooltipTrigger><TooltipContent>重试任务</TooltipContent></Tooltip>
-                ) : null}
-                {canOperateRuns && terminalStatuses.has(run.status) ? (
-                  <Tooltip><TooltipTrigger asChild><Button variant="destructive" size="icon-sm" type="button" aria-label={`删除任务 ${run.name || run.id}`} onClick={() => openConfirm({ action: "delete", run })}><Trash2 /></Button></TooltipTrigger><TooltipContent>删除任务</TooltipContent></Tooltip>
-                ) : null}
-              </span>
+        <ListTableViewport>
+          <div className={`table task-resource-table task-resource-${view}`} aria-busy={loading}>
+            <div className="table-head task-resource-table-row">
+              <span>序号</span><span>名称</span><span>状态</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? "下次触发" : "进度"}</span><span>创建时间</span><span>操作</span>
             </div>
-          ))}
-        </div></ListTableViewport>
-
-        <ListPagination total={total} itemCount={runs.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={changePage} onPageSizeChange={changePageSize} />
+            {loading && items.length === 0 ? (
+              <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />正在加载...</div>
+            ) : items.length === 0 ? (
+              <div className="table-row task-empty-row">暂无{viewLabel(view)}</div>
+            ) : items.map((item, index) => (
+              <div className="table-row task-resource-table-row task-run-row" key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
+                <span className="table-sequence-cell">{index + 1}</span>
+                <span><strong>{resourceName(item)}</strong><small>{item.id}</small></span>
+                <span><StatusBadge value={item.status} /></span>
+                <span>{secondaryColumnValue(view, item)}</span>
+                <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
+                <span>{formatTime(item.created_at)}</span>
+                <span className="task-actions" onClick={(event) => event.stopPropagation()}>{renderActions(view, item, (action) => { setActionError(null); setConfirm({ action, view, item }); })}</span>
+              </div>
+            ))}
+          </div>
+        </ListTableViewport>
+        <ListPagination total={total} itemCount={items.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
       </ListShell>
-
-      {confirm && confirmCopy ? (
-        <ConfirmDialog
-          title={confirmCopy.title}
-          description={confirmCopy.description}
-          confirmLabel={confirmCopy.confirmLabel}
-          tone={confirm.action === "delete" || confirm.action === "cancel" ? "danger" : "default"}
-          busy={actionBusy}
-          error={actionError}
-          onCancel={() => { setActionError(null); setConfirm(null); }}
-          onConfirm={runConfirmedAction}
-        />
-      ) : null}
+      {confirm && confirmCopy ? <ConfirmDialog {...confirmCopy} busy={actionBusy} error={actionError} onCancel={() => { setActionError(null); setConfirm(null); }} onConfirm={runConfirmedAction} /> : null}
     </section>
   );
 }
 
-export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
-  const { runId = "" } = useParams();
+export function TaskResourceDetail(props: TaskPermissions) {
+  const { resourceType = "atomic", resourceId = "" } = useParams();
+  const view = parseView(resourceType);
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const [run, setRun] = useState<TaskRun | null>(null);
-  const [attempts, setAttempts] = useState<TaskAttempt[]>([]);
-  const [attemptTotal, setAttemptTotal] = useState(0);
-  const [attemptPageNum, setAttemptPageNum] = useState(0);
-  const [attemptPageSize, setAttemptPageSize] = useState(10);
-  const [attemptSortField, setAttemptSortField] = useState<TaskAttemptSortField>("attempt_no");
-  const [attemptSortOrder, setAttemptSortOrder] = useState<SortOrder>("asc");
+  const [resource, setResource] = useState<TaskResource | null>(null);
+  const [related, setRelated] = useState<RelatedResource[]>([]);
+  const [relatedTotal, setRelatedTotal] = useState(0);
+  const [pageNum, setPageNum] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
-  const [actionTooltipOpen, setActionTooltipOpen] = useState(false);
-  const confirmCopy = confirm ? getConfirmCopy(confirm) : null;
-  const listPath = `/task-center${location.search}`;
 
   async function loadDetail() {
-    if (!runId) return;
+    if (!resourceId) return;
     setLoading(true);
     setError(null);
     try {
-      const [nextRun, attemptResp] = await Promise.all([
-        get_task_run({ run_id: runId }),
-        list_task_attempts({ run_id: runId, page_num: attemptPageNum, page_size: attemptPageSize, sort_field: attemptSortField, sort_order: attemptSortOrder })
-      ]);
-      setRun(nextRun);
-      setAttempts(attemptResp.items || []);
-      setAttemptTotal(attemptResp.total ?? 0);
+      if (view === "atomic") {
+        const [item, response] = await Promise.all([get_atomic_task({ atomic_task_id: resourceId }), list_atomic_task_attempts({ atomic_task_id: resourceId, page_num: pageNum, page_size: pageSize })]);
+        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
+      } else if (view === "groups") {
+        const [item, response] = await Promise.all([get_task_group({ task_group_id: resourceId }), list_task_group_tasks({ task_group_id: resourceId, page_num: pageNum, page_size: pageSize })]);
+        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
+      } else if (view === "dags") {
+        const [item, response] = await Promise.all([get_dag_task_group({ dag_task_group_id: resourceId }), list_dag_task_group_tasks({ dag_task_group_id: resourceId, page_num: pageNum, page_size: pageSize })]);
+        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
+      } else {
+        const [item, response] = await Promise.all([get_task_schedule({ task_schedule_id: resourceId }), list_task_schedule_executions({ task_schedule_id: resourceId, page_num: pageNum, page_size: pageSize })]);
+        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
+      }
     } catch (err) {
       setError(err);
     } finally {
@@ -447,404 +274,172 @@ export function TaskRunDetail({ canOperateRuns }: { canOperateRuns: boolean }) {
     }
   }
 
+  useEffect(() => { void loadDetail(); }, [view, resourceId, pageNum, pageSize]);
+
   async function runConfirmedAction() {
-    if (!confirm) return;
+    if (!confirm || !resource) return;
     setActionBusy(true);
     setActionError(null);
     try {
-      if (confirm.action === "cancel") {
-        const updated = await cancel_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起取消" });
-        toast.success("已请求取消任务", updated.name || updated.id);
-      } else if (confirm.action === "retry") {
-        const updated = await retry_task_run({ run_id: confirm.run.id }, { reason: "用户在任务中心发起重试", retry_mode: "FAILED_ONLY" });
-        toast.success("已请求重试任务", updated.name || updated.id);
-      } else {
-        await delete_task_run({ run_id: confirm.run.id });
-        toast.success("已删除终态任务", confirm.run.name || confirm.run.id);
-        navigate(listPath);
-        return;
-      }
+      const result = await executeAction(confirm.action, view, resource.id);
+      toast.success(actionSuccessCopy(confirm.action), resourceName(resource));
       setConfirm(null);
-      await loadDetail();
+      if (confirm.action === "delete") {
+        navigate(`/task-center?view=schedules`);
+      } else if (confirm.action === "retry" && result && "id" in result && result.id !== resource.id) {
+        navigate(`/task-center/${view}/${encodeURIComponent(result.id)}?view=${view}`, { replace: true });
+      } else {
+        await loadDetail();
+      }
     } catch (err) {
       setActionError(err);
-      toast.error(actionTitle(confirm.action), err);
+      toast.error(actionErrorCopy(confirm.action), err);
     } finally {
       setActionBusy(false);
     }
   }
 
-  useEffect(() => {
-    void loadDetail();
-  }, [runId, attemptPageNum, attemptPageSize, attemptSortField, attemptSortOrder]);
-
-  const attemptPageTotal = Math.max(1, Math.ceil(attemptTotal / attemptPageSize));
-  const currentAttemptPage = Math.min(attemptPageNum, attemptPageTotal - 1);
-
-  function changeAttemptPage(nextPageNum: number) {
-    setAttemptPageNum(Math.max(0, Math.min(attemptPageTotal - 1, nextPageNum)));
-  }
-
-  function changeAttemptPageSize(nextPageSize: number) {
-    setAttemptPageNum(0);
-    setAttemptPageSize(nextPageSize);
-  }
-
-  function changeAttemptSort(nextField: TaskAttemptSortField) {
-    setAttemptPageNum(0);
-    if (attemptSortField === nextField) {
-      setAttemptSortOrder((current) => current === "asc" ? "desc" : "asc");
-    } else {
-      setAttemptSortField(nextField);
-      setAttemptSortOrder(nextField === "attempt_no" ? "asc" : "desc");
-    }
-  }
-
-  function openConfirm(nextConfirm: ConfirmState) {
-    setActionError(null);
-    setConfirm(nextConfirm);
-  }
+  const pageCount = Math.max(1, Math.ceil(relatedTotal / pageSize));
+  const confirmCopy = confirm ? confirmationCopy(confirm) : null;
+  const canOperate = view === "atomic" ? props.canOperateAtomic : view === "schedules" ? props.canManageSchedules : props.canOperateGroups;
+  const headerActions = useMemo(() => resource ? (
+    <div className="task-detail-actions">
+      <Button variant="outline" type="button" onClick={() => navigate(`/task-center${location.search || `?view=${view}`}`)}><ArrowLeft />返回列表</Button>
+      {canOperate ? renderActions(view, resource, (action) => { setActionError(null); setConfirm({ action, view, item: resource }); }) : null}
+    </div>
+  ) : null, [canOperate, location.search, navigate, resource, view]);
 
   return (
-    <section className="task-detail-page">
-      <div className="task-detail-nav">
-        <div className="task-detail-breadcrumb">
-          <Button className="task-detail-back" variant="ghost" type="button" onClick={() => navigate(listPath)}><ArrowLeft /> 返回任务列表</Button>
-          <span>/</span>
-          <span>任务中心</span>
-          <span>/</span>
-          <strong>详情: {run?.name || run?.id || runId}</strong>
-        </div>
-        <Button variant="outline" type="button" onClick={() => void loadDetail()} disabled={loading || !runId}><RefreshCw className={loading ? "animate-spin" : ""} /> 刷新</Button>
-      </div>
-
-      <ApiErrorView error={error} title="无法加载任务详情" />
-
-      {run ? (
-        <div className="task-detail-layout" aria-busy={loading}>
-          <Card size="sm" className="task-detail-control">
-            <section>
-              <div className="task-control-head">
-                <h2>通用信息</h2>
-                {canOperateRuns ? (
-                  <DropdownMenu onOpenChange={(open) => { if (open) setActionTooltipOpen(false); }}>
-                    <Tooltip open={actionTooltipOpen} onOpenChange={setActionTooltipOpen}>
-                      <TooltipTrigger asChild>
-                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" type="button" aria-label="打开任务操作菜单"><MoreHorizontal /></Button></DropdownMenuTrigger>
-                      </TooltipTrigger>
-                      <TooltipContent>任务操作</TooltipContent>
-                    </Tooltip>
-                    <DropdownMenuContent align="end" className="w-44">
-                      {retryableStatuses.has(run.status) ? <DropdownMenuItem onSelect={() => openConfirm({ action: "retry", run })}><RotateCcw />重试任务</DropdownMenuItem> : null}
-                      {!terminalStatuses.has(run.status) ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => openConfirm({ action: "cancel", run })}><Ban />取消任务</DropdownMenuItem></> : null}
-                      {terminalStatuses.has(run.status) ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => openConfirm({ action: "delete", run })}><Trash2 />删除任务</DropdownMenuItem></> : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-              <div className="task-control-list">
-                <Detail label="名称" value={run.name || run.id} />
-                <Detail label="任务 ID" value={run.id} />
-                <Detail label="项目" value={run.project_id || "-"} />
-                <Detail label="命名空间" value={run.namespace || "-"} />
-                <Detail label="创建时间" value={formatTime(run.created_at)} />
-                <Detail label="更新时间" value={formatTime(getRunUpdatedTime(run))} />
-                <Detail label="当前状态" value={run.status} />
-              </div>
-            </section>
+    <section className="task-center-page">
+      <PageHeader title={`任务中心 / ${viewLabel(view)}详情`} actions={headerActions} />
+      <ApiErrorView error={error} title={`无法加载${viewLabel(view)}详情`} />
+      {loading && !resource ? <div className="task-detail-loading"><LoaderCircle className="animate-spin" />正在加载详情...</div> : null}
+      {resource ? (
+        <div className="task-detail-layout">
+          <Card className="task-detail-control">
+            <h3>{resourceName(resource)}</h3>
+            <StatusBadge value={resource.status} />
+            <Detail label="ID" value={resource.id} />
+            <Detail label="项目" value={"project_id" in resource ? resource.project_id : "-"} />
+            <Detail label="命名空间" value={"namespace" in resource ? resource.namespace : "-"} />
+            <Detail label="创建时间" value={formatTime(resource.created_at)} />
+            <Detail label="更新时间" value={formatTime(resource.updated_at)} />
           </Card>
-
-          <main className="task-detail-main">
-            <Card size="sm" className="task-detail-section">
-              <div className="task-detail-section-title">
-                <h2>业务概览</h2>
-              </div>
-              {shouldShowRunError(run) ? (
-                <div className="task-error-summary">
-                  {run.last_error.code ? <strong>{run.last_error.code}</strong> : null}
-                  {run.last_error.message || run.last_error.detail ? (
-                    <span>{run.last_error.message || run.last_error.detail}</span>
-                  ) : null}
+          <div className="task-detail-main">
+            <Card className="task-detail-section">
+              <h3>运行信息</h3>
+              <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
+            </Card>
+            <Card className="task-detail-section">
+              <h3>{relatedTitle(view)}</h3>
+              <ListTableViewport>
+                <div className="table task-related-table">
+                  <div className="table-head task-related-table-row"><span>序号</span><span>标识</span><span>状态</span><span>{view === "atomic" ? "尝试 / 外部作业" : "类型 / 函数"}</span><span>开始 / 计划时间</span><span>完成时间</span></div>
+                  {related.length === 0 ? <div className="table-row task-empty-row">暂无{relatedTitle(view)}</div> : related.map((item, index) => <div className="table-row task-related-table-row" key={item.id}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong><small>{item.id}</small></span><span><StatusBadge value={item.status} /></span><span>{relatedTypeValue(item)}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>)}
                 </div>
-              ) : null}
-              <div className="task-overview-grid">
-                <Metric icon={<Clock3 size={17} />} label="进度" value={formatProgress(run.progress)} />
-                <Metric icon={<RotateCcw size={17} />} label="尝试次数" value={`${run.current_attempt}/${run.max_attempts}`} />
-                <Metric icon={<Wrench size={17} />} label="运行结果" value={terminalStatuses.has(run.status) ? "终态" : "进行中"} />
-                <Metric icon={<FileText size={17} />} label="失败类型" value={run.last_error?.failure_type || "-"} />
-              </div>
+              </ListTableViewport>
+              <ListPagination total={relatedTotal} itemCount={related.length} pageIndex={Math.min(pageNum, pageCount - 1)} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
             </Card>
-
-            <Card size="sm" className="task-detail-section">
-              <div className="task-detail-section-title">
-                <h2>详细档案</h2>
-              </div>
-              <div className="task-detail-grid">
-                <Detail label="定义类型" value={run.definition_type} />
-                <Detail label="定义 ID" value={run.definition_id} />
-                <Detail label="创建人" value={run.created_by || "-"} />
-                <Detail label="父任务" value={run.parent_run_id || "-"} />
-                <Detail label="根任务" value={run.root_run_id || "-"} />
-              </div>
-              <JsonBlock title="输入摘要" value={run.input} />
-              <JsonBlock title="输出摘要" value={run.output} />
-            </Card>
-
-            <Card size="sm" className="task-detail-section">
-              <div className="task-detail-section-title">
-                <h2>执行尝试</h2>
-              </div>
-              <ListShell className="task-attempt-table-shell">
-                <ListTableViewport><div className="table task-attempt-table" aria-busy={loading}>
-                  <div className="table-head task-attempt-table-row">
-                    <span>序号</span>
-                    <AttemptSortableHeader label="尝试" field="attempt_no" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
-                    <AttemptSortableHeader label="状态" field="status" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
-                    <AttemptSortableHeader label="开始时间" field="started_at" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
-                    <AttemptSortableHeader label="结束时间" field="completed_at" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
-                    <span>持续时间</span>
-                    <AttemptSortableHeader label="Worker" field="worker_id" sortField={attemptSortField} sortOrder={attemptSortOrder} onSort={changeAttemptSort} />
-                    <span>错误 / 日志</span>
-                  </div>
-                  {attempts.length === 0 ? (
-                    <div className="table-row task-empty-row">暂无尝试记录</div>
-                  ) : attempts.map((attempt, index) => (
-                    <div className="table-row task-attempt-table-row task-attempt-row" key={attempt.id}>
-                      <span className="table-sequence-cell">{index + 1}</span>
-                      <span><strong>#{attempt.attempt_no}</strong></span>
-                      <span><StatusBadge value={attempt.status} /></span>
-                      <span>{formatTime(attempt.started_at)}</span>
-                      <span>{formatTime(attempt.completed_at)}</span>
-                      <span>{formatDuration(attempt.duration_ms)}</span>
-                      <span title={attempt.worker_id || ""}>{attempt.worker_id || "unassigned"}</span>
-                      <span title={attempt.error?.message || attempt.logs_ref || ""}>{attempt.error?.message || attempt.logs_ref || "-"}</span>
-                    </div>
-                  ))}
-                </div></ListTableViewport>
-                <ListPagination total={attemptTotal} itemCount={attempts.length} pageIndex={currentAttemptPage} pageSize={attemptPageSize} pageCount={attemptPageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={changeAttemptPage} onPageSizeChange={changeAttemptPageSize} />
-              </ListShell>
-            </Card>
-          </main>
+            {resourcePayloads(view, resource).map(([title, value]) => <JsonBlock key={title} title={title} value={value} />)}
+          </div>
         </div>
-      ) : loading ? (
-        <Card size="sm" className="task-detail-empty"><LoaderCircle size={18} className="animate-spin" />正在加载任务详情...</Card>
-      ) : error ? null : (
-        <div className="panel task-detail-empty">暂无任务详情</div>
-      )}
-
-      {confirm && confirmCopy ? (
-        <ConfirmDialog
-          title={confirmCopy.title}
-          description={confirmCopy.description}
-          confirmLabel={confirmCopy.confirmLabel}
-          tone={confirm.action === "delete" || confirm.action === "cancel" ? "danger" : "default"}
-          busy={actionBusy}
-          error={actionError}
-          onCancel={() => { setActionError(null); setConfirm(null); }}
-          onConfirm={runConfirmedAction}
-        />
       ) : null}
+      {confirm && confirmCopy ? <ConfirmDialog {...confirmCopy} busy={actionBusy} error={actionError} onCancel={() => { setActionError(null); setConfirm(null); }} onConfirm={runConfirmedAction} /> : null}
     </section>
   );
 }
 
-function SelectionCell({
-  checked,
-  disabled,
-  indeterminate,
-  label,
-  onChange
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  indeterminate?: boolean;
-  label: string;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <span className="task-select-cell" onClick={(event) => event.stopPropagation()}>
-      <Checkbox
-        aria-label={label}
-        checked={indeterminate ? "indeterminate" : checked}
-        disabled={disabled}
-        onCheckedChange={(value) => onChange(value === true)}
-      />
-    </span>
-  );
-}
-
-function SortableHeader({
-  label,
-  field,
-  sortField,
-  sortOrder,
-  onSort
-}: {
-  label: string;
-  field: TaskRunSortField;
-  sortField: TaskRunSortField;
-  sortOrder: SortOrder;
-  onSort: (field: TaskRunSortField) => void;
-}) {
-  const active = field === sortField;
-  return (
-    <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
-      <span>{label}</span>
-      {active ? sortOrder === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={12} />}
-    </button>
-  );
-}
-
-function AttemptSortableHeader({
-  label,
-  field,
-  sortField,
-  sortOrder,
-  onSort
-}: {
-  label: string;
-  field: TaskAttemptSortField;
-  sortField: TaskAttemptSortField;
-  sortOrder: SortOrder;
-  onSort: (field: TaskAttemptSortField) => void;
-}) {
-  const active = field === sortField;
-  return (
-    <button className={`table-sort-header ${active ? "active" : ""}`} type="button" onClick={() => onSort(field)}>
-      <span>{label}</span>
-      {active ? sortOrder === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={12} />}
-    </button>
-  );
-}
-
-function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string | number }) {
-  return (
-    <div className="metric">
-      <div className="metric-icon">{icon}</div>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function ProgressBar({ value }: { value?: number }) {
-  const percent = Math.max(0, Math.min(100, Math.round((value ?? 0) * 100)));
-  return (
-    <div className="task-progress">
-      <div><span style={{ width: `${percent}%` }} /></div>
-      <strong>{percent}%</strong>
-    </div>
-  );
-}
-
-function JsonBlock({ title, value }: { title: string; value?: Record<string, unknown> }) {
-  if (!value || Object.keys(value).length === 0) return null;
-  return (
-    <details className="task-json-block">
-      <summary>{title}</summary>
-      <pre>{JSON.stringify(value, null, 2)}</pre>
-    </details>
-  );
-}
-
-function shouldShowRunError(run: TaskRun): run is TaskRun & { last_error: NonNullable<TaskRun["last_error"]> } {
-  return failureStatuses.has(run.status) && Boolean(run.last_error?.code || run.last_error?.message || run.last_error?.detail);
-}
-
-function getConfirmCopy(confirm: ConfirmState) {
-  const name = confirm.run.name || confirm.run.id;
-  if (confirm.action === "cancel") {
-    return {
-      title: "取消任务",
-      description: `向任务中心发送取消请求：${name}`,
-      confirmLabel: "取消任务"
-    };
+async function executeAction(action: ConfirmAction, view: TaskView, id: string): Promise<TaskResource | null> {
+  if (view === "atomic") {
+    if (action === "cancel") return cancel_atomic_task({ atomic_task_id: id }, { reason: "用户在任务中心发起取消" });
+    if (action === "retry") return retry_atomic_task({ atomic_task_id: id }, { reason: "用户在任务中心发起手动重试" });
   }
-  if (confirm.action === "retry") {
-    return {
-      title: "重试任务",
-      description: `基于任务中心重试策略重新调度：${name}`,
-      confirmLabel: "重试"
-    };
+  if (view === "groups") {
+    if (action === "cancel") return cancel_task_group({ task_group_id: id });
+    if (action === "retry") return retry_task_group({ task_group_id: id });
   }
-  return {
-    title: "删除任务",
-    description: `仅软删除终态 TaskRun：${name}`,
-    confirmLabel: "删除"
+  if (view === "dags") {
+    if (action === "cancel") return cancel_dag_task_group({ dag_task_group_id: id });
+    if (action === "retry") return retry_dag_task_group({ dag_task_group_id: id });
+  }
+  if (view === "schedules") {
+    if (action === "pause") return pause_task_schedule({ task_schedule_id: id });
+    if (action === "resume") return resume_task_schedule({ task_schedule_id: id });
+    if (action === "delete") { await delete_task_schedule({ task_schedule_id: id }); return null; }
+  }
+  return null;
+}
+
+function renderActions(view: TaskView, item: TaskResource, onAction: (action: ConfirmAction) => void) {
+  const status = item.status;
+  const canCancel = view === "atomic" ? !terminalAtomicStatuses.has(status as AtomicTaskStatus) : (view === "groups" || view === "dags") && !terminalGroupStatuses.has(status as GroupStatus);
+  const canRetry = view !== "schedules" && retryableStatuses.has(status);
+  if (view === "schedules") {
+    return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`操作调度计划 ${resourceName(item)}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />暂停</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />恢复</DropdownMenuItem> : null}{status !== "DELETED" ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />删除</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>;
+  }
+  return <>{canCancel ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`取消 ${resourceName(item)}`} onClick={() => onAction("cancel")}><Ban /></Button></TooltipTrigger><TooltipContent>取消</TooltipContent></Tooltip> : null}{canRetry ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`重跑 ${resourceName(item)}`} onClick={() => onAction("retry")}><RotateCcw /></Button></TooltipTrigger><TooltipContent>创建新的重跑资源</TooltipContent></Tooltip> : null}</>;
+}
+
+function availableViews(props: TaskPermissions): TaskView[] {
+  const result: TaskView[] = [];
+  if (props.canOperateAtomic) result.push("atomic");
+  if (props.canOperateGroups) result.push("groups", "dags");
+  if (props.canManageSchedules) result.push("schedules");
+  return result;
+}
+
+function parseView(value: string | null): TaskView {
+  return value === "groups" || value === "dags" || value === "schedules" ? value : "atomic";
+}
+
+function normalizePageSize(value: number) { return pageSizeOptions.includes(value) ? value : 20; }
+function viewLabel(view: TaskView) { return ({ atomic: "原子任务", groups: "任务组", dags: "DAG 任务组", schedules: "调度计划" } as const)[view]; }
+function relatedTitle(view: TaskView) { return view === "atomic" ? "执行尝试" : view === "schedules" ? "调度历史" : "子任务"; }
+function resourceName(item: TaskResource) { return item.name || item.id; }
+function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? "执行函数" : view === "groups" ? "模式" : view === "dags" ? "节点 / 边" : "触发方式"; }
+function secondaryColumnValue(view: TaskView, item: TaskResource) {
+  if (view === "atomic") return (item as AtomicTask).function_ref;
+  if (view === "groups") return (item as TaskGroup).mode;
+  if (view === "dags") { const dag = item as DAGTaskGroup; return `${dag.nodes.length} / ${dag.edges.length}`; }
+  const schedule = item as TaskSchedule; return schedule.trigger_type === "CRON" ? schedule.cron_expression || "CRON" : formatTime(schedule.run_at);
+}
+
+function detailFields(view: TaskView, item: TaskResource): Array<[string, string | number]> {
+  if (view === "atomic") { const task = item as AtomicTask; return [["执行函数", task.function_ref], ["进度", formatProgress(task.progress)], ["当前尝试", task.current_attempt ?? 0], ["所有者类型", task.owner_type || "独立任务"], ["所有者 ID", task.owner_id || "-"], ["重试来源", task.retry_of_task_id || "-"], ["链路根任务", task.root_task_id || task.id]]; }
+  if (view === "groups") { const group = item as TaskGroup; return [["模式", group.mode], ["进度", formatProgress(group.progress)], ["任务总数", group.summary.total ?? 0], ["运行中", group.summary.running ?? 0], ["成功", group.summary.success ?? 0], ["失败", group.summary.failed ?? 0], ["重跑来源", group.retry_of_id || "-"]]; }
+  if (view === "dags") { const dag = item as DAGTaskGroup; return [["节点", dag.nodes.length], ["边", dag.edges.length], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0]]; }
+  const schedule = item as TaskSchedule; return [["触发类型", schedule.trigger_type], ["CRON", schedule.cron_expression || "-"], ["单次时间", formatTime(schedule.run_at)], ["时区", schedule.time_zone || "UTC"], ["目标类型", schedule.target.type], ["下次触发", formatTime(schedule.next_trigger_at)], ["触发总数", schedule.summary.total_triggered ?? 0], ["重叠跳过", schedule.summary.skipped_overlap ?? 0]];
+}
+
+function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, unknown]> {
+  if (view === "atomic") { const task = item as AtomicTask; return [["输入参数", task.arguments], ["输出摘要", task.output], ["最近错误", task.last_error]]; }
+  if (view === "groups") return [["执行策略", (item as TaskGroup).strategy], ["汇总结果", (item as TaskGroup).result]];
+  if (view === "dags") { const dag = item as DAGTaskGroup; return [["工作流输入", dag.input], ["输出映射", dag.output_mapping], ["汇总结果", dag.result]]; }
+  return [["目标模板", (item as TaskSchedule).target.template], ["最近执行", (item as TaskSchedule).last_execution]];
+}
+
+function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.target_id || item.id : item.name || item.id; }
+function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? item.external_job_id || `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.target_type : item.function_ref; }
+function relatedStartTime(item: RelatedResource) { return formatTime("scheduled_at" in item ? item.scheduled_at : item.started_at || item.created_at); }
+
+function confirmationCopy(confirm: ConfirmState) {
+  const name = resourceName(confirm.item);
+  const copy = {
+    cancel: { title: "取消运行", description: `确认请求取消“${name}”及契约定义的未终态子任务？`, confirmLabel: "确认取消", tone: "danger" as const },
+    retry: { title: "创建重跑资源", description: `确认基于“${name}”创建新的重跑资源？原运行历史不会被覆盖。`, confirmLabel: "创建重跑", tone: "default" as const },
+    pause: { title: "暂停调度计划", description: `暂停“${name}”只会阻止未来触发，不会取消已启动执行。`, confirmLabel: "确认暂停", tone: "default" as const },
+    resume: { title: "恢复调度计划", description: `恢复“${name}”后只处理未来周期，不补发停机期间错过的触发。`, confirmLabel: "确认恢复", tone: "default" as const },
+    delete: { title: "删除调度计划", description: `确认软删除“${name}”？历史执行记录会保留。`, confirmLabel: "确认删除", tone: "danger" as const }
   };
+  return copy[confirm.action];
 }
 
-function actionTitle(action: ConfirmAction) {
-  if (action === "cancel") return "取消任务失败";
-  if (action === "retry") return "重试任务失败";
-  return "删除任务失败";
-}
+function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: "已请求取消", retry: "已创建重跑资源", pause: "已暂停调度计划", resume: "已恢复调度计划", delete: "已删除调度计划" } as const)[action]; }
+function actionErrorCopy(action: ConfirmAction) { return ({ cancel: "取消失败", retry: "重跑失败", pause: "暂停失败", resume: "恢复失败", delete: "删除失败" } as const)[action]; }
+function buildSearchParams(state: { view: TaskView; keyword: string; status: string; pageNum: number; pageSize: number }) { const params = new URLSearchParams(); params.set("view", state.view); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); return params; }
+function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }
+function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }
+function formatTime(value?: string) { return value ? new Date(value).toLocaleString() : "-"; }
 
-function parseListQuery(params: URLSearchParams): ListQueryState {
-  const pageNum = Math.max(0, Number(params.get("page_num") || 0));
-  const requestedPageSize = Number(params.get("page_size") || defaultPageSize);
-  const pageSize = pageSizeOptions.includes(requestedPageSize) ? requestedPageSize : defaultPageSize;
-  const status = params.get("status") || "";
-  const definitionType = params.get("definition_type") || "";
-  const sortField = params.get("sort_field") || "created_at";
-  const sortOrder = params.get("sort_order") || "desc";
-
-  return {
-    pageNum: Number.isFinite(pageNum) ? pageNum : 0,
-    pageSize,
-    keyword: params.get("keyword") || "",
-    status: taskStatuses.includes(status as TaskRunStatus) ? status as TaskRunStatus : "",
-    definitionType: definitionTypes.includes(definitionType as TaskDefinitionType) ? definitionType as TaskDefinitionType : "",
-    sortField: taskRunSortFields.includes(sortField as TaskRunSortField) ? sortField as TaskRunSortField : "created_at",
-    sortOrder: sortOrder === "asc" || sortOrder === "desc" ? sortOrder : "desc"
-  };
-}
-
-function buildListSearchParams(state: ListQueryState) {
-  const params = new URLSearchParams();
-  if (state.pageNum > 0) params.set("page_num", String(state.pageNum));
-  if (state.pageSize !== defaultPageSize) params.set("page_size", String(state.pageSize));
-  if (state.keyword) params.set("keyword", state.keyword);
-  if (state.status) params.set("status", state.status);
-  if (state.definitionType) params.set("definition_type", state.definitionType);
-  if (state.sortField !== "created_at") params.set("sort_field", state.sortField);
-  if (state.sortOrder !== "desc") params.set("sort_order", state.sortOrder);
-  return params;
-}
-
-function getListScrollKey(search: string) {
-  return `${listScrollKeyPrefix}${search || "default"}`;
-}
-
-function getRunUpdatedTime(run: TaskRun) {
-  return run.completed_at || run.canceled_at || run.started_at || run.created_at;
-}
-
-function formatDuration(durationMs?: number) {
-  if (durationMs === undefined || durationMs === null) return "-";
-  if (durationMs < 1000) return `${durationMs} ms`;
-  return `${(durationMs / 1000).toFixed(1)} s`;
-}
-
-function formatProgress(value?: number) {
-  return `${Math.round((value ?? 0) * 100)}%`;
-}
-
-function formatTime(value?: string) {
-  if (!value) return "-";
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(new Date(value));
-}
+function Detail({ label, value }: { label: string; value: string | number }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
+function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }

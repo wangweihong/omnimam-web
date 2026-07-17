@@ -2708,6 +2708,44 @@ select {
   grid-template-columns: 48px 36px minmax(320px, 2.8fr) minmax(96px, 0.8fr) minmax(124px, 0.9fr) 72px 72px minmax(132px, 1fr) 96px;
 }
 
+.task-resource-table {
+  width: 100%;
+  min-width: 980px;
+  border: 0;
+  border-radius: 0;
+}
+
+.task-resource-table-row {
+  grid-template-columns: 48px minmax(260px, 2.2fr) minmax(132px, .9fr) minmax(180px, 1.2fr) minmax(120px, .8fr) minmax(168px, 1fr) 88px;
+}
+
+.task-resource-table-row > span,
+.task-related-table-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-resource-table-row strong,
+.task-resource-table-row small,
+.task-related-table-row strong,
+.task-related-table-row small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-resource-table-row small,
+.task-related-table-row small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .task-run-row {
   width: 100%;
   border-width: 1px 0 0;
@@ -3950,6 +3988,65 @@ select {
   border-radius: 8px;
   background: var(--panel);
   box-shadow: none;
+}
+
+.task-detail-section > h3,
+.task-detail-control > h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.task-detail-section > pre {
+  max-height: 320px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-soft);
+  color: var(--muted-strong);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.task-detail-item {
+  min-width: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.task-detail-item > span,
+.task-detail-item > strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-detail-item > span {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-related-table {
+  min-width: 900px;
+  border: 0;
+  border-radius: 0;
+}
+
+.task-related-table-row {
+  grid-template-columns: 56px minmax(220px, 1.5fr) 120px minmax(180px, 1fr) minmax(168px, 1fr) minmax(168px, 1fr);
+}
+
+.task-detail-loading {
+  min-height: 220px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
 }
 
 .task-detail-section-title h2,

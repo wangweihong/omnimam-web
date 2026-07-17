@@ -2,7 +2,9 @@ import type { FeatureFlags, MeResponse } from "../api/types";
 
 const legacyPermissionAliases: Record<string, string[]> = {
   // Temporary bridge while backend /me migrates to SSOT task-center permissions.
-  "task.run.operate": ["task.create", "task.read", "task.cancel"],
+  "task.atomic.operate": ["task.run.operate", "task.create", "task.read", "task.cancel"],
+  "task.group.operate": ["task.run.operate", "task.definition.manage"],
+  "task.schedule.manage": ["task.definition.manage", "task.operation.admin"],
   // Temporary bridge while backend /me migrates to application-platform v0.8 permissions.
   "aiapp.provider_capability.read": ["aiapp.adapter.read", "aiapp.admin.manage_all"],
   "aiapp.application.read": ["aiapp.application.manage_own", "aiapp.admin.manage_all"],

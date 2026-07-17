@@ -156,7 +156,7 @@ interface LocalApplicationRun {
   application_id: string;
   application_version_id: string;
   application_template_version_id: string;
-  task_run_id?: string | null;
+  atomic_task_id?: string | null;
   engine_instance_id: string;
   capability_source_type: CapabilitySourceType;
   source_revision: string;
@@ -1007,12 +1007,12 @@ function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersi
 function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
   return (
     <div className="table application-run-table">
-      <div className="table-head application-run-row"><span>序号</span><span>运行</span><span>TaskRun</span><span>创建状态</span><span>任务投影</span><span>来源修订</span><span>制品</span></div>
+      <div className="table-head application-run-row"><span>序号</span><span>运行</span><span>AtomicTask</span><span>创建状态</span><span>任务投影</span><span>来源修订</span><span>制品</span></div>
       {runs.length === 0 ? <div className="table-row task-empty-row">暂无应用运行</div> : runs.map((run, index) => (
         <div className="table-row application-run-row" key={run.id}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
-          <span>{run.task_run_id || "-"}</span>
+          <span>{run.atomic_task_id || "-"}</span>
           <span><StatusBadge value={run.task_creation_status} /></span>
           <span>{run.task_status_projection || "-"}</span>
           <span>{run.source_revision}</span>
@@ -2078,7 +2078,7 @@ function asApplicationRun(value: unknown): LocalApplicationRun {
     application_id: asString(record.application_id),
     application_version_id: asString(record.application_version_id),
     application_template_version_id: asString(record.application_template_version_id),
-    task_run_id: asString(record.task_run_id) || null,
+    atomic_task_id: asString(record.atomic_task_id) || null,
     engine_instance_id: asString(record.engine_instance_id),
     capability_source_type: asString(record.capability_source_type, "provider_capability") as CapabilitySourceType,
     source_revision: asString(record.source_revision),

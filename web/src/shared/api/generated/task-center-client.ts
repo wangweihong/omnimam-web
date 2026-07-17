@@ -16,205 +16,70 @@ export interface SuccessResponse {
   success: boolean;
 }
 
-export type TaskDefinitionType = "ATOMIC" | "TASK_GROUP" | "DAG_FLOW";
+export interface ActionReason {
+  reason?: string;
+}
 
-export type TaskGroupType = "SERIAL" | "PARALLEL";
+export type AtomicTaskStatus = "PENDING" | "BLOCKED" | "READY" | "RUNNING" | "RETRYING" | "CANCEL_REQUESTED" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT" | "SKIPPED";
 
-export type TaskRunStatus = "PENDING" | "READY" | "CLAIMED" | "RUNNING" | "RETRYING" | "CANCEL_REQUESTED" | "PAUSED" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT" | "LOST";
+export type GroupStatus = "PENDING" | "RUNNING" | "CANCEL_REQUESTED" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT";
 
-export type TaskAttemptStatus = "CLAIMED" | "RUNNING" | "SUCCESS" | "FAILED" | "TIMEOUT" | "CANCELED" | "WORKER_LOST" | "LEASE_EXPIRED" | "STALLED";
+export type TaskScheduleStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "DELETED";
 
-export type WorkerStatus = "ONLINE" | "BUSY" | "DRAINING" | "OFFLINE" | "LOST" | "DISABLED";
-
-export type LeaseStatus = "ACTIVE" | "RENEWED" | "EXPIRED" | "RELEASED" | "REVOKED";
-
-export type FailureType = "FUNCTION_ERROR" | "TIMEOUT" | "CANCELED" | "WORKER_LOST" | "LEASE_EXPIRED" | "EXTERNAL_EXECUTOR_ERROR" | "SYSTEM_ERROR" | "STALLED";
+export type ScheduleExecutionStatus = "TRIGGERED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED" | "SKIPPED_OVERLAP" | "TRIGGER_FAILED";
 
 export interface RetryPolicy {
-  max_retries?: number;
-  retry_delay?: string;
+  max_attempts?: number;
+  retry_delay_seconds?: number;
   backoff_type?: "FIXED" | "LINEAR" | "EXPONENTIAL";
-  max_retry_delay?: string;
-  retryable_failure_types?: string;
-  max_retry_duration?: string;
+  max_retry_delay_seconds?: number;
 }
 
 export interface TimeoutPolicy {
-  per_attempt_timeout?: string;
-  overall_timeout?: string;
+  per_attempt_timeout_seconds?: number;
+  overall_timeout_seconds?: number;
 }
 
-export interface StrategyConfig {
-  fail_fast?: boolean;
-  cancel_on_failure?: boolean;
-  max_parallelism?: number;
-  result_policy?: string;
-  group_retry_mode?: "FULL_RESTART" | "FAILED_ONLY" | "FROM_FAILED";
-}
-
-export interface AtomicTask {
-  id: string;
-  name: string;
-  description?: string;
-  definition_type: TaskDefinitionType;
-  function_ref: string;
-  app_id?: string;
-  engine_ref?: string;
-  default_arguments?: Record<string, unknown>;
-  timeout_policy?: TimeoutPolicy;
-  retry_policy?: RetryPolicy;
-  cancel_policy?: Record<string, unknown>;
-  required_capabilities?: string;
-  tags?: string;
-  project_id?: string;
-  namespace?: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export type AtomicTaskCreateRequest = AtomicTask;
-
-export interface TaskGroup {
-  id: string;
-  name: string;
-  description?: string;
-  definition_type: TaskDefinitionType;
-  group_type: TaskGroupType;
-  children: { definition_type: TaskDefinitionType; definition_id: string; sort_order?: number; }[];
-  strategy_config?: StrategyConfig;
-  timeout_policy?: TimeoutPolicy;
-  retry_policy?: RetryPolicy;
-  tags?: string;
-  project_id?: string;
-  namespace?: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export type TaskGroupCreateRequest = TaskGroup;
-
-export interface DAGFlowTask {
-  id: string;
-  name: string;
-  description?: string;
-  definition_type: TaskDefinitionType;
-  nodes: DAGNode[];
-  edges: DAGEdge[];
-  input_mapping?: Record<string, unknown>;
-  output_mapping?: Record<string, unknown>;
-  strategy_config?: StrategyConfig;
-  timeout_policy?: TimeoutPolicy;
-  retry_policy?: RetryPolicy;
-  tags?: string;
-  project_id?: string;
-  namespace?: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export type DAGFlowTaskCreateRequest = DAGFlowTask;
-
-export interface DAGNode {
-  node_id: string;
-  name: string;
-  task_ref: { definition_type: TaskDefinitionType; definition_id: string; };
-  input_mapping?: Record<string, unknown>;
-  output_mapping?: Record<string, unknown>;
-  timeout_policy?: TimeoutPolicy;
-  retry_policy?: RetryPolicy;
-}
-
-export interface DAGEdge {
-  from_node_id: string;
-  to_node_id: string;
-  condition?: string;
-  data_mapping?: Record<string, unknown>;
-}
-
-export interface TaskDefinitionListResponse {
-  total: number;
-  items: Record<string, unknown>[];
-}
-
-export interface TaskRun {
-  id: string;
+export interface AtomicTaskTemplate {
+  key: string;
   name?: string;
-  description?: string;
-  definition_type: TaskDefinitionType;
-  definition_id: string;
-  parent_run_id?: string;
-  root_run_id?: string;
-  status: TaskRunStatus;
-  schedule_at?: string;
-  timeout_at?: string;
-  current_attempt: number;
-  max_attempts: number;
-  progress: number;
-  resource_version: number;
-  adapter_key?: string;
-  operation_key?: string;
-  operation_version?: string;
-  requested_engine_id?: string;
-  resolved_engine_id?: string;
-  input?: Record<string, unknown>;
-  output?: Record<string, unknown>;
-  last_error?: TaskError;
-  created_at: string;
-  started_at?: string;
-  completed_at?: string;
-  canceled_at?: string;
-  created_by?: string;
-  project_id?: string;
-  namespace?: string;
-  tags?: string;
-}
-
-export interface TaskRunCreateRequest {
-  definition_type: TaskDefinitionType;
-  definition_id: string;
-  parent_run_id?: string;
-  root_run_id?: string;
-  schedule_at?: string;
-  adapter_key?: string;
-  operation_key?: string;
-  operation_version?: string;
-  requested_engine_id?: string;
-  resolved_engine_id?: string;
-  input?: Record<string, unknown>;
-  timeout_policy?: TimeoutPolicy;
+  function_ref: string;
+  arguments?: Record<string, unknown>;
+  required_capabilities?: string;
   retry_policy?: RetryPolicy;
-  project_id?: string;
-  namespace?: string;
-  tags?: string;
+  timeout_policy?: TimeoutPolicy;
 }
 
-export interface TaskRunListResponse {
+export type AtomicTaskCreateRequest = AtomicTaskTemplate & { project_id: string; namespace: string; idempotency_scope?: string; idempotency_key?: string; application_run_id?: string; canvas_run_id?: string; canvas_node_run_id?: string; };
+
+export interface TaskError {
+  code?: string;
+  message?: string;
+  detail?: string;
+  retryable?: boolean;
+  occurred_at?: string;
+}
+
+export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: Record<string, unknown>; last_error?: TaskError; retry_of_task_id?: string; root_task_id?: string; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; };
+
+export interface AtomicTaskListResponse {
   total: number;
-  items: TaskRun[];
+  items: AtomicTask[];
 }
 
 export interface TaskAttempt {
   id: string;
-  run_id: string;
+  atomic_task_id: string;
   attempt_no: number;
-  worker_id?: string;
-  lease_id?: string;
-  status: TaskAttemptStatus;
-  input_snapshot?: Record<string, unknown>;
-  output_snapshot?: Record<string, unknown>;
+  runtime_task_id?: string;
+  status: "SCHEDULED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT";
   error?: TaskError;
-  started_at: string;
-  heartbeat_at?: string;
-  progress_at?: string;
+  external_job_id?: string;
+  logs_ref?: string;
+  started_at?: string;
   completed_at?: string;
   duration_ms?: number;
-  retryable?: boolean;
-  failure_type?: FailureType;
-  logs_ref?: string;
-  external_job_id?: string;
+  created_at: string;
 }
 
 export interface TaskAttemptListResponse {
@@ -222,259 +87,357 @@ export interface TaskAttemptListResponse {
   items: TaskAttempt[];
 }
 
-export interface TaskError {
-  code?: string;
-  message?: string;
-  failure_type?: FailureType;
-  detail?: string;
-  retryable?: boolean;
-  occurred_at?: string;
+export interface GroupStrategy {
+  fail_fast?: boolean;
+  cancel_on_failure?: boolean;
+  max_parallelism?: number;
 }
 
-export interface CancelTaskRunRequest {
-  reason?: string;
+export interface TaskSummary {
+  total?: number;
+  pending?: number;
+  blocked?: number;
+  running?: number;
+  success?: number;
+  failed?: number;
+  canceled?: number;
+  skipped?: number;
 }
 
-export interface RetryTaskRunRequest {
-  reason?: string;
-  retry_mode?: string;
+export interface TaskGroupCreateRequest {
+  name: string;
+  description?: string;
+  mode: "SERIAL" | "PARALLEL";
+  tasks: AtomicTaskTemplate[];
+  strategy?: GroupStrategy;
+  project_id: string;
+  namespace: string;
+  idempotency_scope?: string;
+  idempotency_key?: string;
 }
 
-export interface WorkerRegisterRequest {
-  worker_type: string;
-  capabilities: string;
-  labels?: string;
-  max_concurrency: number;
+export type TaskGroup = TaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; resource_version: number; created_at: string; updated_at: string; };
+
+export interface TaskGroupListResponse {
+  total: number;
+  items: TaskGroup[];
 }
 
-export interface WorkerHeartbeatRequest {
-  status?: WorkerStatus;
-  running_count?: number;
-  observed_at?: string;
+export interface DAGNode {
+  key: string;
+  task: AtomicTaskTemplate;
+  input_mapping?: Record<string, unknown>;
+  dynamic_fork?: boolean;
+  max_dynamic_tasks?: number;
 }
 
-export interface Worker {
+export interface DAGEdge {
+  from_node: string;
+  to_node: string;
+  data_mapping?: Record<string, unknown>;
+}
+
+export interface DAGTaskGroupCreateRequest {
+  name: string;
+  description?: string;
+  nodes: DAGNode[];
+  edges: DAGEdge[];
+  input?: Record<string, unknown>;
+  output_mapping?: Record<string, unknown>;
+  canvas_version_id?: string;
+  project_id: string;
+  namespace: string;
+  idempotency_scope?: string;
+  idempotency_key?: string;
+}
+
+export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; resource_version: number; created_at: string; updated_at: string; };
+
+export interface DAGTaskGroupListResponse {
+  total: number;
+  items: DAGTaskGroup[];
+}
+
+export interface ScheduleTarget {
+  type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
+  template: Record<string, unknown>;
+}
+
+export interface TaskScheduleCreateRequest {
+  name: string;
+  description?: string;
+  trigger_type: "CRON" | "RUN_AT";
+  cron_expression?: string;
+  run_at?: string;
+  time_zone?: string;
+  target: ScheduleTarget;
+  project_id: string;
+  namespace: string;
+}
+
+export interface TaskScheduleUpdateRequest {
+  name?: string;
+  description?: string;
+  cron_expression?: string;
+  run_at?: string;
+  time_zone?: string;
+  target?: ScheduleTarget;
+}
+
+export interface ScheduleSummary {
+  total_triggered?: number;
+  running?: number;
+  success?: number;
+  failed?: number;
+  canceled?: number;
+  skipped_overlap?: number;
+}
+
+export type TaskSchedule = TaskScheduleCreateRequest & { id: string; status: TaskScheduleStatus; summary: ScheduleSummary; last_execution?: ScheduleExecution; next_trigger_at?: string; runtime_schedule_name?: string; resource_version: number; created_at: string; updated_at: string; };
+
+export interface TaskScheduleListResponse {
+  total: number;
+  items: TaskSchedule[];
+}
+
+export interface ScheduleExecution {
   id: string;
-  worker_type: string;
-  status: WorkerStatus;
-  capabilities: string;
-  labels?: string;
-  max_concurrency: number;
-  running_count: number;
-  heartbeat_at: string;
-  registered_at?: string;
-  last_seen_at?: string;
+  schedule_id: string;
+  scheduled_at: string;
+  triggered_at?: string;
+  target_type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
+  target_id?: string;
+  runtime_execution_id?: string;
+  status: ScheduleExecutionStatus;
+  reason?: string;
+  completed_at?: string;
+  created_at: string;
 }
 
-export interface ClaimTaskRunRequest {
-  capabilities: string;
-  labels?: string;
-  max_count: number;
+export interface ScheduleExecutionListResponse {
+  total: number;
+  items: ScheduleExecution[];
 }
 
-export interface ClaimTaskRunResponse {
-  task_run?: TaskRun;
-  attempt?: TaskAttempt;
-  lease?: ExecutionLease;
-}
-
-export interface ProgressUpdateRequest {
-  worker_id: string;
-  attempt_id: string;
-  lease_id: string;
-  progress: number;
-  output_snapshot?: Record<string, unknown>;
-  external_job_id?: string;
-}
-
-export interface TaskRunCompleteRequest {
-  worker_id: string;
-  attempt_id: string;
-  lease_id: string;
-  output: Record<string, unknown>;
-  external_job_id?: string;
-}
-
-export interface TaskRunFailRequest {
-  worker_id: string;
-  attempt_id: string;
-  lease_id: string;
-  error: TaskError;
-  logs_ref?: string;
-  external_job_id?: string;
-}
-
-export interface LeaseRenewRequest {
-  worker_id: string;
-  attempt_id: string;
-  run_id: string;
-}
-
-export interface ExecutionLease {
-  id: string;
-  run_id: string;
-  attempt_id: string;
-  worker_id: string;
-  acquired_at: string;
-  expire_at: string;
-  renewed_at?: string;
-  status: LeaseStatus;
-}
-
-export interface TaskCenterHealth {
-  scheduler_status?: string;
-  worker_online_total?: number;
-  worker_lost_total?: number;
-  queue_ready_total?: number;
-  task_running_total?: number;
-  task_retrying_total?: number;
-  lease_expired_total?: number;
-  watchdog_status?: string;
-}
-
-export interface ListTaskDefinitionsParams {
+export interface ListAtomicTasksParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  definition_type?: TaskDefinitionType;
-  project_id?: string;
-  namespace?: string;
-  sort_field?: "name" | "created_at" | "updated_at" | "definition_type" | "project_id" | "namespace";
-  sort_order?: "asc" | "desc";
+  status?: AtomicTaskStatus;
+  root_task_id?: string;
+  owner_id?: string;
+  created_after?: string;
+  created_before?: string;
 }
 
-export interface ListTaskRunsParams {
+export interface GetAtomicTaskParams {
+  atomic_task_id: string;
+}
+
+export interface ListAtomicTaskAttemptsParams {
+  atomic_task_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface CancelAtomicTaskParams {
+  atomic_task_id: string;
+}
+
+export interface RetryAtomicTaskParams {
+  atomic_task_id: string;
+}
+
+export interface ListTaskGroupsParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  status?: TaskRunStatus;
-  definition_type?: TaskDefinitionType;
-  root_run_id?: string;
-  project_id?: string;
-  sort_field?: "name" | "created_at" | "started_at" | "completed_at" | "status" | "definition_type" | "project_id";
-  sort_order?: "asc" | "desc";
+  status?: AtomicTaskStatus;
+  created_after?: string;
+  created_before?: string;
 }
 
-export interface GetTaskRunParams {
-  run_id: string;
+export interface GetTaskGroupParams {
+  task_group_id: string;
 }
 
-export interface DeleteTaskRunParams {
-  run_id: string;
-}
-
-export interface ListTaskAttemptsParams {
-  run_id: string;
+export interface ListTaskGroupTasksParams {
+  task_group_id: string;
   page_num?: number;
   page_size?: number;
-  sort_field?: "attempt_no" | "started_at" | "heartbeat_at" | "progress_at" | "completed_at" | "status" | "worker_id";
-  sort_order?: "asc" | "desc";
+  status?: AtomicTaskStatus;
 }
 
-export interface CancelTaskRunParams {
-  run_id: string;
+export interface CancelTaskGroupParams {
+  task_group_id: string;
 }
 
-export interface RetryTaskRunParams {
-  run_id: string;
+export interface RetryTaskGroupParams {
+  task_group_id: string;
 }
 
-export interface HeartbeatWorkerParams {
-  worker_id: string;
+export interface ListDagTaskGroupsParams {
+  page_num?: number;
+  page_size?: number;
+  keyword?: string;
+  status?: AtomicTaskStatus;
 }
 
-export interface ClaimTaskRunParams {
-  worker_id: string;
+export interface GetDagTaskGroupParams {
+  dag_task_group_id: string;
 }
 
-export interface UpdateTaskRunProgressParams {
-  run_id: string;
+export interface ListDagTaskGroupTasksParams {
+  dag_task_group_id: string;
+  page_num?: number;
+  page_size?: number;
+  status?: AtomicTaskStatus;
 }
 
-export interface CompleteTaskRunParams {
-  run_id: string;
+export interface CancelDagTaskGroupParams {
+  dag_task_group_id: string;
 }
 
-export interface FailTaskRunParams {
-  run_id: string;
+export interface RetryDagTaskGroupParams {
+  dag_task_group_id: string;
 }
 
-export interface RenewExecutionLeaseParams {
-  lease_id: string;
+export interface ListTaskSchedulesParams {
+  page_num?: number;
+  page_size?: number;
+  keyword?: string;
+  status?: TaskScheduleStatus;
 }
 
-export async function list_task_definitions(params: ListTaskDefinitionsParams = {}, options: RequestOptions = {}): Promise<TaskDefinitionListResponse> {
-  return apiClient.get<TaskDefinitionListResponse>("/task-definitions", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","definition_type","project_id","namespace","sort_field","sort_order"]) });
+export interface GetTaskScheduleParams {
+  task_schedule_id: string;
+}
+
+export interface UpdateTaskScheduleParams {
+  task_schedule_id: string;
+}
+
+export interface DeleteTaskScheduleParams {
+  task_schedule_id: string;
+}
+
+export interface PauseTaskScheduleParams {
+  task_schedule_id: string;
+}
+
+export interface ResumeTaskScheduleParams {
+  task_schedule_id: string;
+}
+
+export interface ListTaskScheduleExecutionsParams {
+  task_schedule_id: string;
+  page_num?: number;
+  page_size?: number;
+  status?: ScheduleExecutionStatus;
+  created_after?: string;
+  created_before?: string;
+}
+
+export async function list_atomic_tasks(params: ListAtomicTasksParams = {}, options: RequestOptions = {}): Promise<AtomicTaskListResponse> {
+  return apiClient.get<AtomicTaskListResponse>("/atomic-tasks", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","root_task_id","owner_id","created_after","created_before"]) });
 }
 
 export async function create_atomic_task(body: AtomicTaskCreateRequest, options: RequestOptions = {}): Promise<AtomicTask> {
   return apiClient.post<AtomicTask>("/atomic-tasks", body, { ...options });
 }
 
+export async function get_atomic_task(params: GetAtomicTaskParams, options: RequestOptions = {}): Promise<AtomicTask> {
+  return apiClient.get<AtomicTask>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id), { ...options });
+}
+
+export async function list_atomic_task_attempts(params: ListAtomicTaskAttemptsParams, options: RequestOptions = {}): Promise<TaskAttemptListResponse> {
+  return apiClient.get<TaskAttemptListResponse>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/attempts", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function cancel_atomic_task(params: CancelAtomicTaskParams, body: ActionReason, options: RequestOptions = {}): Promise<AtomicTask> {
+  return apiClient.post<AtomicTask>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/cancel", body, { ...options });
+}
+
+export async function retry_atomic_task(params: RetryAtomicTaskParams, body: ActionReason, options: RequestOptions = {}): Promise<AtomicTask> {
+  return apiClient.post<AtomicTask>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/retry", body, { ...options });
+}
+
+export async function list_task_groups(params: ListTaskGroupsParams = {}, options: RequestOptions = {}): Promise<TaskGroupListResponse> {
+  return apiClient.get<TaskGroupListResponse>("/task-groups", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","created_after","created_before"]) });
+}
+
 export async function create_task_group(body: TaskGroupCreateRequest, options: RequestOptions = {}): Promise<TaskGroup> {
   return apiClient.post<TaskGroup>("/task-groups", body, { ...options });
 }
 
-export async function create_dag_flow_task(body: DAGFlowTaskCreateRequest, options: RequestOptions = {}): Promise<DAGFlowTask> {
-  return apiClient.post<DAGFlowTask>("/dag-flow-tasks", body, { ...options });
+export async function get_task_group(params: GetTaskGroupParams, options: RequestOptions = {}): Promise<TaskGroup> {
+  return apiClient.get<TaskGroup>("/task-groups/" + encodeURIComponent(params.task_group_id), { ...options });
 }
 
-export async function list_task_runs(params: ListTaskRunsParams = {}, options: RequestOptions = {}): Promise<TaskRunListResponse> {
-  return apiClient.get<TaskRunListResponse>("/task-runs", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","definition_type","root_run_id","project_id","sort_field","sort_order"]) });
+export async function list_task_group_tasks(params: ListTaskGroupTasksParams, options: RequestOptions = {}): Promise<AtomicTaskListResponse> {
+  return apiClient.get<AtomicTaskListResponse>("/task-groups/" + encodeURIComponent(params.task_group_id) + "/tasks", { ...options, query: pickQuery(params, ["page_num","page_size","status"]) });
 }
 
-export async function create_task_run(body: TaskRunCreateRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs", body, { ...options });
+export async function cancel_task_group(params: CancelTaskGroupParams, options: RequestOptions = {}): Promise<TaskGroup> {
+  return apiClient.post<TaskGroup>("/task-groups/" + encodeURIComponent(params.task_group_id) + "/cancel", undefined, { ...options });
 }
 
-export async function get_task_run(params: GetTaskRunParams, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.get<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id), { ...options });
+export async function retry_task_group(params: RetryTaskGroupParams, options: RequestOptions = {}): Promise<TaskGroup> {
+  return apiClient.post<TaskGroup>("/task-groups/" + encodeURIComponent(params.task_group_id) + "/retry", undefined, { ...options });
 }
 
-export async function delete_task_run(params: DeleteTaskRunParams, options: RequestOptions = {}): Promise<SuccessResponse> {
-  return apiClient.delete<SuccessResponse>("/task-runs/" + encodeURIComponent(params.run_id), { ...options });
+export async function list_dag_task_groups(params: ListDagTaskGroupsParams = {}, options: RequestOptions = {}): Promise<DAGTaskGroupListResponse> {
+  return apiClient.get<DAGTaskGroupListResponse>("/dag-task-groups", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status"]) });
 }
 
-export async function list_task_attempts(params: ListTaskAttemptsParams, options: RequestOptions = {}): Promise<TaskAttemptListResponse> {
-  return apiClient.get<TaskAttemptListResponse>("/task-runs/" + encodeURIComponent(params.run_id) + "/attempts", { ...options, query: pickQuery(params, ["page_num","page_size","sort_field","sort_order"]) });
+export async function create_dag_task_group(body: DAGTaskGroupCreateRequest, options: RequestOptions = {}): Promise<DAGTaskGroup> {
+  return apiClient.post<DAGTaskGroup>("/dag-task-groups", body, { ...options });
 }
 
-export async function cancel_task_run(params: CancelTaskRunParams, body: CancelTaskRunRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id) + "/cancel", body, { ...options });
+export async function get_dag_task_group(params: GetDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroup> {
+  return apiClient.get<DAGTaskGroup>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id), { ...options });
 }
 
-export async function retry_task_run(params: RetryTaskRunParams, body: RetryTaskRunRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id) + "/retry", body, { ...options });
+export async function list_dag_task_group_tasks(params: ListDagTaskGroupTasksParams, options: RequestOptions = {}): Promise<AtomicTaskListResponse> {
+  return apiClient.get<AtomicTaskListResponse>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/tasks", { ...options, query: pickQuery(params, ["page_num","page_size","status"]) });
 }
 
-export async function register_worker(body: WorkerRegisterRequest, options: RequestOptions = {}): Promise<Worker> {
-  return apiClient.post<Worker>("/workers", body, { ...options });
+export async function cancel_dag_task_group(params: CancelDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroup> {
+  return apiClient.post<DAGTaskGroup>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/cancel", undefined, { ...options });
 }
 
-export async function heartbeat_worker(params: HeartbeatWorkerParams, body: WorkerHeartbeatRequest, options: RequestOptions = {}): Promise<Worker> {
-  return apiClient.post<Worker>("/workers/" + encodeURIComponent(params.worker_id) + "/heartbeat", body, { ...options });
+export async function retry_dag_task_group(params: RetryDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroup> {
+  return apiClient.post<DAGTaskGroup>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/retry", undefined, { ...options });
 }
 
-export async function claim_task_run(params: ClaimTaskRunParams, body: ClaimTaskRunRequest, options: RequestOptions = {}): Promise<ClaimTaskRunResponse> {
-  return apiClient.post<ClaimTaskRunResponse>("/workers/" + encodeURIComponent(params.worker_id) + "/claim", body, { ...options });
+export async function list_task_schedules(params: ListTaskSchedulesParams = {}, options: RequestOptions = {}): Promise<TaskScheduleListResponse> {
+  return apiClient.get<TaskScheduleListResponse>("/task-schedules", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status"]) });
 }
 
-export async function update_task_run_progress(params: UpdateTaskRunProgressParams, body: ProgressUpdateRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id) + "/progress", body, { ...options });
+export async function create_task_schedule(body: TaskScheduleCreateRequest, options: RequestOptions = {}): Promise<TaskSchedule> {
+  return apiClient.post<TaskSchedule>("/task-schedules", body, { ...options });
 }
 
-export async function complete_task_run(params: CompleteTaskRunParams, body: TaskRunCompleteRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id) + "/complete", body, { ...options });
+export async function get_task_schedule(params: GetTaskScheduleParams, options: RequestOptions = {}): Promise<TaskSchedule> {
+  return apiClient.get<TaskSchedule>("/task-schedules/" + encodeURIComponent(params.task_schedule_id), { ...options });
 }
 
-export async function fail_task_run(params: FailTaskRunParams, body: TaskRunFailRequest, options: RequestOptions = {}): Promise<TaskRun> {
-  return apiClient.post<TaskRun>("/task-runs/" + encodeURIComponent(params.run_id) + "/fail", body, { ...options });
+export async function update_task_schedule(params: UpdateTaskScheduleParams, body: TaskScheduleUpdateRequest, options: RequestOptions = {}): Promise<TaskSchedule> {
+  return apiClient.patch<TaskSchedule>("/task-schedules/" + encodeURIComponent(params.task_schedule_id), body, { ...options });
 }
 
-export async function renew_execution_lease(params: RenewExecutionLeaseParams, body: LeaseRenewRequest, options: RequestOptions = {}): Promise<ExecutionLease> {
-  return apiClient.post<ExecutionLease>("/leases/" + encodeURIComponent(params.lease_id) + "/renew", body, { ...options });
+export async function delete_task_schedule(params: DeleteTaskScheduleParams, options: RequestOptions = {}): Promise<SuccessResponse> {
+  return apiClient.delete<SuccessResponse>("/task-schedules/" + encodeURIComponent(params.task_schedule_id), { ...options });
 }
 
-export async function get_task_center_health(options: RequestOptions = {}): Promise<TaskCenterHealth> {
-  return apiClient.get<TaskCenterHealth>("/task-center/health", { ...options });
+export async function pause_task_schedule(params: PauseTaskScheduleParams, options: RequestOptions = {}): Promise<TaskSchedule> {
+  return apiClient.post<TaskSchedule>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/pause", undefined, { ...options });
+}
+
+export async function resume_task_schedule(params: ResumeTaskScheduleParams, options: RequestOptions = {}): Promise<TaskSchedule> {
+  return apiClient.post<TaskSchedule>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/resume", undefined, { ...options });
+}
+
+export async function list_task_schedule_executions(params: ListTaskScheduleExecutionsParams, options: RequestOptions = {}): Promise<ScheduleExecutionListResponse> {
+  return apiClient.get<ScheduleExecutionListResponse>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/executions", { ...options, query: pickQuery(params, ["page_num","page_size","status","created_after","created_before"]) });
 }

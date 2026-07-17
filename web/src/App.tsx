@@ -9,7 +9,7 @@ import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderC
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
-import { TaskCenter, TaskRunDetail } from "./pages/TaskCenter";
+import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
@@ -66,7 +66,7 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
-  { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: "task.run.operate" },
+  { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"] },
   { type: "item", path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
   { type: "item", path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
 ];
@@ -293,17 +293,19 @@ function AuthenticatedApp() {
               path="/task-center"
               element={
                 <TaskCenter
-                  canOperateRuns={hasPermission(me, "task.run.operate")}
-                  canManageDefinitions={hasPermission(me, "task.definition.manage")}
-                  canViewOperations={hasPermission(me, "task.operation.admin")}
+                  canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                  canOperateGroups={hasPermission(me, "task.group.operate")}
+                  canManageSchedules={hasPermission(me, "task.schedule.manage")}
                 />
               }
             />
             <Route
-              path="/task-center/:runId"
+              path="/task-center/:resourceType/:resourceId"
               element={
-                <TaskRunDetail
-                  canOperateRuns={hasPermission(me, "task.run.operate")}
+                <TaskResourceDetail
+                  canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                  canOperateGroups={hasPermission(me, "task.group.operate")}
+                  canManageSchedules={hasPermission(me, "task.schedule.manage")}
                 />
               }
             />
@@ -383,7 +385,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/task-center/")) {
     return {
-      title: "任务中心 / 运行详情",
+      title: "任务中心 / 任务详情",
       layoutMode: "management"
     };
   }
