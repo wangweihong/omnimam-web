@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Bot, BotMessageSquare, Boxes, CheckCircle2, ChevronDown, FileCode2, GitBranch, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Workflow } from "lucide-react";
+import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, GitBranch, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
@@ -66,7 +66,20 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
-  { type: "item", path: "/task-center", label: "任务中心", icon: ListChecks, permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"] },
+  {
+    type: "group",
+    id: "task-center",
+    label: "任务中心",
+    icon: ListChecks,
+    permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"],
+    basePath: "/task-center",
+    children: [
+      { type: "item", path: "/task-center/atomic", label: "原子任务", icon: Atom, permission: "task.atomic.operate" },
+      { type: "item", path: "/task-center/groups", label: "任务组", icon: Layers3, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/dags", label: "DAG 任务组", icon: GitBranch, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/schedules", label: "调度计划", icon: CalendarClock, permission: "task.schedule.manage" }
+    ]
+  },
   { type: "item", path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
   { type: "item", path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
 ];
@@ -107,7 +120,9 @@ function AuthenticatedApp() {
   }, []);
 
   useEffect(() => {
-    setOpenGroup(location.pathname === "/applications" || location.pathname.startsWith("/applications/") ? "applications" : null);
+    if (location.pathname === "/applications" || location.pathname.startsWith("/applications/")) setOpenGroup("applications");
+    else if (location.pathname === "/task-center" || location.pathname.startsWith("/task-center/")) setOpenGroup("task-center");
+    else setOpenGroup(null);
   }, [location.pathname]);
 
   const visibleNav = useMemo<NavEntry[]>(
@@ -289,16 +304,21 @@ function AuthenticatedApp() {
             <Route path="/applications/engines" element={<ApplicationEngines />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
-            <Route
-              path="/task-center"
-              element={
-                <TaskCenter
-                  canOperateAtomic={hasPermission(me, "task.atomic.operate")}
-                  canOperateGroups={hasPermission(me, "task.group.operate")}
-                  canManageSchedules={hasPermission(me, "task.schedule.manage")}
-                />
-              }
-            />
+            <Route path="/task-center" element={<Navigate to={taskCenterLandingPath(me, location.search)} replace />} />
+            {(["atomic", "groups", "dags", "schedules"] as const).map((view) => (
+              <Route
+                key={view}
+                path={`/task-center/${view}`}
+                element={
+                  <TaskCenter
+                    view={view}
+                    canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                    canOperateGroups={hasPermission(me, "task.group.operate")}
+                    canManageSchedules={hasPermission(me, "task.schedule.manage")}
+                  />
+                }
+              />
+            ))}
             <Route
               path="/task-center/:resourceType/:resourceId"
               element={
@@ -324,6 +344,16 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
+}
+
+function taskCenterLandingPath(me: MeResponse | null, search: string) {
+  const requestedView = new URLSearchParams(search).get("view");
+  if (requestedView === "atomic" && hasPermission(me, "task.atomic.operate")) return "/task-center/atomic";
+  if ((requestedView === "groups" || requestedView === "dags") && hasPermission(me, "task.group.operate")) return `/task-center/${requestedView}`;
+  if (requestedView === "schedules" && hasPermission(me, "task.schedule.manage")) return "/task-center/schedules";
+  if (hasPermission(me, "task.atomic.operate")) return "/task-center/atomic";
+  if (hasPermission(me, "task.group.operate")) return "/task-center/groups";
+  return "/task-center/schedules";
 }
 
 function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
@@ -383,9 +413,11 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "management"
     };
   }
-  if (pathname.startsWith("/task-center/")) {
+  const taskCenterMatch = pathname.match(/^\/task-center\/(atomic|groups|dags|schedules)(?:\/|$)/);
+  if (taskCenterMatch) {
+    const label = ({ atomic: "原子任务", groups: "任务组", dags: "DAG 任务组", schedules: "调度计划" } as const)[taskCenterMatch[1] as "atomic" | "groups" | "dags" | "schedules"];
     return {
-      title: "任务中心 / 任务详情",
+      title: pathname.split("/").length > 3 ? `任务中心 / ${label} / 详情` : `任务中心 / ${label}`,
       layoutMode: "management"
     };
   }
