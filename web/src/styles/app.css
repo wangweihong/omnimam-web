@@ -3084,6 +3084,18 @@ select {
   font-weight: 650;
 }
 
+.provider-sidebar-link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--accent);
+}
+
+.provider-sidebar-link svg {
+  width: 13px;
+  height: 13px;
+}
+
 .provider-capability-unavailable {
   padding: 10px 12px;
   border: 1px solid color-mix(in oklab, var(--bad) 35%, var(--border));
@@ -3102,6 +3114,167 @@ select {
   display: grid;
   gap: 16px;
   min-width: 0;
+}
+
+.provider-capability-selector-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.provider-capability-selector-section h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.provider-capability-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.provider-capability-model-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.provider-capability-model-options button {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+.provider-capability-variant-selector [data-slot="select-trigger"] {
+  width: min(100%, 420px);
+}
+
+.provider-preview-card {
+  border-radius: 8px;
+}
+
+.provider-preview-card-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.provider-preview-card-header > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.provider-preview-card-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.provider-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.provider-preview-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  align-content: start;
+}
+
+.provider-preview-field-wide,
+.provider-preview-field-complex {
+  grid-column: 1 / -1;
+}
+
+.provider-preview-segmented {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 4px;
+}
+
+.provider-preview-segmented button {
+  width: 100%;
+}
+
+.provider-preview-structure-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.provider-preview-structure-summary code {
+  color: var(--text);
+}
+
+.provider-preview-error {
+  color: #FF3838;
+  font-size: 12px;
+}
+
+.provider-preview-more {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.provider-preview-more-trigger {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.provider-preview-more-content {
+  padding-top: 12px;
+}
+
+.provider-capability-technical-details {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+}
+
+.provider-capability-technical-details > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  list-style: none;
+}
+
+.provider-capability-technical-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.provider-capability-technical-details > summary svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform .16s ease;
+}
+
+.provider-capability-technical-details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.provider-capability-technical-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 8px;
 }
 
 .provider-capability-detail-section {
@@ -3260,7 +3433,8 @@ select {
 
 .provider-detail-table-row.selectable:hover,
 .provider-detail-table-row.selectable:focus-visible,
-.provider-detail-table-row.selectable.selected {
+.provider-detail-table-row.selectable.selected,
+.provider-detail-table-row.selected {
   background: var(--panel-soft);
 }
 
@@ -3840,7 +4014,9 @@ select {
   }
 
   .provider-capability-detail-layout,
-  .provider-schema-grid {
+  .provider-schema-grid,
+  .provider-preview-grid,
+  .provider-capability-model-options {
     grid-template-columns: 1fr;
   }
 

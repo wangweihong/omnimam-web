@@ -30,8 +30,8 @@ import {
   X
 } from "lucide-react";
 import { FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ApiErrorView } from "../components/ApiErrorView";
 import { PageHeader } from "../components/PageHeader";
+import { useToast } from "../components/ToastViewport";
 
 type ContextMenuState = {
   asset: AssetRecord;
@@ -57,6 +57,7 @@ const CHUNK_SIZE = 1024 * 1024;
 const CHUNK_UPLOAD_THRESHOLD = 1024 * 1024;
 
 export function Assets({ canWrite }: { canWrite: boolean }) {
+  const toast = useToast();
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [selectedID, setSelectedID] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -74,7 +75,6 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
   const [createdTasks, setCreatedTasks] = useState<Task[]>([]);
   const [uploadState, setUploadState] = useState<UploadState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const stopUploadRef = useRef(false);
 
   const filters = useMemo(
@@ -91,13 +91,12 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
 
   async function load() {
     setBusy(true);
-    setError(null);
     try {
       const resp = await listAssets(filters);
       setAssets(resp.assets || []);
     } catch (err) {
       if ((err as Error).message !== "upload stopped") {
-        setError(err);
+        toast.error("请求失败", err);
       }
     } finally {
       if (stopUploadRef.current) {
@@ -111,13 +110,12 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
     event.preventDefault();
     if (!searchText.trim()) return void load();
     setBusy(true);
-    setError(null);
     try {
       const parsed = await parseAssetSearch(searchText.trim());
       const resp = await listAssets(parsed.query as Record<string, string | number | boolean | undefined>);
       setAssets(resp.assets || []);
     } catch (err) {
-      setError(err);
+      toast.error("请求失败", err);
     } finally {
       setBusy(false);
     }
@@ -127,7 +125,6 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
     if (!files?.length) return;
     stopUploadRef.current = false;
     setBusy(true);
-    setError(null);
     try {
       const tasks: Task[] = [];
       for (const file of Array.from(files)) {
@@ -138,7 +135,7 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
       setCreatedTasks(tasks);
       await load();
     } catch (err) {
-      setError(err);
+      toast.error("请求失败", err);
     } finally {
       setBusy(false);
     }
@@ -217,25 +214,23 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
   async function renameSelected(asset: AssetRecord) {
     const name = window.prompt("Rename asset", asset.name || asset.id);
     if (!name || name === asset.name) return;
-    setError(null);
     try {
       await renameAsset(asset.id, name);
       setContextMenu(null);
       await load();
     } catch (err) {
-      setError(err);
+      toast.error("请求失败", err);
     }
   }
 
   async function deleteSelected(asset: AssetRecord) {
     if (!window.confirm(`Delete ${asset.name || asset.id}?`)) return;
-    setError(null);
     try {
       await deleteAsset(asset.id);
       setContextMenu(null);
       await load();
     } catch (err) {
-      setError(err);
+      toast.error("请求失败", err);
     }
   }
 
@@ -269,7 +264,6 @@ export function Assets({ canWrite }: { canWrite: boolean }) {
         title="资产"
         actions={headerActions}
       />
-      <ApiErrorView error={error} />
       <div className="toolbar">
         <form className="search" onSubmit={(event) => void submitNaturalSearch(event)}>
           <Search size={16} />

@@ -7,6 +7,7 @@ export * from "./form-layout";
 export * from "./input";
 export * from "./label";
 export * from "./list";
+export * from "./provider-capability-preview";
 export * from "./select";
 export * from "./switch";
 export * from "./tabs";
