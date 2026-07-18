@@ -223,6 +223,8 @@ const newWorkflowOutputs: any[] = [
   { node_id: "9", output_index: 0, output_name: "image", data_type: "IMAGE", extractable: true, media_type: "image" }
 ];
 
+const newWorkflowTestRuns: any[] = [];
+
 const newWorkflowValidations: any[] = [
   { id: "validation_portrait_local", workflow_id: "workflow_portrait_v1", owner_user_id: "demo-user", engine_instance_id: "engine_comfyui_demo", status: "compatible", comfyui_version: "0.3.44", object_info_checksum: `sha256:${"e".repeat(64)}`, object_info_snapshot: {}, node_summary: { total: 12, compatible: 12 }, dependency_summary: { required: 2, satisfied: 2 }, errors: [], warnings: [], validated_at: iso(-15), created_at: iso(-15), updated_at: iso(-15), resource_version: 1 }
 ];
@@ -266,6 +268,7 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "aiapp.comfyui_workflow.manage",
         "aiapp.comfyui_workflow.validate",
         "aiapp.comfyui_workflow.convert",
+        "aiapp.comfyui_workflow.test",
         "aiapp.application.read",
         "aiapp.application.manage",
         "aiapp.application.run",
@@ -677,6 +680,20 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     return true;
   }
 
+  const workflowTestRunMatch = path.match(/^\/api\/v1\/comfyui-workflow-test-runs\/([^/]+)(?:\/(cancel))?$/);
+  if (workflowTestRunMatch) {
+    const run = newWorkflowTestRuns.find((item) => item.id === decodeURIComponent(workflowTestRunMatch[1]));
+    if (!run) {
+      sendJSON(res, newError("ERR_AIAPP_COMFYUI_TEST_RUN_NOT_FOUND", 131229, "试运行记录不存在。"));
+      return true;
+    }
+    if (method === "GET" && !workflowTestRunMatch[2]) { sendJSON(res, run); return true; }
+    if (method === "POST" && workflowTestRunMatch[2] === "cancel") {
+      run.status = "CANCELED"; run.current_step = null; run.updated_at = new Date().toISOString(); run.resource_version += 1;
+      sendJSON(res, run); return true;
+    }
+  }
+
   const workflowMatch = path.match(/^\/api\/v1\/comfyui-workflows\/([^/]+)(?:\/([^/]+))?$/);
   if (workflowMatch) {
     const workflow = newComfyUIWorkflows.find((item) => item.id === decodeURIComponent(workflowMatch[1]));
@@ -704,6 +721,36 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     if (method === "GET" && action === "input-candidates") { sendJSON(res, newList(newWorkflowInputs)); return true; }
     if (method === "GET" && action === "output-candidates") { sendJSON(res, newList(newWorkflowOutputs)); return true; }
     if (method === "GET" && action === "dependencies") { sendJSON(res, newList(workflow.dependencies || [])); return true; }
+    if (action === "test-runs") {
+      if (method === "GET") {
+        const detail = url.searchParams.get("detail") === "true";
+        const items = newWorkflowTestRuns.filter((item) => item.workflow_id === workflow.id).map((item) => detail ? item : { ...item, parameter_snapshot: null, steps: null, outputs: null });
+        sendJSON(res, newList(items)); return true;
+      }
+      if (method === "POST") {
+        const body = await readJSON(req); const now = new Date().toISOString();
+        const existing = newWorkflowTestRuns.find((item) => item.idempotency_key === body.idempotency_key);
+        if (existing) { sendJSON(res, existing); return true; }
+        const engine = newEngineInstances.find((item) => item.id === body.engine_instance_id);
+        const run = {
+          id: `workflow_test_${Math.random().toString(36).slice(2, 8)}`,
+          name: `${workflow.name} 试运行`, workflow_id: workflow.id, owner_user_id: "demo-user",
+          engine_instance_id: body.engine_instance_id, workflow_validation_id: "validation_portrait_local",
+          engine_instance_snapshot: { id: body.engine_instance_id, name: engine?.name || body.engine_instance_id, region: engine?.region || null },
+          parameter_override_count: body.parameters.length, parameter_snapshot: body.parameters,
+          dag_task_group_id: `dag_${Math.random().toString(36).slice(2, 8)}`, external_job_id: null,
+          idempotency_key: body.idempotency_key, task_creation_status: "created", task_creation_failure: null,
+          status: "PENDING", progress: 0, current_step: "submit", failure_summary: null,
+          steps: [
+            { key: "submit", label: "提交工作流", status: "PENDING", progress: 0, queue_position: null },
+            { key: "poll", label: "等待执行", status: "BLOCKED", progress: 0, queue_position: null },
+            { key: "collect_preview", label: "收集预览", status: "BLOCKED", progress: 0, queue_position: null }
+          ],
+          outputs: [], created_at: now, updated_at: now, resource_version: 1
+        };
+        newWorkflowTestRuns.unshift(run); sendJSON(res, run); return true;
+      }
+    }
     if (action === "validations") {
       if (method === "GET") { sendJSON(res, newList(newWorkflowValidations.filter((item) => item.workflow_id === workflow.id))); return true; }
       if (method === "POST") {

@@ -500,6 +500,12 @@ export interface ComfyUIWorkflowTestParameter {
   value: RuntimeValue;
 }
 
+export interface ComfyUIWorkflowTestEngineSnapshot {
+  id: string;
+  name: string;
+  region?: string | null;
+}
+
 export interface ComfyUIWorkflowTestRunCreateRequest {
   engine_instance_id: string;
   parameters: ComfyUIWorkflowTestParameter[];
@@ -534,6 +540,8 @@ export interface ComfyUIWorkflowTestRun {
   workflow_id: string;
   owner_user_id: string;
   engine_instance_id: string;
+  engine_instance_snapshot: ComfyUIWorkflowTestEngineSnapshot;
+  parameter_override_count: number;
   workflow_validation_id: string;
   dag_task_group_id?: string | null;
   external_job_id?: string | null;
@@ -545,7 +553,7 @@ export interface ComfyUIWorkflowTestRun {
   resource_version: number;
 }
 
-export type ComfyUIWorkflowTestRunDetail = ComfyUIWorkflowTestRun & { status: string; progress: number; current_step?: string | null; failure_summary?: string | null; steps: ComfyUIWorkflowTestStep[]; outputs: ComfyUIWorkflowTestOutput[]; };
+export type ComfyUIWorkflowTestRunDetail = ComfyUIWorkflowTestRun & { status: string; progress: number; current_step?: string | null; failure_summary?: string | null; parameter_snapshot: ComfyUIWorkflowTestParameter[] | null; steps: ComfyUIWorkflowTestStep[] | null; outputs: ComfyUIWorkflowTestOutput[] | null; };
 
 export interface ComfyUIWorkflowTestRunListResponse {
   total: number;
@@ -957,6 +965,7 @@ export interface ListComfyuiWorkflowTestRunsParams {
   workflow_id: string;
   page_num?: number;
   page_size?: number;
+  detail?: boolean;
 }
 
 export interface CreateComfyuiWorkflowTestRunParams {
@@ -1172,7 +1181,7 @@ export async function convert_comfyui_workflow_to_api(params: ConvertComfyuiWork
 }
 
 export async function list_comfyui_workflow_test_runs(params: ListComfyuiWorkflowTestRunsParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunListResponse> {
-  return apiClient.get<ComfyUIWorkflowTestRunListResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/test-runs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+  return apiClient.get<ComfyUIWorkflowTestRunListResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/test-runs", { ...options, query: pickQuery(params, ["page_num","page_size","detail"]) });
 }
 
 export async function create_comfyui_workflow_test_run(params: CreateComfyuiWorkflowTestRunParams, body: ComfyUIWorkflowTestRunCreateRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunDetail | ErrorResponse> {

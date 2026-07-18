@@ -12,6 +12,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { Checkbox } from "./checkbox";
 
 type JsonRecord = Record<string, unknown>;
 type GraphData = {
@@ -95,15 +96,23 @@ export function ComfyWorkflowGraph({
 }
 
 function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
+  const hasSelectedParameter = data.parameters.some(
+    (parameter) => parameter.selectable && parameter.selected,
+  );
   return (
-    <div className="comfy-workflow-node">
+    <div
+      className={`comfy-workflow-node${hasSelectedParameter ? " is-configured" : ""}`}
+    >
       <header>
         <strong>{data.title}</strong>
         <span>{data.nodeType}</span>
       </header>
       <div className="comfy-workflow-node-body">
         {data.parameters.map((parameter) => (
-          <div className="comfy-workflow-parameter" key={parameter.name}>
+          <div
+            className={`comfy-workflow-parameter${parameter.selectable ? " is-selectable" : ""}${parameter.selected ? " is-selected" : ""}`}
+            key={parameter.name}
+          >
             {parameter.connection ? (
               <Handle
                 type="target"
@@ -112,11 +121,10 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
               />
             ) : null}
             {parameter.selectable ? (
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={parameter.selected}
                 aria-label={`选择运行参数 ${parameter.name}`}
-                onChange={parameter.onToggle}
+                onCheckedChange={parameter.onToggle}
                 onPointerDown={(event) => event.stopPropagation()}
               />
             ) : null}

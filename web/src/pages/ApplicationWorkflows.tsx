@@ -4,6 +4,7 @@ import {
   Archive,
   ChevronLeft,
   FileUp,
+  Eye,
   Pencil,
   Play,
   Plus,
@@ -27,6 +28,7 @@ import {
   import_comfyui_workflow,
   list_application_engine_types,
   list_comfyui_workflow_test_runs,
+  list_comfyui_workflow_input_candidates,
   list_comfyui_workflow_validations,
   list_comfyui_workflows,
   list_engine_instances,
@@ -752,7 +754,6 @@ export function ApplicationWorkflowDetail({
           <main className="workflow-detail-main">
             <WorkflowCanvasDetail
               workflow={workflow}
-              inputs={[]}
               engines={engines}
               canTest={permissions.canTest}
             />
@@ -1016,26 +1017,25 @@ function ImportDialog({
 
 function WorkflowCanvasDetail({
   workflow,
-  inputs,
   engines,
   canTest,
 }: {
   workflow: ComfyUIWorkflowDetail;
-  inputs: ComfyUIWorkflowInputCandidate[];
   engines: EngineInstanceSummary[];
   canTest: boolean;
 }) {
   const [view, setView] = useState<"source" | "api">(
     workflow.source_type === "visual_workflow" ? "source" : "api",
   );
-  const [configure, setConfigure] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [values, setValues] = useState<Record<string, unknown>>({});
-  const [engineID, setEngineID] = useState("");
+  const [showRunDialog, setShowRunDialog] = useState(false);
+  const [runPreset, setRunPreset] = useState<ComfyUIWorkflowTestRunDetail | null>(null);
   const [runs, setRuns] = useState<ComfyUIWorkflowTestRunDetail[]>([]);
-  const [activeRun, setActiveRun] =
+  const [selectedRun, setSelectedRun] =
     useState<ComfyUIWorkflowTestRunDetail | null>(null);
-  const [runBusy, setRunBusy] = useState(false);
+  const [runPage, setRunPage] = useState(0);
+  const [runPageSize, setRunPageSize] = useState(20);
+  const [runTotal, setRunTotal] = useState(0);
+  const [runsLoading, setRunsLoading] = useState(false);
   const toast = useToast();
   const source = workflow.visual_workflow as
     | Record<string, unknown>
@@ -1046,85 +1046,54 @@ function WorkflowCanvasDetail({
     | null
     | undefined;
   const value = view === "source" ? source : api;
-  const sanitizedObjectInfo = useMemo(() => parseAndSanitizeObjectInfo(workflow.object_info_snapshot, () => undefined), [workflow.object_info_snapshot]);
-  useEffect(() => {
-    if (!api) return;
-    void list_comfyui_workflow_test_runs({
-      workflow_id: workflow.id,
-      page_num: 0,
-      page_size: 20,
-    })
-      .then((response) => setRuns(response.items || []))
-      .catch(() => undefined);
-  }, [workflow.id, Boolean(api)]);
-  useEffect(() => {
-    if (!activeRun || isTestRunTerminal(activeRun.status))
-      return;
-    const timer = window.setInterval(() => {
-      void get_comfyui_workflow_test_run({ test_run_id: activeRun.id })
-        .then((response) => {
-          const next = unwrap(response);
-          setActiveRun(next);
-          setRuns((current) => [
-            next,
-            ...current.filter((item) => item.id !== next.id),
-          ]);
-        })
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [activeRun?.id, activeRun?.status]);
-  async function startRun() {
-    if (!engineID) {
-      toast.warning("请选择运行实例");
-      return;
-    }
-    setRunBusy(true);
+  async function loadRuns(silent = false) {
+    if (!api || !canTest) return;
+    if (!silent) setRunsLoading(true);
     try {
-      const parameters = inputs
-        .filter((item) => selected.has(inputID(item)))
-        .map((item) => ({
-          node_id: item.node_id,
-          input_name: item.input_name,
-          value: (values[inputID(item)] ?? item.current_value) as never,
-        }));
-      const run = unwrap(
-        await create_comfyui_workflow_test_run(
-          { workflow_id: workflow.id },
-          {
-            engine_instance_id: engineID,
-            parameters,
-            idempotency_key: crypto.randomUUID(),
-          },
-        ),
+      const response = await list_comfyui_workflow_test_runs({
+        workflow_id: workflow.id,
+        page_num: runPage,
+        page_size: runPageSize,
+        detail: false,
+      });
+      setRuns(response.items || []);
+      setRunTotal(response.total || 0);
+      setSelectedRun((current) =>
+        current
+          ? response.items.find((item) => item.id === current.id) || current
+          : null,
       );
-      setActiveRun(run);
-      setRuns((current) => [run, ...current]);
     } catch (nextError) {
-      toast.error("创建试运行失败", nextError);
+      if (!silent) toast.error("加载试运行记录失败", nextError);
     } finally {
-      setRunBusy(false);
+      if (!silent) setRunsLoading(false);
     }
   }
-  async function cancelRun() {
-    if (!activeRun) return;
+  useEffect(() => {
+    void loadRuns();
+  }, [workflow.id, Boolean(api), canTest, runPage, runPageSize]);
+  const shouldPoll = runs.some(
+    (run) =>
+      !isTestRunTerminal(run.status) &&
+      Date.now() - new Date(run.updated_at).getTime() < 10 * 60 * 1000,
+  );
+  useEffect(() => {
+    if (!shouldPoll) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadRuns(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [shouldPoll, workflow.id, runPage, runPageSize]);
+  async function cancelRun(run: ComfyUIWorkflowTestRunDetail) {
     try {
-      setActiveRun(
-        unwrap(
-          await cancel_comfyui_workflow_test_run({ test_run_id: activeRun.id }),
-        ),
-      );
+      await cancel_comfyui_workflow_test_run({ test_run_id: run.id });
+      toast.success("已提交取消请求", run.name);
+      await loadRuns(true);
     } catch (nextError) {
       toast.error("取消试运行失败", nextError);
     }
   }
-  const editableKeys = new Set(inputs.filter((item) => {
-    if (item.classification !== "exposable" && item.classification !== "fixed_only") return false;
-    const apiNode = api?.[item.node_id];
-    const classType = apiNode && typeof apiNode === "object" && "class_type" in apiNode ? String(apiNode.class_type) : "";
-    return Object.keys(sanitizedObjectInfo).length === 0 || Boolean(sanitizedObjectInfo[classType]);
-  }).map(inputID));
-  const selectedParameters = inputs.filter((item) => editableKeys.has(inputID(item)) && selected.has(inputID(item)));
+  const runPageCount = Math.ceil(runTotal / runPageSize);
   return (
     <>
       <FormSection title="工作流画布">
@@ -1151,12 +1120,12 @@ function WorkflowCanvasDetail({
             <StatusBadge value="api_workflow" />
           )}
           {api && canTest ? (
-            <Button
-              size="sm"
-              variant={configure ? "default" : "outline"}
-              onClick={() => setConfigure((current) => !current)}
-            >
-              配置运行参数
+            <Button size="sm" onClick={() => {
+              setRunPreset(null);
+              setShowRunDialog(true);
+            }}>
+              <Play />
+              试运行
             </Button>
           ) : null}
         </div>
@@ -1165,109 +1134,357 @@ function WorkflowCanvasDetail({
             value={value}
             kind={view === "source" ? "visual_workflow" : "api_workflow"}
             className="workflow-detail-canvas"
-            configuration={configure && view === "api" ? {
-              editableKeys,
-              selectedKeys: selected,
-              onToggle: (nodeID, inputName) => toggleSet(selected, setSelected, `${nodeID}:${inputName}`),
-            } : undefined}
           />
         ) : (
           <div className="empty-state">尚未生成 API Workflow</div>
         )}
       </FormSection>
       {api && canTest ? (
-        <FormSection title="试运行">
-          <div className="workflow-run-controls">
-            <Select value={engineID} onValueChange={setEngineID}>
-              <SelectTrigger>
-                <SelectValue placeholder="选择健康 ComfyUI 实例" />
-              </SelectTrigger>
-              <SelectContent>
-                {engines
-                  .filter(
-                    (engine) =>
-                      engine.health_status === "online" ||
-                      engine.health_status === "degraded",
-                  )
-                  .map((engine) => (
-                    <SelectItem key={engine.id} value={engine.id}>
-                      {engine.name} / {engine.health_status}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={() => void startRun()} disabled={runBusy}>
-              <Play />
-              {runBusy ? "创建中..." : "运行"}
-            </Button>
-            {activeRun && !isTestRunTerminal(activeRun.status) ? (
-              <Button variant="outline" onClick={() => void cancelRun()}>
-                <Square />
-                取消
-              </Button>
-            ) : null}
-          </div>
-          {configure && selectedParameters.length > 0 ? (
-            <div className="workflow-run-parameters">
-              {selectedParameters.map((item) => {
-                  const id = inputID(item);
+        <ListShell className="workflow-run-list">
+          <ListToolbar leading={<strong>试运行记录</strong>}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="刷新试运行记录" disabled={runsLoading} onClick={() => void loadRuns()}>
+                  <RefreshCw className={runsLoading ? "spin" : ""} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>刷新试运行记录</TooltipContent>
+            </Tooltip>
+          </ListToolbar>
+          <ListTableViewport>
+            <div className="workflow-run-row header"><span>序号</span><span>创建时间</span><span>运行实例</span><span>参数配置</span><span>状态</span><span>进度</span><span>操作</span></div>
+            {runs.map((run, index) => {
+              const stale = !isTestRunTerminal(run.status) && Date.now() - new Date(run.updated_at).getTime() >= 10 * 60 * 1000;
+              return <div className="workflow-run-row" key={run.id}>
+                <span>{index + 1}</span><span>{formatTime(run.created_at)}</span><span>{run.engine_instance_snapshot.name}</span>
+                <span>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</span>
+                <span><StatusBadge value={run.status} />{stale ? <small>状态长时间未更新</small> : null}</span><span>{formatRunProgress(run.progress)}</span>
+                <span className="workflow-run-row-actions">
+                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="查看试运行详情" onClick={() => setSelectedRun(run)}><Eye /></Button></TooltipTrigger><TooltipContent>查看试运行详情</TooltipContent></Tooltip>
+                  {!isTestRunTerminal(run.status) ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="取消试运行" onClick={() => void cancelRun(run)}><Square /></Button></TooltipTrigger><TooltipContent>取消试运行</TooltipContent></Tooltip> : null}
+                </span>
+              </div>;
+            })}
+            {!runsLoading && runs.length === 0 ? <div className="empty-state">暂无试运行记录</div> : null}
+          </ListTableViewport>
+          <ListPagination total={runTotal} itemCount={runs.length} pageIndex={runPage} pageSize={runPageSize} pageCount={runPageCount} loading={runsLoading} pageSizeOptions={pageSizes} onPageChange={setRunPage} onPageSizeChange={(size) => { setRunPageSize(size); setRunPage(0); }} />
+        </ListShell>
+      ) : null}
+      {showRunDialog && api ? <WorkflowTestRunDialog workflow={workflow} api={api} engines={engines} preset={runPreset} onCancel={() => setShowRunDialog(false)} onCreated={async () => { setShowRunDialog(false); setRunPreset(null); setRunPage(0); await loadRuns(); }} /> : null}
+      {selectedRun ? <WorkflowTestRunDetailDialog run={selectedRun} onCancel={() => setSelectedRun(null)} onReuse={(run) => { setSelectedRun(null); setRunPreset(run); setShowRunDialog(true); }} /> : null}
+    </>
+  );
+}
+
+const workflowTestRunSchema = z.object({
+  engineID: z.string().min(1, "请选择运行实例"),
+});
+
+function WorkflowTestRunDialog({
+  workflow,
+  api,
+  engines,
+  preset,
+  onCancel,
+  onCreated,
+}: {
+  workflow: ComfyUIWorkflowDetail;
+  api: Record<string, unknown>;
+  engines: EngineInstanceSummary[];
+  preset: ComfyUIWorkflowTestRunDetail | null;
+  onCancel: () => void;
+  onCreated: () => Promise<void>;
+}) {
+  const [inputs, setInputs] = useState<ComfyUIWorkflowInputCandidate[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set((preset?.parameter_snapshot || []).map(inputID)),
+  );
+  const [values, setValues] = useState<Record<string, unknown>>(() =>
+    Object.fromEntries((preset?.parameter_snapshot || []).map((item) => [inputID(item), item.value])),
+  );
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const toast = useToast();
+  const form = useForm<z.infer<typeof workflowTestRunSchema>>({
+    resolver: zodResolver(workflowTestRunSchema),
+    defaultValues: {
+      engineID: preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && engine.enabled && engine.health_status === "online")
+        ? preset.engine_instance_snapshot.id
+        : "",
+    },
+  });
+  const engineID = form.watch("engineID");
+  const sanitizedObjectInfo = useMemo(
+    () =>
+      parseAndSanitizeObjectInfo(
+        workflow.object_info_snapshot,
+        () => undefined,
+      ),
+    [workflow.object_info_snapshot],
+  );
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    list_comfyui_workflow_input_candidates({ workflow_id: workflow.id })
+      .then((response) => {
+        if (active) setInputs(unwrap(response).items || []);
+      })
+      .catch((nextError) => {
+        if (active) setError(nextError);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workflow.id]);
+  const editableKeys = useMemo(
+    () =>
+      new Set(
+        inputs
+          .filter((item) => {
+            if (
+              item.classification !== "exposable" &&
+              item.classification !== "fixed_only"
+            )
+              return false;
+            const apiNode = api[item.node_id];
+            const classType =
+              apiNode &&
+              typeof apiNode === "object" &&
+              "class_type" in apiNode
+                ? String(apiNode.class_type)
+                : "";
+            return (
+              Object.keys(sanitizedObjectInfo).length === 0 ||
+              Boolean(sanitizedObjectInfo[classType])
+            );
+          })
+          .map(inputID),
+      ),
+    [api, inputs, sanitizedObjectInfo],
+  );
+  const selectedParameters = inputs.filter(
+    (item) => editableKeys.has(inputID(item)) && selected.has(inputID(item)),
+  );
+  const missingPresetParameters = (preset?.parameter_snapshot || []).filter(
+    (item) => selected.has(inputID(item)) && !editableKeys.has(inputID(item)),
+  );
+  const invalidParameterMessages = new Map<string, string>();
+  for (const candidate of selectedParameters) {
+    try {
+      validateRunParameter(candidate, values[inputID(candidate)] ?? candidate.current_value);
+    } catch (nextError) {
+      invalidParameterMessages.set(inputID(candidate), nextError instanceof Error ? nextError.message : "参数值无效");
+    }
+  }
+  const hasInvalidPreset = missingPresetParameters.length > 0 || invalidParameterMessages.size > 0;
+  const presetEngineAvailable = !preset || engines.some(
+    (engine) => engine.id === preset.engine_instance_snapshot.id && engine.enabled && engine.health_status === "online",
+  );
+
+  async function submit(valuesFromForm: z.infer<typeof workflowTestRunSchema>) {
+    setBusy(true);
+    setError(null);
+    try {
+      const parameters = selectedParameters.map((candidate) => ({
+        node_id: candidate.node_id,
+        input_name: candidate.input_name,
+        value: validateRunParameter(
+          candidate,
+          values[inputID(candidate)] ?? candidate.current_value,
+        ) as never,
+      }));
+      await create_comfyui_workflow_test_run(
+        { workflow_id: workflow.id },
+        {
+          engine_instance_id: valuesFromForm.engineID,
+          parameters,
+          idempotency_key: crypto.randomUUID(),
+        },
+      );
+      toast.success("已创建试运行", workflow.name);
+      await onCreated();
+    } catch (nextError) {
+      setError(nextError);
+      toast.error("创建试运行失败", nextError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
+      <DialogContent className="workflow-test-dialog">
+        <DialogHeader>
+          <DialogTitle>试运行 / {workflow.name}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={form.handleSubmit(submit)}>
+          <div className="workflow-test-dialog-body">
+            <section className="workflow-test-canvas-section">
+              <div className="workflow-test-section-title">
+                <strong>运行参数</strong>
+                <span>在节点中勾选本次需要覆盖的参数</span>
+              </div>
+              {loading ? (
+                <div className="empty-state">正在加载可配置参数...</div>
+              ) : (
+                <ComfyWorkflowGraph
+                  value={api}
+                  kind="api_workflow"
+                  className="workflow-test-canvas"
+                  configuration={{
+                    editableKeys,
+                    selectedKeys: selected,
+                    onToggle: (nodeID, inputName) =>
+                      toggleSet(
+                        selected,
+                        setSelected,
+                        `${nodeID}:${inputName}`,
+                      ),
+                  }}
+                />
+              )}
+            </section>
+            <section className="workflow-test-config-section">
+              <div className="workflow-test-section-title">
+                <strong>已选参数</strong>
+                <span>{selectedParameters.length} 项</span>
+              </div>
+              {selectedParameters.length ? (
+                <div className="workflow-run-parameters">
+                  {selectedParameters.map((item) => {
+                    const id = inputID(item);
+                    return (
+                      <div className="workflow-run-parameter" key={id}>
+                        <div className="workflow-run-parameter-label">
+                          <strong>{item.input_name}</strong>
+                          <span>节点 {item.node_id}</span>
+                        </div>
+                        <RunParameterControl
+                          candidate={item}
+                          disabled={busy}
+                          value={values[id] ?? item.current_value}
+                          onChange={(next) =>
+                            setValues((current) => ({
+                              ...current,
+                              [id]: next,
+                            }))
+                          }
+                        />
+                        {invalidParameterMessages.get(id) ? <span className="field-error workflow-run-parameter-error">{invalidParameterMessages.get(id)}</span> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state compact">未覆盖参数，将使用工作流默认值</div>
+              )}
+              {missingPresetParameters.map((item) => <div className="workflow-run-invalid-parameter" key={inputID(item)}>
+                <div><strong>{item.input_name}</strong><span>节点 {item.node_id}</span><small>该参数当前不存在或已不可编辑，请移除后再运行。</small></div>
+                <Button type="button" variant="outline" onClick={() => toggleSet(selected, setSelected, inputID(item))}>移除</Button>
+              </div>)}
+            </section>
+            <section className="workflow-test-config-section">
+              <div className="workflow-test-section-title">
+                <Label>
+                  运行实例<span className="required-mark" aria-hidden="true">*</span>
+                </Label>
+                <span>仅已启用且在线的实例可选</span>
+              </div>
+              <div className="workflow-test-engine-list" role="radiogroup" aria-label="运行实例">
+                {engines.map((engine, index) => {
+                  const available = engine.enabled && engine.health_status === "online";
+                  const selectedEngine = engineID === engine.id;
                   return (
-                    <div className="workflow-run-parameter" key={id}>
-                      <div className="workflow-run-parameter-label"><strong>{item.input_name}</strong><span>节点 {item.node_id}</span></div>
-                      <RunParameterControl candidate={item} disabled={!selected.has(id)} value={values[id] ?? item.current_value} onChange={(next) => setValues((current) => ({ ...current, [id]: next }))} />
-                    </div>
+                    <Button
+                      key={engine.id}
+                      type="button"
+                      variant="outline"
+                      className={selectedEngine ? "is-selected" : ""}
+                      disabled={!available || busy}
+                      role="radio"
+                      aria-checked={selectedEngine}
+                      onClick={() => form.setValue("engineID", engine.id, { shouldValidate: true })}
+                    >
+                      <span className="workflow-engine-index">{index + 1}</span>
+                      <strong>{engine.name}</strong>
+                      <StatusBadge value={engine.enabled ? engine.health_status : "disabled"} />
+                      <small>{available ? engine.region || "可用于试运行" : engine.unhealthy_reason || (!engine.enabled ? "实例已停用" : "实例当前不可用")}</small>
+                    </Button>
                   );
                 })}
-            </div>
-          ) : null}
-          {activeRun ? (
-            <div className="workflow-run-status">
-              <div>
-                <StatusBadge value={activeRun.status} />
-                <strong>{activeRun.current_step || (activeRun.status === "SUCCESS" ? "已完成" : "等待调度")}</strong>
-                <span>{activeRun.progress}%</span>
+                {!engines.length ? <div className="empty-state compact">暂无 ComfyUI 实例</div> : null}
               </div>
-              {activeRun.steps.map((step) => (
-                <div key={step.key}>
-                  <span>{step.label}</span>
-                  <StatusBadge value={step.status} />
-                  <span>
-                    {step.queue_position == null
-                      ? ""
-                      : `队列 #${step.queue_position}`}
-                  </span>
-                  <small>{step.error || step.provider_state || ""}</small>
-                </div>
-              ))}
-              {activeRun.outputs.map((output) =>
-                output.kind === "image" && output.content_url ? (
-                  <img
-                    key={output.id}
-                    src={output.content_url}
-                    alt={output.filename || "ComfyUI 试运行结果"}
-                  />
-                ) : output.text ? (
-                  <pre key={output.id}>{output.text}</pre>
-                ) : null,
-              )}
-            </div>
-          ) : null}
-          <div className="workflow-run-history">
-            {runs.map((run) => (
-              <button
-                type="button"
-                key={run.id}
-                onClick={() => setActiveRun(run)}
-              >
-                <span>{formatTime(run.created_at)}</span>
-                <StatusBadge value={run.status} />
-                <span>{run.current_step || "-"}</span>
-              </button>
-            ))}
+              {preset && !presetEngineAvailable ? <div className="workflow-run-preset-warning">历史实例“{preset.engine_instance_snapshot.name}”当前不可用，请重新选择运行实例。</div> : null}
+              {form.formState.errors.engineID ? <span className="field-error">{form.formState.errors.engineID.message}</span> : null}
+            </section>
+            {error ? <ApiErrorView error={error} title="试运行配置不可用" /> : null}
           </div>
-        </FormSection>
-      ) : null}
-    </>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>取消</Button>
+            <Button type="submit" disabled={busy || loading || hasInvalidPreset}>
+              <Play />{busy ? "创建中..." : "开始试运行"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WorkflowTestRunDetailDialog({
+  run: initialRun,
+  onCancel,
+  onReuse,
+}: {
+  run: ComfyUIWorkflowTestRunDetail;
+  onCancel: () => void;
+  onReuse: (run: ComfyUIWorkflowTestRunDetail) => void;
+}) {
+  const [run, setRun] = useState(initialRun);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    get_comfyui_workflow_test_run({ test_run_id: initialRun.id })
+      .then((response) => setRun(unwrap(response)))
+      .catch(setError)
+      .finally(() => setLoading(false));
+  }, [initialRun.id]);
+  const parameters = run.parameter_snapshot || [];
+  const steps = run.steps || [];
+  const outputs = run.outputs || [];
+  return (
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="workflow-run-detail-dialog">
+        <DialogHeader><DialogTitle>试运行详情</DialogTitle></DialogHeader>
+        <div className="workflow-run-detail-body">
+          <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || "等待调度"}</strong><span>{formatRunProgress(run.progress)}</span></div>
+          <div className="workflow-run-snapshot-grid">
+            <div><span>运行实例</span><strong>{run.engine_instance_snapshot.name}</strong></div>
+            <div><span>实例 ID</span><strong>{run.engine_instance_snapshot.id}</strong></div>
+            <div><span>区域</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
+            <div><span>参数配置</span><strong>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</strong></div>
+          </div>
+          <section className="workflow-run-detail-section">
+            <div className="workflow-test-section-title"><strong>参数覆盖项</strong><span>{parameters.length} 项</span></div>
+            {parameters.length ? <><p className="workflow-run-default-note">除以下覆盖项外，其余参数使用工作流默认值。</p><div className="workflow-run-parameter-snapshot">
+              {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>节点 {parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
+            </div></> : <div className="empty-state compact">本次运行使用工作流默认参数</div>}
+          </section>
+          {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
+          <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>任务步骤</strong><span>{steps.length} 项</span></div><div className="workflow-run-steps">
+            {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : `队列 #${step.queue_position}`}</small><small>{step.error || step.provider_state || ""}</small></div>)}
+          </div></section>
+          {outputs.length ? <div className="workflow-run-outputs">{outputs.map((output) => output.kind === "image" && output.content_url ? <img key={output.id} src={output.content_url} alt={output.filename || "ComfyUI 试运行结果"} /> : output.text ? <pre key={output.id}>{output.text}</pre> : null)}</div> : <div className="empty-state compact">暂无临时输出</div>}
+          {loading ? <div className="empty-state compact">正在加载完整运行详情...</div> : null}
+          {error ? <ApiErrorView error={error} title="无法刷新试运行详情" /> : null}
+        </div>
+        <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>关闭</Button><Button type="button" disabled={loading || Boolean(error)} onClick={() => onReuse(run)}><RotateCcw />使用此配置再次运行</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1971,8 +2188,16 @@ function unwrap<T>(value: T | ErrorResponse): T {
 function formatTime(value?: string | null) {
   return value ? new Date(value).toLocaleString() : "-";
 }
-function inputID(item: ComfyUIWorkflowInputCandidate) {
+function inputID(item: { node_id: string; input_name: string }) {
   return `${item.node_id}:${item.input_name}`;
+}
+function formatSnapshotValue(value: unknown) {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 function outputID(item: ComfyUIWorkflowOutputCandidate) {
   return `${item.node_id}:${item.output_index}`;
@@ -2022,6 +2247,32 @@ function coerceParameter(value: string, current: unknown): unknown {
 }
 function isTestRunTerminal(status: string) {
   return ["completed", "failed", "cancelled", "timed_out", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"].includes(status);
+}
+function formatRunProgress(progress: number) {
+  const normalized = progress <= 1 ? progress * 100 : progress;
+  return `${Math.max(0, Math.min(100, Math.round(normalized)))}%`;
+}
+function validateRunParameter(candidate: ComfyUIWorkflowInputCandidate, value: unknown) {
+  let schema: z.ZodType = z.unknown();
+  if (typeof candidate.current_value === "number") {
+    let numberSchema = z.number({ error: `${candidate.input_name} 必须是数字` });
+    if (candidate.minimum != null) numberSchema = numberSchema.min(candidate.minimum);
+    if (candidate.maximum != null) numberSchema = numberSchema.max(candidate.maximum);
+    schema = numberSchema;
+  } else if (typeof candidate.current_value === "boolean" || candidate.data_type === "BOOLEAN") {
+    schema = z.boolean({ error: `${candidate.input_name} 必须是布尔值` });
+  } else if (typeof candidate.current_value === "string") {
+    schema = z.string({ error: `${candidate.input_name} 必须是文本` });
+  }
+  if (candidate.options?.length) {
+    schema = schema.refine(
+      (next) => candidate.options?.some((option) => String(option) === String(next)),
+      `${candidate.input_name} 的值不在允许范围内`,
+    );
+  }
+  const result = schema.safeParse(value);
+  if (!result.success) throw new Error(result.error.issues[0]?.message || `${candidate.input_name} 参数无效`);
+  return result.data;
 }
 function RunParameterControl({ candidate, disabled, value, onChange }: { candidate: ComfyUIWorkflowInputCandidate; disabled: boolean; value: unknown; onChange: (value: unknown) => void }) {
   if (typeof candidate.current_value === "boolean" || candidate.data_type === "BOOLEAN") return <Switch disabled={disabled} checked={Boolean(value)} onCheckedChange={onChange} />;
