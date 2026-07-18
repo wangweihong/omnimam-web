@@ -1,11 +1,13 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 631ec47f9ba2ec7fbc2058776d7e79d4e966e11c
-tag:
+commit: abf219fec0678bea98f5428406b116dc86ac98ed
+tag: spec-v1.0.3
 domains:
   - ai-chatting
   - application-platform
+  - asset-library
   - model-management
   - task-center
-updated_at: 2026-07-08
+  - workflow-canvas
+updated_at: 2026-07-18
 notes:
-  - upstream has no tag or release for this pinned commit; commit 631ec47 was explicitly selected for application-platform S1/S2 contract alignment
+  - spec-v1.0.3 adds schedule target summaries, run-source links, recurring owner constraints, and response-only source typing

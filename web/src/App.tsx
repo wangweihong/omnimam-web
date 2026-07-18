@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, GitBranch, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
+import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
+import { Button, ErrorBoundary } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
 import { Assets } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
@@ -310,23 +312,27 @@ function AuthenticatedApp() {
                 key={view}
                 path={`/task-center/${view}`}
                 element={
-                  <TaskCenter
-                    view={view}
-                    canOperateAtomic={hasPermission(me, "task.atomic.operate")}
-                    canOperateGroups={hasPermission(me, "task.group.operate")}
-                    canManageSchedules={hasPermission(me, "task.schedule.manage")}
-                  />
+                  <TaskCenterRouteBoundary resetKey={location.pathname}>
+                    <TaskCenter
+                      view={view}
+                      canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                      canOperateGroups={hasPermission(me, "task.group.operate")}
+                      canManageSchedules={hasPermission(me, "task.schedule.manage")}
+                    />
+                  </TaskCenterRouteBoundary>
                 }
               />
             ))}
             <Route
               path="/task-center/:resourceType/:resourceId"
               element={
-                <TaskResourceDetail
-                  canOperateAtomic={hasPermission(me, "task.atomic.operate")}
-                  canOperateGroups={hasPermission(me, "task.group.operate")}
-                  canManageSchedules={hasPermission(me, "task.schedule.manage")}
-                />
+                <TaskCenterRouteBoundary resetKey={location.pathname}>
+                  <TaskResourceDetail
+                    canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                    canOperateGroups={hasPermission(me, "task.group.operate")}
+                    canManageSchedules={hasPermission(me, "task.schedule.manage")}
+                  />
+                </TaskCenterRouteBoundary>
               }
             />
             <Route path="/canvases" element={<Canvases />} />
@@ -336,6 +342,27 @@ function AuthenticatedApp() {
         </div>
       </main>
     </div>
+  );
+}
+
+function TaskCenterRouteBoundary({ children, resetKey }: { children: ReactNode; resetKey: string }) {
+  return (
+    <ErrorBoundary
+      key={resetKey}
+      fallback={({ error, reset }) => (
+        <section className="task-center-page">
+          <PageHeader title="任务中心 / 页面错误" />
+          <ApiErrorView error={error} title="任务中心页面无法显示" />
+          <div>
+            <Button variant="outline" type="button" onClick={reset}>
+              <RefreshCw />重新加载
+            </Button>
+          </div>
+        </section>
+      )}
+    >
+      {children}
+    </ErrorBoundary>
   );
 }
 

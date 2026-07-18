@@ -60,7 +60,7 @@ export interface TaskError {
   occurred_at?: string;
 }
 
-export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: Record<string, unknown>; last_error?: TaskError; retry_of_task_id?: string; root_task_id?: string; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; };
+export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: Record<string, unknown>; last_error?: TaskError; retry_of_task_id?: string; root_task_id?: string; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; schedule_source?: ScheduleSourceSummary; };
 
 export interface AtomicTaskListResponse {
   total: number;
@@ -116,7 +116,7 @@ export interface TaskGroupCreateRequest {
   idempotency_key?: string;
 }
 
-export type TaskGroup = TaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; resource_version: number; created_at: string; updated_at: string; };
+export type TaskGroup = TaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
 
 export interface TaskGroupListResponse {
   total: number;
@@ -151,7 +151,7 @@ export interface DAGTaskGroupCreateRequest {
   idempotency_key?: string;
 }
 
-export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; resource_version: number; created_at: string; updated_at: string; };
+export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
 
 export interface DAGTaskGroupListResponse {
   total: number;
@@ -161,6 +161,26 @@ export interface DAGTaskGroupListResponse {
 export interface ScheduleTarget {
   type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
   template: Record<string, unknown>;
+}
+
+export interface TaskTargetSummary {
+  type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
+  id?: string;
+  name: string;
+  status?: string;
+  progress?: number;
+  function_ref?: string;
+  task_count?: number;
+  application_run_id?: string;
+  canvas_run_id?: string;
+  canvas_node_run_id?: string;
+}
+
+export interface ScheduleSourceSummary {
+  schedule_id: string;
+  schedule_name: string;
+  schedule_execution_id: string;
+  scheduled_at: string;
 }
 
 export interface TaskScheduleCreateRequest {
@@ -193,7 +213,7 @@ export interface ScheduleSummary {
   skipped_overlap?: number;
 }
 
-export type TaskSchedule = TaskScheduleCreateRequest & { id: string; status: TaskScheduleStatus; summary: ScheduleSummary; last_execution?: ScheduleExecution; next_trigger_at?: string; runtime_schedule_name?: string; resource_version: number; created_at: string; updated_at: string; };
+export type TaskSchedule = TaskScheduleCreateRequest & { id: string; status: TaskScheduleStatus; target_summary?: TaskTargetSummary; summary: ScheduleSummary; last_execution?: ScheduleExecution; next_trigger_at?: string; runtime_schedule_name?: string; resource_version: number; created_at: string; updated_at: string; };
 
 export interface TaskScheduleListResponse {
   total: number;
@@ -207,6 +227,7 @@ export interface ScheduleExecution {
   triggered_at?: string;
   target_type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
   target_id?: string;
+  target_summary?: TaskTargetSummary;
   runtime_execution_id?: string;
   status: ScheduleExecutionStatus;
   reason?: string;

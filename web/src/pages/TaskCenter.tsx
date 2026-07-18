@@ -196,7 +196,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
                 <span className="table-sequence-cell">{index + 1}</span>
                 <span><strong>{resourceName(item)}</strong><small>{item.id}</small>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
                 <span><StatusBadge value={item.status} /></span>
-                <span>{view === "schedules" ? <TargetSummaryValue summary={(item as TaskSchedule).target_summary} fallback={(item as TaskSchedule).target.type} /> : secondaryColumnValue(view, item)}</span>
+                <span className={hasInvalidDAGStructure(view, item) ? "task-structure-anomaly" : undefined}>{view === "schedules" ? <TargetSummaryValue summary={(item as TaskSchedule).target_summary} fallback={(item as TaskSchedule).target.type} /> : secondaryColumnValue(view, item)}</span>
                 <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
                 <span>{formatTime(item.created_at)}</span>
                 <span className="task-actions" onClick={(event) => event.stopPropagation()}>{renderActions(view, item, (action) => { setActionError(null); setConfirm({ action, view, item }); })}</span>
@@ -308,6 +308,12 @@ export function TaskResourceDetail(props: TaskPermissions) {
           <div className="task-detail-main">
             <Card className="task-detail-section">
               <h3>运行信息</h3>
+              {hasInvalidDAGStructure(view, resource) ? (
+                <div className="task-structure-warning" role="alert">
+                  <strong>结构数据异常</strong>
+                  <span>节点或连线结构无法读取，已禁用重跑。资源 ID：{resource.id}</span>
+                </div>
+              ) : null}
               <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
             </Card>
             <Card className="task-detail-section">
@@ -353,7 +359,7 @@ async function executeAction(action: ConfirmAction, view: TaskView, id: string):
 function renderActions(view: TaskView, item: TaskResource, onAction: (action: ConfirmAction) => void) {
   const status = item.status;
   const canCancel = view === "atomic" ? !terminalAtomicStatuses.has(status as AtomicTaskStatus) : (view === "groups" || view === "dags") && !terminalGroupStatuses.has(status as GroupStatus);
-  const canRetry = view !== "schedules" && retryableStatuses.has(status);
+  const canRetry = view !== "schedules" && retryableStatuses.has(status) && !hasInvalidDAGStructure(view, item);
   if (view === "schedules") {
     return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`操作调度计划 ${resourceName(item)}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />暂停</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />恢复</DropdownMenuItem> : null}{status !== "DELETED" ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />删除</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>;
   }
@@ -372,15 +378,37 @@ function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? "执�
 function secondaryColumnValue(view: TaskView, item: TaskResource) {
   if (view === "atomic") return (item as AtomicTask).function_ref;
   if (view === "groups") return (item as TaskGroup).mode;
-  if (view === "dags") { const dag = item as DAGTaskGroup; return `${dag.nodes.length} / ${dag.edges.length}`; }
+  if (view === "dags") {
+    const structure = inspectDAGStructure(item as DAGTaskGroup);
+    return structure.valid ? `${structure.nodeCount} / ${structure.edgeCount}` : "结构数据异常";
+  }
   return (item as TaskSchedule).target_summary?.name || (item as TaskSchedule).target.type;
 }
 
 function detailFields(view: TaskView, item: TaskResource): Array<[string, string | number]> {
   if (view === "atomic") { const task = item as AtomicTask; return [["执行函数", task.function_ref], ["进度", formatProgress(task.progress)], ["当前尝试", task.current_attempt ?? 0], ["所有者类型", task.owner_type || "独立任务"], ["所有者 ID", task.owner_id || "-"], ["重试来源", task.retry_of_task_id || "-"], ["链路根任务", task.root_task_id || task.id]]; }
   if (view === "groups") { const group = item as TaskGroup; return [["模式", group.mode], ["进度", formatProgress(group.progress)], ["任务总数", group.summary.total ?? 0], ["运行中", group.summary.running ?? 0], ["成功", group.summary.success ?? 0], ["失败", group.summary.failed ?? 0], ["重跑来源", group.retry_of_id || "-"]]; }
-  if (view === "dags") { const dag = item as DAGTaskGroup; return [["节点", dag.nodes.length], ["边", dag.edges.length], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0]]; }
+  if (view === "dags") {
+    const dag = item as DAGTaskGroup;
+    const structure = inspectDAGStructure(dag);
+    return [["节点", structure.valid ? structure.nodeCount : "无法读取"], ["边", structure.valid ? structure.edgeCount : "无法读取"], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0]];
+  }
   const schedule = item as TaskSchedule; return [["触发类型", schedule.trigger_type], ["CRON", schedule.cron_expression || "-"], ["单次时间", formatTime(schedule.run_at)], ["时区", schedule.time_zone || "UTC"], ["目标类型", schedule.target_summary?.type || schedule.target.type], ["目标名称", schedule.target_summary?.name || "-"], ["执行函数", schedule.target_summary?.function_ref || "-"], ["目标任务数", schedule.target_summary?.task_count ?? "-"], ["下次触发", formatTime(schedule.next_trigger_at)], ["触发总数", schedule.summary.total_triggered ?? 0], ["重叠跳过", schedule.summary.skipped_overlap ?? 0]];
+}
+
+type DAGStructure =
+  | { valid: true; nodeCount: number; edgeCount: number }
+  | { valid: false; nodeCount: null; edgeCount: null };
+
+function inspectDAGStructure(dag: DAGTaskGroup): DAGStructure {
+  if (!Array.isArray(dag.nodes) || !Array.isArray(dag.edges)) {
+    return { valid: false, nodeCount: null, edgeCount: null };
+  }
+  return { valid: true, nodeCount: dag.nodes.length, edgeCount: dag.edges.length };
+}
+
+function hasInvalidDAGStructure(view: TaskView, item: TaskResource) {
+  return view === "dags" && !inspectDAGStructure(item as DAGTaskGroup).valid;
 }
 
 function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, unknown]> {

@@ -2746,6 +2746,24 @@ select {
   font-weight: 500;
 }
 
+.task-resource-table-row .task-structure-anomaly {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.task-source-link {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  height: 22px;
+  margin-top: 2px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
 .task-run-row {
   width: 100%;
   border-width: 1px 0 0;
@@ -4183,6 +4201,22 @@ select {
   color: var(--muted-strong);
   font-size: 12px;
   white-space: pre-wrap;
+}
+
+.task-structure-warning {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 24%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bad) 6%, var(--panel));
+  color: var(--bad);
+}
+
+.task-structure-warning span {
+  overflow-wrap: anywhere;
+  color: var(--muted-strong);
+  font-size: 12px;
 }
 
 .task-detail-item {
