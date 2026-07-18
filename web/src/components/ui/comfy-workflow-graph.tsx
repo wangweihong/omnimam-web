@@ -1,0 +1,288 @@
+import dagre from "@dagrejs/dagre";
+import {
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+  type NodeTypes,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+
+type JsonRecord = Record<string, unknown>;
+type GraphData = {
+  title: string;
+  nodeType: string;
+  parameters: Array<{
+    name: string;
+    value: unknown;
+    connection: boolean;
+    selectable?: boolean;
+    selected?: boolean;
+    onToggle?: () => void;
+  }>;
+  outputs: string[];
+} & Record<string, unknown>;
+
+export type ComfyWorkflowKind = "visual_workflow" | "api_workflow";
+
+export function detectComfyWorkflow(value: unknown): ComfyWorkflowKind {
+  if (!record(value)) throw new Error("工作流必须是 JSON object");
+  if (Array.isArray(value.nodes) && Array.isArray(value.links))
+    return "visual_workflow";
+  const nodes = Object.values(value);
+  if (
+    nodes.length > 0 &&
+    nodes.every(
+      (node) =>
+        record(node) &&
+        typeof node.class_type === "string" &&
+        record(node.inputs),
+    )
+  )
+    return "api_workflow";
+  throw new Error("无法识别该文件，请上传标准 ComfyUI Workflow 或 API JSON");
+}
+
+export function ComfyWorkflowGraph({
+  value,
+  kind,
+  className = "",
+  configuration,
+}: {
+  value: Record<string, unknown>;
+  kind?: ComfyWorkflowKind;
+  className?: string;
+  configuration?: {
+    editableKeys: Set<string>;
+    selectedKeys: Set<string>;
+    onToggle: (nodeID: string, inputName: string) => void;
+  };
+}) {
+  const graph = buildGraph(
+    value,
+    kind ?? detectComfyWorkflow(value),
+    configuration,
+  );
+  return (
+    <div className={`comfy-workflow-graph ${className}`}>
+      <ReactFlow
+        nodes={graph.nodes}
+        edges={graph.edges}
+        nodeTypes={nodeTypes}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable
+        fitView
+        fitViewOptions={{ padding: 0.18 }}
+        minZoom={0.1}
+      >
+        <Background color="var(--border)" gap={24} size={1} />
+        <Controls showInteractive={false} />
+        <MiniMap
+          pannable
+          zoomable
+          nodeColor="var(--primary)"
+          maskColor="rgba(15, 23, 42, .12)"
+        />
+      </ReactFlow>
+    </div>
+  );
+}
+
+function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
+  return (
+    <div className="comfy-workflow-node">
+      <header>
+        <strong>{data.title}</strong>
+        <span>{data.nodeType}</span>
+      </header>
+      <div className="comfy-workflow-node-body">
+        {data.parameters.map((parameter) => (
+          <div className="comfy-workflow-parameter" key={parameter.name}>
+            {parameter.connection ? (
+              <Handle
+                type="target"
+                position={Position.Left}
+                id={`input-${parameter.name}`}
+              />
+            ) : null}
+            {parameter.selectable ? (
+              <input
+                type="checkbox"
+                checked={parameter.selected}
+                aria-label={`选择运行参数 ${parameter.name}`}
+                onChange={parameter.onToggle}
+                onPointerDown={(event) => event.stopPropagation()}
+              />
+            ) : null}
+            <span>{parameter.name}</span>
+            <code>{preview(parameter.value)}</code>
+          </div>
+        ))}
+        {data.outputs.map((output, index) => (
+          <div className="comfy-workflow-output" key={`${output}-${index}`}>
+            <span>{output}</span>
+            <Handle
+              type="source"
+              position={Position.Right}
+              id={`output-${index}`}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const nodeTypes: NodeTypes = { comfyWorkflow: ComfyNode };
+
+function buildGraph(
+  value: JsonRecord,
+  kind: ComfyWorkflowKind,
+  configuration?: {
+    editableKeys: Set<string>;
+    selectedKeys: Set<string>;
+    onToggle: (nodeID: string, inputName: string) => void;
+  },
+): { nodes: Node<GraphData>[]; edges: Edge[] } {
+  return kind === "visual_workflow"
+    ? visualGraph(value)
+    : apiGraph(value, configuration);
+}
+
+function visualGraph(value: JsonRecord) {
+  const rawNodes = value.nodes as JsonRecord[];
+  const rawLinks = value.links as unknown[][];
+  const nodes: Node<GraphData>[] = rawNodes.filter(record).map((node) => {
+    const id = String(node.id);
+    const position = Array.isArray(node.pos) ? node.pos : [0, 0];
+    const inputs = Array.isArray(node.inputs) ? node.inputs.filter(record) : [];
+    const outputs = Array.isArray(node.outputs)
+      ? node.outputs.filter(record)
+      : [];
+    return {
+      id,
+      type: "comfyWorkflow",
+      position: { x: number(position[0]), y: number(position[1]) },
+      data: {
+        title: typeof node.title === "string" ? node.title : String(node.type),
+        nodeType: String(node.type),
+        parameters: inputs.map((input) => ({
+          name: String(input.name ?? "输入"),
+          value: input.link == null ? "未连接" : `连接 ${String(input.link)}`,
+          connection: input.link != null,
+        })),
+        outputs: outputs.map((output) => String(output.name ?? "输出")),
+      },
+    };
+  });
+  const edges: Edge[] = rawLinks
+    .filter((link) => Array.isArray(link) && link.length >= 5)
+    .map((link) => ({
+      id: `link-${String(link[0])}`,
+      source: String(link[1]),
+      sourceHandle: `output-${String(link[2])}`,
+      target: String(link[3]),
+      targetHandle: `input-${inputName(rawNodes, link[3], link[4])}`,
+    }));
+  return { nodes, edges };
+}
+
+function apiGraph(
+  value: JsonRecord,
+  configuration?: {
+    editableKeys: Set<string>;
+    selectedKeys: Set<string>;
+    onToggle: (nodeID: string, inputName: string) => void;
+  },
+) {
+  const layout = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+  layout.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 86 });
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, JsonRecord] => record(entry[1]),
+  );
+  const edges: Edge[] = [];
+  for (const [id, node] of entries)
+    layout.setNode(id, {
+      width: 280,
+      height:
+        90 + Object.keys(record(node.inputs) ? node.inputs : {}).length * 30,
+    });
+  for (const [target, node] of entries)
+    for (const [name, input] of Object.entries(
+      record(node.inputs) ? node.inputs : {},
+    )) {
+      if (
+        Array.isArray(input) &&
+        input.length === 2 &&
+        value[String(input[0])]
+      ) {
+        layout.setEdge(String(input[0]), target);
+        edges.push({
+          id: `${input[0]}-${target}-${name}`,
+          source: String(input[0]),
+          sourceHandle: `output-${String(input[1])}`,
+          target,
+          targetHandle: `input-${name}`,
+        });
+      }
+    }
+  dagre.layout(layout);
+  const nodes = entries.map(([id, node]) => {
+    const point = layout.node(id);
+    const inputs = record(node.inputs) ? node.inputs : {};
+    return {
+      id,
+      type: "comfyWorkflow",
+      position: { x: point.x - 140, y: point.y - 70 },
+      data: {
+        title:
+          record(node._meta) && typeof node._meta.title === "string"
+            ? node._meta.title
+            : String(node.class_type),
+        nodeType: String(node.class_type),
+        parameters: Object.entries(inputs).map(([name, input]) => {
+          const key = `${id}:${name}`;
+          const selectable = Boolean(configuration?.editableKeys.has(key));
+          return {
+            name,
+            value: input,
+            connection:
+              Array.isArray(input) &&
+              input.length === 2 &&
+              Boolean(value[String(input[0])]),
+            selectable,
+            selected: configuration?.selectedKeys.has(key),
+            onToggle: selectable
+              ? () => configuration?.onToggle(id, name)
+              : undefined,
+          };
+        }),
+        outputs: ["输出"],
+      },
+    } satisfies Node<GraphData>;
+  });
+  return { nodes, edges };
+}
+
+function inputName(nodes: JsonRecord[], nodeID: unknown, index: unknown) {
+  const node = nodes.find((item) => String(item.id) === String(nodeID));
+  const inputs =
+    node && Array.isArray(node.inputs) ? node.inputs.filter(record) : [];
+  return String(inputs[number(index)]?.name ?? index);
+}
+function record(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function number(value: unknown) {
+  return typeof value === "number" ? value : Number(value) || 0;
+}
+function preview(value: unknown) {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > 42 ? `${text.slice(0, 39)}...` : text;
+}

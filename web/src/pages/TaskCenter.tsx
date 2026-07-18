@@ -316,6 +316,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
               ) : null}
               <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
             </Card>
+            {view === "dags" ? <DAGExecutionGraph dag={resource as DAGTaskGroup} tasks={related.filter((item): item is AtomicTask => "function_ref" in item)} /> : null}
             <Card className="task-detail-section">
               <h3>{relatedTitle(view)}</h3>
               <ListTableViewport>
@@ -333,6 +334,11 @@ export function TaskResourceDetail(props: TaskPermissions) {
       {confirm && confirmCopy ? <ConfirmDialog {...confirmCopy} busy={actionBusy} error={actionError} onCancel={() => { setActionError(null); setConfirm(null); }} onConfirm={runConfirmedAction} /> : null}
     </section>
   );
+}
+
+function DAGExecutionGraph({ dag, tasks }: { dag: DAGTaskGroup; tasks: AtomicTask[] }) {
+  const statusByKey = new Map(tasks.map((task) => [task.child_key, task.status]));
+  return <Card className="task-detail-section"><h3>执行图</h3><div className="task-dag-graph">{dag.nodes.map((node) => <div className="task-dag-node" key={node.key}><strong>{node.task.name || node.key}</strong><small>{node.task.function_ref}</small><StatusBadge value={statusByKey.get(node.key) || "PENDING"} /><div>{dag.edges.filter((edge) => edge.from_node === node.key).map((edge) => <span key={`${edge.from_node}-${edge.to_node}`}>→ {edge.to_node}</span>)}</div></div>)}</div></Card>;
 }
 
 async function executeAction(action: ConfirmAction, view: TaskView, id: string): Promise<TaskResource | null> {

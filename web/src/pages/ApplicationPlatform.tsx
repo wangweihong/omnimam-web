@@ -53,6 +53,7 @@ import {
   type ApplicationTemplateCreateRequest,
   type ApplicationUpdateRequest,
   type CapabilitySourceType,
+  type ComfyUIWorkflowDependency,
   type EngineCapabilityBinding,
   type EngineCapabilityBindingCreateRequest,
   type EngineCapabilityBindingUpdateRequest,
@@ -568,7 +569,7 @@ export function ApplicationEngines() {
       setDialog(null);
       setEditingEngine(null);
       await load(state.pageNum);
-      await loadBindings(engine);
+      await loadBindings({ ...engine, unhealthy_reason: engine.unhealthy_reason ?? "" });
     } catch (err) {
       setDialogError(err);
       toast.error(editingEngine ? "更新引擎失败" : "创建引擎失败", err);
@@ -1368,7 +1369,7 @@ type LocalTemplateVersionCreateBody = {
   provider_operation_id?: string;
   comfyui_api_workflow?: JsonObject;
   comfyui_object_info?: JsonObject;
-  comfyui_dependencies?: unknown[];
+  comfyui_dependencies?: ComfyUIWorkflowDependency[];
   template_contract: JsonObject;
 };
 

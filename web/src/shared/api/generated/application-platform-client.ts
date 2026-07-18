@@ -196,8 +196,11 @@ export interface EngineInstanceSummary {
   name: string;
   description?: string;
   application_engine_type_id: string;
+  base_url: string;
   enabled: boolean;
   health_status: EngineHealthStatus;
+  last_health_check_at?: string | null;
+  unhealthy_reason: string;
   region?: string;
 }
 
@@ -247,6 +250,10 @@ export interface EngineCapabilityBindingListResponse {
 
 export type ComfyUIWorkflowLifecycleStatus = "active" | "archived";
 
+export type ComfyUIWorkflowSourceType = "visual_workflow" | "api_workflow";
+
+export type ComfyUIAPIConversionStatus = "pending" | "ready";
+
 export type ComfyUIWorkflowParseStatus = "fully_supported" | "partially_supported" | "manual_configuration_required" | "unsupported";
 
 export type ComfyUIWorkflowValidationStatus = "compatible" | "incompatible" | "failed";
@@ -259,7 +266,10 @@ export interface ComfyUIWorkflow {
   description?: string;
   owner_user_id: string;
   source_engine_instance_id: string;
-  workflow_checksum: string;
+  source_type: ComfyUIWorkflowSourceType;
+  api_conversion_status: ComfyUIAPIConversionStatus;
+  source_checksum: string;
+  api_workflow_checksum?: string | null;
   lifecycle_status: ComfyUIWorkflowLifecycleStatus;
   parse_status: ComfyUIWorkflowParseStatus;
   latest_validation_status: ComfyUIWorkflowLatestValidationStatus;
@@ -273,13 +283,14 @@ export interface ComfyUIWorkflow {
   resource_version: number;
 }
 
-export type ComfyUIWorkflowDetail = ComfyUIWorkflow & { api_workflow: Record<string, unknown>; visual_workflow?: Record<string, unknown> | null; object_info_snapshot: Record<string, unknown>; object_info_checksum?: string; parse_summary: ComfyUIWorkflowParseSummary; dependencies: ComfyUIWorkflowDependency[]; };
+export type ComfyUIWorkflowDetail = ComfyUIWorkflow & { api_workflow?: Record<string, unknown> | null; visual_workflow?: Record<string, unknown> | null; object_info_snapshot: Record<string, unknown>; object_info_checksum?: string; parse_summary: ComfyUIWorkflowParseSummary; dependencies: ComfyUIWorkflowDependency[]; };
 
 export interface ComfyUIWorkflowImportRequest {
   name: string;
   description?: string;
   source_engine_instance_id: string;
-  api_workflow_file: Blob;
+  workflow_file?: Blob;
+  api_workflow_file?: Blob;
   visual_workflow_file?: Blob;
 }
 
@@ -483,6 +494,64 @@ export interface ComfyUIWorkflowConvertResult {
   workflow_contract_revision: string;
 }
 
+export interface ComfyUIWorkflowTestParameter {
+  node_id: string;
+  input_name: string;
+  value: RuntimeValue;
+}
+
+export interface ComfyUIWorkflowTestRunCreateRequest {
+  engine_instance_id: string;
+  parameters: ComfyUIWorkflowTestParameter[];
+  idempotency_key: string;
+}
+
+export interface ComfyUIWorkflowTestStep {
+  key: "submit" | "poll" | "collect_preview";
+  label: string;
+  atomic_task_id?: string | null;
+  status: string;
+  progress: number;
+  external_job_id?: string | null;
+  provider_state?: string | null;
+  queue_position?: number | null;
+  error?: string | null;
+}
+
+export interface ComfyUIWorkflowTestOutput {
+  id: string;
+  kind: "image" | "text";
+  node_id: string;
+  filename?: string | null;
+  mime_type?: string | null;
+  text?: string | null;
+  content_url?: string | null;
+}
+
+export interface ComfyUIWorkflowTestRun {
+  id: string;
+  name: string;
+  workflow_id: string;
+  owner_user_id: string;
+  engine_instance_id: string;
+  workflow_validation_id: string;
+  dag_task_group_id?: string | null;
+  external_job_id?: string | null;
+  idempotency_key: string;
+  task_creation_status: "pending" | "created" | "failed";
+  task_creation_failure?: string | null;
+  created_at: string;
+  updated_at: string;
+  resource_version: number;
+}
+
+export type ComfyUIWorkflowTestRunDetail = ComfyUIWorkflowTestRun & { status: string; progress: number; current_step?: string | null; failure_summary?: string | null; steps: ComfyUIWorkflowTestStep[]; outputs: ComfyUIWorkflowTestOutput[]; };
+
+export interface ComfyUIWorkflowTestRunListResponse {
+  total: number;
+  items: ComfyUIWorkflowTestRunDetail[];
+}
+
 export interface ApplicationTemplate {
   id: string;
   name: string;
@@ -512,9 +581,40 @@ export interface ApplicationTemplateListResponse {
 
 export type CapabilitySourceType = "provider_capability" | "comfyui_workflow";
 
-export type ApplicationTemplateVersion = unknown | unknown;
+export interface ApplicationTemplateVersion {
+  id: string;
+  application_template_id: string;
+  version: number;
+  status: "draft" | "published" | "retired";
+  capability_source_type: CapabilitySourceType;
+  source_revision: string;
+  provider_capability_id?: string | null;
+  provider_capability_revision?: string | null;
+  provider_operation_id?: string | null;
+  workflow_contract_revision?: string | null;
+  source_comfyui_workflow_id?: string | null;
+  source_workflow_validation_id?: string | null;
+  template_contract: Record<string, unknown>;
+  comfyui_api_workflow?: Record<string, unknown> | null;
+  comfyui_object_info?: Record<string, unknown> | null;
+  comfyui_dependencies?: ComfyUIWorkflowDependency[] | null;
+  published_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  resource_version: number;
+}
 
-export type ApplicationTemplateVersionCreateRequest = unknown | unknown;
+export interface ApplicationTemplateVersionCreateRequest {
+  name?: string;
+  description?: string;
+  capability_source_type: CapabilitySourceType;
+  provider_capability_id?: string;
+  provider_operation_id?: string;
+  comfyui_api_workflow?: Record<string, unknown>;
+  comfyui_object_info?: Record<string, unknown>;
+  comfyui_dependencies?: ComfyUIWorkflowDependency[];
+  template_contract: Record<string, unknown>;
+}
 
 export interface ApplicationTemplateVersionListResponse {
   total: number;
@@ -599,7 +699,19 @@ export interface RuntimeFormResolveRequest {
   current_values?: Record<string, unknown>;
 }
 
-export type RuntimeFormSchema = unknown | unknown;
+export interface RuntimeFormSchema {
+  application_version_id: string;
+  capability_source_type: CapabilitySourceType;
+  source_revision: string;
+  provider_capability_id?: string | null;
+  provider_capability_revision?: string | null;
+  workflow_contract_revision?: string | null;
+  compatible_engine_instance_ids: string[];
+  fields: RuntimeFormField[];
+  changes: RuntimeFormChange[];
+  violations: RuntimeFormViolation[];
+  resolved_at: string;
+}
 
 export interface RuntimeFormField {
   name: string;
@@ -639,7 +751,33 @@ export interface ApplicationRunCreateRequest {
   idempotency_key: string;
 }
 
-export type ApplicationRun = unknown | unknown;
+export interface ApplicationRun {
+  id: string;
+  application_id: string;
+  application_version_id: string;
+  application_template_version_id: string;
+  atomic_task_id?: string | null;
+  engine_instance_id: string;
+  capability_source_type: CapabilitySourceType;
+  source_revision: string;
+  provider_capability_id?: string | null;
+  provider_capability_revision?: string | null;
+  provider_operation_id?: string | null;
+  workflow_contract_revision?: string | null;
+  input_snapshot: Record<string, unknown>;
+  execution_snapshot: Record<string, unknown>;
+  output_mapping_snapshot: Record<string, unknown>;
+  task_creation_status: "pending" | "created" | "failed";
+  task_creation_failure?: string | null;
+  task_status_projection?: string | null;
+  task_resource_version: number;
+  output_values?: Record<string, unknown>[];
+  artifacts: ApplicationArtifact[];
+  failure_summary?: string;
+  created_at: string;
+  updated_at: string;
+  resource_version: number;
+}
 
 export interface ApplicationArtifact {
   id: string;
@@ -809,6 +947,33 @@ export interface GetComfyuiWorkflowValidationParams {
 
 export interface ConvertComfyuiWorkflowToApplicationTemplateParams {
   workflow_id: string;
+}
+
+export interface ConvertComfyuiWorkflowToApiParams {
+  workflow_id: string;
+}
+
+export interface ListComfyuiWorkflowTestRunsParams {
+  workflow_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface CreateComfyuiWorkflowTestRunParams {
+  workflow_id: string;
+}
+
+export interface GetComfyuiWorkflowTestRunParams {
+  test_run_id: string;
+}
+
+export interface CancelComfyuiWorkflowTestRunParams {
+  test_run_id: string;
+}
+
+export interface GetComfyuiWorkflowTestOutputContentParams {
+  test_run_id: string;
+  output_id: string;
 }
 
 export interface ListApplicationTemplatesParams {
@@ -1000,6 +1165,30 @@ export async function get_comfyui_workflow_validation(params: GetComfyuiWorkflow
 
 export async function convert_comfyui_workflow_to_application_template(params: ConvertComfyuiWorkflowToApplicationTemplateParams, body: ComfyUIWorkflowConvertRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowConvertResult | ErrorResponse> {
   return apiClient.post<ComfyUIWorkflowConvertResult | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/convert-to-application-template", body, { ...options });
+}
+
+export async function convert_comfyui_workflow_to_api(params: ConvertComfyuiWorkflowToApiParams, body: ResourceVersionRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowDetail | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowDetail | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/convert-to-api-workflow", body, { ...options });
+}
+
+export async function list_comfyui_workflow_test_runs(params: ListComfyuiWorkflowTestRunsParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunListResponse> {
+  return apiClient.get<ComfyUIWorkflowTestRunListResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/test-runs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function create_comfyui_workflow_test_run(params: CreateComfyuiWorkflowTestRunParams, body: ComfyUIWorkflowTestRunCreateRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunDetail | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowTestRunDetail | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/test-runs", body, { ...options });
+}
+
+export async function get_comfyui_workflow_test_run(params: GetComfyuiWorkflowTestRunParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunDetail | ErrorResponse> {
+  return apiClient.get<ComfyUIWorkflowTestRunDetail | ErrorResponse>("/comfyui-workflow-test-runs/" + encodeURIComponent(params.test_run_id), { ...options });
+}
+
+export async function cancel_comfyui_workflow_test_run(params: CancelComfyuiWorkflowTestRunParams, options: RequestOptions = {}): Promise<ComfyUIWorkflowTestRunDetail | ErrorResponse> {
+  return apiClient.post<ComfyUIWorkflowTestRunDetail | ErrorResponse>("/comfyui-workflow-test-runs/" + encodeURIComponent(params.test_run_id) + "/cancel", undefined, { ...options });
+}
+
+export async function get_comfyui_workflow_test_output_content(params: GetComfyuiWorkflowTestOutputContentParams, options: RequestOptions = {}): Promise<ErrorResponse> {
+  return apiClient.get<ErrorResponse>("/comfyui-workflow-test-runs/" + encodeURIComponent(params.test_run_id) + "/outputs/" + encodeURIComponent(params.output_id) + "/content", { ...options });
 }
 
 export async function list_application_templates(params: ListApplicationTemplatesParams = {}, options: RequestOptions = {}): Promise<ApplicationTemplateListResponse> {

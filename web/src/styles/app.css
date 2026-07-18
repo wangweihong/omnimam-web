@@ -37,6 +37,39 @@
 .workflow-detail-field > strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
 .workflow-detail-actions { display: grid; gap: 8px; padding-top: 8px; }
 .workflow-detail-main { display: grid; gap: 16px; min-width: 0; }
+.workflow-import-dialog { width: min(1280px, 94vw); max-width: min(1280px, 94vw); max-height: 88vh; overflow: hidden; }
+.workflow-import-dialog > form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+.workflow-import-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; min-height: 560px; max-height: calc(88vh - 136px); overflow: hidden; }
+.workflow-import-form { min-width: 0; overflow-y: auto; padding-right: 4px; }
+.workflow-import-preview { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-soft); }
+.workflow-detection { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.comfy-workflow-graph { width: 100%; height: 100%; min-height: 480px; background: var(--panel-soft); }
+.workflow-detail-canvas { height: min(68vh, 720px); }
+.workflow-canvas-toolbar { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
+.workflow-run-controls { display: grid; grid-template-columns: minmax(220px, 1fr) auto auto; gap: 8px; align-items: center; }
+.workflow-run-parameters { display: grid; gap: 6px; margin-top: 12px; }
+.workflow-run-parameter { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(220px, 1.3fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.workflow-run-parameter-label { display: grid; gap: 3px; min-width: 0; }
+.workflow-run-parameter-label strong { overflow-wrap: anywhere; font-size: 12px; }
+.workflow-run-parameter-label span { color: var(--muted); font-size: 11px; }
+.workflow-run-status { display: grid; gap: 8px; margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.workflow-run-status > div { display: grid; grid-template-columns: 140px 120px 100px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; }
+.workflow-run-status img { max-width: min(100%, 720px); max-height: 560px; object-fit: contain; }
+.workflow-run-history { display: grid; gap: 1px; margin-top: 12px; border: 1px solid var(--border); }
+.workflow-run-history button { display: grid; grid-template-columns: 180px 120px minmax(0, 1fr); gap: 8px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--border); background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
+.task-dag-graph { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.task-dag-node { display: grid; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-soft); }
+.task-dag-node strong, .task-dag-node small { overflow-wrap: anywhere; }
+.task-dag-node small, .task-dag-node div { color: var(--muted); font-size: 11px; }
+.task-dag-node div { display: flex; flex-wrap: wrap; gap: 6px; }
+.comfy-workflow-node { width: 280px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 8px 18px rgba(15, 23, 42, .08); }
+.comfy-workflow-node header { display: grid; gap: 3px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--panel-soft); }
+.comfy-workflow-node header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.comfy-workflow-node header span { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.comfy-workflow-node-body { padding: 6px 0; }
+.comfy-workflow-parameter, .comfy-workflow-output { position: relative; display: grid; grid-template-columns: auto minmax(72px, .7fr) minmax(0, 1.3fr); gap: 8px; align-items: center; min-height: 30px; padding: 4px 12px; font-size: 11px; }
+.comfy-workflow-parameter code { overflow: hidden; color: var(--muted); font-family: ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.comfy-workflow-output { display: flex; justify-content: flex-end; color: var(--muted); }
 .workflow-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--border); }
 .workflow-summary-grid > div { display: grid; gap: 4px; padding: 12px; background: var(--panel); }
 .workflow-summary-grid span { color: var(--muted); font-size: 12px; }
@@ -45,10 +78,6 @@
 .workflow-data-table { display: grid; gap: 12px; align-items: center; min-width: 720px; min-height: 42px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .workflow-data-table:last-child { border-bottom: 0; }
 .workflow-data-table.header { background: var(--panel-soft); color: var(--muted); font-weight: 600; }
-.workflow-input-row { grid-template-columns: 100px minmax(120px, 1fr) 170px 100px minmax(160px, 1fr); }
-.workflow-output-row { grid-template-columns: 100px 70px minmax(140px, 1fr) 120px 80px; }
-.workflow-node-row { grid-template-columns: 100px minmax(150px, 1fr) minmax(140px, 1fr) 170px 130px; }
-.workflow-dependency-row { grid-template-columns: 100px minmax(200px, 1fr) minmax(140px, 1fr) 70px; }
 .workflow-validation-row { grid-template-columns: 170px minmax(180px, 1fr) 110px 100px 140px; }
 .workflow-dialog { width: min(768px, calc(100vw - 32px)); max-width: 768px; max-height: 85vh; overflow-y: auto; }
 .workflow-convert-dialog { width: min(960px, calc(100vw - 32px)); max-width: 960px; }
@@ -63,6 +92,11 @@
 .field-error { display: block; margin-top: 4px; }
 
 @media (max-width: 900px) {
+  .workflow-import-dialog { width: 96vw; max-width: 96vw; }
+  .workflow-import-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .workflow-import-form { overflow: visible; }
+  .workflow-import-preview { height: 52vh; min-height: 360px; }
+  .workflow-run-controls, .workflow-run-parameter, .workflow-run-status > div, .workflow-run-history button { grid-template-columns: 1fr; }
   .workflow-detail-layout { grid-template-columns: 1fr; }
   .workflow-detail-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 16px; }
   .workflow-detail-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }

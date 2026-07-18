@@ -50,7 +50,7 @@ function schemaType(schema, fallback = "unknown") {
   if (!schema) return fallback;
   let type;
   if (schema.$ref) type = refName(schema.$ref);
-  else if (schema.oneOf) type = schema.oneOf.map((item) => schemaType(item)).join(" | ");
+  else if (schema.oneOf && !schema.properties) type = schema.oneOf.map((item) => schemaType(item)).join(" | ");
   else if (schema.allOf) type = schema.allOf.map((item) => schemaType(item)).join(" & ");
   else if (schema.enum) type = schema.enum.map((value) => JSON.stringify(value)).join(" | ");
   else if (schema.type === "array") {
@@ -71,7 +71,7 @@ function schemaType(schema, fallback = "unknown") {
 }
 
 function emitSchema(name, schema) {
-  if (schema.oneOf || schema.type !== "object") return `export type ${name} = ${schemaType(schema)};\n`;
+  if ((schema.oneOf && !schema.properties) || schema.type !== "object") return `export type ${name} = ${schemaType(schema)};\n`;
   const required = new Set(schema.required ?? []);
   const fields = Object.entries(schema.properties ?? {}).map(([name, property]) => `  ${quoteKey(name)}${required.has(name) ? "" : "?"}: ${schemaType(property)};`);
   if (schema.additionalProperties) fields.push("  [key: string]: unknown;");
