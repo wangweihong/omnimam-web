@@ -17,6 +17,7 @@ Improve ComfyUI engine selection and management UI, including the workflow impor
 - Removed the engine UUID fallback text from the engine-management list so UUIDs no longer occupy a second visible line.
 - Added a compact copy icon after each engine name. Hover or keyboard focus reveals only the full UUID, and clicking copies it with success/error toast feedback without opening the row.
 - Added an endpoint column to the engine-management list using the released summary contract's `base_url`; long endpoint values truncate in the cell and expose the complete URI on hover.
+- Added a row action for pausing enabled engines and enabling paused engines, with per-row pending state and success/error toast feedback.
 
 ## Files added
 
@@ -38,6 +39,7 @@ Improve ComfyUI engine selection and management UI, including the workflow impor
 - The selector is reusable UI under `src/components/ui`, in line with repository component placement rules.
 - Engine UUID remains available as secondary technical metadata through an accessible Tooltip trigger instead of competing with the engine name; the existing API contract is unchanged.
 - The endpoint column consumes the existing required `EngineInstanceSummary.base_url`; no detail request or contract extension is needed.
+- Enable/pause uses the existing engine update contract. It reads the latest engine detail first and submits `enabled` with `resource_version` to preserve optimistic concurrency.
 
 ## API, schema, and configuration changes
 

@@ -8,6 +8,7 @@ import {
   Copy,
   FileCode2,
   Link2,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -515,6 +516,7 @@ export function ApplicationEngines() {
   const [dialogError, setDialogError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [togglingEngineId, setTogglingEngineId] = useState<string | null>(null);
   const pageTotal = Math.max(1, Math.ceil(total / state.pageSize));
   const currentPage = Math.min(state.pageNum, pageTotal - 1);
 
@@ -634,7 +636,27 @@ export function ApplicationEngines() {
         <ListTableViewport>
         <EngineTable
           engines={engines}
+          togglingEngineId={togglingEngineId}
           onOpen={loadBindings}
+          onToggle={async (engine) => {
+            setTogglingEngineId(engine.id);
+            try {
+              const detail = unwrap(await get_engine_instance({ engine_instance_id: engine.id }));
+              const updated = unwrap(await update_engine_instance(
+                { engine_instance_id: engine.id },
+                { enabled: !engine.enabled, resource_version: detail.resource_version }
+              ));
+              toast.success(engine.enabled ? "已暂停引擎" : "已启用引擎", updated.name);
+              setSelected((current) => current?.id === updated.id
+                ? { ...current, enabled: updated.enabled }
+                : current);
+              await load(state.pageNum);
+            } catch (err) {
+              toast.error(engine.enabled ? "暂停引擎失败" : "启用引擎失败", err);
+            } finally {
+              setTogglingEngineId(null);
+            }
+          }}
           onEdit={async (engine) => {
             setDialogError(null);
             try {
@@ -881,9 +903,11 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
   );
 }
 
-function EngineTable({ engines, onOpen, onEdit, onHealth, onDelete }: {
+function EngineTable({ engines, togglingEngineId, onOpen, onToggle, onEdit, onHealth, onDelete }: {
   engines: EngineInstanceSummary[];
+  togglingEngineId: string | null;
   onOpen: (engine: EngineInstanceSummary) => void;
+  onToggle: (engine: EngineInstanceSummary) => void;
   onEdit: (engine: EngineInstanceSummary) => void;
   onHealth: (engine: EngineInstanceSummary) => void;
   onDelete: (engine: EngineInstanceSummary) => void;
@@ -937,6 +961,21 @@ function EngineTable({ engines, onOpen, onEdit, onHealth, onDelete }: {
           <span><StatusBadge value={engine.health_status} /></span>
           <span>{engine.region || "-"}</span>
           <span className="task-actions" onClick={(event) => event.stopPropagation()}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  type="button"
+                  aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`}
+                  disabled={togglingEngineId === engine.id}
+                  onClick={() => onToggle(engine)}
+                >
+                  {engine.enabled ? <Pause size={15} /> : <Play size={15} />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent>
+            </Tooltip>
             <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => onEdit(engine)}><ServerCog size={15} /></button>
             <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => onHealth(engine)}><Activity size={15} /></button>
             <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => onDelete(engine)}><Trash2 size={15} /></button>
