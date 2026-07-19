@@ -5,7 +5,6 @@ import {
   Boxes,
   Check,
   ChevronLeft,
-  Copy,
   FileCode2,
   Link2,
   Pause,
@@ -78,6 +77,8 @@ import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
+import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
+import { EngineInstanceTable } from "../components/ui/engine-instance-table";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
@@ -618,6 +619,58 @@ export function ApplicationEngines() {
     }
   }
 
+  async function toggleEngine(engine: EngineInstanceSummary) {
+    setTogglingEngineId(engine.id);
+    try {
+      const detail = unwrap(await get_engine_instance({ engine_instance_id: engine.id }));
+      const updated = unwrap(await update_engine_instance(
+        { engine_instance_id: engine.id },
+        { enabled: !engine.enabled, resource_version: detail.resource_version }
+      ));
+      toast.success(engine.enabled ? "已暂停引擎" : "已启用引擎", updated.name);
+      setSelected((current) => current?.id === updated.id ? { ...current, enabled: updated.enabled } : current);
+      await load(state.pageNum);
+    } catch (err) {
+      toast.error(engine.enabled ? "暂停引擎失败" : "启用引擎失败", err);
+    } finally {
+      setTogglingEngineId(null);
+    }
+  }
+
+  async function editEngine(engine: EngineInstanceSummary) {
+    setDialogError(null);
+    try {
+      setEditingEngine(unwrap(await get_engine_instance({ engine_instance_id: engine.id })));
+      setDialog("engine");
+    } catch (err) {
+      toast.error("加载引擎详情失败", err);
+    }
+  }
+
+  async function checkEngineHealth(engine: EngineInstanceSummary) {
+    try {
+      const result = unwrap(await check_engine_instance_health({ engine_instance_id: engine.id }));
+      toast.success("健康检查完成", `${result.health_status}${result.failure_summary ? ` / ${result.failure_summary}` : ""}`);
+      await load(state.pageNum);
+      await loadBindings(engine);
+    } catch (err) {
+      toast.error("健康检查失败", err);
+    }
+  }
+
+  function confirmDeleteEngine(engine: EngineInstanceSummary) {
+    setConfirm({
+      title: "删除引擎",
+      description: `删除未被历史运行引用的引擎实例：${engine.name}`,
+      label: "删除",
+      onConfirm: async () => {
+        await delete_engine_instance({ engine_instance_id: engine.id });
+        toast.success("已删除引擎", engine.name);
+        if (selected?.id === engine.id) setSelected(null);
+      }
+    });
+  }
+
   return (
     <section className="application-platform-page">
       <PageHeader title="应用平台 / 引擎" />
@@ -634,58 +687,15 @@ export function ApplicationEngines() {
           <button className="button primary" type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} /> 新建引擎</button>
         </ListToolbar>
         <ListTableViewport>
-        <EngineTable
+        <EngineInstanceTable
           engines={engines}
-          togglingEngineId={togglingEngineId}
-          onOpen={loadBindings}
-          onToggle={async (engine) => {
-            setTogglingEngineId(engine.id);
-            try {
-              const detail = unwrap(await get_engine_instance({ engine_instance_id: engine.id }));
-              const updated = unwrap(await update_engine_instance(
-                { engine_instance_id: engine.id },
-                { enabled: !engine.enabled, resource_version: detail.resource_version }
-              ));
-              toast.success(engine.enabled ? "已暂停引擎" : "已启用引擎", updated.name);
-              setSelected((current) => current?.id === updated.id
-                ? { ...current, enabled: updated.enabled }
-                : current);
-              await load(state.pageNum);
-            } catch (err) {
-              toast.error(engine.enabled ? "暂停引擎失败" : "启用引擎失败", err);
-            } finally {
-              setTogglingEngineId(null);
-            }
-          }}
-          onEdit={async (engine) => {
-            setDialogError(null);
-            try {
-              setEditingEngine(unwrap(await get_engine_instance({ engine_instance_id: engine.id })));
-              setDialog("engine");
-            } catch (err) {
-              toast.error("加载引擎详情失败", err);
-            }
-          }}
-          onHealth={async (engine) => {
-            try {
-              const result = unwrap(await check_engine_instance_health({ engine_instance_id: engine.id }));
-              toast.success("健康检查完成", `${result.health_status}${result.failure_summary ? ` / ${result.failure_summary}` : ""}`);
-              await load(state.pageNum);
-              await loadBindings(engine);
-            } catch (err) {
-              toast.error("健康检查失败", err);
-            }
-          }}
-          onDelete={(engine) => setConfirm({
-            title: "删除引擎",
-            description: `删除未被历史运行引用的引擎实例：${engine.name}`,
-            label: "删除",
-            onConfirm: async () => {
-              await delete_engine_instance({ engine_instance_id: engine.id });
-              toast.success("已删除引擎", engine.name);
-              if (selected?.id === engine.id) setSelected(null);
-            }
-          })}
+          onRowClick={loadBindings}
+          renderActions={(engine) => <>
+            <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent></Tooltip>
+            <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
+            <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
+            <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
+          </>}
         />
         </ListTableViewport>
         <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
@@ -897,89 +907,6 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
           <span>{template.current_version_id || "-"}</span>
           <span>{formatDateTime(template.updated_at)}</span>
           <span className="task-actions"><button className="icon-button" type="button" title="查看模板" aria-label="查看模板"><FileCode2 size={15} /></button></span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function EngineTable({ engines, togglingEngineId, onOpen, onToggle, onEdit, onHealth, onDelete }: {
-  engines: EngineInstanceSummary[];
-  togglingEngineId: string | null;
-  onOpen: (engine: EngineInstanceSummary) => void;
-  onToggle: (engine: EngineInstanceSummary) => void;
-  onEdit: (engine: EngineInstanceSummary) => void;
-  onHealth: (engine: EngineInstanceSummary) => void;
-  onDelete: (engine: EngineInstanceSummary) => void;
-}) {
-  const toast = useToast();
-
-  async function copyEngineId(engine: EngineInstanceSummary) {
-    try {
-      await navigator.clipboard.writeText(engine.id);
-      toast.success("已复制引擎 UUID", engine.id);
-    } catch (error) {
-      toast.error("复制引擎 UUID 失败", error);
-    }
-  }
-
-  return (
-    <div className="table application-platform-table" aria-label="引擎列表">
-      <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span><span>动作</span></div>
-      {engines.length === 0 ? <div className="table-row task-empty-row">暂无引擎</div> : engines.map((engine, index) => (
-        <div className="table-row app-engine-row clickable" key={engine.id} onClick={() => onOpen(engine)} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <span>
-            <span className="flex min-w-0 items-center gap-1">
-              <strong>{engine.name}</strong>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    className="size-6 shrink-0 text-muted-foreground"
-                    variant="ghost"
-                    size="icon-sm"
-                    type="button"
-                    aria-label={`复制引擎 ${engine.name} 的 UUID`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void copyEngineId(engine);
-                    }}
-                  >
-                    <Copy size={13} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <span className="font-mono">{engine.id}</span>
-                </TooltipContent>
-              </Tooltip>
-            </span>
-            {engine.description ? <small>{engine.description}</small> : null}
-          </span>
-          <span title={engine.base_url}>{engine.base_url}</span>
-          <span>{engine.application_engine_type_id}</span>
-          <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
-          <span><StatusBadge value={engine.health_status} /></span>
-          <span>{engine.region || "-"}</span>
-          <span className="task-actions" onClick={(event) => event.stopPropagation()}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  type="button"
-                  aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`}
-                  disabled={togglingEngineId === engine.id}
-                  onClick={() => onToggle(engine)}
-                >
-                  {engine.enabled ? <Pause size={15} /> : <Play size={15} />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent>
-            </Tooltip>
-            <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => onEdit(engine)}><ServerCog size={15} /></button>
-            <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => onHealth(engine)}><Activity size={15} /></button>
-            <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => onDelete(engine)}><Trash2 size={15} /></button>
-          </span>
         </div>
       ))}
     </div>
@@ -1254,6 +1181,8 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   const defaultVersionID = application.current_version_id || versions.find((version) => version.status === "published")?.id || versions[0]?.id || "";
   const [versionID, setVersionID] = useState(defaultVersionID);
   const [engineID, setEngineID] = useState("");
+  const [selectedEngine, setSelectedEngine] = useState<EngineInstanceSummary | null>(null);
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
   const [formSchema, setFormSchema] = useState<LocalRuntimeFormSchema | null>(null);
   const [values, setValues] = useState<JsonObject>({});
   const [loading, setLoading] = useState(false);
@@ -1335,7 +1264,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
       <form className="settings-form" onSubmit={submit}>
         <FormSection title="运行配置">
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label="应用版本" value={versionID} onChange={setVersionID} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label="应用版本" value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
           </FormGrid>
         </FormSection>
         {loading ? <div className="task-empty-row">正在解析运行表单...</div> : null}
@@ -1359,7 +1288,13 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
         ) : null}
         <MoreSettings configuredCount={optionalRuntimeConfiguredCount} forceOpen={optionalRuntimeFields.some((field) => field.required)}>
           <FormGrid>
-            <FormGridItem fullWidth><TextField label="指定引擎实例 ID" value={engineID} onChange={setEngineID} placeholder="留空由后端选择" /></FormGridItem>
+            <FormGridItem fullWidth>
+              <FormFieldRow label="指定引擎实例">
+                <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={loading || !formSchema} onClick={() => setShowEngineSelector(true)}>
+                  {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">由系统自动选择</span>}
+                </Button>
+              </FormFieldRow>
+            </FormGridItem>
             {optionalRuntimeFields.map((field) => (
               <FormGridItem key={field.name} fullWidth={isLongRuntimeField(field)}>
                 <RuntimeField field={field} value={values[field.name]} onChange={(value) => { const next = { ...values, [field.name]: value }; setValues(next); if (field.dynamic) void resolve(next); }} />
@@ -1369,6 +1304,26 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
         </MoreSettings>
         <DialogActions busy={busy || submitting} onCancel={onCancel} submitLabel="创建运行" disabled={!formSchema || formSchema.violations.length > 0 || !versionID} />
       </form>
+      {showEngineSelector ? <EngineInstanceSelectorDialog
+        title="选择应用运行引擎"
+        selectedIDs={engineID ? [engineID] : []}
+        selectableIDs={formSchema?.compatible_engine_instance_ids || []}
+        allowClear
+        getDisabledReason={(engine) => !engine.enabled ? "实例已停用" : undefined}
+        onCancel={() => setShowEngineSelector(false)}
+        onClear={() => {
+          setEngineID("");
+          setSelectedEngine(null);
+          setShowEngineSelector(false);
+        }}
+        onConfirm={(_, selectedEngines) => {
+          const engine = selectedEngines[0];
+          if (!engine) return;
+          setEngineID(engine.id);
+          setSelectedEngine(engine);
+          setShowEngineSelector(false);
+        }}
+      /> : null}
     </ModalFrame>
   );
 }

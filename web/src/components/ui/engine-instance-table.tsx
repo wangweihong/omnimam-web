@@ -1,0 +1,173 @@
+import { Copy } from "lucide-react";
+import type { KeyboardEvent, ReactNode } from "react";
+
+import type { EngineInstanceSummary } from "../../shared/api/generated/application-platform-client";
+import { StatusBadge } from "../StatusBadge";
+import { useToast } from "../ToastViewport";
+import { Button } from "./button";
+import { Checkbox } from "./checkbox";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+
+type EngineInstanceSelectionMode = "none" | "single" | "multiple";
+
+interface EngineInstanceTableProps {
+  engines: EngineInstanceSummary[];
+  loading?: boolean;
+  ariaLabel?: string;
+  emptyText?: string;
+  selectionMode?: EngineInstanceSelectionMode;
+  selectedIDs?: ReadonlySet<string>;
+  getDisabledReason?: (engine: EngineInstanceSummary) => string | undefined;
+  onSelectionChange?: (selectedIDs: Set<string>) => void;
+  onRowClick?: (engine: EngineInstanceSummary) => void;
+  renderActions?: (engine: EngineInstanceSummary) => ReactNode;
+}
+
+function EngineInstanceTable({
+  engines,
+  loading = false,
+  ariaLabel = "引擎列表",
+  emptyText = "暂无引擎",
+  selectionMode = "none",
+  selectedIDs = new Set<string>(),
+  getDisabledReason,
+  onSelectionChange,
+  onRowClick,
+  renderActions,
+}: EngineInstanceTableProps) {
+  const toast = useToast();
+  const selectableEngines = engines.filter((engine) => !getDisabledReason?.(engine));
+  const selectedOnPage = selectableEngines.filter((engine) => selectedIDs.has(engine.id));
+  const allOnPageSelected = selectableEngines.length > 0 && selectedOnPage.length === selectableEngines.length;
+  const someOnPageSelected = selectedOnPage.length > 0 && !allOnPageSelected;
+  const rowClassName = [
+    "engine-instance-row",
+    selectionMode !== "none" ? "has-selection" : "",
+    renderActions ? "has-actions" : "",
+  ].filter(Boolean).join(" ");
+
+  async function copyEngineID(engine: EngineInstanceSummary) {
+    try {
+      await navigator.clipboard.writeText(engine.id);
+      toast.success("已复制引擎 UUID", engine.id);
+    } catch (error) {
+      toast.error("复制引擎 UUID 失败", error);
+    }
+  }
+
+  function toggle(engine: EngineInstanceSummary) {
+    if (getDisabledReason?.(engine)) return;
+    if (selectionMode !== "none") {
+      const next = new Set(selectedIDs);
+      if (next.has(engine.id)) next.delete(engine.id);
+      else if (selectionMode === "single") {
+        next.clear();
+        next.add(engine.id);
+      } else next.add(engine.id);
+      onSelectionChange?.(next);
+    }
+  }
+
+  function activate(engine: EngineInstanceSummary) {
+    if (selectionMode === "none") onRowClick?.(engine);
+    else toggle(engine);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>, engine: EngineInstanceSummary) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    activate(engine);
+  }
+
+  function togglePage() {
+    const next = new Set(selectedIDs);
+    if (allOnPageSelected) selectableEngines.forEach((engine) => next.delete(engine.id));
+    else selectableEngines.forEach((engine) => next.add(engine.id));
+    onSelectionChange?.(next);
+  }
+
+  return (
+    <div className="table application-platform-table engine-instance-table" aria-label={ariaLabel}>
+      <div className={`table-head ${rowClassName}`}>
+        <span>序号</span>
+        {selectionMode === "multiple" ? (
+          <span className="engine-instance-selection-cell">
+            <Checkbox
+              checked={allOnPageSelected ? true : someOnPageSelected ? "indeterminate" : false}
+              aria-label="选择当前页全部可选引擎"
+              disabled={selectableEngines.length === 0}
+              onCheckedChange={togglePage}
+            />
+          </span>
+        ) : selectionMode === "single" ? <span className="engine-instance-selection-cell" /> : null}
+        <span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span>
+        {renderActions ? <span>动作</span> : null}
+      </div>
+      {engines.map((engine, index) => {
+        const disabledReason = getDisabledReason?.(engine);
+        const selected = selectedIDs.has(engine.id);
+        const interactive = Boolean(onRowClick || selectionMode !== "none");
+        return (
+          <div
+            className={`table-row ${rowClassName}${interactive ? " clickable" : ""}${selected ? " is-selected" : ""}${disabledReason ? " is-disabled" : ""}`}
+            key={engine.id}
+            role={interactive ? "button" : undefined}
+            tabIndex={interactive && !disabledReason ? 0 : undefined}
+            aria-disabled={disabledReason ? true : undefined}
+            aria-pressed={selectionMode !== "none" ? selected : undefined}
+            title={disabledReason}
+            onClick={() => activate(engine)}
+            onKeyDown={(event) => handleKeyDown(event, engine)}
+          >
+            <span className="table-sequence-cell">{index + 1}</span>
+            {selectionMode !== "none" ? (
+              <span className="engine-instance-selection-cell" onClick={(event) => event.stopPropagation()}>
+                <Checkbox
+                  checked={selected}
+                  aria-label={`选择引擎 ${engine.name}`}
+                  disabled={Boolean(disabledReason)}
+                  onCheckedChange={() => toggle(engine)}
+                />
+              </span>
+            ) : null}
+            <span>
+              <span className="flex min-w-0 items-center gap-1">
+                <strong>{engine.name}</strong>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      className="size-6 shrink-0 text-muted-foreground"
+                      variant="ghost"
+                      size="icon-sm"
+                      type="button"
+                      aria-label={`复制引擎 ${engine.name} 的 UUID`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void copyEngineID(engine);
+                      }}
+                    >
+                      <Copy size={13} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent><span className="font-mono">{engine.id}</span></TooltipContent>
+                </Tooltip>
+              </span>
+              {disabledReason ? <small className="engine-instance-disabled-reason">{disabledReason}</small> : engine.description ? <small>{engine.description}</small> : null}
+            </span>
+            <span title={engine.base_url}>{engine.base_url}</span>
+            <span>{engine.application_engine_type_id}</span>
+            <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
+            <span><StatusBadge value={engine.health_status} /></span>
+            <span>{engine.region || "-"}</span>
+            {renderActions ? <span className="task-actions" onClick={(event) => event.stopPropagation()}>{renderActions(engine)}</span> : null}
+          </div>
+        );
+      })}
+      {loading ? <div className="table-row task-empty-row">正在加载引擎列表...</div> : null}
+      {!loading && engines.length === 0 ? <div className="table-row task-empty-row">{emptyText}</div> : null}
+    </div>
+  );
+}
+
+export { EngineInstanceTable };
+export type { EngineInstanceSelectionMode, EngineInstanceTableProps };

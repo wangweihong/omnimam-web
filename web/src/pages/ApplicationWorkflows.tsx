@@ -711,6 +711,18 @@ export function ApplicationWorkflowDetail({
                   兼容性校验
                 </Button>
               ) : null}
+              {permissions.canConvert && convertible ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDialogError(null);
+                    setDialog("convert");
+                  }}
+                >
+                  <WandSparkles />
+                  转换为应用模板
+                </Button>
+              ) : null}
               {permissions.canManage ? (
                 workflow.lifecycle_status === "active" ? (
                   <Button
@@ -1009,9 +1021,11 @@ function ImportDialog({
           <EngineInstanceSelectorDialog
             engineTypeID="comfyui"
             title="选择来源 ComfyUI 实例"
-            selectedID={sourceEngineID}
+            selectedIDs={sourceEngineID ? [sourceEngineID] : []}
             onCancel={() => setShowEngineSelector(false)}
-            onSelect={(engine) => {
+            onConfirm={(_, selectedEngines) => {
+              const engine = selectedEngines[0];
+              if (!engine) return;
               setSelectedEngine(engine);
               setValue("source_engine_instance_id", engine.id, {
                 shouldDirty: true,
@@ -1240,6 +1254,8 @@ function WorkflowTestRunDialog({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
+  const [selectedEngineOverride, setSelectedEngineOverride] = useState<EngineInstanceSummary | null>(null);
   const toast = useToast();
   const form = useForm<z.infer<typeof workflowTestRunSchema>>({
     resolver: zodResolver(workflowTestRunSchema),
@@ -1250,6 +1266,7 @@ function WorkflowTestRunDialog({
     },
   });
   const engineID = form.watch("engineID");
+  const selectedEngine = selectedEngineOverride || engines.find((engine) => engine.id === engineID);
   const sanitizedObjectInfo = useMemo(
     () =>
       parseAndSanitizeObjectInfo(
@@ -1316,7 +1333,7 @@ function WorkflowTestRunDialog({
     }
   }
   const hasInvalidPreset = missingPresetParameters.length > 0 || invalidParameterMessages.size > 0;
-  const presetEngineAvailable = !preset || engines.some(
+  const presetEngineAvailable = !preset || engineID !== preset.engine_instance_snapshot.id || engines.some(
     (engine) => engine.id === preset.engine_instance_snapshot.id && engine.enabled && engine.health_status === "online",
   );
 
@@ -1429,30 +1446,9 @@ function WorkflowTestRunDialog({
                 </Label>
                 <span>仅已启用且在线的实例可选</span>
               </div>
-              <div className="workflow-test-engine-list" role="radiogroup" aria-label="运行实例">
-                {engines.map((engine, index) => {
-                  const available = engine.enabled && engine.health_status === "online";
-                  const selectedEngine = engineID === engine.id;
-                  return (
-                    <Button
-                      key={engine.id}
-                      type="button"
-                      variant="outline"
-                      className={selectedEngine ? "is-selected" : ""}
-                      disabled={!available || busy}
-                      role="radio"
-                      aria-checked={selectedEngine}
-                      onClick={() => form.setValue("engineID", engine.id, { shouldValidate: true })}
-                    >
-                      <span className="workflow-engine-index">{index + 1}</span>
-                      <strong>{engine.name}</strong>
-                      <StatusBadge value={engine.enabled ? engine.health_status : "disabled"} />
-                      <small>{available ? engine.region || "可用于试运行" : engine.unhealthy_reason || (!engine.enabled ? "实例已停用" : "实例当前不可用")}</small>
-                    </Button>
-                  );
-                })}
-                {!engines.length ? <div className="empty-state compact">暂无 ComfyUI 实例</div> : null}
-              </div>
+              <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
+                {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">选择运行实例</span>}
+              </Button>
               {preset && !presetEngineAvailable ? <div className="workflow-run-preset-warning">历史实例“{preset.engine_instance_snapshot.name}”当前不可用，请重新选择运行实例。</div> : null}
               {form.formState.errors.engineID ? <span className="field-error">{form.formState.errors.engineID.message}</span> : null}
             </section>
@@ -1465,6 +1461,20 @@ function WorkflowTestRunDialog({
             </Button>
           </DialogFooter>
         </form>
+        {showEngineSelector ? <EngineInstanceSelectorDialog
+          engineTypeID="comfyui"
+          title="选择试运行实例"
+          selectedIDs={engineID ? [engineID] : []}
+          getDisabledReason={(engine) => !engine.enabled ? "实例已停用" : engine.health_status !== "online" ? engine.unhealthy_reason || "实例当前不在线" : undefined}
+          onCancel={() => setShowEngineSelector(false)}
+          onConfirm={(_, selectedEngines) => {
+            const engine = selectedEngines[0];
+            if (!engine) return;
+            form.setValue("engineID", engine.id, { shouldDirty: true, shouldValidate: true });
+            setSelectedEngineOverride(engine);
+            setShowEngineSelector(false);
+          }}
+        /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -1615,6 +1625,10 @@ function ValidationDialog({
     resolver: zodResolver(validationSchema),
     defaultValues: { engine_instance_id: "" },
   });
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
+  const [selectedEngineOverride, setSelectedEngineOverride] = useState<EngineInstanceSummary | null>(null);
+  const engineID = watch("engine_instance_id");
+  const selectedEngine = selectedEngineOverride || engines.find((engine) => engine.id === engineID);
   return (
     <Dialog
       open
@@ -1636,25 +1650,9 @@ function ValidationDialog({
                   required
                   error={errors.engine_instance_id?.message}
                 >
-                  <Select
-                    value={watch("engine_instance_id")}
-                    onValueChange={(value) =>
-                      setValue("engine_instance_id", value, {
-                        shouldValidate: true,
-                      })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="选择目标实例" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {engines.map((engine) => (
-                        <SelectItem key={engine.id} value={engine.id}>
-                          {engine.name} / {engine.health_status}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
+                    {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">选择目标实例</span>}
+                  </Button>
                 </Field>
               </FormGridItem>
             </FormGrid>
@@ -1674,6 +1672,19 @@ function ValidationDialog({
             </Button>
           </DialogFooter>
         </form>
+        {showEngineSelector ? <EngineInstanceSelectorDialog
+          engineTypeID="comfyui"
+          title="选择兼容性校验实例"
+          selectedIDs={engineID ? [engineID] : []}
+          onCancel={() => setShowEngineSelector(false)}
+          onConfirm={(_, selectedEngines) => {
+            const engine = selectedEngines[0];
+            if (!engine) return;
+            setValue("engine_instance_id", engine.id, { shouldDirty: true, shouldValidate: true });
+            setSelectedEngineOverride(engine);
+            setShowEngineSelector(false);
+          }}
+        /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -1719,6 +1730,7 @@ function ConvertDialog({
     () => new Set(extractableOutputs.map(outputID)),
   );
   const [allowedEngines, setAllowedEngines] = useState<Set<string>>(new Set());
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
   const [mappingTypes, setMappingTypes] = useState<
     Record<string, (typeof conversionTypes)[number]>
   >({});
@@ -1996,25 +2008,9 @@ function ConvertDialog({
             <FormGrid>
               <FormGridItem fullWidth>
                 <Field label="允许的引擎实例">
-                  <div className="workflow-engine-options">
-                    {engines.map((engine) => (
-                      <label key={engine.id}>
-                        <Checkbox
-                          checked={allowedEngines.has(engine.id)}
-                          onCheckedChange={() =>
-                            toggleSet(
-                              allowedEngines,
-                              setAllowedEngines,
-                              engine.id,
-                            )
-                          }
-                        />
-                        <span>
-                          {engine.name} / {engine.health_status}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
+                  <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
+                    <span>{allowedEngines.size ? `已选择 ${allowedEngines.size} 个引擎实例` : "不限制引擎实例"}</span>
+                  </Button>
                 </Field>
               </FormGridItem>
               <FormGridItem fullWidth>
@@ -2068,6 +2064,17 @@ function ConvertDialog({
             </Button>
           </DialogFooter>
         </form>
+        {showEngineSelector ? <EngineInstanceSelectorDialog
+          engineTypeID="comfyui"
+          title="选择允许的引擎实例"
+          selectionMode="multiple"
+          selectedIDs={[...allowedEngines]}
+          onCancel={() => setShowEngineSelector(false)}
+          onConfirm={(ids) => {
+            setAllowedEngines(new Set(ids));
+            setShowEngineSelector(false);
+          }}
+        /> : null}
       </DialogContent>
     </Dialog>
   );

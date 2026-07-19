@@ -46,10 +46,8 @@
 .workflow-import-preview { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-soft); }
 .workflow-engine-selector-trigger { width: 100%; justify-content: space-between; font-weight: 400; }
 .workflow-engine-selector-placeholder { color: var(--muted); }
-.workflow-engine-selector-dialog { width: min(1080px, calc(100vw - 32px)); max-width: 1080px; max-height: 85vh; overflow: hidden; }
-.workflow-engine-selector-list { min-height: 0; max-height: calc(85vh - 112px); overflow: hidden; }
-.workflow-engine-selector-row { grid-template-columns: 56px minmax(260px, 2fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr); }
-.workflow-engine-selector-row.is-selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.engine-instance-selector-dialog { width: min(1180px, calc(100vw - 32px)); max-width: 1180px; max-height: 85vh; overflow: hidden; }
+.engine-instance-selector-list { min-height: 0; max-height: calc(85vh - 112px); overflow: hidden; }
 .workflow-detection { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
 .comfy-workflow-graph {
   --workflow-canvas-bg: color-mix(in oklab, #07111f 92%, var(--ui-primary));
@@ -89,11 +87,6 @@
 .workflow-test-section-title { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .workflow-test-section-title > span { color: var(--muted); font-size: 11px; }
 .workflow-test-canvas { height: min(58vh, 620px); min-height: 440px; overflow: hidden; border: 1px solid var(--workflow-node-border); border-radius: 8px; }
-.workflow-test-engine-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.workflow-test-engine-list > button { display: grid; grid-template-columns: 28px minmax(100px, 1fr) auto; gap: 8px; justify-content: stretch; min-height: 56px; height: auto; padding: 8px 10px; text-align: left; }
-.workflow-test-engine-list > button.is-selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
-.workflow-test-engine-list > button small { grid-column: 2 / -1; overflow: hidden; color: var(--muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.workflow-engine-index { color: var(--muted); text-align: center; }
 .workflow-run-detail-dialog { width: min(960px, calc(100vw - 32px)); max-width: 960px; max-height: 85vh; overflow: hidden; }
 .workflow-run-detail-body { display: grid; gap: 14px; overflow-y: auto; }
 .workflow-run-detail-summary { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
@@ -160,8 +153,6 @@
 .workflow-candidate-list { display: grid; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; }
 .workflow-candidate-row { display: grid; grid-template-columns: 24px minmax(150px, 1.3fr) minmax(90px, .7fr) minmax(160px, 1fr) minmax(160px, 1fr); gap: 10px; align-items: center; min-height: 46px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .workflow-candidate-row:last-child { border-bottom: 0; }
-.workflow-engine-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.workflow-engine-options label { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; }
 .required-mark, .field-error { color: #FF3838; }
 .field-error { display: block; margin-top: 4px; }
 
@@ -179,7 +170,7 @@
 }
 
 @media (max-width: 560px) {
-  .workflow-detail-sidebar, .workflow-summary-grid, .workflow-engine-options, .workflow-test-engine-list, .workflow-run-snapshot-grid { grid-template-columns: 1fr; }
+  .workflow-detail-sidebar, .workflow-summary-grid, .workflow-run-snapshot-grid { grid-template-columns: 1fr; }
   .workflow-run-snapshot-grid > div { border-right: 0; border-bottom: 1px solid var(--border); }
   .workflow-run-snapshot-grid > div:nth-last-child(2) { border-bottom: 1px solid var(--border); }
 }
@@ -2967,9 +2958,15 @@ select {
   grid-template-columns: 56px minmax(280px, 2.2fr) minmax(140px, 0.9fr) minmax(140px, 0.9fr) minmax(190px, 1.3fr) 88px 88px 104px;
 }
 
-.app-engine-row {
-  grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, 0.9fr) 168px;
-}
+.engine-instance-table { min-width: 1080px; }
+.engine-instance-row { grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr); }
+.engine-instance-row.has-actions { grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr) 168px; }
+.engine-instance-row.has-selection { grid-template-columns: 56px 44px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr); }
+.engine-instance-row.has-selection.has-actions { grid-template-columns: 56px 44px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr) 168px; }
+.engine-instance-row.is-selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.engine-instance-row.is-disabled { cursor: not-allowed; opacity: .68; }
+.engine-instance-row .engine-instance-selection-cell { display: flex; justify-content: center; overflow: visible; }
+.engine-instance-row .engine-instance-disabled-reason { color: var(--bad); }
 
 .engine-binding-row,
 .provider-capability-row {
@@ -2992,7 +2989,7 @@ select {
 
 .application-platform-app-row span,
 .application-platform-template-row span,
-.app-engine-row span,
+.engine-instance-row span,
 .engine-binding-row span,
 .provider-capability-row span,
 .application-run-row span,
@@ -3008,8 +3005,8 @@ select {
 .application-platform-app-row small,
 .application-platform-template-row strong,
 .application-platform-template-row small,
-.app-engine-row strong,
-.app-engine-row small,
+.engine-instance-row strong,
+.engine-instance-row small,
 .engine-binding-row strong,
 .engine-binding-row small,
 .provider-capability-row strong,
@@ -3029,7 +3026,7 @@ select {
 
 .application-platform-app-row small,
 .application-platform-template-row small,
-.app-engine-row small,
+.engine-instance-row small,
 .engine-binding-row small,
 .provider-capability-row small,
 .application-run-row small,
@@ -3041,7 +3038,7 @@ select {
   font-weight: 500;
 }
 
-.app-engine-row .task-actions {
+.engine-instance-row .task-actions {
   overflow: visible;
   white-space: nowrap;
 }
