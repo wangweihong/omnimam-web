@@ -37,11 +37,19 @@
 .workflow-detail-field > strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
 .workflow-detail-actions { display: grid; gap: 8px; padding-top: 8px; }
 .workflow-detail-main { display: grid; gap: 16px; min-width: 0; }
-.workflow-import-dialog { width: min(1280px, 94vw); max-width: min(1280px, 94vw); max-height: 88vh; overflow: hidden; }
+.workflow-import-dialog { width: min(768px, 94vw); max-width: min(768px, 94vw); max-height: 88vh; overflow: hidden; }
+.workflow-import-dialog.has-preview { width: min(1280px, 94vw); max-width: min(1280px, 94vw); }
 .workflow-import-dialog > form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
-.workflow-import-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; min-height: 560px; max-height: calc(88vh - 136px); overflow: hidden; }
+.workflow-import-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-height: calc(88vh - 136px); overflow: hidden; }
+.workflow-import-body.has-preview { grid-template-columns: 340px minmax(0, 1fr); min-height: 560px; }
 .workflow-import-form { min-width: 0; overflow-y: auto; padding-right: 4px; }
 .workflow-import-preview { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-soft); }
+.workflow-engine-selector-trigger { width: 100%; justify-content: space-between; font-weight: 400; }
+.workflow-engine-selector-placeholder { color: var(--muted); }
+.workflow-engine-selector-dialog { width: min(1080px, calc(100vw - 32px)); max-width: 1080px; max-height: 85vh; overflow: hidden; }
+.workflow-engine-selector-list { min-height: 0; max-height: calc(85vh - 112px); overflow: hidden; }
+.workflow-engine-selector-row { grid-template-columns: 56px minmax(260px, 2fr) minmax(150px, 1fr) 96px 110px minmax(140px, .9fr); }
+.workflow-engine-selector-row.is-selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .workflow-detection { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 12px; }
 .comfy-workflow-graph {
   --workflow-canvas-bg: color-mix(in oklab, #07111f 92%, var(--ui-primary));
@@ -159,7 +167,7 @@
 
 @media (max-width: 900px) {
   .workflow-import-dialog { width: 96vw; max-width: 96vw; }
-  .workflow-import-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .workflow-import-body.has-preview { grid-template-columns: 1fr; overflow-y: auto; }
   .workflow-import-form { overflow: visible; }
   .workflow-import-preview { height: 52vh; min-height: 360px; }
   .workflow-run-parameter, .workflow-run-steps > div { grid-template-columns: 1fr; }
@@ -2960,7 +2968,7 @@ select {
 }
 
 .app-engine-row {
-  grid-template-columns: 56px minmax(260px, 2fr) minmax(150px, 1fr) 96px 110px minmax(140px, 0.9fr) 132px;
+  grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px minmax(140px, 0.9fr) 132px;
 }
 
 .engine-binding-row,

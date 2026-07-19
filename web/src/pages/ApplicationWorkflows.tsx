@@ -57,6 +57,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
+import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
 import {
   ComfyWorkflowGraph,
   detectComfyWorkflow,
@@ -161,7 +162,6 @@ export function ApplicationWorkflows({
   const navigate = useNavigate();
   const toast = useToast();
   const [workflows, setWorkflows] = useState<ComfyUIWorkflow[]>([]);
-  const [engines, setEngines] = useState<EngineInstanceSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [pageNum, setPageNum] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -187,29 +187,19 @@ export function ApplicationWorkflows({
     setLoading(true);
     setError(null);
     try {
-      const [workflowResponse, engineResponse] = await Promise.all([
-        list_comfyui_workflows({
-          page_num: nextPage,
-          page_size: pageSize,
-          keyword: keyword || undefined,
-          lifecycle_status: lifecycle || undefined,
-          parse_status: parseStatus || undefined,
-          latest_validation_status: validationStatus || undefined,
-          converted: converted === "" ? undefined : converted === "true",
-          sort_field: "created_at",
-          sort_order: "desc",
-        }),
-        list_engine_instances({
-          page_num: 0,
-          page_size: 100,
-          application_engine_type_id: "comfyui",
-          sort_field: "name",
-          sort_order: "asc",
-        }),
-      ]);
+      const workflowResponse = await list_comfyui_workflows({
+        page_num: nextPage,
+        page_size: pageSize,
+        keyword: keyword || undefined,
+        lifecycle_status: lifecycle || undefined,
+        parse_status: parseStatus || undefined,
+        latest_validation_status: validationStatus || undefined,
+        converted: converted === "" ? undefined : converted === "true",
+        sort_field: "created_at",
+        sort_order: "desc",
+      });
       setWorkflows(workflowResponse.items || []);
       setTotal(workflowResponse.total || 0);
-      setEngines(engineResponse.items || []);
     } catch (nextError) {
       setError(nextError);
     } finally {
@@ -448,7 +438,6 @@ export function ApplicationWorkflows({
       ) : null}
       {showImport ? (
         <ImportDialog
-          engines={engines}
           busy={busy}
           error={dialogError}
           onCancel={() => setShowImport(false)}
@@ -854,13 +843,11 @@ export function ApplicationWorkflowDetail({
 }
 
 function ImportDialog({
-  engines,
   busy,
   error,
   onCancel,
   onSubmit,
 }: {
-  engines: EngineInstanceSummary[];
   busy: boolean;
   error: unknown;
   onCancel: () => void;
@@ -880,8 +867,13 @@ function ImportDialog({
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
   const [kind, setKind] = useState<ComfyWorkflowKind | null>(null);
   const [fileError, setFileError] = useState("");
+  const [selectedEngine, setSelectedEngine] =
+    useState<EngineInstanceSummary | null>(null);
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
   const nameErrorId = useId();
   const sourceErrorId = useId();
+  const sourceEngineID = watch("source_engine_instance_id");
+  const showPreview = Boolean(sourceEngineID && preview && kind);
   async function choose(file?: File) {
     setPreview(null);
     setKind(null);
@@ -908,12 +900,16 @@ function ImportDialog({
         if (!open && !busy) onCancel();
       }}
     >
-      <DialogContent className="workflow-import-dialog">
+      <DialogContent
+        className={`workflow-import-dialog${showPreview ? " has-preview" : ""}`}
+      >
         <DialogHeader>
           <DialogTitle>导入 ComfyUI 工作流</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="workflow-import-body">
+          <div
+            className={`workflow-import-body${showPreview ? " has-preview" : ""}`}
+          >
             <div className="workflow-import-form">
               <ApiErrorView error={error} title="导入失败" />
               <FormSection title="基本信息">
@@ -935,30 +931,31 @@ function ImportDialog({
                       error={errors.source_engine_instance_id?.message}
                       errorId={sourceErrorId}
                     >
-                      <Select
-                        value={watch("source_engine_instance_id")}
-                        onValueChange={(value) =>
-                          setValue("source_engine_instance_id", value, {
-                            shouldValidate: true,
-                          })
+                      <Button
+                        className="workflow-engine-selector-trigger"
+                        type="button"
+                        variant="outline"
+                        aria-invalid={Boolean(
+                          errors.source_engine_instance_id,
+                        )}
+                        aria-describedby={
+                          errors.source_engine_instance_id
+                            ? sourceErrorId
+                            : undefined
                         }
+                        onClick={() => setShowEngineSelector(true)}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="选择实例" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {engines.map((engine) => (
-                            <SelectItem key={engine.id} value={engine.id}>
-                              {engine.name} / {engine.health_status}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  </FormGridItem>
-                  <FormGridItem fullWidth>
-                    <Field label="描述">
-                      <Textarea {...register("description")} rows={2} />
+                        {selectedEngine ? (
+                          <>
+                            <span>{selectedEngine.name}</span>
+                            <StatusBadge value={selectedEngine.health_status} />
+                          </>
+                        ) : (
+                          <span className="workflow-engine-selector-placeholder">
+                            选择来源 ComfyUI 实例
+                          </span>
+                        )}
+                      </Button>
                     </Field>
                   </FormGridItem>
                 </FormGrid>
@@ -981,14 +978,17 @@ function ImportDialog({
                   </div>
                 ) : null}
               </FormSection>
+              <FormSection title="可选信息">
+                <Field label="描述">
+                  <Textarea {...register("description")} rows={2} />
+                </Field>
+              </FormSection>
             </div>
-            <div className="workflow-import-preview">
-              {preview && kind ? (
+            {sourceEngineID && preview && kind ? (
+              <div className="workflow-import-preview">
                 <ComfyWorkflowGraph value={preview} kind={kind} />
-              ) : (
-                <div className="empty-state">选择 JSON 后在此预览只读画布</div>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button
@@ -1005,6 +1005,22 @@ function ImportDialog({
             </Button>
           </DialogFooter>
         </form>
+        {showEngineSelector ? (
+          <EngineInstanceSelectorDialog
+            engineTypeID="comfyui"
+            title="选择来源 ComfyUI 实例"
+            selectedID={sourceEngineID}
+            onCancel={() => setShowEngineSelector(false)}
+            onSelect={(engine) => {
+              setSelectedEngine(engine);
+              setValue("source_engine_instance_id", engine.id, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setShowEngineSelector(false);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

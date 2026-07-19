@@ -5,6 +5,7 @@ import {
   Boxes,
   Check,
   ChevronLeft,
+  Copy,
   FileCode2,
   Link2,
   Play,
@@ -887,13 +888,50 @@ function EngineTable({ engines, onOpen, onEdit, onHealth, onDelete }: {
   onHealth: (engine: EngineInstanceSummary) => void;
   onDelete: (engine: EngineInstanceSummary) => void;
 }) {
+  const toast = useToast();
+
+  async function copyEngineId(engine: EngineInstanceSummary) {
+    try {
+      await navigator.clipboard.writeText(engine.id);
+      toast.success("已复制引擎 UUID", engine.id);
+    } catch (error) {
+      toast.error("复制引擎 UUID 失败", error);
+    }
+  }
+
   return (
     <div className="table application-platform-table" aria-label="引擎列表">
-      <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span><span>动作</span></div>
+      <div className="table-head app-engine-row"><span>序号</span><span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span><span>动作</span></div>
       {engines.length === 0 ? <div className="table-row task-empty-row">暂无引擎</div> : engines.map((engine, index) => (
         <div className="table-row app-engine-row clickable" key={engine.id} onClick={() => onOpen(engine)} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
-          <span><strong>{engine.name}</strong><small>{engine.description || engine.id}</small></span>
+          <span>
+            <span className="flex min-w-0 items-center gap-1">
+              <strong>{engine.name}</strong>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="size-6 shrink-0 text-muted-foreground"
+                    variant="ghost"
+                    size="icon-sm"
+                    type="button"
+                    aria-label={`复制引擎 ${engine.name} 的 UUID`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void copyEngineId(engine);
+                    }}
+                  >
+                    <Copy size={13} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <span className="font-mono">{engine.id}</span>
+                </TooltipContent>
+              </Tooltip>
+            </span>
+            {engine.description ? <small>{engine.description}</small> : null}
+          </span>
+          <span title={engine.base_url}>{engine.base_url}</span>
           <span>{engine.application_engine_type_id}</span>
           <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
           <span><StatusBadge value={engine.health_status} /></span>
