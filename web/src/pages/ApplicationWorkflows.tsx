@@ -582,6 +582,18 @@ export function ApplicationWorkflowDetail({
     });
   }
 
+  async function convertToApiWorkflow() {
+    if (!workflow) return;
+    await runDialogAction("转换 API Workflow 失败", async () => {
+      await convert_comfyui_workflow_to_api(
+        { workflow_id: workflow.id },
+        { resource_version: workflow.resource_version },
+      );
+      toast.success("已生成 API Workflow", workflow.name);
+      await load();
+    });
+  }
+
   async function runDialogAction(title: string, action: () => Promise<void>) {
     setBusy(true);
     setDialogError(null);
@@ -710,26 +722,6 @@ export function ApplicationWorkflowDetail({
                   兼容性校验
                 </Button>
               ) : null}
-              {permissions.canConvert &&
-              workflow.source_type === "visual_workflow" &&
-              workflow.api_conversion_status !== "ready" ? (
-                <Button
-                  disabled={busy || workflow.lifecycle_status !== "active"}
-                  onClick={() =>
-                    void runDialogAction("转换 API Workflow 失败", async () => {
-                      await convert_comfyui_workflow_to_api(
-                        { workflow_id: workflow.id },
-                        { resource_version: workflow.resource_version },
-                      );
-                      toast.success("已生成 API Workflow", workflow.name);
-                      await load();
-                    })
-                  }
-                >
-                  <WandSparkles />
-                  转换为 API
-                </Button>
-              ) : null}
               {permissions.canManage ? (
                 workflow.lifecycle_status === "active" ? (
                   <Button
@@ -756,6 +748,9 @@ export function ApplicationWorkflowDetail({
               workflow={workflow}
               engines={engines}
               canTest={permissions.canTest}
+              canConvert={permissions.canConvert}
+              converting={busy}
+              onConvert={() => void convertToApiWorkflow()}
             />
             <FormSection title="解析摘要">
               <div className="workflow-summary-grid">
@@ -1019,10 +1014,16 @@ function WorkflowCanvasDetail({
   workflow,
   engines,
   canTest,
+  canConvert,
+  converting,
+  onConvert,
 }: {
   workflow: ComfyUIWorkflowDetail;
   engines: EngineInstanceSummary[];
   canTest: boolean;
+  canConvert: boolean;
+  converting: boolean;
+  onConvert: () => void;
 }) {
   const [view, setView] = useState<"source" | "api">(
     workflow.source_type === "visual_workflow" ? "source" : "api",
@@ -1119,11 +1120,29 @@ function WorkflowCanvasDetail({
           ) : (
             <StatusBadge value="api_workflow" />
           )}
-          {api && canTest ? (
-            <Button size="sm" onClick={() => {
-              setRunPreset(null);
-              setShowRunDialog(true);
-            }}>
+          {view === "source" &&
+          canConvert &&
+          workflow.source_type === "visual_workflow" &&
+          workflow.api_conversion_status !== "ready" ? (
+            <Button
+              className="workflow-canvas-action"
+              size="sm"
+              disabled={converting || workflow.lifecycle_status !== "active"}
+              onClick={onConvert}
+            >
+              <WandSparkles />
+              转换为 API JSON
+            </Button>
+          ) : null}
+          {view === "api" && api && canTest ? (
+            <Button
+              className="workflow-canvas-action"
+              size="sm"
+              onClick={() => {
+                setRunPreset(null);
+                setShowRunDialog(true);
+              }}
+            >
               <Play />
               试运行
             </Button>

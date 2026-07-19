@@ -2,66 +2,55 @@
 
 ## Current project goal
 
-Complete the OmniMAM Web Task Center `spec-v1.3.0` increment for MATERIALIZED/RECONCILE schedules and prepare it for review and integration with the verified server implementation.
+Refine the Application Platform workflow detail canvas actions so each action appears in the correct workflow view and is aligned at the far right of the toolbar.
 
 ## Completed work in this session
 
-- Updated the `ssot` submodule and `SSOT_VERSION` to released `spec-v1.3.0` commit `34e1994c9170553f3bcceb7b01b9d640a3698361` using the local `/home/wwhvw/codespace/omnimam-spec` release.
-- Regenerated the Task Center API client from the released OpenAPI contract.
-- Added TaskSchedule execution-mode filtering with URL persistence and mode-aware list presentation.
-- Added mode-aware schedule details, RECONCILE lightweight history, and locally isolated reconcile-state loading.
-- Added SYSTEM schedule protection: deletion is always hidden, and pause/resume/edit require `task.schedule.manage` plus `ADMIN` or `SUPER_ADMIN`.
-- Added the SYSTEM RECONCILE edit dialog for cron, timezone, config JSON, concurrency, item limit, and timeout controls using shadcn UI, `react-hook-form`, and `zod`.
-- Preserved MATERIALIZED target display, history links, pause/resume, and soft-delete behavior.
+- Moved the visual-to-API conversion action from the detail sidebar into the workflow canvas toolbar.
+- Renamed the action to `转换为 API JSON`.
+- Show the conversion action only while the `原始 Workflow` view is selected and the existing permission, source type, conversion status, and lifecycle constraints allow it.
+- Show `试运行` only while the `API Workflow` view is selected and an API workflow exists with test permission.
+- Right-aligned both contextual actions while keeping the workflow view selectors on the left.
+- Preserved the existing conversion request, resource-version guard, toast feedback, reload behavior, and test-run dialog flow.
 
 ## Files modified
 
-- `SSOT_VERSION`
-- `ssot` submodule pointer
-- `web/src/App.tsx`
-- `web/src/pages/TaskCenter.tsx`
-- `web/src/shared/api/generated/task-center-client.ts`
+- `web/src/pages/ApplicationWorkflows.tsx`
 - `web/src/styles/app.css`
-- `web/tsconfig.tsbuildinfo`
+- `web/tsconfig.tsbuildinfo` (updated by TypeScript verification)
 - `docs/HANDOFF.md`
 
 ## Key architectural and design decisions
 
-- TaskSchedule rendering branches on the released `execution_mode`; RECONCILE never assumes a materialized `target` exists.
-- Reconcile state is loaded independently from schedule details and execution history, so a reconcile-state failure does not block the rest of the page.
-- The frontend uses `/api/v1/me` roles only for SYSTEM-plan presentation controls. Backend permission and protected-field enforcement remain authoritative.
-- SYSTEM RECONCILE PATCH requests contain only cron, timezone, config, and the four released runtime limits; protected identity and mode fields are never submitted.
-- Raw checkpoint JSON is not displayed. Only the contract's checkpoint age and lightweight/cumulative summaries are shown.
+- Action visibility follows the currently selected canvas representation (`source` or `api`), not merely the presence of API JSON.
+- Existing backend-driven permissions and workflow state checks remain authoritative; this change only relocates and narrows frontend presentation.
+- The toolbar uses a reusable action class with `margin-left: auto`, allowing either contextual action to occupy the far-right position without disturbing the left-side view controls.
 
 ## API, schema, and configuration changes
 
-- Generated client now supports `execution_mode` on `list_task_schedules`.
-- Added generated schedule execution/management modes, reconcile spec/update, history retention, reconcile summary, and reconcile state types.
-- Added generated `get_task_schedule_reconcile_state` for `GET /api/v1/task-schedules/{task_schedule_id}/reconcile-state`.
-- No API, permission, error code, business state, or schema was added outside `spec-v1.3.0`.
+- None.
 
 ## Verification
 
-- `npm run generate:task-center-client` passed and is reproducible.
 - `npm run typecheck` passed.
-- `npm run build` passed; Vite reports the pre-existing large-chunk warning for the main bundle.
-- `git diff --check` passed.
+- `npm run build` passed; Vite retains the pre-existing large-chunk warning.
+- `git diff --check` passed after formatting cleanup.
 
 ## Outstanding tasks
 
-1. Perform authenticated browser smoke testing against the `spec-v1.3.0` server stack with USER MATERIALIZED, SYSTEM RECONCILE, admin, and non-admin fixtures.
-2. Review the full diff and stage/commit only after the SSOT release is remotely available.
-3. Publish `spec-v1.3.0` tag and commit `34e1994c...` to the configured SSOT submodule remote so fresh clones can resolve the pointer.
+1. Smoke-test the workflow detail page with visual-only, converted visual, and API-imported workflow fixtures under users with and without convert/test permissions.
+2. Review and stage the changes when ready.
+3. Continue the previously pending authenticated Task Center `spec-v1.3.0` browser smoke tests and publish its SSOT release before integration.
 
 ## Known issues and risks
 
-- The configured SSOT GitHub remote does not yet advertise `spec-v1.3.0`; this work currently obtains the release from the sibling local repository and is not portable until the release is pushed.
-- The repository has no automated frontend test runner, so validation is currently typecheck/build plus pending authenticated browser smoke testing.
-- Vite still reports a main JavaScript chunk above 500 kB; code splitting is existing technical debt and is unrelated to this increment.
+- The repository has no automated frontend test runner; this change is covered by typecheck/build and still needs authenticated browser smoke testing.
+- Vite reports the existing main JavaScript chunk above 500 kB; this is unrelated technical debt.
+- The previously integrated local Task Center SSOT `spec-v1.3.0` release may still need publishing to the configured remote for fresh-clone portability.
 
 ## Recommended next task
 
-Publish the SSOT release, run authenticated browser smoke tests against the verified Task Center backend, then review and stage the coherent `spec-v1.3.0` Web change.
+Run authenticated browser smoke tests for the two workflow toolbar states, then review and stage the coherent UI change.
 
 Next Prompt:
 

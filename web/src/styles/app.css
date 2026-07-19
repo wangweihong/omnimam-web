@@ -56,6 +56,7 @@
 }
 .workflow-detail-canvas { height: min(68vh, 720px); }
 .workflow-canvas-toolbar { display: flex; gap: 8px; align-items: center; padding-bottom: 12px; }
+.workflow-canvas-action { margin-left: auto; }
 .workflow-run-parameters { display: grid; gap: 6px; margin-top: 12px; }
 .workflow-run-parameter { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(220px, 1.3fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
 .workflow-run-parameter-label { display: grid; gap: 3px; min-width: 0; }
