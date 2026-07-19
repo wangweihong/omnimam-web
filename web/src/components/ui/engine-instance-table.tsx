@@ -100,7 +100,7 @@ function EngineInstanceTable({
             />
           </span>
         ) : selectionMode === "single" ? <span className="engine-instance-selection-cell" /> : null}
-        <span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>区域</span>
+        <span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>目录</span><span>区域</span>
         {renderActions ? <span>动作</span> : null}
       </div>
       {engines.map((engine, index) => {
@@ -158,6 +158,7 @@ function EngineInstanceTable({
             <span>{engine.application_engine_type_id}</span>
             <span><StatusBadge value={engine.enabled ? "enabled" : "disabled"} /></span>
             <span><StatusBadge value={engine.health_status} /></span>
+            <span title={engine.object_info_refreshed_at || undefined}>{formatObjectInfoStatus(engine)}</span>
             <span>{engine.region || "-"}</span>
             {renderActions ? <span className="task-actions" onClick={(event) => event.stopPropagation()}>{renderActions(engine)}</span> : null}
           </div>
@@ -167,6 +168,12 @@ function EngineInstanceTable({
       {!loading && engines.length === 0 ? <div className="table-row task-empty-row">{emptyText}</div> : null}
     </div>
   );
+}
+
+function formatObjectInfoStatus(engine: EngineInstanceSummary) {
+  if (engine.application_engine_type_id !== "comfyui") return "-";
+  if (!engine.object_info_available) return <StatusBadge value="missing" />;
+  return <StatusBadge value={engine.object_info_stale ? "stale" : "available"} />;
 }
 
 export { EngineInstanceTable };

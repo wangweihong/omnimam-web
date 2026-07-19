@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Archive,
   ChevronLeft,
   FileUp,
   Eye,
@@ -10,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  ShieldCheck,
   Square,
   WandSparkles,
 } from "lucide-react";
@@ -18,7 +16,6 @@ import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import {
-  archive_comfyui_workflow,
   convert_comfyui_workflow_to_api,
   cancel_comfyui_workflow_test_run,
   create_comfyui_workflow_test_run,
@@ -29,29 +26,24 @@ import {
   list_application_engine_types,
   list_comfyui_workflow_test_runs,
   list_comfyui_workflow_input_candidates,
+  list_comfyui_workflow_output_candidates,
   list_comfyui_workflow_validations,
   list_comfyui_workflows,
   list_engine_instances,
-  restore_comfyui_workflow,
   update_comfyui_workflow_metadata,
-  validate_comfyui_workflow,
   type ComfyUITemplateParameterMapping,
   type ComfyUIWorkflow,
   type ComfyUIWorkflowConvertRequest,
   type ComfyUIWorkflowDetail,
   type ComfyUIWorkflowInputCandidate,
   type ComfyUIWorkflowTestRunDetail,
-  type ComfyUIWorkflowLatestValidationStatus,
-  type ComfyUIWorkflowLifecycleStatus,
   type ComfyUIWorkflowOutputCandidate,
-  type ComfyUIWorkflowParseStatus,
   type ComfyUIWorkflowTemplateContract,
   type ComfyUIWorkflowValidation,
   type EngineInstanceSummary,
   type ErrorResponse,
 } from "../shared/api/generated/application-platform-client";
 import { ApiErrorView } from "../components/ApiErrorView";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
@@ -100,7 +92,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../components/ui/tooltip";
-import { parseAndSanitizeObjectInfo } from "../lib/comfy-object-info";
 
 const pageSizes = [10, 20, 50, 100];
 const conversionTypes = [
@@ -138,9 +129,6 @@ const metadataSchema = z.object({
   name: z.string().trim().min(1, "请输入名称"),
   description: z.string(),
 });
-const validationSchema = z.object({
-  engine_instance_id: z.string().min(1, "请选择目标实例"),
-});
 const convertSchema = z.object({
   name: z.string().trim().min(1, "请输入模板名称"),
   description: z.string(),
@@ -151,7 +139,6 @@ const convertSchema = z.object({
 
 type ImportValues = z.infer<typeof importSchema>;
 type MetadataValues = z.infer<typeof metadataSchema>;
-type ValidationValues = z.infer<typeof validationSchema>;
 type ConvertValues = z.infer<typeof convertSchema>;
 
 export function ApplicationWorkflows({
@@ -166,15 +153,6 @@ export function ApplicationWorkflows({
   const [pageNum, setPageNum] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [keyword, setKeyword] = useState("");
-  const [lifecycle, setLifecycle] = useState<
-    ComfyUIWorkflowLifecycleStatus | ""
-  >("");
-  const [parseStatus, setParseStatus] = useState<
-    ComfyUIWorkflowParseStatus | ""
-  >("");
-  const [validationStatus, setValidationStatus] = useState<
-    ComfyUIWorkflowLatestValidationStatus | ""
-  >("");
   const [converted, setConverted] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -191,9 +169,6 @@ export function ApplicationWorkflows({
         page_num: nextPage,
         page_size: pageSize,
         keyword: keyword || undefined,
-        lifecycle_status: lifecycle || undefined,
-        parse_status: parseStatus || undefined,
-        latest_validation_status: validationStatus || undefined,
         converted: converted === "" ? undefined : converted === "true",
         sort_field: "created_at",
         sort_order: "desc",
@@ -212,9 +187,6 @@ export function ApplicationWorkflows({
   }, [
     pageNum,
     pageSize,
-    lifecycle,
-    parseStatus,
-    validationStatus,
     converted,
     permissions.canRead,
   ]);
@@ -266,64 +238,6 @@ export function ApplicationWorkflows({
               aria-label="搜索工作流"
             />
             <ListSelectFilter
-              label="生命周期"
-              value={lifecycle || "__all"}
-              onValueChange={(value) => {
-                setLifecycle(
-                  value === "__all"
-                    ? ""
-                    : (value as ComfyUIWorkflowLifecycleStatus),
-                );
-                setPageNum(0);
-              }}
-              options={[
-                ["__all", "全部"],
-                ["active", "active"],
-                ["archived", "archived"],
-              ]}
-            />
-            <ListSelectFilter
-              label="解析"
-              value={parseStatus || "__all"}
-              onValueChange={(value) => {
-                setParseStatus(
-                  value === "__all"
-                    ? ""
-                    : (value as ComfyUIWorkflowParseStatus),
-                );
-                setPageNum(0);
-              }}
-              options={[
-                ["__all", "全部"],
-                ["fully_supported", "fully_supported"],
-                ["partially_supported", "partially_supported"],
-                [
-                  "manual_configuration_required",
-                  "manual_configuration_required",
-                ],
-                ["unsupported", "unsupported"],
-              ]}
-            />
-            <ListSelectFilter
-              label="校验"
-              value={validationStatus || "__all"}
-              onValueChange={(value) => {
-                setValidationStatus(
-                  value === "__all"
-                    ? ""
-                    : (value as ComfyUIWorkflowLatestValidationStatus),
-                );
-                setPageNum(0);
-              }}
-              options={[
-                ["__all", "全部"],
-                ["not_validated", "not_validated"],
-                ["compatible", "compatible"],
-                ["incompatible", "incompatible"],
-                ["failed", "failed"],
-              ]}
-            />
-            <ListSelectFilter
               label="转换"
               value={converted || "__all"}
               onValueChange={(value) => {
@@ -367,9 +281,8 @@ export function ApplicationWorkflows({
               <div className="table-head workflow-row">
                 <span>序号</span>
                 <span>名称</span>
-                <span>生命周期</span>
-                <span>解析</span>
-                <span>最新校验</span>
+                <span>来源</span>
+                <span>API 状态</span>
                 <span>转换</span>
                 <span>更新时间</span>
               </div>
@@ -396,19 +309,10 @@ export function ApplicationWorkflows({
                     <strong>{workflow.name}</strong>
                     <small>{workflow.source_checksum}</small>
                   </span>
+                  <span><StatusBadge value={workflow.source_type} /></span>
+                  <span><StatusBadge value={workflow.api_conversion_status} /></span>
                   <span>
-                    <StatusBadge value={workflow.lifecycle_status} />
-                  </span>
-                  <span>
-                    <StatusBadge value={workflow.parse_status} />
-                  </span>
-                  <span>
-                    <StatusBadge value={workflow.latest_validation_status} />
-                  </span>
-                  <span>
-                    {workflow.api_conversion_status === "ready"
-                      ? "API 就绪"
-                      : "待转换"}
+                    <StatusBadge value={workflow.converted ? "converted" : "not_converted"} />
                   </span>
                   <span>{formatTime(workflow.updated_at)}</span>
                 </div>
@@ -466,25 +370,32 @@ export function ApplicationWorkflowDetail({
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [dialog, setDialog] = useState<"edit" | "validate" | "convert" | null>(
+  const [auxiliaryError, setAuxiliaryError] = useState<unknown>(null);
+  const [dialog, setDialog] = useState<"edit" | "convert" | null>(
     null,
   );
-  const [confirm, setConfirm] = useState<"archive" | "restore" | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<unknown>(null);
 
   async function load() {
-    if (!workflowId || !permissions.canRead) return;
+    if (!workflowId || !permissions.canRead) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const [
-        detailResponse,
-        validationResponse,
-        engineResponse,
-        engineTypeResponse,
-      ] = await Promise.all([
-        get_comfyui_workflow({ workflow_id: workflowId }),
+      const detailResponse = await get_comfyui_workflow({ workflow_id: workflowId });
+      setWorkflow(unwrap(detailResponse));
+    } catch (nextError) {
+      setError(nextError);
+    } finally {
+      setLoading(false);
+    }
+
+    setAuxiliaryError(null);
+    try {
+      const [validationResponse, engineResponse, engineTypeResponse] = await Promise.all([
         list_comfyui_workflow_validations({
           workflow_id: workflowId,
           page_num: 0,
@@ -505,7 +416,6 @@ export function ApplicationWorkflowDetail({
           keyword: "comfyui",
         }),
       ]);
-      setWorkflow(unwrap(detailResponse));
       setValidations(unwrap(validationResponse).items || []);
       setEngines(engineResponse.items || []);
       setCapabilityDefinitions(
@@ -513,9 +423,7 @@ export function ApplicationWorkflowDetail({
           ?.capability_definition_ids || [],
       );
     } catch (nextError) {
-      setError(nextError);
-    } finally {
-      setLoading(false);
+      setAuxiliaryError(nextError);
     }
   }
 
@@ -536,18 +444,6 @@ export function ApplicationWorkflowDetail({
         },
       );
       toast.success("已更新工作流", values.name);
-      setDialog(null);
-      await load();
-    });
-  }
-
-  async function createValidation(values: ValidationValues) {
-    if (!workflow) return;
-    await runDialogAction("兼容性校验失败", async () => {
-      const result = unwrap(
-        await validate_comfyui_workflow({ workflow_id: workflow.id }, values),
-      );
-      toast.success("兼容性校验已完成", result.status);
       setDialog(null);
       await load();
     });
@@ -596,39 +492,11 @@ export function ApplicationWorkflowDetail({
     }
   }
 
-  async function changeLifecycle() {
-    if (!workflow || !confirm) return;
-    setBusy(true);
-    try {
-      if (confirm === "archive")
-        await archive_comfyui_workflow(
-          { workflow_id: workflow.id },
-          { resource_version: workflow.resource_version },
-        );
-      else
-        await restore_comfyui_workflow(
-          { workflow_id: workflow.id },
-          { resource_version: workflow.resource_version },
-        );
-      toast.success(
-        confirm === "archive" ? "已归档工作流" : "已恢复工作流",
-        workflow.name,
-      );
-      setConfirm(null);
-      await load();
-    } catch (nextError) {
-      toast.error(confirm === "archive" ? "归档失败" : "恢复失败", nextError);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const compatibleValidations = validations.filter(
     (item) => item.status === "compatible",
   );
   const convertible =
-    workflow?.lifecycle_status === "active" &&
-    workflow.parse_status !== "unsupported" &&
+    workflow?.api_conversion_status === "ready" &&
     !workflow.converted &&
     compatibleValidations.length > 0;
 
@@ -666,18 +534,7 @@ export function ApplicationWorkflowDetail({
               label="API 状态"
               value={<StatusBadge value={workflow.api_conversion_status} />}
             />
-            <Detail
-              label="生命周期"
-              value={<StatusBadge value={workflow.lifecycle_status} />}
-            />
-            <Detail
-              label="解析状态"
-              value={<StatusBadge value={workflow.parse_status} />}
-            />
-            <Detail
-              label="最新校验"
-              value={<StatusBadge value={workflow.latest_validation_status} />}
-            />
+            <Detail label="模板转换" value={<StatusBadge value={workflow.converted ? "converted" : "not_converted"} />} />
             <Detail
               label="来源实例"
               value={engineName(engines, workflow.source_engine_instance_id)}
@@ -698,19 +555,6 @@ export function ApplicationWorkflowDetail({
                   编辑
                 </Button>
               ) : null}
-              {permissions.canValidate &&
-              workflow.lifecycle_status === "active" ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setDialogError(null);
-                    setDialog("validate");
-                  }}
-                >
-                  <ShieldCheck />
-                  兼容性校验
-                </Button>
-              ) : null}
               {permissions.canConvert && convertible ? (
                 <Button
                   variant="outline"
@@ -723,25 +567,6 @@ export function ApplicationWorkflowDetail({
                   转换为应用模板
                 </Button>
               ) : null}
-              {permissions.canManage ? (
-                workflow.lifecycle_status === "active" ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => setConfirm("archive")}
-                  >
-                    <Archive />
-                    归档
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    onClick={() => setConfirm("restore")}
-                  >
-                    <RotateCcw />
-                    恢复
-                  </Button>
-                )
-              ) : null}
             </div>
           </aside>
           <main className="workflow-detail-main">
@@ -753,51 +578,7 @@ export function ApplicationWorkflowDetail({
               converting={busy}
               onConvert={() => void convertToApiWorkflow()}
             />
-            <FormSection title="解析摘要">
-              <div className="workflow-summary-grid">
-                <Summary
-                  label="节点"
-                  value={workflow.parse_summary.total_nodes}
-                />
-                <Summary
-                  label="支持"
-                  value={workflow.parse_summary.supported_nodes}
-                />
-                <Summary
-                  label="警告"
-                  value={workflow.parse_summary.warning_nodes}
-                />
-                <Summary
-                  label="不支持"
-                  value={workflow.parse_summary.unsupported_nodes}
-                />
-              </div>
-            </FormSection>
-            <DataSection title="兼容性校验历史" empty="尚未进行兼容性校验">
-              <div className="workflow-data-table workflow-validation-row header">
-                <span>时间</span>
-                <span>实例</span>
-                <span>状态</span>
-                <span>版本</span>
-                <span>诊断</span>
-              </div>
-              {validations.map((item) => (
-                <div
-                  className="workflow-data-table workflow-validation-row"
-                  key={item.id}
-                >
-                  <span>{formatTime(item.validated_at)}</span>
-                  <span>{engineName(engines, item.engine_instance_id)}</span>
-                  <span>
-                    <StatusBadge value={item.status} />
-                  </span>
-                  <span>{item.comfyui_version || "-"}</span>
-                  <span>
-                    {item.errors.length} 错误 / {item.warnings.length} 警告
-                  </span>
-                </div>
-              ))}
-            </DataSection>
+            {auxiliaryError ? <ApiErrorView error={auxiliaryError} title="无法加载工作流辅助数据" /> : null}
           </main>
         </div>
       ) : loading ? (
@@ -812,20 +593,9 @@ export function ApplicationWorkflowDetail({
           onSubmit={updateMetadata}
         />
       ) : null}
-      {dialog === "validate" ? (
-        <ValidationDialog
-          engines={engines}
-          busy={busy}
-          error={dialogError}
-          onCancel={() => setDialog(null)}
-          onSubmit={createValidation}
-        />
-      ) : null}
       {dialog === "convert" && workflow ? (
         <ConvertDialog
           workflow={workflow}
-          inputs={[]}
-          outputs={[]}
           validations={compatibleValidations}
           engines={engines}
           capabilityDefinitions={capabilityDefinitions}
@@ -833,21 +603,6 @@ export function ApplicationWorkflowDetail({
           error={dialogError}
           onCancel={() => setDialog(null)}
           onSubmit={convert}
-        />
-      ) : null}
-      {confirm ? (
-        <ConfirmDialog
-          title={confirm === "archive" ? "归档工作流" : "恢复工作流"}
-          description={
-            confirm === "archive"
-              ? "归档后不能创建新校验或转换模板，历史内容仍可查看。"
-              : "恢复后可继续校验或转换工作流。"
-          }
-          confirmLabel={confirm === "archive" ? "归档" : "恢复"}
-          tone={confirm === "archive" ? "danger" : "default"}
-          busy={busy}
-          onCancel={() => setConfirm(null)}
-          onConfirm={changeLifecycle}
         />
       ) : null}
     </section>
@@ -1022,6 +777,7 @@ function ImportDialog({
             engineTypeID="comfyui"
             title="选择来源 ComfyUI 实例"
             selectedIDs={sourceEngineID ? [sourceEngineID] : []}
+            getDisabledReason={getComfyEngineDisabledReason}
             onCancel={() => setShowEngineSelector(false)}
             onConfirm={(_, selectedEngines) => {
               const engine = selectedEngines[0];
@@ -1157,7 +913,7 @@ function WorkflowCanvasDetail({
             <Button
               className="workflow-canvas-action"
               size="sm"
-              disabled={converting || workflow.lifecycle_status !== "active"}
+              disabled={converting}
               onClick={onConvert}
             >
               <WandSparkles />
@@ -1260,25 +1016,25 @@ function WorkflowTestRunDialog({
   const form = useForm<z.infer<typeof workflowTestRunSchema>>({
     resolver: zodResolver(workflowTestRunSchema),
     defaultValues: {
-      engineID: preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && engine.enabled && engine.health_status === "online")
+      engineID: preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine))
         ? preset.engine_instance_snapshot.id
-        : "",
+        : engines.some((engine) => engine.id === workflow.source_engine_instance_id && !getComfyEngineDisabledReason(engine))
+          ? workflow.source_engine_instance_id
+          : "",
     },
   });
   const engineID = form.watch("engineID");
   const selectedEngine = selectedEngineOverride || engines.find((engine) => engine.id === engineID);
-  const sanitizedObjectInfo = useMemo(
-    () =>
-      parseAndSanitizeObjectInfo(
-        workflow.object_info_snapshot,
-        () => undefined,
-      ),
-    [workflow.object_info_snapshot],
-  );
   useEffect(() => {
     let active = true;
+    setError(null);
+    if (!engineID) {
+      setInputs([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
     setLoading(true);
-    list_comfyui_workflow_input_candidates({ workflow_id: workflow.id })
+    list_comfyui_workflow_input_candidates({ workflow_id: workflow.id, engine_instance_id: engineID })
       .then((response) => {
         if (active) setInputs(unwrap(response).items || []);
       })
@@ -1291,7 +1047,7 @@ function WorkflowTestRunDialog({
     return () => {
       active = false;
     };
-  }, [workflow.id]);
+  }, [workflow.id, engineID]);
   const editableKeys = useMemo(
     () =>
       new Set(
@@ -1302,21 +1058,11 @@ function WorkflowTestRunDialog({
               item.classification !== "fixed_only"
             )
               return false;
-            const apiNode = api[item.node_id];
-            const classType =
-              apiNode &&
-              typeof apiNode === "object" &&
-              "class_type" in apiNode
-                ? String(apiNode.class_type)
-                : "";
-            return (
-              Object.keys(sanitizedObjectInfo).length === 0 ||
-              Boolean(sanitizedObjectInfo[classType])
-            );
+            return true;
           })
           .map(inputID),
       ),
-    [api, inputs, sanitizedObjectInfo],
+    [inputs],
   );
   const selectedParameters = inputs.filter(
     (item) => editableKeys.has(inputID(item)) && selected.has(inputID(item)),
@@ -1334,7 +1080,7 @@ function WorkflowTestRunDialog({
   }
   const hasInvalidPreset = missingPresetParameters.length > 0 || invalidParameterMessages.size > 0;
   const presetEngineAvailable = !preset || engineID !== preset.engine_instance_snapshot.id || engines.some(
-    (engine) => engine.id === preset.engine_instance_snapshot.id && engine.enabled && engine.health_status === "online",
+    (engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine),
   );
 
   async function submit(valuesFromForm: z.infer<typeof workflowTestRunSchema>) {
@@ -1465,7 +1211,7 @@ function WorkflowTestRunDialog({
           engineTypeID="comfyui"
           title="选择试运行实例"
           selectedIDs={engineID ? [engineID] : []}
-          getDisabledReason={(engine) => !engine.enabled ? "实例已停用" : engine.health_status !== "online" ? engine.unhealthy_reason || "实例当前不在线" : undefined}
+          getDisabledReason={getComfyEngineDisabledReason}
           onCancel={() => setShowEngineSelector(false)}
           onConfirm={(_, selectedEngines) => {
             const engine = selectedEngines[0];
@@ -1612,97 +1358,8 @@ function MetadataDialog({
   );
 }
 
-function ValidationDialog({
-  engines,
-  busy,
-  error,
-  onCancel,
-  onSubmit,
-}: {
-  engines: EngineInstanceSummary[];
-  busy: boolean;
-  error: unknown;
-  onCancel: () => void;
-  onSubmit: (values: ValidationValues) => void;
-}) {
-  const {
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<ValidationValues>({
-    resolver: zodResolver(validationSchema),
-    defaultValues: { engine_instance_id: "" },
-  });
-  const [showEngineSelector, setShowEngineSelector] = useState(false);
-  const [selectedEngineOverride, setSelectedEngineOverride] = useState<EngineInstanceSummary | null>(null);
-  const engineID = watch("engine_instance_id");
-  const selectedEngine = selectedEngineOverride || engines.find((engine) => engine.id === engineID);
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onCancel();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>创建兼容性校验</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <ApiErrorView error={error} title="校验失败" />
-          <FormSection title="目标实例">
-            <FormGrid>
-              <FormGridItem fullWidth>
-                <Field
-                  label="ComfyUI 实例"
-                  required
-                  error={errors.engine_instance_id?.message}
-                >
-                  <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
-                    {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">选择目标实例</span>}
-                  </Button>
-                </Field>
-              </FormGridItem>
-            </FormGrid>
-          </FormSection>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              type="button"
-              onClick={onCancel}
-              disabled={busy}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={busy}>
-              <ShieldCheck />
-              {busy ? "校验中..." : "开始校验"}
-            </Button>
-          </DialogFooter>
-        </form>
-        {showEngineSelector ? <EngineInstanceSelectorDialog
-          engineTypeID="comfyui"
-          title="选择兼容性校验实例"
-          selectedIDs={engineID ? [engineID] : []}
-          onCancel={() => setShowEngineSelector(false)}
-          onConfirm={(_, selectedEngines) => {
-            const engine = selectedEngines[0];
-            if (!engine) return;
-            setValue("engine_instance_id", engine.id, { shouldDirty: true, shouldValidate: true });
-            setSelectedEngineOverride(engine);
-            setShowEngineSelector(false);
-          }}
-        /> : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function ConvertDialog({
   workflow,
-  inputs,
-  outputs,
   validations,
   engines,
   capabilityDefinitions,
@@ -1712,8 +1369,6 @@ function ConvertDialog({
   onSubmit,
 }: {
   workflow: ComfyUIWorkflow;
-  inputs: ComfyUIWorkflowInputCandidate[];
-  outputs: ComfyUIWorkflowOutputCandidate[];
   validations: ComfyUIWorkflowValidation[];
   engines: EngineInstanceSummary[];
   capabilityDefinitions: string[];
@@ -1722,6 +1377,10 @@ function ConvertDialog({
   onCancel: () => void;
   onSubmit: (body: ComfyUIWorkflowConvertRequest) => void;
 }) {
+  const [inputs, setInputs] = useState<ComfyUIWorkflowInputCandidate[]>([]);
+  const [outputs, setOutputs] = useState<ComfyUIWorkflowOutputCandidate[]>([]);
+  const [candidatesLoading, setCandidatesLoading] = useState(true);
+  const [candidatesError, setCandidatesError] = useState<unknown>(null);
   const exposable = inputs.filter(
     (item) => item.classification === "exposable",
   );
@@ -1731,13 +1390,9 @@ function ConvertDialog({
       item.classification === "exposable",
   );
   const extractableOutputs = outputs.filter((item) => item.extractable);
-  const [selectedInputs, setSelectedInputs] = useState(
-    () => new Set(exposable.map(inputID)),
-  );
+  const [selectedInputs, setSelectedInputs] = useState<Set<string>>(new Set());
   const [selectedFixed, setSelectedFixed] = useState<Set<string>>(new Set());
-  const [selectedOutputs, setSelectedOutputs] = useState(
-    () => new Set(extractableOutputs.map(outputID)),
-  );
+  const [selectedOutputs, setSelectedOutputs] = useState<Set<string>>(new Set());
   const [allowedEngines, setAllowedEngines] = useState<Set<string>>(new Set());
   const [showEngineSelector, setShowEngineSelector] = useState(false);
   const [mappingTypes, setMappingTypes] = useState<
@@ -1768,6 +1423,49 @@ function ConvertDialog({
       allowed_regions: "",
     },
   });
+  const validationID = watch("workflow_validation_id");
+
+  useEffect(() => {
+    const validation = validations.find((item) => item.id === validationID);
+    let active = true;
+    setInputs([]);
+    setOutputs([]);
+    setSelectedInputs(new Set());
+    setSelectedFixed(new Set());
+    setSelectedOutputs(new Set());
+    setCandidatesError(null);
+    if (!validation) {
+      setCandidatesLoading(false);
+      return () => { active = false; };
+    }
+    setCandidatesLoading(true);
+    Promise.all([
+      list_comfyui_workflow_input_candidates({
+        workflow_id: workflow.id,
+        engine_instance_id: validation.engine_instance_id,
+      }),
+      list_comfyui_workflow_output_candidates({
+        workflow_id: workflow.id,
+        engine_instance_id: validation.engine_instance_id,
+      }),
+    ])
+      .then(([inputResponse, outputResponse]) => {
+        if (!active) return;
+        const nextInputs = unwrap(inputResponse).items || [];
+        const nextOutputs = unwrap(outputResponse).items || [];
+        setInputs(nextInputs);
+        setOutputs(nextOutputs);
+        setSelectedInputs(new Set(nextInputs.filter((item) => item.classification === "exposable").map(inputID)));
+        setSelectedOutputs(new Set(nextOutputs.filter((item) => item.extractable).map(outputID)));
+      })
+      .catch((nextError) => {
+        if (active) setCandidatesError(nextError);
+      })
+      .finally(() => {
+        if (active) setCandidatesLoading(false);
+      });
+    return () => { active = false; };
+  }, [workflow.id, validationID, validations]);
 
   function submit(values: ConvertValues) {
     setContractError("");
@@ -1859,7 +1557,7 @@ function ConvertDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(submit)}>
           <ApiErrorView
-            error={error || (contractError ? new Error(contractError) : null)}
+            error={error || candidatesError || (contractError ? new Error(contractError) : null)}
             title="无法转换"
           />
           <FormSection title="模板信息">
@@ -1923,6 +1621,7 @@ function ConvertDialog({
             </FormGrid>
           </FormSection>
           <FormSection title="暴露输入与参数映射">
+            {candidatesLoading ? <div className="empty-state">正在按目标实例解析输入候选...</div> : null}
             <CandidateList
               items={exposable}
               selected={selectedInputs}
@@ -2068,7 +1767,7 @@ function ConvertDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || candidatesLoading || Boolean(candidatesError)}>
               {busy ? "转换中..." : "转换并创建模板"}
             </Button>
           </DialogFooter>
@@ -2078,6 +1777,7 @@ function ConvertDialog({
           title="选择允许的引擎实例"
           selectionMode="multiple"
           selectedIDs={[...allowedEngines]}
+          getDisabledReason={getComfyEngineDisabledReason}
           onCancel={() => setShowEngineSelector(false)}
           onConfirm={(ids) => {
             setAllowedEngines(new Set(ids));
@@ -2220,15 +1920,6 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     </div>
   );
 }
-function Summary({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
 function unwrap<T>(value: T | ErrorResponse): T {
   if (value && typeof value === "object" && "code" in value)
     throw new Error(
@@ -2278,6 +1969,14 @@ function normalizeMediaType(value?: string) {
 function engineName(engines: EngineInstanceSummary[], id: string) {
   const engine = engines.find((item) => item.id === id);
   return engine ? `${engine.name} / ${id}` : id;
+}
+
+function getComfyEngineDisabledReason(engine: EngineInstanceSummary) {
+  if (!engine.enabled) return "实例已停用";
+  if (engine.health_status !== "online") return engine.unhealthy_reason || "实例当前不在线";
+  if (!engine.object_info_available) return "当前 object_info 尚未获取";
+  if (engine.object_info_stale) return "当前 object_info 已超过 48 小时";
+  return undefined;
 }
 function toggleSet(
   value: Set<string>,

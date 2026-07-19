@@ -58,14 +58,14 @@ const navItems: NavEntry[] = [
     id: "applications",
     label: "应用平台",
     icon: Boxes,
-    permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
+    permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
     basePath: "/applications",
     children: [
       { type: "item", path: "/applications/provider-capabilities", label: "Provider 能力", icon: Workflow, permission: "aiapp.provider_capability.read" },
       { type: "item", path: "/applications/workflows", label: "工作流", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
       { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: "aiapp.application.manage" },
       { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
-      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
+      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
   {
@@ -303,7 +303,7 @@ function AuthenticatedApp() {
             <Route path="/applications/workflows/:workflowId" element={<ApplicationWorkflowDetail permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage"), canTest: hasPermission(me, "aiapp.comfyui_workflow.test") }} />} />
             <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
             <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
-            <Route path="/applications/engines" element={<ApplicationEngines />} />
+            <Route path="/applications/engines" element={<ApplicationEngines canManageEngines={hasPermission(me, "aiapp.engine_instance.manage")} canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
             <Route path="/task-center" element={<Navigate to={taskCenterLandingPath(me, location.search)} replace />} />

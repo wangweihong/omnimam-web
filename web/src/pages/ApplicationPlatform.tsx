@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   FileCode2,
+  FileJson2,
   Link2,
   Pause,
   Play,
@@ -31,6 +32,7 @@ import {
   delete_engine_capability_binding,
   delete_engine_instance,
   get_engine_instance,
+  get_engine_instance_object_info,
   get_application,
   get_application_template,
   list_application_engine_types,
@@ -43,6 +45,7 @@ import {
   list_provider_capabilities,
   publish_application_template_version,
   publish_application_version,
+  refresh_engine_instance_object_info,
   resolve_application_runtime_form,
   update_application,
   update_engine_capability_binding,
@@ -54,7 +57,7 @@ import {
   type ApplicationTemplateCreateRequest,
   type ApplicationUpdateRequest,
   type CapabilitySourceType,
-  type ComfyUIWorkflowDependency,
+  type ComfyUIEngineObjectInfo,
   type EngineCapabilityBinding,
   type EngineCapabilityBindingCreateRequest,
   type EngineCapabilityBindingUpdateRequest,
@@ -120,7 +123,6 @@ interface LocalTemplateVersion {
   workflow_contract_revision?: string | null;
   template_contract: JsonObject;
   comfyui_api_workflow?: JsonObject | null;
-  comfyui_object_info?: JsonObject | null;
   published_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -227,7 +229,6 @@ const templateFormSchema = z.object({
   provider_operation_id: z.string().optional(),
   workflow_contract_revision: z.string().optional(),
   comfyui_api_workflow: jsonObjectTextSchema.optional(),
-  comfyui_object_info: jsonObjectTextSchema.optional(),
   template_contract: jsonObjectTextSchema
 });
 const engineFormSchema = z.object({
@@ -498,7 +499,13 @@ function TemplatesPage() {
   );
 }
 
-export function ApplicationEngines() {
+export function ApplicationEngines({
+  canManageEngines,
+  canManageBindings,
+}: {
+  canManageEngines: boolean;
+  canManageBindings: boolean;
+}) {
   const toast = useToast();
   const [state, setState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [engineTypes, setEngineTypes] = useState<ApplicationEngineType[]>([]);
@@ -518,6 +525,11 @@ export function ApplicationEngines() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [busy, setBusy] = useState(false);
   const [togglingEngineId, setTogglingEngineId] = useState<string | null>(null);
+  const [refreshingObjectInfoID, setRefreshingObjectInfoID] = useState<string | null>(null);
+  const [objectInfoEngine, setObjectInfoEngine] = useState<EngineInstanceSummary | null>(null);
+  const [objectInfo, setObjectInfo] = useState<ComfyUIEngineObjectInfo | null>(null);
+  const [objectInfoLoading, setObjectInfoLoading] = useState(false);
+  const [objectInfoError, setObjectInfoError] = useState<unknown>(null);
   const pageTotal = Math.max(1, Math.ceil(total / state.pageSize));
   const currentPage = Math.min(state.pageNum, pageTotal - 1);
 
@@ -573,7 +585,15 @@ export function ApplicationEngines() {
       setDialog(null);
       setEditingEngine(null);
       await load(state.pageNum);
-      await loadBindings({ ...engine, unhealthy_reason: engine.unhealthy_reason ?? "" });
+      if (canManageBindings) {
+        await loadBindings({
+          ...engine,
+          unhealthy_reason: engine.unhealthy_reason ?? "",
+          object_info_available: false,
+          object_info_refreshed_at: null,
+          object_info_stale: engine.application_engine_type_id === "comfyui",
+        });
+      }
     } catch (err) {
       setDialogError(err);
       toast.error(editingEngine ? "更新引擎失败" : "创建引擎失败", err);
@@ -658,6 +678,34 @@ export function ApplicationEngines() {
     }
   }
 
+  async function viewObjectInfo(engine: EngineInstanceSummary) {
+    setObjectInfoEngine(engine);
+    setObjectInfo(null);
+    setObjectInfoError(null);
+    setObjectInfoLoading(true);
+    try {
+      setObjectInfo(unwrap(await get_engine_instance_object_info({ engine_instance_id: engine.id })));
+    } catch (err) {
+      setObjectInfoError(err);
+    } finally {
+      setObjectInfoLoading(false);
+    }
+  }
+
+  async function refreshObjectInfo(engine: EngineInstanceSummary) {
+    setRefreshingObjectInfoID(engine.id);
+    try {
+      const result = unwrap(await refresh_engine_instance_object_info({ engine_instance_id: engine.id }));
+      toast.success("object_info 刷新完成", result.refreshed_at ? formatDateTime(result.refreshed_at) : engine.name);
+      await load(state.pageNum);
+      if (objectInfoEngine?.id === engine.id) await viewObjectInfo(engine);
+    } catch (err) {
+      toast.error("刷新 object_info 失败", err);
+    } finally {
+      setRefreshingObjectInfoID(null);
+    }
+  }
+
   function confirmDeleteEngine(engine: EngineInstanceSummary) {
     setConfirm({
       title: "删除引擎",
@@ -684,24 +732,30 @@ export function ApplicationEngines() {
             <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新引擎列表" disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
             <TooltipContent>刷新引擎列表</TooltipContent>
           </Tooltip>
-          <button className="button primary" type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} /> 新建引擎</button>
+          {canManageEngines ? <Button type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} />新建引擎</Button> : null}
         </ListToolbar>
         <ListTableViewport>
         <EngineInstanceTable
           engines={engines}
-          onRowClick={loadBindings}
+          onRowClick={canManageBindings ? loadBindings : undefined}
           renderActions={(engine) => <>
-            <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent></Tooltip>
-            <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
-            <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
-            <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
+            {engine.application_engine_type_id === "comfyui" ? <>
+              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`查看引擎 ${engine.name} 的 object_info`} disabled={!engine.object_info_available} onClick={() => void viewObjectInfo(engine)}><FileJson2 size={15} /></Button></TooltipTrigger><TooltipContent>{engine.object_info_available ? "查看 object_info" : "尚无 object_info"}</TooltipContent></Tooltip>
+              {canManageEngines ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`刷新引擎 ${engine.name} 的 object_info`} disabled={refreshingObjectInfoID === engine.id || !engine.enabled || engine.health_status !== "online"} onClick={() => void refreshObjectInfo(engine)}><RefreshCw className={refreshingObjectInfoID === engine.id ? "spin" : ""} size={15} /></Button></TooltipTrigger><TooltipContent>{!engine.enabled ? "实例已停用" : engine.health_status !== "online" ? "实例当前不在线" : "刷新 object_info"}</TooltipContent></Tooltip> : null}
+            </> : null}
+            {canManageEngines ? <>
+              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent></Tooltip>
+              <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
+              <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
+              <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
+            </> : null}
           </>}
         />
         </ListTableViewport>
         <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
 
-      {selected ? (
+      {selected && canManageBindings ? (
         <EngineBindingPanel
           engine={selected}
           bindings={bindings}
@@ -724,7 +778,41 @@ export function ApplicationEngines() {
       {dialog === "engine" ? <EngineDialog engine={editingEngine} engineTypes={engineTypes} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingEngine(null); }} onSubmit={submitEngine} /> : null}
       {dialog === "binding" && selected ? <BindingDialog engine={selected} binding={editingBinding} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingBinding(null); }} onSubmit={submitBinding} /> : null}
       {confirm ? <ConfirmDialog title={confirm.title} description={confirm.description} confirmLabel={confirm.label} tone="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
+      {objectInfoEngine ? <ObjectInfoDialog engine={objectInfoEngine} value={objectInfo} loading={objectInfoLoading} error={objectInfoError} onClose={() => setObjectInfoEngine(null)} /> : null}
     </section>
+  );
+}
+
+function ObjectInfoDialog({
+  engine,
+  value,
+  loading,
+  error,
+  onClose,
+}: {
+  engine: EngineInstanceSummary;
+  value: ComfyUIEngineObjectInfo | null;
+  loading: boolean;
+  error: unknown;
+  onClose: () => void;
+}) {
+  const raw = useMemo(() => value ? JSON.stringify(value.object_info, null, 2) : "", [value]);
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="object-info-dialog">
+        <DialogHeader><DialogTitle>object_info / {engine.name}</DialogTitle></DialogHeader>
+        {value ? <div className="object-info-meta">
+          <span>ComfyUI {value.comfyui_version || "-"}</span>
+          <span>{value.refreshed_at ? formatDateTime(value.refreshed_at) : "-"}</span>
+          <StatusBadge value={value.stale ? "stale" : "available"} />
+          <span>{Object.keys(value.object_info).length} 个节点类型</span>
+        </div> : null}
+        {loading ? <div className="empty-state">正在加载 object_info...</div> : null}
+        <ApiErrorView error={error} title="无法读取 object_info" />
+        {value ? <pre className="object-info-raw">{raw}</pre> : null}
+        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>关闭</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1400,8 +1488,6 @@ type LocalTemplateVersionCreateBody = {
   provider_capability_id?: string;
   provider_operation_id?: string;
   comfyui_api_workflow?: JsonObject;
-  comfyui_object_info?: JsonObject;
-  comfyui_dependencies?: ComfyUIWorkflowDependency[];
   template_contract: JsonObject;
 };
 
@@ -1411,8 +1497,6 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
   const [providerOperationID, setProviderOperationID] = useState("");
   const [workflowText, setWorkflowText] = useState(defaultJson);
-  const [objectInfoText, setObjectInfoText] = useState(defaultJson);
-  const [dependenciesText, setDependenciesText] = useState("[]");
   const [templateContractText, setTemplateContractText] = useState(defaultTemplateContract);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1423,7 +1507,6 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
         provider_capability_id: providerCapability?.id,
         provider_operation_id: providerOperationID,
         comfyui_api_workflow: workflowText,
-        comfyui_object_info: objectInfoText,
         template_contract: templateContractText
       });
     } catch {
@@ -1436,9 +1519,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
     if (sourceType === "provider_capability") {
       onSubmit({ ...common, provider_capability_id: providerCapability?.id || "", provider_operation_id: providerOperationID });
     } else {
-      const dependencies = JSON.parse(dependenciesText);
-      if (!Array.isArray(dependencies)) throw new Error("ComfyUI Dependencies 必须是 JSON array");
-      onSubmit({ ...common, comfyui_api_workflow: parseJsonObject(workflowText, "ComfyUI API Workflow"), comfyui_object_info: parseJsonObject(objectInfoText, "object_info"), comfyui_dependencies: dependencies });
+      onSubmit({ ...common, comfyui_api_workflow: parseJsonObject(workflowText, "ComfyUI API Workflow") });
     }
   }
 
@@ -1454,11 +1535,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
                 <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} /></FormGridItem>
               </>
             ) : (
-              <>
-                <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
-                <FormGridItem fullWidth><JsonField label="object_info" value={objectInfoText} onChange={setObjectInfoText} required /></FormGridItem>
-                <FormGridItem fullWidth><TextareaField label="ComfyUI Dependencies" value={dependenciesText} onChange={setDependenciesText} required rows={5} description="JSON array" /></FormGridItem>
-              </>
+              <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
             )}
             <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
           </FormGrid>
@@ -2038,7 +2115,6 @@ function asTemplateVersion(value: unknown): LocalTemplateVersion {
     workflow_contract_revision: asString(record.workflow_contract_revision) || null,
     template_contract: asRecord(record.template_contract),
     comfyui_api_workflow: record.comfyui_api_workflow ? asRecord(record.comfyui_api_workflow) : null,
-    comfyui_object_info: record.comfyui_object_info ? asRecord(record.comfyui_object_info) : null,
     published_at: asString(record.published_at) || null,
     created_at: asString(record.created_at),
     updated_at: asString(record.updated_at),

@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 34e1994c9170553f3bcceb7b01b9d640a3698361
-tag: spec-v1.3.0
+commit: 6f75b7dd187bb0d05e3e42fc2d720f026df47c85
+tag: spec-v1.4.0
 domains:
   - ai-chatting
   - application-platform
@@ -10,4 +10,4 @@ domains:
   - workflow-canvas
 updated_at: 2026-07-19
 notes:
-  - spec-v1.3.0 adds TaskSchedule RECONCILE mode, SYSTEM schedule controls, lightweight history, and reconcile state
+  - spec-v1.4.0 moves ComfyUI object_info ownership to EngineInstance and removes workflow snapshot lifecycle semantics
