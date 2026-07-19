@@ -1501,31 +1501,40 @@ function WorkflowTestRunDetailDialog({
   const parameters = run.parameter_snapshot || [];
   const steps = run.steps || [];
   const outputs = run.outputs || [];
+  const renderableOutputs = outputs.filter((output) =>
+    output.kind === "image" ? Boolean(output.content_url) : Boolean(output.text?.trim()),
+  );
+  const hasPreview = renderableOutputs.length > 0;
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="workflow-run-detail-dialog">
+      <DialogContent className={`workflow-run-detail-dialog${hasPreview ? " has-preview" : ""}`}>
         <DialogHeader><DialogTitle>试运行详情</DialogTitle></DialogHeader>
         <div className="workflow-run-detail-body">
-          <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || "等待调度"}</strong><span>{formatRunProgress(run.progress)}</span></div>
-          <div className="workflow-run-snapshot-grid">
-            <div><span>运行实例</span><strong>{run.engine_instance_snapshot.name}</strong></div>
-            <div><span>实例 ID</span><strong>{run.engine_instance_snapshot.id}</strong></div>
-            <div><span>区域</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
-            <div><span>参数配置</span><strong>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</strong></div>
+          <div className="workflow-run-detail-main">
+            <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || "等待调度"}</strong><span>{formatRunProgress(run.progress)}</span></div>
+            <div className="workflow-run-snapshot-grid">
+              <div><span>运行实例</span><strong>{run.engine_instance_snapshot.name}</strong></div>
+              <div><span>实例 ID</span><strong>{run.engine_instance_snapshot.id}</strong></div>
+              <div><span>区域</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
+              <div><span>参数配置</span><strong>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</strong></div>
+            </div>
+            <section className="workflow-run-detail-section">
+              <div className="workflow-test-section-title"><strong>参数覆盖项</strong><span>{parameters.length} 项</span></div>
+              {parameters.length ? <><p className="workflow-run-default-note">除以下覆盖项外，其余参数使用工作流默认值。</p><div className="workflow-run-parameter-snapshot">
+                {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>节点 {parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
+              </div></> : <div className="empty-state compact">本次运行使用工作流默认参数</div>}
+            </section>
+            {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
+            <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>任务步骤</strong><span>{steps.length} 项</span></div><div className="workflow-run-steps">
+              {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : `队列 #${step.queue_position}`}</small><small>{step.error || step.provider_state || ""}</small></div>)}
+            </div></section>
+            {loading ? <div className="empty-state compact">正在加载完整运行详情...</div> : null}
+            {error ? <ApiErrorView error={error} title="无法刷新试运行详情" /> : null}
           </div>
-          <section className="workflow-run-detail-section">
-            <div className="workflow-test-section-title"><strong>参数覆盖项</strong><span>{parameters.length} 项</span></div>
-            {parameters.length ? <><p className="workflow-run-default-note">除以下覆盖项外，其余参数使用工作流默认值。</p><div className="workflow-run-parameter-snapshot">
-              {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>节点 {parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
-            </div></> : <div className="empty-state compact">本次运行使用工作流默认参数</div>}
-          </section>
-          {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
-          <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>任务步骤</strong><span>{steps.length} 项</span></div><div className="workflow-run-steps">
-            {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : `队列 #${step.queue_position}`}</small><small>{step.error || step.provider_state || ""}</small></div>)}
-          </div></section>
-          {outputs.length ? <div className="workflow-run-outputs">{outputs.map((output) => output.kind === "image" && output.content_url ? <img key={output.id} src={output.content_url} alt={output.filename || "ComfyUI 试运行结果"} /> : output.text ? <pre key={output.id}>{output.text}</pre> : null)}</div> : <div className="empty-state compact">暂无临时输出</div>}
-          {loading ? <div className="empty-state compact">正在加载完整运行详情...</div> : null}
-          {error ? <ApiErrorView error={error} title="无法刷新试运行详情" /> : null}
+          {hasPreview ? <aside className="workflow-run-preview-panel" aria-label="临时制品预览">
+            <div className="workflow-test-section-title"><strong>临时制品预览</strong><span>{renderableOutputs.length} 项</span></div>
+            <div className="workflow-run-outputs">{renderableOutputs.map((output) => output.kind === "image" ? <img key={output.id} src={output.content_url || undefined} alt={output.filename || "ComfyUI 试运行结果"} /> : <pre key={output.id}>{output.text}</pre>)}</div>
+          </aside> : null}
         </div>
         <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>关闭</Button><Button type="button" disabled={loading || Boolean(error)} onClick={() => onReuse(run)}><RotateCcw />使用此配置再次运行</Button></DialogFooter>
       </DialogContent>
