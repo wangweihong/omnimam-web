@@ -4304,6 +4304,62 @@ select {
   white-space: pre-wrap;
 }
 
+.task-reconcile-loading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  color: var(--muted);
+}
+
+.task-reconcile-summary {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.task-reconcile-summary h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.task-reconcile-summary > pre {
+  max-height: 240px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-soft);
+  color: var(--muted-strong);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.task-schedule-edit-dialog {
+  width: min(768px, calc(100vw - 32px));
+  max-width: 768px;
+  max-height: 85vh;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.task-schedule-edit-form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.task-schedule-edit-body {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
 .task-structure-warning {
   display: grid;
   gap: 4px;

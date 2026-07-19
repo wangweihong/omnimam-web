@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: abf219fec0678bea98f5428406b116dc86ac98ed
-tag: spec-v1.0.3
+commit: 34e1994c9170553f3bcceb7b01b9d640a3698361
+tag: spec-v1.3.0
 domains:
   - ai-chatting
   - application-platform
@@ -8,6 +8,6 @@ domains:
   - model-management
   - task-center
   - workflow-canvas
-updated_at: 2026-07-18
+updated_at: 2026-07-19
 notes:
-  - spec-v1.0.3 adds schedule target summaries, run-source links, recurring owner constraints, and response-only source typing
+  - spec-v1.3.0 adds TaskSchedule RECONCILE mode, SYSTEM schedule controls, lightweight history, and reconcile state

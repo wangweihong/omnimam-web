@@ -26,6 +26,10 @@ export type GroupStatus = "PENDING" | "RUNNING" | "CANCEL_REQUESTED" | "SUCCESS"
 
 export type TaskScheduleStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "DELETED";
 
+export type TaskScheduleExecutionMode = "MATERIALIZED" | "RECONCILE";
+
+export type TaskScheduleManagementMode = "USER" | "SYSTEM";
+
 export type ScheduleExecutionStatus = "TRIGGERED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED" | "SKIPPED_OVERLAP" | "TRIGGER_FAILED";
 
 export interface RetryPolicy {
@@ -183,9 +187,36 @@ export interface ScheduleSourceSummary {
   scheduled_at: string;
 }
 
+export interface ReconcileSpec {
+  reconcile_ref: string;
+  display_name?: string;
+  config?: Record<string, unknown>;
+  max_parallelism: number;
+  max_items_per_run: number;
+  per_item_timeout_seconds: number;
+  overall_timeout_seconds: number;
+}
+
+export interface HistoryRetention {
+  success_count: number;
+  failure_count: number;
+  failure_duration_seconds: number;
+  skipped_count: number;
+  runtime_retention_seconds: number;
+}
+
+export interface ReconcileSpecUpdate {
+  config?: Record<string, unknown>;
+  max_parallelism?: number;
+  max_items_per_run?: number;
+  per_item_timeout_seconds?: number;
+  overall_timeout_seconds?: number;
+}
+
 export interface TaskScheduleCreateRequest {
   name: string;
   description?: string;
+  execution_mode?: "MATERIALIZED";
   trigger_type: "CRON" | "RUN_AT";
   cron_expression?: string;
   run_at?: string;
@@ -202,6 +233,7 @@ export interface TaskScheduleUpdateRequest {
   run_at?: string;
   time_zone?: string;
   target?: ScheduleTarget;
+  reconcile_spec?: ReconcileSpecUpdate;
 }
 
 export interface ScheduleSummary {
@@ -213,7 +245,33 @@ export interface ScheduleSummary {
   skipped_overlap?: number;
 }
 
-export type TaskSchedule = TaskScheduleCreateRequest & { id: string; status: TaskScheduleStatus; target_summary?: TaskTargetSummary; summary: ScheduleSummary; last_execution?: ScheduleExecution; next_trigger_at?: string; runtime_schedule_name?: string; resource_version: number; created_at: string; updated_at: string; };
+export interface TaskSchedule {
+  id: string;
+  name: string;
+  description?: string;
+  execution_mode: TaskScheduleExecutionMode;
+  management_mode: TaskScheduleManagementMode;
+  system_key?: string;
+  trigger_type: "CRON" | "RUN_AT";
+  cron_expression?: string;
+  run_at?: string;
+  time_zone: string;
+  target?: ScheduleTarget;
+  target_summary?: TaskTargetSummary;
+  reconcile_spec?: ReconcileSpec;
+  history_retention: HistoryRetention;
+  status: TaskScheduleStatus;
+  summary: ScheduleSummary;
+  last_execution?: ScheduleExecution;
+  next_trigger_at?: string;
+  runtime_schedule_name?: string;
+  project_id: string;
+  namespace: string;
+  created_by?: string;
+  resource_version: number;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface TaskScheduleListResponse {
   total: number;
@@ -223,16 +281,44 @@ export interface TaskScheduleListResponse {
 export interface ScheduleExecution {
   id: string;
   schedule_id: string;
+  execution_mode: TaskScheduleExecutionMode;
   scheduled_at: string;
   triggered_at?: string;
-  target_type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
+  target_type?: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
   target_id?: string;
   target_summary?: TaskTargetSummary;
+  reconcile_summary?: ReconcileSummary;
   runtime_execution_id?: string;
   status: ScheduleExecutionStatus;
   reason?: string;
   completed_at?: string;
   created_at: string;
+}
+
+export interface ReconcileSummary {
+  scanned: number;
+  findings: number;
+  actions_created: number;
+  deferred: number;
+  duration_ms: number;
+  checkpoint_advanced: boolean;
+  cycle_completed: boolean;
+  summary?: Record<string, unknown>;
+}
+
+export interface ScheduleReconcileState {
+  schedule_id: string;
+  last_started_at?: string;
+  last_completed_at?: string;
+  last_summary?: ReconcileSummary;
+  checkpoint_age_seconds?: number;
+  consecutive_failures: number;
+  total_runs: number;
+  total_scanned: number;
+  total_findings: number;
+  total_actions_created: number;
+  resource_version: number;
+  updated_at: string;
 }
 
 export interface ScheduleExecutionListResponse {
@@ -328,6 +414,7 @@ export interface ListTaskSchedulesParams {
   page_size?: number;
   keyword?: string;
   status?: TaskScheduleStatus;
+  execution_mode?: TaskScheduleExecutionMode;
 }
 
 export interface GetTaskScheduleParams {
@@ -357,6 +444,10 @@ export interface ListTaskScheduleExecutionsParams {
   status?: ScheduleExecutionStatus;
   created_after?: string;
   created_before?: string;
+}
+
+export interface GetTaskScheduleReconcileStateParams {
+  task_schedule_id: string;
 }
 
 export async function list_atomic_tasks(params: ListAtomicTasksParams = {}, options: RequestOptions = {}): Promise<AtomicTaskListResponse> {
@@ -432,7 +523,7 @@ export async function retry_dag_task_group(params: RetryDagTaskGroupParams, opti
 }
 
 export async function list_task_schedules(params: ListTaskSchedulesParams = {}, options: RequestOptions = {}): Promise<TaskScheduleListResponse> {
-  return apiClient.get<TaskScheduleListResponse>("/task-schedules", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status"]) });
+  return apiClient.get<TaskScheduleListResponse>("/task-schedules", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","status","execution_mode"]) });
 }
 
 export async function create_task_schedule(body: TaskScheduleCreateRequest, options: RequestOptions = {}): Promise<TaskSchedule> {
@@ -461,4 +552,8 @@ export async function resume_task_schedule(params: ResumeTaskScheduleParams, opt
 
 export async function list_task_schedule_executions(params: ListTaskScheduleExecutionsParams, options: RequestOptions = {}): Promise<ScheduleExecutionListResponse> {
   return apiClient.get<ScheduleExecutionListResponse>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/executions", { ...options, query: pickQuery(params, ["page_num","page_size","status","created_after","created_before"]) });
+}
+
+export async function get_task_schedule_reconcile_state(params: GetTaskScheduleReconcileStateParams, options: RequestOptions = {}): Promise<ScheduleReconcileState> {
+  return apiClient.get<ScheduleReconcileState>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/reconcile-state", { ...options });
 }

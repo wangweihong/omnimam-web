@@ -318,6 +318,7 @@ function AuthenticatedApp() {
                       canOperateAtomic={hasPermission(me, "task.atomic.operate")}
                       canOperateGroups={hasPermission(me, "task.group.operate")}
                       canManageSchedules={hasPermission(me, "task.schedule.manage")}
+                      canAdministerSystemSchedules={hasPermission(me, "task.schedule.manage") && isSystemAdmin(me)}
                     />
                   </TaskCenterRouteBoundary>
                 }
@@ -331,6 +332,7 @@ function AuthenticatedApp() {
                     canOperateAtomic={hasPermission(me, "task.atomic.operate")}
                     canOperateGroups={hasPermission(me, "task.group.operate")}
                     canManageSchedules={hasPermission(me, "task.schedule.manage")}
+                    canAdministerSystemSchedules={hasPermission(me, "task.schedule.manage") && isSystemAdmin(me)}
                   />
                 </TaskCenterRouteBoundary>
               }
@@ -371,6 +373,10 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
+}
+
+function isSystemAdmin(me: MeResponse | null) {
+  return Boolean(me?.roles.some((role) => role === "ADMIN" || role === "SUPER_ADMIN"));
 }
 
 function taskCenterLandingPath(me: MeResponse | null, search: string) {
