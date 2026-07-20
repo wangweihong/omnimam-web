@@ -58,6 +58,11 @@ Deliver the Web consumer for released `spec-v1.5.1` across global SSE, Task Cent
 - Added real-browser route overflow checks and upload/dedup/chunk/cancel/refresh scenarios.
 - In-app browser verification passed at both required viewports with no page-level horizontal overflow; table overflow stays inside the list container.
 
+### 2026-07-21 Asset detail blank-page fix
+
+- Fixed an infinite WorkspaceHeader update loop on `/assets/library/:assetId` by memoizing the detail page Header actions.
+- Reverified the uploaded image detail against the real `8080` API: preview, metadata, status, and tabs render, with no browser console errors.
+
 ## Files added or modified
 
 - SSOT/version: `ssot`, `SSOT_VERSION`

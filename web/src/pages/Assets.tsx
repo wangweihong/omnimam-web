@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArchiveRestore, Download, Grid2X2, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -178,6 +178,19 @@ export function AssetDetailPage({ permissions }: { permissions: AssetPermissions
   const usages = useQuery({ queryKey: ["assets", assetId, "usages"], queryFn: async () => unwrap(await list_asset_usages({ asset_id: assetId, page_num: 0, page_size: 100 })), enabled: Boolean(assetId) });
   const previewRepresentation = selectPreviewRepresentation(detail?.representations ?? []);
   const access = useQuery({ queryKey: ["asset-representations", previewRepresentation?.id, "access", "inline"], queryFn: async () => unwrap(await get_asset_representation_access_url({ representation_id: previewRepresentation?.id || "", disposition: "inline" })), enabled: Boolean(previewRepresentation?.id) });
+  const headerActions = useMemo(() => (
+    <div className="page-actions">
+      <Button variant="outline" type="button" onClick={() => navigate("/assets/library")}>返回素材库</Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="outline" size="icon" type="button" aria-label="刷新素材详情" onClick={() => void query.refetch()} disabled={query.isFetching}>
+            <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>刷新素材详情</TooltipContent>
+      </Tooltip>
+    </div>
+  ), [navigate, query.isFetching, query.refetch]);
 
   async function setCurrent(versionId: string) {
     if (!asset) return;
@@ -195,7 +208,7 @@ export function AssetDetailPage({ permissions }: { permissions: AssetPermissions
 
   return (
     <section className="asset-library-page">
-      <PageHeader title="素材库 / 素材详情" actions={<div className="page-actions"><Button variant="outline" type="button" onClick={() => navigate("/assets/library")}>返回素材库</Button><Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新素材详情" onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>刷新素材详情</TooltipContent></Tooltip></div>} />
+      <PageHeader title="素材库 / 素材详情" actions={headerActions} />
       <ApiErrorView error={query.error} title="无法加载素材详情" />
       {asset && detail ? <div className="task-detail-layout asset-detail-layout">
         <Card className="task-detail-control"><h3>{asset.display_name}</h3><StatusBadge value={asset.status} /><AssetDetailField label="ID" value={asset.id} /><AssetDetailField label="类型" value={asset.media_type} /><AssetDetailField label="格式" value={asset.format || "-"} /><AssetDetailField label="当前版本" value={asset.current_version_id || "-"} /><AssetDetailField label="创建时间" value={formatDate(asset.created_at)} /><AssetDetailField label="更新时间" value={formatDate(asset.updated_at)} /><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" type="button"><MoreHorizontal />更多操作</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{permissions.canUpdate ? <DropdownMenuItem onSelect={() => setMetadataOpen(true)}>编辑元数据</DropdownMenuItem> : null}<DropdownMenuSeparator />{permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 />移入回收站</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu></Card>
