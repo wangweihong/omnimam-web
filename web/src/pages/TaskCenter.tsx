@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ArrowLeft, Ban, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
@@ -32,6 +33,7 @@ import {
   type AtomicTaskStatus,
   type DAGTaskGroup,
   type GroupStatus,
+  type TaskOutput,
   type ScheduleExecution,
   type ScheduleReconcileState,
   type ScheduleSourceSummary,
@@ -62,6 +64,7 @@ import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { Textarea } from "../components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
+import { queryKeys } from "../shared/query-keys";
 
 const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
 const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
@@ -92,18 +95,16 @@ interface ConfirmState {
 
 export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = props.view;
-  const [items, setItems] = useState<TaskResource[]>([]);
-  const [total, setTotal] = useState(0);
   const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
+  const [appliedKeyword, setAppliedKeyword] = useState(searchParams.get("keyword") || "");
   const [status, setStatus] = useState(searchParams.get("status") || "");
   const [executionMode, setExecutionMode] = useState(searchParams.get("execution_mode") || "");
   const [pageNum, setPageNum] = useState(Math.max(0, Number(searchParams.get("page_num")) || 0));
   const [pageSize, setPageSize] = useState(normalizePageSize(Number(searchParams.get("page_size"))));
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -111,46 +112,30 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<unknown>(null);
 
-  async function load(nextPageNum = pageNum) {
-    setLoading(true);
-    setError(null);
-    try {
-      const common = { page_num: nextPageNum, page_size: pageSize, keyword: keyword || undefined };
-      let response: { total: number; items: TaskResource[] };
-      if (view === "atomic") {
-        response = await list_atomic_tasks({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
-      } else if (view === "groups") {
-        response = await list_task_groups({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
-      } else if (view === "dags") {
-        response = await list_dag_task_groups({ ...common, status: (status || undefined) as AtomicTaskStatus | undefined });
-      } else {
-        response = await list_task_schedules({
-          ...common,
-          status: (status || undefined) as TaskScheduleStatus | undefined,
-          execution_mode: (executionMode || undefined) as TaskScheduleExecutionMode | undefined
-        });
-      }
-      setItems(response.items || []);
-      setTotal(response.total ?? 0);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const listParams = { keyword: appliedKeyword, status, executionMode, pageNum, pageSize };
+  const listQuery = useQuery({
+    queryKey: taskListQueryKey(view, listParams),
+    queryFn: () => fetchTaskResourceList(view, listParams),
+    placeholderData: (previous) => previous
+  });
+  const items = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const loading = listQuery.isFetching;
+  const error = listQuery.error;
 
   useEffect(() => {
-    setSearchParams(buildSearchParams({ keyword, status, executionMode, pageNum, pageSize }), { replace: true });
-    void load();
-  }, [view, status, executionMode, pageNum, pageSize]);
+    setSearchParams(buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize }), { replace: true });
+  }, [appliedKeyword, executionMode, pageNum, pageSize, setSearchParams, status, view]);
 
   function submitSearch() {
     setSearchParams(buildSearchParams({ keyword, status, executionMode, pageNum: 0, pageSize }), { replace: true });
-    if (pageNum === 0) void load(0); else setPageNum(0);
+    setAppliedKeyword(keyword);
+    if (pageNum === 0 && keyword === appliedKeyword) void listQuery.refetch();
+    else setPageNum(0);
   }
 
   function openItem(item: TaskResource) {
-    navigate(`/task-center/${view}/${encodeURIComponent(item.id)}?${buildSearchParams({ keyword, status, executionMode, pageNum, pageSize })}`);
+    navigate(`/task-center/${view}/${encodeURIComponent(item.id)}?${buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize })}`);
   }
 
   async function saveReconcileSchedule(values: ReconcileScheduleFormValues) {
@@ -164,7 +149,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
       );
       toast.success("已更新系统巡检计划", resourceName(editingSchedule));
       setEditingSchedule(null);
-      await load();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.schedules });
     } catch (err) {
       setEditError(err);
       toast.error("更新系统巡检计划失败", err);
@@ -181,7 +166,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
       await executeAction(confirm.action, confirm.view, confirm.item.id);
       toast.success(actionSuccessCopy(confirm.action), resourceName(confirm.item));
       setConfirm(null);
-      await load();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.root });
     } catch (err) {
       setActionError(err);
       toast.error(actionErrorCopy(confirm.action), err);
@@ -224,7 +209,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
           ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="outline" size="icon" type="button" aria-label={`刷新${viewLabel(view)}`} disabled={loading} onClick={() => void load()}>
+              <Button variant="outline" size="icon" type="button" aria-label={`刷新${viewLabel(view)}`} disabled={loading} onClick={() => void listQuery.refetch()}>
                 <RefreshCw className={loading ? "animate-spin" : ""} />
               </Button>
             </TooltipTrigger>
@@ -267,69 +252,38 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const [resource, setResource] = useState<TaskResource | null>(null);
-  const [related, setRelated] = useState<RelatedResource[]>([]);
-  const [relatedTotal, setRelatedTotal] = useState(0);
+  const queryClient = useQueryClient();
   const [pageNum, setPageNum] = useState(0);
   const [pageSize, setPageSize] = useState(20);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
-  const [reconcileState, setReconcileState] = useState<ScheduleReconcileState | null>(null);
-  const [reconcileStateLoading, setReconcileStateLoading] = useState(false);
-  const [reconcileStateError, setReconcileStateError] = useState<unknown>(null);
   const [editingSchedule, setEditingSchedule] = useState<TaskSchedule | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<unknown>(null);
 
-  async function loadReconcileState(scheduleID: string) {
-    setReconcileStateLoading(true);
-    setReconcileStateError(null);
-    setReconcileState(null);
-    try {
-      setReconcileState(await get_task_schedule_reconcile_state({ task_schedule_id: scheduleID }));
-    } catch (err) {
-      setReconcileState(null);
-      setReconcileStateError(err);
-    } finally {
-      setReconcileStateLoading(false);
-    }
-  }
-
-  async function loadDetail() {
-    if (!resourceId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      if (view === "atomic") {
-        const [item, response] = await Promise.all([get_atomic_task({ atomic_task_id: resourceId }), list_atomic_task_attempts({ atomic_task_id: resourceId, page_num: pageNum, page_size: pageSize })]);
-        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
-      } else if (view === "groups") {
-        const [item, response] = await Promise.all([get_task_group({ task_group_id: resourceId }), list_task_group_tasks({ task_group_id: resourceId, page_num: pageNum, page_size: pageSize })]);
-        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
-      } else if (view === "dags") {
-        const [item, response] = await Promise.all([get_dag_task_group({ dag_task_group_id: resourceId }), list_dag_task_group_tasks({ dag_task_group_id: resourceId, page_num: pageNum, page_size: pageSize })]);
-        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
-      } else {
-        const [item, response] = await Promise.all([get_task_schedule({ task_schedule_id: resourceId }), list_task_schedule_executions({ task_schedule_id: resourceId, page_num: pageNum, page_size: pageSize })]);
-        setResource(item); setRelated(response.items || []); setRelatedTotal(response.total ?? 0);
-        if (item.execution_mode === "RECONCILE") {
-          void loadReconcileState(item.id);
-        } else {
-          setReconcileState(null);
-          setReconcileStateError(null);
-        }
-      }
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { void loadDetail(); }, [view, resourceId, pageNum, pageSize]);
+  const resourceQuery = useQuery({
+    queryKey: taskDetailQueryKey(view, resourceId),
+    queryFn: () => fetchTaskResource(view, resourceId),
+    enabled: Boolean(resourceId)
+  });
+  const relatedParams = { pageNum, pageSize };
+  const relatedQuery = useQuery({
+    queryKey: taskRelatedQueryKey(view, resourceId, relatedParams),
+    queryFn: () => fetchTaskRelated(view, resourceId, relatedParams),
+    enabled: Boolean(resourceId),
+    placeholderData: (previous) => previous
+  });
+  const resource = resourceQuery.data ?? null;
+  const related = relatedQuery.data?.items ?? [];
+  const relatedTotal = relatedQuery.data?.total ?? 0;
+  const loading = resourceQuery.isFetching || relatedQuery.isFetching;
+  const error = resourceQuery.error ?? relatedQuery.error;
+  const reconcileStateQuery = useQuery({
+    queryKey: queryKeys.tasks.scheduleReconcileState(resourceId),
+    queryFn: () => get_task_schedule_reconcile_state({ task_schedule_id: resourceId }),
+    enabled: view === "schedules" && (resource as TaskSchedule | null)?.execution_mode === "RECONCILE"
+  });
 
   async function runConfirmedAction() {
     if (!confirm || !resource) return;
@@ -339,12 +293,11 @@ export function TaskResourceDetail(props: TaskPermissions) {
       const result = await executeAction(confirm.action, view, resource.id);
       toast.success(actionSuccessCopy(confirm.action), resourceName(resource));
       setConfirm(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.root });
       if (confirm.action === "delete") {
         navigate("/task-center/schedules");
       } else if (confirm.action === "retry" && result && "id" in result && result.id !== resource.id) {
         navigate(`/task-center/${view}/${encodeURIComponent(result.id)}`, { replace: true });
-      } else {
-        await loadDetail();
       }
     } catch (err) {
       setActionError(err);
@@ -365,7 +318,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
       );
       toast.success("已更新系统巡检计划", resourceName(editingSchedule));
       setEditingSchedule(null);
-      await loadDetail();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.schedules });
     } catch (err) {
       setEditError(err);
       toast.error("更新系统巡检计划失败", err);
@@ -413,7 +366,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
               <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
             </Card>
             {view === "schedules" && (resource as TaskSchedule).execution_mode === "RECONCILE" ? (
-              <ScheduleReconcileStateSection state={reconcileState} loading={reconcileStateLoading} error={reconcileStateError} />
+              <ScheduleReconcileStateSection state={reconcileStateQuery.data ?? null} loading={reconcileStateQuery.isFetching} error={reconcileStateQuery.error} />
             ) : null}
             {view === "dags" ? <DAGExecutionGraph dag={resource as DAGTaskGroup} tasks={related.filter((item): item is AtomicTask => "function_ref" in item)} /> : null}
             <Card className="task-detail-section">
@@ -426,6 +379,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
               </ListTableViewport>
               <ListPagination total={relatedTotal} itemCount={related.length} pageIndex={Math.min(pageNum, pageCount - 1)} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
             </Card>
+            {view === "atomic" ? <TaskOutputSection output={(resource as AtomicTask).output} /> : null}
             {resourcePayloads(view, resource).map(([title, value]) => <JsonBlock key={title} title={title} value={value} />)}
           </div>
         </div>
@@ -439,6 +393,112 @@ export function TaskResourceDetail(props: TaskPermissions) {
 function DAGExecutionGraph({ dag, tasks }: { dag: DAGTaskGroup; tasks: AtomicTask[] }) {
   const statusByKey = new Map(tasks.map((task) => [task.child_key, task.status]));
   return <Card className="task-detail-section"><h3>执行图</h3><div className="task-dag-graph">{dag.nodes.map((node) => <div className="task-dag-node" key={node.key}><strong>{node.task.name || node.key}</strong><small>{node.task.function_ref}</small><StatusBadge value={statusByKey.get(node.key) || "PENDING"} /><div>{dag.edges.filter((edge) => edge.from_node === node.key).map((edge) => <span key={`${edge.from_node}-${edge.to_node}`}>→ {edge.to_node}</span>)}</div></div>)}</div></Card>;
+}
+
+interface TaskListState {
+  keyword: string;
+  status: string;
+  executionMode: string;
+  pageNum: number;
+  pageSize: number;
+}
+
+interface RelatedListState {
+  pageNum: number;
+  pageSize: number;
+}
+
+function taskListQueryKey(view: TaskView, params: TaskListState) {
+  if (view === "atomic") return queryKeys.tasks.atomicList(params);
+  if (view === "groups") return queryKeys.tasks.groupList(params);
+  if (view === "dags") return queryKeys.tasks.dagList(params);
+  return queryKeys.tasks.scheduleList(params);
+}
+
+async function fetchTaskResourceList(view: TaskView, state: TaskListState): Promise<{ total: number; items: TaskResource[] }> {
+  const common = { page_num: state.pageNum, page_size: state.pageSize, keyword: state.keyword || undefined };
+  if (view === "atomic") {
+    return list_atomic_tasks({ ...common, status: (state.status || undefined) as AtomicTaskStatus | undefined });
+  }
+  if (view === "groups") {
+    return list_task_groups({ ...common, status: (state.status || undefined) as AtomicTaskStatus | undefined });
+  }
+  if (view === "dags") {
+    return list_dag_task_groups({ ...common, status: (state.status || undefined) as AtomicTaskStatus | undefined });
+  }
+  return list_task_schedules({
+    ...common,
+    status: (state.status || undefined) as TaskScheduleStatus | undefined,
+    execution_mode: (state.executionMode || undefined) as TaskScheduleExecutionMode | undefined
+  });
+}
+
+function taskDetailQueryKey(view: TaskView, id: string) {
+  if (view === "atomic") return queryKeys.tasks.atomic(id);
+  if (view === "groups") return queryKeys.tasks.group(id);
+  if (view === "dags") return queryKeys.tasks.dag(id);
+  return queryKeys.tasks.schedule(id);
+}
+
+async function fetchTaskResource(view: TaskView, id: string): Promise<TaskResource> {
+  if (view === "atomic") return get_atomic_task({ atomic_task_id: id });
+  if (view === "groups") return get_task_group({ task_group_id: id });
+  if (view === "dags") return get_dag_task_group({ dag_task_group_id: id });
+  return get_task_schedule({ task_schedule_id: id });
+}
+
+function taskRelatedQueryKey(view: TaskView, id: string, params: RelatedListState) {
+  if (view === "atomic") return queryKeys.tasks.attemptList(id, params);
+  if (view === "groups") return queryKeys.tasks.groupTasks(id, params);
+  if (view === "dags") return queryKeys.tasks.dagTasks(id, params);
+  return queryKeys.tasks.scheduleExecutions(id, params);
+}
+
+async function fetchTaskRelated(view: TaskView, id: string, state: RelatedListState): Promise<{ total: number; items: RelatedResource[] }> {
+  const page = { page_num: state.pageNum, page_size: state.pageSize };
+  if (view === "atomic") return list_atomic_task_attempts({ atomic_task_id: id, ...page });
+  if (view === "groups") return list_task_group_tasks({ task_group_id: id, ...page });
+  if (view === "dags") return list_dag_task_group_tasks({ dag_task_group_id: id, ...page });
+  return list_task_schedule_executions({ task_schedule_id: id, ...page });
+}
+
+function TaskOutputSection({ output }: { output?: TaskOutput }) {
+  const navigate = useNavigate();
+  if (!output) return null;
+  const artifacts = output.artifact_refs ?? [];
+  const representations = output.representation_refs ?? [];
+  return (
+    <Card className="task-detail-section">
+      <h3>任务输出</h3>
+      {artifacts.length ? (
+        <ListTableViewport>
+          <div className="table task-output-table">
+            <div className="table-head task-output-table-row"><span>序号</span><span>Artifact</span><span>输出键</span><span>顺序</span><span>操作</span></div>
+            {artifacts.map((artifact, index) => (
+              <div className="table-row task-output-table-row" key={artifact.artifact_id}>
+                <span className="table-sequence-cell">{index + 1}</span><span>{artifact.artifact_id}</span><span>{artifact.output_key}</span><span>{artifact.sequence}</span>
+                <span><Button variant="link" size="xs" type="button" onClick={() => navigate(`/assets/artifacts?keyword=${encodeURIComponent(artifact.artifact_id)}`)}>查看制品</Button></span>
+              </div>
+            ))}
+          </div>
+        </ListTableViewport>
+      ) : null}
+      {representations.length ? (
+        <ListTableViewport>
+          <div className="table task-representation-table">
+            <div className="table-head task-representation-table-row"><span>序号</span><span>Representation</span><span>版本</span><span>类型</span><span>Profile</span></div>
+            {representations.map((representation, index) => (
+              <div className="table-row task-representation-table-row" key={representation.representation_id}>
+                <span className="table-sequence-cell">{index + 1}</span><span>{representation.representation_id}</span><span>{representation.asset_version_id}</span><span>{representation.representation_type}</span><span>{representation.profile || "-"} · v{representation.profile_version}</span>
+              </div>
+            ))}
+          </div>
+        </ListTableViewport>
+      ) : null}
+      {output.result ? <div className="task-output-result"><h4>结果摘要</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
+      {!artifacts.length && !representations.length && !output.result ? <div className="task-empty-row">暂无输出</div> : null}
+    </Card>
+  );
 }
 
 async function executeAction(action: ConfirmAction, view: TaskView, id: string): Promise<TaskResource | null> {
@@ -538,7 +598,7 @@ function hasInvalidDAGStructure(view: TaskView, item: TaskResource) {
 }
 
 function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, unknown]> {
-  if (view === "atomic") { const task = item as AtomicTask; return [["输入参数", task.arguments], ["输出摘要", task.output], ["最近错误", task.last_error]]; }
+  if (view === "atomic") { const task = item as AtomicTask; return [["输入参数", task.arguments], ["最近错误", task.last_error]]; }
   if (view === "groups") return [["执行策略", (item as TaskGroup).strategy], ["汇总结果", (item as TaskGroup).result]];
   if (view === "dags") { const dag = item as DAGTaskGroup; return [["工作流输入", dag.input], ["输出映射", dag.output_mapping], ["汇总结果", dag.result]]; }
   const schedule = item as TaskSchedule;
@@ -548,7 +608,7 @@ function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, un
 }
 
 function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? "巡检轮次" : item.target_summary?.name || item.target_id || "未创建目标" : item.name || item.id; }
-function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? item.external_job_id || `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || "未创建目标", item.reason].filter(Boolean).join(" · ") : item.function_ref; }
+function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? `${item.external_job_id || `Attempt ${item.attempt_no}`} · v${item.resource_version}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || "未创建目标", item.reason].filter(Boolean).join(" · ") : item.function_ref; }
 function relatedStartTime(item: RelatedResource) { return formatTime("scheduled_at" in item ? item.scheduled_at : item.started_at || item.created_at); }
 
 function confirmationCopy(confirm: ConfirmState) {

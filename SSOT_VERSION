@@ -1,13 +1,15 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 6f75b7dd187bb0d05e3e42fc2d720f026df47c85
-tag: spec-v1.4.0
+commit: f55c2439c6527e1716c2824ee3b84b84ebaf623c
+tag: spec-v1.5.1
 domains:
   - ai-chatting
   - application-platform
   - asset-library
   - model-management
+  - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-19
+updated_at: 2026-07-20
 notes:
-  - spec-v1.4.0 moves ComfyUI object_info ownership to EngineInstance and removes workflow snapshot lifecycle semantics
+  - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
+  - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts

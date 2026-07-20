@@ -7,6 +7,7 @@ export interface CoreErrorResponse {
   messages?: Record<string, string>;
   detail?: string;
   causes?: unknown[];
+  retryable?: boolean;
 }
 
 export interface MeResponse {

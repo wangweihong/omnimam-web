@@ -1,0 +1,42 @@
+export const queryKeys = {
+  tasks: {
+    root: ["tasks"] as const,
+    atomicLists: ["tasks", "atomic", "list"] as const,
+    atomicList: (params: unknown) => ["tasks", "atomic", "list", params] as const,
+    atomic: (id: string) => ["tasks", "atomic", id] as const,
+    attempts: (id: string) => ["tasks", "atomic", id, "attempts"] as const,
+    attemptList: (id: string, params: unknown) => ["tasks", "atomic", id, "attempts", params] as const,
+    groups: ["tasks", "groups"] as const,
+    groupList: (params: unknown) => ["tasks", "groups", "list", params] as const,
+    group: (id: string) => ["tasks", "groups", id] as const,
+    groupTasks: (id: string, params: unknown) => ["tasks", "groups", id, "tasks", params] as const,
+    dags: ["tasks", "dags"] as const,
+    dagList: (params: unknown) => ["tasks", "dags", "list", params] as const,
+    dag: (id: string) => ["tasks", "dags", id] as const,
+    dagTasks: (id: string, params: unknown) => ["tasks", "dags", id, "tasks", params] as const,
+    schedules: ["tasks", "schedules"] as const,
+    scheduleList: (params: unknown) => ["tasks", "schedules", "list", params] as const,
+    schedule: (id: string) => ["tasks", "schedules", id] as const,
+    scheduleExecutions: (id: string, params: unknown) => ["tasks", "schedules", id, "executions", params] as const,
+    scheduleReconcileState: (id: string) => ["tasks", "schedules", id, "reconcile-state"] as const
+  },
+  applicationRuns: {
+    root: ["application-runs"] as const,
+    detail: (id: string) => ["application-runs", id] as const
+  },
+  assets: {
+    root: ["assets"] as const,
+    lists: ["assets", "list"] as const,
+    detail: (id: string) => ["assets", id] as const,
+    versions: (id: string) => ["assets", id, "versions"] as const
+  },
+  artifacts: {
+    root: ["artifacts"] as const,
+    detail: (id: string) => ["artifacts", id] as const
+  },
+  assetVersions: {
+    root: ["asset-versions"] as const,
+    detail: (id: string) => ["asset-versions", id] as const,
+    representations: (id: string) => ["asset-versions", id, "representations"] as const
+  }
+};

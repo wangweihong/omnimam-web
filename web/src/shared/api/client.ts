@@ -6,6 +6,8 @@ export class ApiError extends Error {
   messages?: Record<string, string>;
   causes?: unknown[];
   status: number;
+  retryable: boolean;
+  data?: Record<string, unknown>;
 
   constructor(status: number, body: CoreErrorResponse) {
     super(body.detail || body.message || `HTTP ${status}`);
@@ -15,6 +17,10 @@ export class ApiError extends Error {
     this.detail = body.detail;
     this.messages = body.messages;
     this.causes = body.causes;
+    this.retryable = Boolean(body.retryable);
+    this.data = body.data && typeof body.data === "object" && !Array.isArray(body.data)
+      ? body.data as Record<string, unknown>
+      : undefined;
   }
 }
 
@@ -61,14 +67,7 @@ export class ApiClient {
     }
 
     const response = await fetch(url, init);
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({
-        code: response.status,
-        message: response.statusText,
-        detail: response.statusText
-      }));
-      throw new ApiError(response.status, body as CoreErrorResponse);
-    }
+    await throwForResponseError(response);
 
     if (response.status === 204) {
       return undefined as T;
@@ -78,6 +77,27 @@ export class ApiClient {
       throw new ApiError(response.status, data);
     }
     return data as T;
+  }
+
+  async requestBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+    const url = this.buildURL(path, options.query);
+    const headers = new Headers(options.headers);
+    const { body, query, ...requestOptions } = options;
+    void query;
+    const init: RequestInit = { ...requestOptions, headers };
+    if (body instanceof Blob || body instanceof ArrayBuffer || body instanceof FormData) init.body = body;
+    else if (body !== undefined) {
+      headers.set("Content-Type", "application/json");
+      init.body = JSON.stringify(body);
+    }
+    const response = await fetch(url, init);
+    await throwForResponseError(response);
+    if (response.headers.get("content-type")?.includes("application/json")) {
+      const data = await response.json();
+      if (isBusinessErrorResponse(data)) throw new ApiError(response.status, data);
+      throw new Error("Expected binary response but received JSON");
+    }
+    return response.blob();
   }
 
   private buildURL(path: string, query?: RequestOptions["query"]): string {
@@ -98,4 +118,21 @@ function isBusinessErrorResponse(value: unknown): value is CoreErrorResponse {
   const body = value as Partial<CoreErrorResponse>;
   if (!((typeof body.code === "number" || typeof body.code === "string") && typeof body.message === "string")) return false;
   return !(body.code === 0 || body.code === "0");
+}
+
+async function throwForResponseError(response: Response) {
+  if (response.ok) return;
+  const body = await response.json().catch(() => ({
+    code: response.status,
+    message: response.statusText,
+    detail: response.statusText,
+    retryable: response.status >= 500
+  }));
+  throw new ApiError(response.status, body as CoreErrorResponse);
+}
+
+export function mergeHeaders(...sources: Array<HeadersInit | undefined>): Headers {
+  const result = new Headers();
+  sources.forEach((source) => new Headers(source).forEach((value, key) => result.set(key, value)));
+  return result;
 }

@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Design Tokens
+   shadcn theme.css  already provides --radius-* / --shadow-* / --color-* / --ui-*.
+   This file adds spacing, typography, semantic color aliases, and layout constants.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Spacing Scale -- 8pt grid
+   --space-3 (12px) and --space-5 (20px) are compatibility aliases only.
+   -------------------------------------------------------------------------- */
+:root {
+  --space-0:  0;
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+}
+
+/* --------------------------------------------------------------------------
+   Typography Scale
+   -------------------------------------------------------------------------- */
+:root {
+  --text-xs:   11px;
+  --text-sm:   12px;
+  --text-base: 13px;
+  --text-md:   14px;
+  --text-lg:   16px;
+  --text-xl:   18px;
+  --text-2xl:  22px;
+  --text-3xl:  26px;
+}
+
+/* --------------------------------------------------------------------------
+   Semantic Colors
+   -------------------------------------------------------------------------- */
+:root {
+  --color-danger:            var(--ui-destructive);
+  --color-danger-foreground: var(--ui-destructive-foreground);
+  --color-danger-soft:       color-mix(in oklab, var(--ui-destructive) 8%, var(--ui-background));
+  --color-danger-border:     color-mix(in oklab, var(--ui-destructive) 35%, var(--ui-border));
+  --color-success:           var(--ui-success);
+  --color-success-soft:      color-mix(in oklab, var(--ui-success) 8%, var(--ui-background));
+}
+
+/* --------------------------------------------------------------------------
+   Radius & Shadow aliases
+   -------------------------------------------------------------------------- */
+:root {
+  --radius:      var(--radius-md);
+  --radius-full: 999px;
+  --shadow:    var(--shadow-md);
+}
+
+/* --------------------------------------------------------------------------
+   Layout Constants
+   -------------------------------------------------------------------------- */
+:root {
+  --sidebar-collapsed: 80px;
+  --sidebar-expanded:  220px;
+  --dialog-width:      768px;
+  --dialog-wide:       1280px;
+}

@@ -1,21 +1,22 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, GitBranch, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Workflow } from "lucide-react";
+import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, FolderTree, GitBranch, Images, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Trash2, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
+import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
 import { Button, ErrorBoundary } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
-import { Assets } from "./pages/Assets";
+import { AssetDetailPage, ArtifactsPage, Assets, CollectionsPage, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
 import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
-import { ApplicationEngines, ApplicationPlatform, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
+import { ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
 import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
 
@@ -51,7 +52,20 @@ interface RouteWorkspaceMeta {
 
 const navItems: NavEntry[] = [
   { type: "item", path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
-  { type: "item", path: "/assets", label: "资产", icon: Archive, permission: "asset.read" },
+  {
+    type: "group",
+    id: "assets",
+    label: "素材库",
+    icon: Archive,
+    permission: ["asset.read", "asset.artifact.read"],
+    basePath: "/assets",
+    children: [
+      { type: "item", path: "/assets/library", label: "全部素材", icon: Images, permission: "asset.read" },
+      { type: "item", path: "/assets/collections", label: "Collection", icon: FolderTree, permission: "asset.collection.read" },
+      { type: "item", path: "/assets/artifacts", label: "任务制品", icon: PackageOpen, permission: "asset.artifact.read" },
+      { type: "item", path: "/assets/recycle-bin", label: "回收站", icon: Trash2, permission: ["asset.read", "asset.delete"] }
+    ]
+  },
   { type: "item", path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
   {
     type: "group",
@@ -123,6 +137,7 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     if (location.pathname === "/applications" || location.pathname.startsWith("/applications/")) setOpenGroup("applications");
+    else if (location.pathname === "/assets" || location.pathname.startsWith("/assets/")) setOpenGroup("assets");
     else if (location.pathname === "/task-center" || location.pathname.startsWith("/task-center/")) setOpenGroup("task-center");
     else setOpenGroup(null);
   }, [location.pathname]);
@@ -150,6 +165,18 @@ function AuthenticatedApp() {
 
   const layoutMode = workspaceHeader.layoutMode || "management";
   const canFullscreen = Boolean(workspaceHeader.fullscreenAvailable);
+  const assetPermissions: AssetPermissions = {
+    canCreate: hasPermission(me, "asset.create"),
+    canUpload: hasPermission(me, "asset.upload"),
+    canUpdate: hasPermission(me, "asset.update"),
+    canDelete: hasPermission(me, "asset.delete"),
+    canManageLabels: hasPermission(me, "asset.label.manage"),
+    canReadArtifacts: hasPermission(me, "asset.artifact.read"),
+    canRegisterArtifacts: hasPermission(me, "asset.artifact.register"),
+    canDeleteArtifacts: hasPermission(me, "asset.artifact.delete"),
+    canReadCollections: hasPermission(me, "asset.collection.read"),
+    canManageCollections: hasPermission(me, "asset.collection.manage")
+  };
 
   function handleGroupClick(item: NavGroup) {
     if (!sidebarExpanded) {
@@ -177,6 +204,7 @@ function AuthenticatedApp() {
   }
 
   return (
+    <RealtimeProvider enabled={hasPermission(me, "sse.stream.read")} userId={me?.user.id || "anonymous"}>
     <div className={`app-shell shell-${layoutMode} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
       <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="brand">
@@ -257,6 +285,7 @@ function AuthenticatedApp() {
         </div>
       </aside>
       <main className="workspace">
+        <RealtimeStatusBanner />
         {!workspaceFullscreen ? (
           <header className="workspace-header">
             <div className="workspace-heading">
@@ -293,12 +322,18 @@ function AuthenticatedApp() {
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard me={me} />} />
-            <Route path="/assets" element={<Assets canWrite={hasPermission(me, "asset.create")} />} />
+            <Route path="/assets" element={<Navigate to="/assets/library" replace />} />
+            <Route path="/assets/library" element={<Assets permissions={assetPermissions} />} />
+            <Route path="/assets/library/:assetId" element={<AssetDetailPage permissions={assetPermissions} />} />
+            <Route path="/assets/artifacts" element={<ArtifactsPage permissions={assetPermissions} />} />
+            <Route path="/assets/collections" element={<CollectionsPage permissions={assetPermissions} />} />
+            <Route path="/assets/recycle-bin" element={<RecycleBinPage permissions={assetPermissions} />} />
             <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
             <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
             <Route path="/applications/provider-capabilities" element={<ProviderCapabilities />} />
             <Route path="/applications/provider-capabilities/:providerCapabilityId" element={<ProviderCapabilityDetail />} />
             <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
+            <Route path="/applications/runs/:runId" element={<ApplicationRunDetail />} />
             <Route path="/applications/workflows" element={<ApplicationWorkflows permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage"), canTest: hasPermission(me, "aiapp.comfyui_workflow.test") }} />} />
             <Route path="/applications/workflows/:workflowId" element={<ApplicationWorkflowDetail permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage"), canTest: hasPermission(me, "aiapp.comfyui_workflow.test") }} />} />
             <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
@@ -344,6 +379,7 @@ function AuthenticatedApp() {
         </div>
       </main>
     </div>
+    </RealtimeProvider>
   );
 }
 
@@ -460,9 +496,9 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "management"
     };
   }
-  if (pathname === "/assets") {
+  if (pathname.startsWith("/assets")) {
     return {
-      title: "资产",
+      title: pathname.startsWith("/assets/artifacts") ? "素材库 / 任务制品" : pathname.startsWith("/assets/collections") ? "素材库 / Collection" : pathname.startsWith("/assets/recycle-bin") ? "素材库 / 回收站" : pathname.split("/").length > 3 ? "素材库 / 素材详情" : "素材库 / 全部素材",
       layoutMode: "management"
     };
   }

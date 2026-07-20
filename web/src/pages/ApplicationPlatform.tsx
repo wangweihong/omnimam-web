@@ -1,4 +1,5 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
@@ -34,6 +35,7 @@ import {
   get_engine_instance,
   get_engine_instance_object_info,
   get_application,
+  get_application_run,
   get_application_template,
   list_application_engine_types,
   list_application_template_versions,
@@ -51,6 +53,7 @@ import {
   update_engine_capability_binding,
   update_engine_instance,
   type Application,
+  type ApplicationRun,
   type ApplicationCreateRequest,
   type ApplicationEngineType,
   type ApplicationTemplate,
@@ -78,6 +81,7 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
@@ -92,6 +96,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/toolti
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { get_artifact, type Artifact, type BusinessError } from "../shared/api/generated/asset-library-client";
+import { queryKeys } from "../shared/query-keys";
+import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
@@ -157,30 +164,7 @@ interface LocalRuntimeFormSchema {
   resolved_at: string;
 }
 
-interface LocalApplicationRun {
-  id: string;
-  application_id: string;
-  application_version_id: string;
-  application_template_version_id: string;
-  atomic_task_id?: string | null;
-  engine_instance_id: string;
-  capability_source_type: CapabilitySourceType;
-  source_revision: string;
-  provider_capability_id?: string | null;
-  provider_capability_revision?: string | null;
-  provider_operation_id?: string | null;
-  workflow_contract_revision?: string | null;
-  task_creation_status: "pending" | "created" | "failed";
-  task_creation_failure?: string | null;
-  task_status_projection?: string | null;
-  task_resource_version: number;
-  output_values?: JsonObject[];
-  artifacts?: { id: string; output_key: string; media_type: string; registration_status: string; asset_id?: string | null }[];
-  failure_summary?: string;
-  created_at: string;
-  updated_at: string;
-  resource_version: number;
-}
+type LocalApplicationRun = ApplicationRun;
 
 const defaultPageSize = 20;
 const pageSizeOptions = [10, 20, 50, 100];
@@ -259,8 +243,89 @@ export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatfor
   return viewMode === "applications" ? <ApplicationsPage /> : <TemplatesPage />;
 }
 
+export function ApplicationRunDetail() {
+  const { runId = "" } = useParams();
+  const navigate = useNavigate();
+  const runQuery = useQuery({
+    queryKey: queryKeys.applicationRuns.detail(runId),
+    queryFn: async () => unwrap(await get_application_run({ application_run_id: runId })),
+    enabled: Boolean(runId)
+  });
+  const artifactRefs = runQuery.data?.artifacts ?? [];
+  const artifactQueries = useQueries({
+    queries: artifactRefs.map((ref) => ({
+      queryKey: queryKeys.artifacts.detail(ref.artifact_id),
+      queryFn: async () => unwrapAsset(await get_artifact({ artifact_id: ref.artifact_id }))
+    }))
+  });
+  const facts = new Map<string, Artifact>();
+  const loadingIds = new Set<string>();
+  const errorIds = new Set<string>();
+  artifactQueries.forEach((query, index) => {
+    const id = artifactRefs[index]?.artifact_id;
+    if (!id) return;
+    if (query.data) facts.set(id, query.data);
+    if (query.isFetching) loadingIds.add(id);
+    if (query.error) errorIds.add(id);
+  });
+  const run = runQuery.data;
+  const headerActions = (
+    <div className="page-actions">
+      <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />返回应用</Button>
+      <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新应用运行" disabled={runQuery.isFetching} onClick={() => void runQuery.refetch()}><RefreshCw className={runQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>刷新应用运行</TooltipContent></Tooltip>
+    </div>
+  );
+
+  return (
+    <section className="application-platform-page">
+      <PageHeader title="应用平台 / 应用运行 / 详情" actions={headerActions} />
+      <ApiErrorView error={runQuery.error} title="无法加载应用运行" />
+      {runQuery.isLoading ? <div className="task-detail-loading">正在加载应用运行...</div> : null}
+      {run ? (
+        <div className="task-detail-layout application-run-detail-layout">
+          <Card className="task-detail-control">
+            <h3>{run.id}</h3>
+            <StatusBadge value={run.task_status_projection || run.task_creation_status} />
+            <Detail label="Application" value={run.application_id} />
+            <Detail label="ApplicationVersion" value={run.application_version_id} />
+            <Detail label="Engine" value={run.engine_instance_id} />
+            <Detail label="来源修订" value={run.source_revision} />
+            <Detail label="创建时间" value={formatDateTime(run.created_at)} />
+            <Detail label="更新时间" value={formatDateTime(run.updated_at)} />
+          </Card>
+          <div className="task-detail-main">
+            <Card className="task-detail-section">
+              <h3>任务投影</h3>
+              <div className="task-detail-grid">
+                <Detail label="创建状态" value={<StatusBadge value={run.task_creation_status} />} />
+                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task_id}</Button> : "-"} />
+                <Detail label="任务状态" value={run.task_status_projection || "-"} />
+                <Detail label="任务版本" value={run.task_resource_version} />
+                <Detail label="运行版本" value={run.resource_version} />
+              </div>
+              {run.task_creation_failure || run.failure_summary ? <NoticeList title="运行失败" items={[run.task_creation_failure, run.failure_summary].filter((item): item is string => Boolean(item))} tone="danger" /> : null}
+            </Card>
+            <Card className="task-detail-section">
+              <h3>Artifact</h3>
+              <ApplicationRunArtifactTable refs={artifactRefs} facts={facts} loadingIds={loadingIds} errorIds={errorIds} />
+            </Card>
+            <Card className="task-detail-section">
+              <h3>执行快照</h3>
+              <JsonBlock title="输入快照" value={run.input_snapshot} />
+              <JsonBlock title="执行快照" value={run.execution_snapshot} />
+              <JsonBlock title="输出映射快照" value={run.output_mapping_snapshot} />
+              {run.output_values ? <JsonBlock title="输出值" value={run.output_values} /> : null}
+            </Card>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function ApplicationsPage() {
   const toast = useToast();
+  const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [applications, setApplications] = useState<Application[]>([]);
   const [total, setTotal] = useState(0);
@@ -307,7 +372,6 @@ function ApplicationsPage() {
         list_application_versions({ application_id: application.id, page_num: 0, page_size: 50, sort_field: "created_at", sort_order: "desc" })
       ]);
       setVersions((versionResp.items || []).map(asApplicationVersion));
-      setRuns([]);
     } catch (err) {
       toast.error("加载应用详情失败", err);
     } finally {
@@ -419,7 +483,7 @@ function ApplicationsPage() {
       {dialog === "create" ? <ApplicationDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitCreate(body as ApplicationCreateRequest)} /> : null}
       {dialog === "edit" && selected ? <ApplicationDialog application={selected} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitEdit(body as ApplicationUpdateRequest)} /> : null}
       {dialog === "version" && selected ? <ApplicationVersionDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
-      {dialog === "run" && selected ? <RunDialog application={selected} versions={versions} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onCreated={async (run) => { setRuns((current) => [run, ...current].slice(0, 20)); await loadDetail(selected); }} /> : null}
+      {dialog === "run" && selected ? <RunDialog application={selected} versions={versions} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onCreated={(run) => { setRuns((current) => [run, ...current.filter((item) => item.id !== run.id)].slice(0, 20)); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); }} /> : null}
     </section>
   );
 }
@@ -1098,18 +1162,19 @@ function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersi
 }
 
 function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
+  const navigate = useNavigate();
   return (
     <div className="table application-run-table">
       <div className="table-head application-run-row"><span>序号</span><span>运行</span><span>AtomicTask</span><span>创建状态</span><span>任务投影</span><span>来源修订</span><span>制品</span></div>
       {runs.length === 0 ? <div className="table-row task-empty-row">暂无应用运行</div> : runs.map((run, index) => (
-        <div className="table-row application-run-row" key={run.id}>
+        <div className="table-row application-run-row" key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
           <span>{run.atomic_task_id || "-"}</span>
           <span><StatusBadge value={run.task_creation_status} /></span>
           <span>{run.task_status_projection || "-"}</span>
           <span>{run.source_revision}</span>
-          <span>{run.artifacts?.length ? run.artifacts.map((artifact) => `${artifact.output_key}:${artifact.registration_status}`).join(", ") : run.failure_summary || "-"}</span>
+          <span>{run.artifacts.length ? run.artifacts.map((artifact) => `${artifact.output_key}:${artifact.artifact_processing_status}/${artifact.artifact_registration_status}`).join(", ") : run.failure_summary || "-"}</span>
         </div>
       ))}
     </div>
@@ -1328,7 +1393,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
     setSubmitting(true);
     setLocalError(null);
     try {
-      const run = asApplicationRun(unwrap(await create_application_run({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, inputs: values, idempotency_key: crypto.randomUUID() })));
+      const run = unwrap(await create_application_run({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, inputs: values, idempotency_key: crypto.randomUUID() }));
       toast.success("已创建应用运行", run.id);
       onCreated(run);
       onCancel();
@@ -2079,6 +2144,13 @@ function unwrap<T>(value: T | ErrorResponse): T {
   return value as T;
 }
 
+function unwrapAsset<T>(value: T | BusinessError): T {
+  if (isErrorResponse(value)) {
+    throw new Error(value.messages?.["zh-CN"] || value.message || value.code);
+  }
+  return value as T;
+}
+
 function isErrorResponse(value: unknown): value is ErrorResponse {
   const record = asRecord(value);
   return typeof record.code === "string" && typeof record.value === "number" && typeof record.message === "string";
@@ -2177,37 +2249,6 @@ function asRuntimeField(value: unknown): LocalRuntimeFormField {
     on_invalid: asString(record.on_invalid) as LocalRuntimeFormField["on_invalid"],
     unavailable_reason: asString(record.unavailable_reason) || null,
     ui: asRecord(record.ui)
-  };
-}
-
-function asApplicationRun(value: unknown): LocalApplicationRun {
-  const record = asRecord(value);
-  return {
-    id: asString(record.id),
-    application_id: asString(record.application_id),
-    application_version_id: asString(record.application_version_id),
-    application_template_version_id: asString(record.application_template_version_id),
-    atomic_task_id: asString(record.atomic_task_id) || null,
-    engine_instance_id: asString(record.engine_instance_id),
-    capability_source_type: asString(record.capability_source_type, "provider_capability") as CapabilitySourceType,
-    source_revision: asString(record.source_revision),
-    provider_capability_id: asString(record.provider_capability_id) || null,
-    provider_capability_revision: asString(record.provider_capability_revision) || null,
-    provider_operation_id: asString(record.provider_operation_id) || null,
-    workflow_contract_revision: asString(record.workflow_contract_revision) || null,
-    task_creation_status: asString(record.task_creation_status, "pending") as LocalApplicationRun["task_creation_status"],
-    task_creation_failure: asString(record.task_creation_failure) || null,
-    task_status_projection: asString(record.task_status_projection) || null,
-    task_resource_version: asNumber(record.task_resource_version),
-    output_values: Array.isArray(record.output_values) ? record.output_values.map(asRecord) : [],
-    artifacts: Array.isArray(record.artifacts) ? record.artifacts.map((item) => {
-      const artifact = asRecord(item);
-      return { id: asString(artifact.id), output_key: asString(artifact.output_key), media_type: asString(artifact.media_type), registration_status: asString(artifact.registration_status), asset_id: asString(artifact.asset_id) || null };
-    }) : [],
-    failure_summary: asString(record.failure_summary),
-    created_at: asString(record.created_at),
-    updated_at: asString(record.updated_at),
-    resource_version: asNumber(record.resource_version)
   };
 }
 

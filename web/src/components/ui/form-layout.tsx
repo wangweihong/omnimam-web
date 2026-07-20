@@ -34,10 +34,11 @@ function FormGrid({ className, children }: React.PropsWithChildren<{ className?:
 
 function FormGridItem({
   fullWidth = false,
+  span,
   className,
   children,
-}: React.PropsWithChildren<{ fullWidth?: boolean; className?: string }>) {
-  return <div className={cn(fullWidth && "sm:col-span-2", className)}>{children}</div>
+}: React.PropsWithChildren<{ fullWidth?: boolean; span?: "full"; className?: string }>) {
+  return <div className={cn((fullWidth || span === "full") && "sm:col-span-2", className)}>{children}</div>
 }
 
 function MoreSettings({
