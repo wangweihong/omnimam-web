@@ -79,7 +79,29 @@ export interface TaskError {
   occurred_at?: string;
 }
 
-export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: TaskOutput; last_error?: TaskError; retry_of_task_id?: string; root_task_id?: string; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; schedule_source?: ScheduleSourceSummary; };
+export interface AtomicTaskSummary {
+  id: string;
+  name: string;
+  status: AtomicTaskStatus;
+  progress: number;
+  function_ref?: string;
+}
+
+export interface TaskOwnerSummary {
+  type: "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE";
+  id: string;
+  name: string;
+  status: string;
+  progress?: number;
+}
+
+export interface TaskScheduleSummary {
+  id: string;
+  name: string;
+  status: TaskScheduleStatus;
+}
+
+export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: TaskOutput; last_error?: TaskError; retry_of_task_id?: string; retry_of_task?: AtomicTaskSummary | null; root_task_id?: string; root_task?: AtomicTaskSummary | null; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; owner?: TaskOwnerSummary | null; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; schedule_source?: ScheduleSourceSummary; };
 
 export interface AtomicTaskListResponse {
   total: number;
@@ -110,6 +132,7 @@ export interface TaskOutput {
 export interface TaskAttempt {
   id: string;
   atomic_task_id: string;
+  atomic_task?: AtomicTaskSummary | null;
   attempt_no: number;
   runtime_task_id?: string;
   status: "SCHEDULED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT";
@@ -159,7 +182,7 @@ export interface TaskGroupCreateRequest {
   idempotency_key?: string;
 }
 
-export type TaskGroup = TaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
+export type TaskGroup = TaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; retry_of?: TaskOwnerSummary | null; runtime_execution_id?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
 
 export interface TaskGroupListResponse {
   total: number;
@@ -194,7 +217,7 @@ export interface DAGTaskGroupCreateRequest {
   idempotency_key?: string;
 }
 
-export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
+export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; retry_of?: TaskOwnerSummary | null; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
 
 export interface DAGTaskGroupListResponse {
   total: number;
@@ -320,6 +343,7 @@ export interface TaskScheduleListResponse {
 export interface ScheduleExecution {
   id: string;
   schedule_id: string;
+  schedule?: TaskScheduleSummary | null;
   execution_mode: TaskScheduleExecutionMode;
   scheduled_at: string;
   triggered_at?: string;

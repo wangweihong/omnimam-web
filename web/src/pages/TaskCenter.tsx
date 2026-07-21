@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ArrowLeft, Ban, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import {
   cancel_atomic_task,
@@ -30,6 +30,7 @@ import {
   retry_task_group,
   update_task_schedule,
   type AtomicTask,
+  type AtomicTaskSummary,
   type AtomicTaskStatus,
   type DAGTaskGroup,
   type GroupStatus,
@@ -39,6 +40,7 @@ import {
   type ScheduleSourceSummary,
   type TaskAttempt,
   type TaskGroup,
+  type TaskOwnerSummary,
   type TaskSchedule,
   type TaskScheduleExecutionMode,
   type TaskScheduleStatus,
@@ -565,13 +567,16 @@ function secondaryColumnValue(view: TaskView, item: TaskResource) {
     : schedule.target_summary?.name || schedule.target?.type || "目标不可用";
 }
 
-function detailFields(view: TaskView, item: TaskResource): Array<[string, string | number]> {
-  if (view === "atomic") { const task = item as AtomicTask; return [["执行函数", task.function_ref], ["进度", formatProgress(task.progress)], ["当前尝试", task.current_attempt ?? 0], ["所有者类型", task.owner_type || "独立任务"], ["所有者 ID", task.owner_id || "-"], ["重试来源", task.retry_of_task_id || "-"], ["链路根任务", task.root_task_id || task.id]]; }
-  if (view === "groups") { const group = item as TaskGroup; return [["模式", group.mode], ["进度", formatProgress(group.progress)], ["任务总数", group.summary.total ?? 0], ["运行中", group.summary.running ?? 0], ["成功", group.summary.success ?? 0], ["失败", group.summary.failed ?? 0], ["重跑来源", group.retry_of_id || "-"]]; }
+function detailFields(view: TaskView, item: TaskResource): Array<[string, ReactNode]> {
+  if (view === "atomic") {
+    const task = item as AtomicTask;
+    return [["执行函数", task.function_ref], ["进度", formatProgress(task.progress)], ["当前尝试", task.current_attempt ?? 0], ["所属资源", taskOwnerLink(task.owner, task.owner_id)], ["重试来源", atomicTaskLink(task.retry_of_task, task.retry_of_task_id)], ["链路根任务", atomicTaskLink(task.root_task, task.root_task_id || task.id)]];
+  }
+  if (view === "groups") { const group = item as TaskGroup; return [["模式", group.mode], ["进度", formatProgress(group.progress)], ["任务总数", group.summary.total ?? 0], ["运行中", group.summary.running ?? 0], ["成功", group.summary.success ?? 0], ["失败", group.summary.failed ?? 0], ["重跑来源", taskOwnerLink(group.retry_of, group.retry_of_id)]]; }
   if (view === "dags") {
     const dag = item as DAGTaskGroup;
     const structure = inspectDAGStructure(dag);
-    return [["节点", structure.valid ? structure.nodeCount : "无法读取"], ["边", structure.valid ? structure.edgeCount : "无法读取"], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0]];
+    return [["节点", structure.valid ? structure.nodeCount : "无法读取"], ["边", structure.valid ? structure.edgeCount : "无法读取"], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0], ["重跑来源", taskOwnerLink(dag.retry_of, dag.retry_of_id)]];
   }
   const schedule = item as TaskSchedule;
   const common: Array<[string, string | number]> = [["执行模式", scheduleExecutionModeLabel(schedule.execution_mode)], ["管理模式", scheduleManagementModeLabel(schedule.management_mode)], ["触发类型", schedule.trigger_type], ["CRON", schedule.cron_expression || "-"], ["单次时间", formatTime(schedule.run_at)], ["时区", schedule.time_zone || "UTC"], ["下次触发", formatTime(schedule.next_trigger_at)], ["触发总数", schedule.summary.total_triggered ?? 0], ["重叠跳过", schedule.summary.skipped_overlap ?? 0]];
@@ -630,11 +635,22 @@ function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }
 function formatTime(value?: string) { return value ? new Date(value).toLocaleString() : "-"; }
 
-function Detail({ label, value }: { label: string; value: string | number }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
+function Detail({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
 function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
 
 function ScheduleSourceLink({ source, navigate }: { source: ScheduleSourceSummary; navigate: ReturnType<typeof useNavigate> }) {
   return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>调度 · {source.schedule_name}</Button>;
+}
+
+function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackID?: string) {
+  if (!summary) return fallbackID || "-";
+  return <Button asChild variant="link" size="xs"><Link to={`/task-center/atomic/${encodeURIComponent(summary.id)}`}>{summary.name || summary.id} · {summary.status}</Link></Button>;
+}
+
+function taskOwnerLink(summary: TaskOwnerSummary | null | undefined, fallbackID?: string) {
+  if (!summary) return fallbackID || "独立任务";
+  const view = summary.type === "TASK_GROUP" ? "groups" : summary.type === "DAG_TASK_GROUP" ? "dags" : "schedules";
+  return <Button asChild variant="link" size="xs"><Link to={`/task-center/${view}/${encodeURIComponent(summary.id)}`}>{summary.name || summary.id} · {summary.status}</Link></Button>;
 }
 
 function RelatedRow({ item, index, selected, navigate }: { item: RelatedResource; index: number; selected: boolean; navigate: ReturnType<typeof useNavigate> }) {

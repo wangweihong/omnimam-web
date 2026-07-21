@@ -219,7 +219,7 @@ export function checkProviderModelHealth(providerID: string, modelID: string) {
     .then(async () => {
       const resp = await listProviderModelsV2({ provider_id: providerID });
       const model = (resp.items || []).find((item) => item.id === modelID);
-      return { model: model ? toLegacyProviderModel(model) : toLegacyProviderModel({ id: modelID, provider_id: providerID, model: modelID, display_name: modelID, capabilities: [], stream_supported: true, health_status: "unknown", enabled: true, owner_user_id: "", created_at: "", updated_at: "" }) };
+      return { model: model ? toLegacyProviderModel(model) : toLegacyProviderModel({ id: modelID, provider_id: providerID, provider_name: providerID, model: modelID, display_name: modelID, capabilities: [], stream_supported: true, health_status: "unknown", enabled: true, owner_user_id: "", created_at: "", updated_at: "" }) };
     })
     .catch(() => apiClient.post<ProviderModelHealthCheckResponse>(`/providers/${providerID}/models/${modelID}/health-check`, {}));
 }

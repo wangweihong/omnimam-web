@@ -32,11 +32,28 @@ export interface AIModelListResponse {
   items: AIModel[];
 }
 
+export interface AssistantSummary {
+  id: string;
+  name: string;
+  is_system: boolean;
+}
+
+export interface ProviderModelRefSummary {
+  id: string;
+  display_name: string;
+  provider_id: string;
+  provider_name: string;
+  model: string;
+  health_status: "unknown" | "healthy" | "unhealthy" | string;
+  enabled: boolean;
+}
+
 export interface Assistant {
   id: string;
   name: string;
   system: boolean;
   suggested_model_id?: string;
+  suggested_model?: ProviderModelRefSummary;
   use_suggested_model?: boolean;
   system_prompt?: string;
   runtime_config: Record<string, unknown>;
@@ -59,7 +76,9 @@ export interface Topic {
   title: string;
   pinned: boolean;
   assistant_id?: string;
+  assistant?: AssistantSummary;
   model_id?: string;
+  model?: ProviderModelRefSummary;
   branch_source_topic_id?: string;
   branch_source_message_id?: string;
   last_active_at: string;
@@ -152,6 +171,7 @@ export interface QuickPhrase {
   content: string;
   scope: "global" | "assistant";
   assistant_id?: string;
+  assistant?: AssistantSummary;
   phrase_type: "plain" | "prompt";
 }
 

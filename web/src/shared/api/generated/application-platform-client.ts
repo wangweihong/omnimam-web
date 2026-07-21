@@ -711,6 +711,51 @@ export interface ApplicationVersion {
   resource_version: number;
 }
 
+export interface ApplicationSummary {
+  id: string;
+  name: string;
+  visibility: "private" | "global";
+}
+
+export interface ApplicationVersionSummary {
+  id: string;
+  semantic_version: string;
+  status: "draft" | "published" | "retired";
+}
+
+export interface ApplicationTemplateVersionSummary {
+  id: string;
+  version: number;
+  status: "draft" | "published" | "retired";
+  capability_source_type: CapabilitySourceType;
+  source_revision: string;
+}
+
+export interface ProviderCapabilityRefSummary {
+  id: string;
+  name: string;
+  revision: string;
+  availability: ProviderCapabilityAvailability;
+  operation_id?: string | null;
+  operation_name?: string | null;
+}
+
+export interface EngineInstanceRefSummary {
+  id: string;
+  name: string;
+  application_engine_type_id: string;
+  enabled: boolean;
+  health_status: EngineHealthStatus;
+}
+
+export interface AtomicTaskRefSummary {
+  id: string;
+  name: string;
+  status: string;
+  progress: number;
+  function_ref?: string;
+}
+
 export interface ApplicationVersionListResponse {
   total: number;
   items: ApplicationVersion[];
@@ -777,13 +822,19 @@ export interface ApplicationRunCreateRequest {
 export interface ApplicationRun {
   id: string;
   application_id: string;
+  application?: ApplicationSummary | null;
   application_version_id: string;
+  application_version?: ApplicationVersionSummary | null;
   application_template_version_id: string;
+  application_template_version?: ApplicationTemplateVersionSummary | null;
   atomic_task_id?: string | null;
+  atomic_task?: AtomicTaskRefSummary | null;
   engine_instance_id: string;
+  engine_instance?: EngineInstanceRefSummary | null;
   capability_source_type: CapabilitySourceType;
   source_revision: string;
   provider_capability_id?: string | null;
+  provider_capability?: ProviderCapabilityRefSummary | null;
   provider_capability_revision?: string | null;
   provider_operation_id?: string | null;
   workflow_contract_revision?: string | null;

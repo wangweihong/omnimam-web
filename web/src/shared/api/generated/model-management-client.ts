@@ -63,7 +63,7 @@ export interface ProviderModel {
   id: string;
   owner_user_id: string;
   provider_id: string;
-  provider_name?: string;
+  provider_name: string;
   model: string;
   display_name: string;
   group?: string;

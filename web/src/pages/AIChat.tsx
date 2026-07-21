@@ -279,7 +279,7 @@ function apiAssistantToPreset(assistant: ApiAssistant, models: ModelOption[]): A
     description: assistant.system ? "系统助手" : "用户自定义预设",
     icon: assistant.system ? "AI" : "New",
     system: assistant.system,
-    suggestedModel: modelNameFromId(models, assistant.suggested_model_id),
+    suggestedModel: assistant.suggested_model?.display_name || modelNameFromId(models, assistant.suggested_model_id),
     suggestModelWhenUsing: Boolean(assistant.use_suggested_model),
     prompt: assistant.system_prompt || "",
     temperature: Number(runtime.temperature ?? 0.5),
@@ -354,8 +354,8 @@ function apiMessageToChatMessage(message: ApiMessage): ChatMessage {
 }
 
 function apiTopicToSummary(topic: ApiTopic, messages: ChatMessage[], models: ModelOption[], assistants: AssistantPreset[]): TopicSummary {
-  const modelName = modelNameFromId(models, topic.model_id);
-  const assistantName = assistants.find((assistant) => assistant.id === topic.assistant_id)?.name || assistants[0]?.name || "助手";
+  const modelName = topic.model?.display_name || modelNameFromId(models, topic.model_id);
+  const assistantName = topic.assistant?.name || assistants.find((assistant) => assistant.id === topic.assistant_id)?.name || assistants[0]?.name || "助手";
   return {
     id: topic.id,
     title: topic.title,

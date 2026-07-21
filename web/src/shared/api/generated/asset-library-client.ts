@@ -57,6 +57,7 @@ export interface UserAsset {
   source_type: SourceType;
   status: "active" | "archived" | "deleted";
   current_version_id?: string | null;
+  current_version?: AssetVersionSummary | null;
   thumbnail_status: "none" | "pending" | "ready" | "failed";
   preview_status?: "none" | "pending" | "ready" | "failed";
   sha256?: string | null;
@@ -121,11 +122,15 @@ export interface Artifact {
   owner_user_id: string;
   producer_type: "application_run" | "canvas_run" | "atomic_task";
   producer_id: string;
+  producer?: RelatedResourceSummary | null;
   producer_idempotency_key: string;
   atomic_task_id?: string | null;
+  atomic_task?: RelatedResourceSummary | null;
   task_attempt_id?: string | null;
   application_run_id?: string | null;
+  application_run?: RelatedResourceSummary | null;
   canvas_run_id?: string | null;
+  canvas_run?: RelatedResourceSummary | null;
   node_run_id?: string | null;
   node_id?: string | null;
   output_key: string;
@@ -140,7 +145,9 @@ export interface Artifact {
   preview_ref?: string | null;
   thumbnail_ref?: string | null;
   asset_id?: string | null;
+  asset?: UserAssetSummary | null;
   asset_version_id?: string | null;
+  asset_version?: AssetVersionSummary | null;
   processing_error_code?: string | null;
   registration_error_code?: string | null;
   expires_at?: string | null;
@@ -172,6 +179,30 @@ export interface AssetVersion {
   resource_version: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface AssetVersionSummary {
+  id: string;
+  asset_id: string;
+  version_no: number;
+  status: "uploading" | "processing" | "ready" | "ready_with_warnings" | "failed";
+  source_type: "upload" | "artifact" | "asset_edit" | "asset_conversion" | "external_import";
+}
+
+export interface UserAssetSummary {
+  id: string;
+  display_name: string;
+  media_type: MediaType;
+  status: "active" | "archived" | "deleted";
+  thumbnail_status: "none" | "pending" | "ready" | "failed";
+  current_version_id?: string | null;
+}
+
+export interface RelatedResourceSummary {
+  type: "application_run" | "canvas_run" | "atomic_task";
+  id: string;
+  name: string;
+  status: string;
 }
 
 export interface AssetRepresentation {
@@ -380,6 +411,7 @@ export interface Collection {
   name: string;
   description: string;
   parent_collection_id?: string | null;
+  parent_collection?: CollectionSummary | null;
   color: string;
   sort_order: number;
   depth: number;
@@ -389,11 +421,20 @@ export interface Collection {
   updated_at: string;
 }
 
+export interface CollectionSummary {
+  id: string;
+  name: string;
+  color: string;
+  depth: number;
+  item_count: number;
+}
+
 export interface CollectionItem {
   id: string;
   collection_id: string;
   asset_id: string;
   pinned_version_id?: string | null;
+  pinned_version?: AssetVersionSummary | null;
   role: string;
   sort_order: number;
   metadata: Record<string, unknown>;
@@ -480,9 +521,11 @@ export interface RepresentationAccess {
 export interface AssetRelation {
   id: string;
   source_asset_id: string;
+  source_asset?: UserAssetSummary | null;
   source_version_id?: string | null;
   relation_type: "derived_from" | "generated_from" | "edited_from" | "upscaled_from" | "extracted_from" | "converted_from" | "uses_reference" | "paired_with" | "caption_of" | "audio_of" | "subtitle_of" | "transcript_of";
   target_asset_id: string;
+  target_asset?: UserAssetSummary | null;
   target_version_id?: string | null;
   atomic_task_id?: string | null;
   task_attempt_id?: string | null;

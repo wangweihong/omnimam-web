@@ -44,7 +44,7 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
             <span className="asset-library-name">{mediaIcon(asset.media_type)}<span><strong>{asset.display_name}</strong><small>{asset.id}</small></span></span>
             <span>{asset.media_type}{asset.format ? ` / ${asset.format}` : ""}</span>
             <span><StatusBadge value={asset.status} /></span>
-            <span>{asset.current_version_id || "-"}</span>
+            <span>{asset.current_version ? `v${asset.current_version.version_no} · ${asset.current_version.status}` : asset.current_version_id || "-"}</span>
             <span>{formatBytes(asset.size_bytes)}</span>
             <span>{new Date(asset.updated_at).toLocaleString()}</span>
             {actions ? <span className="task-actions" onClick={(event) => event.stopPropagation()}>{actions(asset)}</span> : null}

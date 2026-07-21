@@ -1,5 +1,5 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
@@ -96,7 +96,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/toolti
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { get_artifact, type Artifact, type BusinessError } from "../shared/api/generated/asset-library-client";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 
@@ -252,22 +251,6 @@ export function ApplicationRunDetail() {
     enabled: Boolean(runId)
   });
   const artifactRefs = runQuery.data?.artifacts ?? [];
-  const artifactQueries = useQueries({
-    queries: artifactRefs.map((ref) => ({
-      queryKey: queryKeys.artifacts.detail(ref.artifact_id),
-      queryFn: async () => unwrapAsset(await get_artifact({ artifact_id: ref.artifact_id }))
-    }))
-  });
-  const facts = new Map<string, Artifact>();
-  const loadingIds = new Set<string>();
-  const errorIds = new Set<string>();
-  artifactQueries.forEach((query, index) => {
-    const id = artifactRefs[index]?.artifact_id;
-    if (!id) return;
-    if (query.data) facts.set(id, query.data);
-    if (query.isFetching) loadingIds.add(id);
-    if (query.error) errorIds.add(id);
-  });
   const run = runQuery.data;
   const headerActions = (
     <div className="page-actions">
@@ -286,9 +269,11 @@ export function ApplicationRunDetail() {
           <Card className="task-detail-control">
             <h3>{run.id}</h3>
             <StatusBadge value={run.task_status_projection || run.task_creation_status} />
-            <Detail label="Application" value={run.application_id} />
-            <Detail label="ApplicationVersion" value={run.application_version_id} />
-            <Detail label="Engine" value={run.engine_instance_id} />
+            <Detail label="Application" value={<Button variant="link" size="xs" type="button" onClick={() => navigate("/applications/apps")}>{run.application?.name || run.application_id}</Button>} />
+            <Detail label="ApplicationVersion" value={run.application_version ? `v${run.application_version.semantic_version} · ${run.application_version.status}` : run.application_version_id} />
+            <Detail label="TemplateVersion" value={run.application_template_version ? `v${run.application_template_version.version} · ${run.application_template_version.status}` : run.application_template_version_id} />
+            <Detail label="Engine" value={<Button variant="link" size="xs" type="button" onClick={() => navigate("/applications/engines")}>{run.engine_instance ? `${run.engine_instance.name} · ${run.engine_instance.health_status}` : run.engine_instance_id}</Button>} />
+            {run.provider_capability_id ? <Detail label="ProviderCapability" value={<Button variant="link" size="xs" type="button" onClick={() => navigate(`/applications/provider-capabilities/${encodeURIComponent(run.provider_capability_id || "")}`)}>{run.provider_capability ? `${run.provider_capability.name} · ${run.provider_capability.operation_name || run.provider_capability.operation_id || run.provider_capability.revision}` : run.provider_capability_id}</Button>} /> : null}
             <Detail label="来源修订" value={run.source_revision} />
             <Detail label="创建时间" value={formatDateTime(run.created_at)} />
             <Detail label="更新时间" value={formatDateTime(run.updated_at)} />
@@ -298,7 +283,7 @@ export function ApplicationRunDetail() {
               <h3>任务投影</h3>
               <div className="task-detail-grid">
                 <Detail label="创建状态" value={<StatusBadge value={run.task_creation_status} />} />
-                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task_id}</Button> : "-"} />
+                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task ? `${run.atomic_task.name} · ${run.atomic_task.status}` : run.atomic_task_id}</Button> : "-"} />
                 <Detail label="任务状态" value={run.task_status_projection || "-"} />
                 <Detail label="任务版本" value={run.task_resource_version} />
                 <Detail label="运行版本" value={run.resource_version} />
@@ -307,7 +292,7 @@ export function ApplicationRunDetail() {
             </Card>
             <Card className="task-detail-section">
               <h3>Artifact</h3>
-              <ApplicationRunArtifactTable refs={artifactRefs} facts={facts} loadingIds={loadingIds} errorIds={errorIds} />
+              <ApplicationRunArtifactTable refs={artifactRefs} />
             </Card>
             <Card className="task-detail-section">
               <h3>执行快照</h3>
@@ -2138,13 +2123,6 @@ function useFormGuard<TSchema extends z.ZodTypeAny>(schema: TSchema) {
 }
 
 function unwrap<T>(value: T | ErrorResponse): T {
-  if (isErrorResponse(value)) {
-    throw new Error(value.messages?.["zh-CN"] || value.message || value.code);
-  }
-  return value as T;
-}
-
-function unwrapAsset<T>(value: T | BusinessError): T {
   if (isErrorResponse(value)) {
     throw new Error(value.messages?.["zh-CN"] || value.message || value.code);
   }

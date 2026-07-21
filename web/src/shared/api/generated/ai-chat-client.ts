@@ -28,7 +28,9 @@ export interface Topic {
   title: string;
   pinned: boolean;
   assistant_id: string;
+  assistant?: AssistantSummary;
   model_id: string;
+  model?: ProviderModelRefSummary;
   branch_source?: Record<string, unknown>;
   last_active_at: string;
   created_at: string;
@@ -55,6 +57,7 @@ export interface Assistant {
   system_prompt?: string;
   is_system: boolean;
   suggested_model_id?: string;
+  suggested_model?: ProviderModelRefSummary;
   use_suggested_model: boolean;
   context_message_count?: number;
   stream_enabled: boolean;
@@ -137,6 +140,7 @@ export interface QuickPhrase {
   content: string;
   scope: "global" | "assistant";
   assistant_id?: string;
+  assistant?: AssistantSummary;
   phrase_type: "plain" | "prompt";
 }
 
@@ -161,6 +165,22 @@ export interface MessageTranslation {
   translated_content: string;
   model_snapshot: Record<string, unknown>;
   created_at: string;
+}
+
+export interface AssistantSummary {
+  id: string;
+  name: string;
+  is_system: boolean;
+}
+
+export interface ProviderModelRefSummary {
+  id: string;
+  display_name: string;
+  provider_id: string;
+  provider_name: string;
+  model: string;
+  health_status: "unknown" | "healthy" | "unhealthy";
+  enabled: boolean;
 }
 
 export interface TopicListResponse {
