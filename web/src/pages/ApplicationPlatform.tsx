@@ -99,7 +99,7 @@ import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 
-import { formatDateTime, getLocalizedErrorMessage, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
@@ -293,7 +293,7 @@ export function ApplicationRunDetail() {
               {run.task_creation_failure || run.failure_summary ? <NoticeList title={i18nText("auto.7a7c33423d32", {}, "application-platform")} items={[run.task_creation_failure, run.failure_summary].filter((item): item is string => Boolean(item))} tone="danger" /> : null}
             </Card>
             <Card className="task-detail-section">
-              <h3>Artifact</h3>
+              <h3>{i18nText("terminology.artifact", {}, "application-platform")}</h3>
               <ApplicationRunArtifactTable refs={artifactRefs} />
             </Card>
             <Card className="task-detail-section">
@@ -442,7 +442,7 @@ function ApplicationsPage() {
       <ListShell className="application-platform-shell">
         <ListToolbar leading={<strong>{i18nText("auto.daa40dc3a3e3", {}, "application-platform")}</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.fd3728ed8928", {}, "application-platform")} />
-          <ListSelectFilter label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["private", "private"], ["global", "global"]]} />
+          <ListSelectFilter label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />
           <ListSelectFilter label={i18nText("auto.da963a461445", {}, "application-platform")} value={runEnabled || "__all"} onValueChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["true", i18nText("auto.72af56f4ef95", {}, "application-platform")], ["false", i18nText("auto.066e953155ea", {}, "application-platform")]]} />
           <Tooltip>
             <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.40c9cf364457", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
@@ -778,7 +778,7 @@ export function ApplicationEngines({
         <ListToolbar leading={<strong>{i18nText("auto.df33253e3eeb", {}, "application-platform")}</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.2e1a3a5cec02", {}, "application-platform")} />
           <ListSelectFilter label={i18nText("auto.81cfd1d7322b", {}, "application-platform")} value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.59df81775fae", {}, "application-platform")], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
-          <ListSelectFilter label={i18nText("auto.b0df22db69e5", {}, "application-platform")} value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.f76641e8a0b6", {}, "application-platform")], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
+          <ListSelectFilter label={i18nText("auto.b0df22db69e5", {}, "application-platform")} value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.f76641e8a0b6", {}, "application-platform")], ...healthStatuses.map((status) => [status, getStatusLabel(status)] as [string, string])]} />
           <Tooltip>
             <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.ffe48f706663", {}, "application-platform")} disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
             <TooltipContent>{i18nText("auto.ffe48f706663", {}, "application-platform")}</TooltipContent>
@@ -1241,7 +1241,7 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
         )}>
           <FormGrid>
             <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={3} /></FormGridItem>
-            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />
             <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={runEnabled} onChange={setRunEnabled} />
             <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={canvasEnabled} onChange={setCanvasEnabled} />
             <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={copyEnabled} onChange={setCopyEnabled} />
@@ -1411,7 +1411,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
       <form className="settings-form" onSubmit={submit}>
         <FormSection title={i18nText("auto.3c736a520cd4", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.31846a975015", {}, "application-platform")} value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.31846a975015", {}, "application-platform")} value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${getStatusLabel(version.status)}`] as [string, string])} /></FormGridItem>
           </FormGrid>
         </FormSection>
         {loading ? <div className="task-empty-row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</div> : null}
@@ -1587,7 +1587,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
       <form className="settings-form" onSubmit={submit}>
         <FormSection title={i18nText("auto.43786dddfb4c", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.0849562a58c2", {}, "application-platform")} value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.0849562a58c2", {}, "application-platform")} value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, getStatusLabel(item)] as [string, string])} /></FormGridItem>
             {sourceType === "provider_capability" ? (
               <>
                 <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} /></FormGridItem>
@@ -1684,7 +1684,7 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
         )}>
           <FormGrid>
             <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
-            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />
             <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={runEnabled} onChange={setRunEnabled} />
             <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={canvasEnabled} onChange={setCanvasEnabled} />
             <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={copyEnabled} onChange={setCopyEnabled} />
@@ -1873,7 +1873,7 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
       <ListShell>
         <ListToolbar>
           <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.f7ae99f4fa60", {}, "application-platform")} />
-          <ListSelectFilter label={i18nText("auto.386b9cc2338e", {}, "application-platform")} value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
+          <ListSelectFilter label={i18nText("auto.386b9cc2338e", {}, "application-platform")} value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, getStatusLabel(item)] as [string, string])]} />
         </ListToolbar>
         <ListTableViewport><div className="table application-platform-table">
         <div className="table-head provider-capability-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.81cfd1d7322b", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>

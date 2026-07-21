@@ -29,7 +29,7 @@ describe("ApplicationRunArtifactTable", () => {
 
     expect(screen.getByText("Processing")).toBeInTheDocument();
     expect(screen.getByText("Pending")).toBeInTheDocument();
-    expect(screen.getByText("image")).toBeInTheDocument();
+    expect(screen.getByText("Image")).toBeInTheDocument();
     expect(screen.getByText("Artifact v2")).toBeInTheDocument();
   });
 });

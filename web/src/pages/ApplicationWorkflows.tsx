@@ -93,7 +93,7 @@ import {
   TooltipTrigger,
 } from "../components/ui/tooltip";
 
-import { formatDateTime, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
+import { formatDateTime, getAssetMediaTypeLabel, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 
 const pageSizes = [10, 20, 50, 100];
 const conversionTypes = [
@@ -1698,7 +1698,7 @@ function ConvertDialog({
                   </span>
                   <span>{item.output_name || i18nText("auto.84faed77e300", {}, "application-platform")}</span>
                   <span>{item.data_type}</span>
-                  <span>{normalizeMediaType(item.media_type)}</span>
+                  <span>{getAssetMediaTypeLabel(normalizeMediaType(item.media_type))}</span>
                 </>
               )}
             />
@@ -1743,8 +1743,8 @@ function ConvertDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="online">online</SelectItem>
-                    <SelectItem value="degraded">degraded</SelectItem>
+                    <SelectItem value="online">{getStatusLabel("online")}</SelectItem>
+                    <SelectItem value="degraded">{getStatusLabel("degraded")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>

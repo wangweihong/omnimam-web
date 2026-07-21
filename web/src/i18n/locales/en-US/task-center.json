@@ -4,6 +4,7 @@
     "min": "Minimum: {{value}}", "max": "Maximum: {{value}}", "minSeconds": "Minimum: {{value}} seconds", "maxSeconds": "Maximum: {{value}} seconds", "jsonObject": "Enter a JSON object"
   },
   "summary": { "checkpointAdvanced": " · checkpoint advanced", "cycleCompleted": " · cycle completed" },
+  "terminology": { "artifact": "Artifact", "representation": "Representation", "profile": "Profile" },
   "auto": {
     "eda64897c756": "Status",
     "a97c04826558": "Execution mode",

@@ -4,6 +4,7 @@
     "min": "最小为 {{value}}", "max": "最大为 {{value}}", "minSeconds": "最小为 {{value}} 秒", "maxSeconds": "最大为 {{value}} 秒", "jsonObject": "请输入 JSON 对象"
   },
   "summary": { "checkpointAdvanced": " · 已推进", "cycleCompleted": " · 周期完成" },
+  "terminology": { "artifact": "制品", "representation": "表现形式", "profile": "配置档案" },
   "auto": {
     "eda64897c756": "状态",
     "a97c04826558": "执行模式",

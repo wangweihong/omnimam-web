@@ -14,6 +14,7 @@
     "runEngineRequired": "请选择运行实例"
   },
   "actions": { "pause": "暂停", "enable": "启用" },
+  "terminology": { "artifact": "制品" },
   "capabilities": {
     "textToVideo": "文生视频", "imageToVideo": "图生视频", "videoEdit": "多模态参考生成",
     "textToImage": "文生图", "imageEdit": "图像编辑", "imageUpscale": "图像放大", "chatCompletion": "对话补全"
@@ -35,9 +36,9 @@
     "168d3959a694": "版本",
     "035b16f0f5eb": "错误",
     "147d833e89ae": "操作",
-    "fa2ab7a03ce2": "暂无 Artifact",
+    "fa2ab7a03ce2": "暂无制品",
     "d18b431d0a26": "投影 v",
-    "fb2be2d18559": "查看 Artifact",
+    "fb2be2d18559": "查看制品",
     "273534a3f154": "查看素材",
     "cf6032342502": "请选择",
     "af62b32dc920": "未设置",
@@ -358,7 +359,7 @@
     "e79bb7874322": "取消试运行失败",
     "003b9be54fb8": "已创建试运行",
     "c8719a58172d": "创建试运行失败",
-    "0a2728e49784": "查看 Artifact {{value0}}",
+    "0a2728e49784": "查看制品 {{value0}}",
     "eb952e7c687e": "查看素材 {{value0}}",
     "87a07a173f54": "请输入整数",
     "cba6a857d658": "不得小于 {{value0}}",

@@ -1,5 +1,14 @@
 {
   "validation": { "nameRequired": "Enter a name", "contentRequired": "Enter content" },
+  "terminology": { "representation": "Representation", "profile": "Profile" },
+  "mediaTypes": {
+    "image": "Image", "video": "Video", "audio": "Audio", "text": "Text", "document": "Document", "model_3d": "3D model",
+    "prompt": "Prompt", "prompt_template": "Prompt template", "pdf": "PDF", "other": "Other"
+  },
+  "sourceTypes": { "upload": "Upload", "canvas_output": "Canvas output", "application_output": "Application output" },
+  "versionSourceTypes": { "upload": "Upload", "artifact": "Task artifact", "asset_edit": "Asset edit", "asset_conversion": "Asset conversion", "external_import": "External import" },
+  "producerTypes": { "application_run": "Application run", "canvas_run": "Canvas run", "atomic_task": "Atomic task" },
+  "representationTypes": { "original": "Original", "canonical": "Canonical", "thumbnail": "Thumbnail", "preview": "Preview", "playback": "Playback", "package": "Package", "manifest": "Manifest" },
   "auto": {
     "40aafc8628a1": "No assets",
     "1aea96c3ba24": "Sequence",

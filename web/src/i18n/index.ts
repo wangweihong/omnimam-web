@@ -103,6 +103,32 @@ export function getStatusLabel(value: string | boolean | null | undefined) {
   return i18n.exists(key, { ns: "common" }) ? translate(key) : raw;
 }
 
+function getNamespacedEnumLabel(namespace: TranslationNamespace, group: string, value: string | null | undefined) {
+  const raw = String(value ?? "unknown");
+  const key = `${group}.${raw.toLowerCase()}`;
+  return i18n.exists(key, { ns: namespace }) ? translate(key, undefined, namespace) : raw;
+}
+
+export function getAssetMediaTypeLabel(value: string | null | undefined) {
+  return getNamespacedEnumLabel("asset-library", "mediaTypes", value);
+}
+
+export function getAssetSourceTypeLabel(value: string | null | undefined) {
+  return getNamespacedEnumLabel("asset-library", "sourceTypes", value);
+}
+
+export function getAssetVersionSourceTypeLabel(value: string | null | undefined) {
+  return getNamespacedEnumLabel("asset-library", "versionSourceTypes", value);
+}
+
+export function getArtifactProducerTypeLabel(value: string | null | undefined) {
+  return getNamespacedEnumLabel("asset-library", "producerTypes", value);
+}
+
+export function getAssetRepresentationTypeLabel(value: string | null | undefined) {
+  return getNamespacedEnumLabel("asset-library", "representationTypes", value);
+}
+
 interface ErrorLike {
   message?: string;
   detail?: string;

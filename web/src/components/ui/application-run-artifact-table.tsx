@@ -5,7 +5,7 @@ import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { ListTableViewport } from "./list";
 
-import { translate as i18nText } from "@/i18n";
+import { getAssetMediaTypeLabel, translate as i18nText } from "@/i18n";
 
 interface ApplicationRunArtifactTableProps {
   refs: ApplicationArtifactRef[];
@@ -22,10 +22,10 @@ export function ApplicationRunArtifactTable({ refs }: ApplicationRunArtifactTabl
             <div className="table-row application-run-artifact-row" key={ref.id}>
               <span className="table-sequence-cell">{index + 1}</span>
               <span><strong>{ref.output_key}</strong><small>{ref.artifact_id} · #{ref.sequence}</small></span>
-              <span>{ref.media_type}</span>
+              <span>{getAssetMediaTypeLabel(ref.media_type)}</span>
               <span><StatusBadge value={ref.artifact_processing_status} /></span>
               <span><StatusBadge value={ref.artifact_registration_status} /></span>
-              <span>Artifact v{ref.artifact_resource_version}<small>{i18nText("auto.d18b431d0a26", {}, "application-platform")}{ref.resource_version}</small></span>
+              <span>{i18nText("terminology.artifact", {}, "application-platform")} v{ref.artifact_resource_version}<small>{i18nText("auto.d18b431d0a26", {}, "application-platform")}{ref.resource_version}</small></span>
               <span>{ref.last_error_code || "-"}</span>
               <span className="task-actions">
                 <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.0a2728e49784", {

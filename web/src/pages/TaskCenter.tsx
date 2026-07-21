@@ -68,7 +68,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
 
-import { formatDateTime, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 
 const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
 const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
@@ -209,7 +209,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
             label={i18nText("auto.eda64897c756", {}, "task-center")}
             value={status || "__all"}
             onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
-            options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, item] as const)]}
+            options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, getStatusLabel(item)] as const)]}
           />
           {view === "schedules" ? (
             <ListSelectFilter
@@ -491,7 +491,7 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
       {artifacts.length ? (
         <ListTableViewport>
           <div className="table task-output-table">
-            <div className="table-head task-output-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>Artifact</span><span>{i18nText("auto.281b1920c02b", {}, "task-center")}</span><span>{i18nText("auto.9f577a8cc31b", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span></div>
+            <div className="table-head task-output-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.artifact", {}, "task-center")}</span><span>{i18nText("auto.281b1920c02b", {}, "task-center")}</span><span>{i18nText("auto.9f577a8cc31b", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span></div>
             {artifacts.map((artifact, index) => (
               <div className="table-row task-output-table-row" key={artifact.artifact_id}>
                 <span className="table-sequence-cell">{index + 1}</span><span>{artifact.artifact_id}</span><span>{artifact.output_key}</span><span>{artifact.sequence}</span>
@@ -504,10 +504,10 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
       {representations.length ? (
         <ListTableViewport>
           <div className="table task-representation-table">
-            <div className="table-head task-representation-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>Representation</span><span>{i18nText("auto.13acf57effe1", {}, "task-center")}</span><span>{i18nText("auto.3535c2f30d90", {}, "task-center")}</span><span>Profile</span></div>
+            <div className="table-head task-representation-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.representation", {}, "task-center")}</span><span>{i18nText("auto.13acf57effe1", {}, "task-center")}</span><span>{i18nText("auto.3535c2f30d90", {}, "task-center")}</span><span>{i18nText("terminology.profile", {}, "task-center")}</span></div>
             {representations.map((representation, index) => (
               <div className="table-row task-representation-table-row" key={representation.representation_id}>
-                <span className="table-sequence-cell">{index + 1}</span><span>{representation.representation_id}</span><span>{representation.asset_version_id}</span><span>{representation.representation_type}</span><span>{representation.profile || "-"} · v{representation.profile_version}</span>
+                <span className="table-sequence-cell">{index + 1}</span><span>{representation.representation_id}</span><span>{representation.asset_version_id}</span><span>{getAssetRepresentationTypeLabel(representation.representation_type)}</span><span>{representation.profile || "-"} · v{representation.profile_version}</span>
               </div>
             ))}
           </div>

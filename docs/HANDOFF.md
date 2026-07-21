@@ -17,13 +17,19 @@ Complete a frontend-only `zh-CN` / `en-US` rollout across the registered Web rou
 9. Added `npm run check:i18n` for catalog/key/interpolation/non-empty parity, English catalog contamination, and production hard-coded Chinese scanning. Removed the one-time migration script.
 10. Added unit coverage for browser locale resolution, all language preferences, system-language changes, HTML language, language menu, status/error fallback, and system task names. Updated existing localized status assertions.
 11. Added desktop/mobile bilingual Playwright cases for registered list routes, overflow, and preference persistence.
+12. Fixed Asset Library enum localization for media type, asset/version source, representation type, and artifact producer type using exact contract-value mappings.
+13. Replaced the remaining English `Collection` product copy in the Chinese catalog with the agreed term “素材集合”.
+14. Localized Task Artifacts processing/registration filters, asset list/detail/version labels, canonical asset type options, application-run artifact media types, and task-output representation types.
+15. Localized base status filters in Task Center, Application Platform, and workflow forms, including task statuses, visibility, engine health, capability availability/source, and application version status. Expanded shared labels for workflow, schedule, AI chat, upload, and execution states.
+16. Unified remaining fixed frontend terminology in Chinese views: Artifact → 制品, Representation → 表现形式, Profile → 配置档案. Dynamic IDs, profile values, and API field names remain unchanged.
 
 ## Files added, modified, or removed
 
 - Added: `web/src/i18n/**`, `web/src/components/ui/language-menu.tsx`, language/i18n tests, `web/scripts/check-i18n.mjs`, and `web/e2e/i18n.spec.ts`.
-- Modified: `web/package.json`, `web/package-lock.json`, `web/src/main.tsx`, `web/src/App.tsx`, shared status/error/toast/list/dialog/form/table components, all major page modules, `web/src/shared/api/platform.ts`, `web/src/shared/realtime/realtime-provider.tsx`, `docs/frontend-system-design.md`, and this handoff.
+- Modified in the latest enum/status fix: `web/src/i18n/index.ts`, both locale copies of `common.json` and `asset-library.json`, Asset Library/Application Platform/Application Workflows/Task Center pages, shared asset/artifact tables, their tests, and this handoff.
+- Earlier rollout files remain recorded in commit `37c8521 feat(web): add bilingual frontend i18n`.
 - Removed: temporary `web/scripts/migrate-visible-i18n.mjs`.
-- Preserved: existing `web/tsconfig.tsbuildinfo` worktree state; typecheck/build refreshed its contents.
+- `web/tsconfig.tsbuildinfo` was refreshed by the verification commands and is the only generated metadata change in the worktree.
 
 ## Key architectural and design decisions
 
@@ -31,6 +37,7 @@ Complete a frontend-only `zh-CN` / `en-US` rollout across the registered Web rou
 - Non-English browser languages fall back to Chinese. Only an English first-choice browser language selects English in system mode.
 - API errors resolve current locale, then Chinese, then English, then `detail`, `message`, and `code`.
 - Contract values remain the source of status colors and behavior; only their display labels are localized. Unknown values are displayed unchanged.
+- Asset enum helpers use exact namespaced lookups. No substring matching or dynamic-text translation is used; unknown or future enum values remain visible as raw values.
 - System task names use exact stable identifiers and require an explicit system context. English names are never translated by substring, regex, or heuristic.
 - User text, resource names, files, prompts, logs, JSON, identifiers, and unknown backend dynamic text remain unchanged.
 - No SSOT, API, generated client, permission, feature flag, business status, or server-side preference change was made.
@@ -46,16 +53,17 @@ Complete a frontend-only `zh-CN` / `en-US` rollout across the registered Web rou
 
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
 - `npm run typecheck`: passed.
-- `npm run test -- --reporter=dot`: passed, 7 files and 14 tests.
-- `npm run build`: passed. Existing bundle warning remains (`1,430.94 kB` main JS before gzip).
+- `npm run test -- --run`: passed, 7 files and 15 tests.
+- `npm run build`: passed. Existing bundle warning remains (`1,434.36 kB` main JS before gzip).
 - `git diff --check`: passed.
 - In-app browser: verified Chinese/English switching, English refresh persistence, visible theme/language controls, `html lang`, and no horizontal overflow at 1280px on Dashboard plus 10 additional list/detail routes.
 - A stopped Playwright run completed the four desktop/mobile route-matrix cases for both locales successfully. The two persistence cases exposed a test setup issue that rewrote Chinese on every reload; the setup was corrected without rerunning E2E. Per user direction, no further E2E execution is required.
+- No E2E or Chromium execution was performed for the latest enum/status fix.
 
 ## Remaining work
 
-1. Perform a product copy review of the English catalog. Automated contamination checks pass, but this migration touched a large volume of machine-generated catalog copy.
-2. Measure unknown backend dynamic text and historical task-name fallbacks in a deployed environment before considering an SSOT/backend localization extension.
+1. Review any remaining backend-provided dynamic enum-like text in a deployed environment; unknown values intentionally fall back to their original text.
+2. Perform a product copy review of the English catalog. Automated checks pass, but the initial migration touched a large volume of copy.
 
 ## Known issues and technical debt
 
@@ -66,7 +74,7 @@ Complete a frontend-only `zh-CN` / `en-US` rollout across the registered Web rou
 
 ## Recommended next task
 
-Conduct a focused English copy review. Do not rerun E2E unless explicitly requested, and do not repeat the completed infrastructure or source migration.
+Verify Asset Library and Task Center against deployed backend data for backend-only dynamic text, then conduct a focused English copy review. Do not rerun E2E unless explicitly requested.
 
 Next Prompt:
 

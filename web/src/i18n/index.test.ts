@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   getActiveLocale,
+  getArtifactProducerTypeLabel,
+  getAssetMediaTypeLabel,
+  getAssetRepresentationTypeLabel,
+  getAssetSourceTypeLabel,
+  getAssetVersionSourceTypeLabel,
   getLocalizedErrorMessage,
   getStatusLabel,
   getTaskDisplayName,
@@ -40,6 +45,22 @@ describe("i18n runtime", () => {
     expect(getStatusLabel("future_state")).toBe("future_state");
     await setLanguagePreference("zh-CN");
     expect(getStatusLabel("processing")).toBe("处理中");
+    expect(getStatusLabel("CANCEL_REQUESTED")).toBe("已请求取消");
+  });
+
+  it("localizes asset contract enums while preserving unknown values", async () => {
+    expect(getAssetMediaTypeLabel("image")).toBe("Image");
+    expect(getAssetSourceTypeLabel("canvas_output")).toBe("Canvas output");
+    expect(getAssetVersionSourceTypeLabel("artifact")).toBe("Task artifact");
+    expect(getArtifactProducerTypeLabel("atomic_task")).toBe("Atomic task");
+    expect(getAssetRepresentationTypeLabel("thumbnail")).toBe("Thumbnail");
+    expect(getAssetMediaTypeLabel("future_type")).toBe("future_type");
+    await setLanguagePreference("zh-CN");
+    expect(getAssetMediaTypeLabel("image")).toBe("图片");
+    expect(getAssetSourceTypeLabel("canvas_output")).toBe("画布输出");
+    expect(getAssetVersionSourceTypeLabel("artifact")).toBe("任务制品");
+    expect(getArtifactProducerTypeLabel("atomic_task")).toBe("原子任务");
+    expect(getAssetRepresentationTypeLabel("thumbnail")).toBe("缩略图");
   });
 
   it("selects localized API errors with the documented fallback order", async () => {

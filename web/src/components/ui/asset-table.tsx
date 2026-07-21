@@ -5,7 +5,7 @@ import { StatusBadge } from "../StatusBadge";
 import { Checkbox } from "./checkbox";
 import { ListTableViewport } from "./list";
 
-import { formatDateTime, translate as i18nText } from "@/i18n";
+import { formatDateTime, getAssetMediaTypeLabel, getStatusLabel, translate as i18nText } from "@/i18n";
 
 export type AssetViewMode = "list" | "small" | "large";
 
@@ -31,7 +31,7 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
       <div className={`asset-grid asset-grid-${mode}`}>{assets.length ? assets.map((asset) => (
         <article className="asset-grid-item" key={asset.id} role="button" tabIndex={0} onClick={() => onOpen(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(asset); } }}>
           <div className="asset-grid-preview">{mediaIcon(asset.media_type)}</div>
-          <div className="asset-grid-copy"><strong>{asset.display_name}</strong><small>{asset.format || asset.media_type} · {formatBytes(asset.size_bytes)}</small></div>
+          <div className="asset-grid-copy"><strong>{asset.display_name}</strong><small>{asset.format || getAssetMediaTypeLabel(asset.media_type)} · {formatBytes(asset.size_bytes)}</small></div>
           <StatusBadge value={asset.status} />
         </article>
       )) : <div className="task-empty-row">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div>}</div>
@@ -48,9 +48,9 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
               value0: asset.display_name
             }, "asset-library")} /></span> : null}
             <span className="asset-library-name">{mediaIcon(asset.media_type)}<span><strong>{asset.display_name}</strong><small>{asset.id}</small></span></span>
-            <span>{asset.media_type}{asset.format ? ` / ${asset.format}` : ""}</span>
+            <span>{getAssetMediaTypeLabel(asset.media_type)}{asset.format ? ` / ${asset.format}` : ""}</span>
             <span><StatusBadge value={asset.status} /></span>
-            <span>{asset.current_version ? `v${asset.current_version.version_no} · ${asset.current_version.status}` : asset.current_version_id || "-"}</span>
+            <span>{asset.current_version ? `v${asset.current_version.version_no} · ${getStatusLabel(asset.current_version.status)}` : asset.current_version_id || "-"}</span>
             <span>{formatBytes(asset.size_bytes)}</span>
             <span>{formatDateTime(asset.updated_at)}</span>
             {actions ? <span className="task-actions" onClick={(event) => event.stopPropagation()}>{actions(asset)}</span> : null}

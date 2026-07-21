@@ -14,6 +14,7 @@
     "runEngineRequired": "Select a run instance"
   },
   "actions": { "pause": "Pause", "enable": "Enable" },
+  "terminology": { "artifact": "Artifact" },
   "capabilities": {
     "textToVideo": "Text to video", "imageToVideo": "Image to video", "videoEdit": "Multimodal reference generation",
     "textToImage": "Text to image", "imageEdit": "Image editing", "imageUpscale": "Image upscaling", "chatCompletion": "Chat completion"
