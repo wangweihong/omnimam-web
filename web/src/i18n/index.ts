@@ -1,0 +1,151 @@
+import i18n from "i18next";
+import LanguageDetector from "i18next-browser-languagedetector";
+import { initReactI18next } from "react-i18next";
+import zhCommon from "./locales/zh-CN/common.json";
+import enCommon from "./locales/en-US/common.json";
+import zhCanvas from "./locales/zh-CN/canvas.json";
+import enCanvas from "./locales/en-US/canvas.json";
+import zhApplicationPlatform from "./locales/zh-CN/application-platform.json";
+import enApplicationPlatform from "./locales/en-US/application-platform.json";
+import zhTaskCenter from "./locales/zh-CN/task-center.json";
+import enTaskCenter from "./locales/en-US/task-center.json";
+import zhAssetLibrary from "./locales/zh-CN/asset-library.json";
+import enAssetLibrary from "./locales/en-US/asset-library.json";
+import zhAIChat from "./locales/zh-CN/ai-chat.json";
+import enAIChat from "./locales/en-US/ai-chat.json";
+import zhModelManagement from "./locales/zh-CN/model-management.json";
+import enModelManagement from "./locales/en-US/model-management.json";
+import type { LanguagePreference, SupportedLocale, TranslationNamespace } from "./types";
+import { isSupportedLocale } from "./types";
+
+export const languageStorageKey = "omnimam-ui-language";
+
+const resources = {
+  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement },
+  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement }
+} as const;
+
+export function resolveBrowserLocale(language?: string | null): SupportedLocale {
+  return language?.toLowerCase().startsWith("en") ? "en-US" : "zh-CN";
+}
+
+export function detectBrowserLocale(): SupportedLocale {
+  if (typeof navigator === "undefined") return "zh-CN";
+  return resolveBrowserLocale(navigator.languages?.[0] || navigator.language);
+}
+
+function readPreference(): LanguagePreference {
+  if (typeof window === "undefined") return "system";
+  const value = window.localStorage.getItem(languageStorageKey);
+  return value === "zh-CN" || value === "en-US" || value === "system" ? value : "system";
+}
+
+const initialPreference = readPreference();
+const initialLocale = initialPreference === "system" ? detectBrowserLocale() : initialPreference;
+
+export const i18nReady = i18n
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources,
+    lng: initialLocale,
+    fallbackLng: "zh-CN",
+    supportedLngs: ["zh-CN", "en-US"],
+    defaultNS: "common",
+    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management"],
+    initAsync: false,
+    interpolation: { escapeValue: false },
+    detection: { order: ["navigator"], caches: [] }
+  });
+
+export { i18n };
+export { supportedLocales, isSupportedLocale } from "./types";
+export type { LanguagePreference, SupportedLocale, TranslationNamespace } from "./types";
+
+export function translate(key: string, options?: Record<string, unknown>, namespace: TranslationNamespace = "common") {
+  return i18n.t(key, { ns: namespace, ...options });
+}
+
+export function getLanguagePreference(): LanguagePreference {
+  return readPreference();
+}
+
+export function getActiveLocale(): SupportedLocale {
+  return isSupportedLocale(i18n.resolvedLanguage) ? i18n.resolvedLanguage : "zh-CN";
+}
+
+export async function setLanguagePreference(preference: LanguagePreference) {
+  if (typeof window !== "undefined") window.localStorage.setItem(languageStorageKey, preference);
+  await i18n.changeLanguage(preference === "system" ? detectBrowserLocale() : preference);
+  if (typeof document !== "undefined") document.documentElement.lang = getActiveLocale();
+}
+
+export function syncDocumentLanguage() {
+  if (typeof document !== "undefined") document.documentElement.lang = getActiveLocale();
+}
+
+i18n.on("languageChanged", syncDocumentLanguage);
+syncDocumentLanguage();
+
+export function formatDateTime(value: string | number | Date | null | undefined, locale = getActiveLocale()) {
+  if (value === null || value === undefined || value === "") return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+export function formatNumber(value: number | null | undefined, locale = getActiveLocale()) {
+  return value === null || value === undefined ? "-" : new Intl.NumberFormat(locale).format(value);
+}
+
+export function getStatusLabel(value: string | boolean | null | undefined) {
+  const raw = typeof value === "boolean" ? (value ? "enabled" : "disabled") : String(value ?? "unknown");
+  const key = `status.${raw.toLowerCase()}`;
+  return i18n.exists(key, { ns: "common" }) ? translate(key) : raw;
+}
+
+interface ErrorLike {
+  message?: string;
+  detail?: string;
+  code?: string | number;
+  status?: number;
+  messages?: Record<string, string | undefined>;
+}
+
+export function getLocalizedErrorMessage(error: unknown, fallbackKey = "errors.requestFailed") {
+  const value = error as ErrorLike | null;
+  if (value && typeof value === "object") {
+    const messages = value.messages;
+    const locale = getActiveLocale();
+    const localized = messages?.[locale] || messages?.["zh-CN"] || messages?.["en-US"];
+    if (localized) return localized;
+    if (value.detail) return value.detail;
+    if (value.message) return value.message;
+    if (value.code !== undefined) return String(value.code);
+  }
+  return translate(fallbackKey);
+}
+
+interface TaskDisplayIdentity {
+  name?: string | null;
+  functionRef?: string | null;
+  systemKey?: string | null;
+  reconcileRef?: string | null;
+  systemGenerated?: boolean;
+}
+
+const taskNameKeys = new Set([
+  "application-platform.engine-health",
+  "application-platform.comfyui-object-info-refresh",
+  "asset-library.representation-backfill",
+  "application.execute",
+  "asset-library.representation.generate",
+  "asset-library.artifact.process",
+  "comfyui.collect_preview"
+]);
+
+export function getTaskDisplayName(identity: TaskDisplayIdentity) {
+  const candidates = [identity.systemKey, identity.reconcileRef, identity.functionRef].filter((value): value is string => Boolean(value));
+  const key = candidates.find((value) => taskNameKeys.has(value));
+  if (key && identity.systemGenerated) return translate(`taskNames.${key}`);
+  return identity.name || "-";
+}

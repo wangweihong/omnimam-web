@@ -12,6 +12,8 @@ import {
 } from "../api/generated/sse-client";
 import { queryKeys } from "../query-keys";
 
+import { translate as i18nText } from "@/i18n";
+
 export type RealtimeConnectionState = "connecting" | "connected" | "reconnecting" | "degraded" | "resyncing" | "disconnected";
 export type RealtimeEventListener = (event: UserEventEnvelope) => void;
 
@@ -213,8 +215,8 @@ export function RealtimeStatusBanner() {
   const { state } = useRealtime();
   if (!(["reconnecting", "degraded", "resyncing"] as RealtimeConnectionState[]).includes(state)) return null;
   const text = state === "resyncing"
-    ? "正在重新同步任务与素材状态"
-    : "实时连接暂时不可用，任务仍在后台运行，系统正在恢复连接";
+    ? i18nText("auto.ed284eeb27ab", {}, "common")
+    : i18nText("auto.cf0edd5e4fda", {}, "common");
   return <div className={`realtime-status realtime-status-${state}`} role="status">{text}</div>;
 }
 

@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { translate } from "../../i18n";
 import {
   createModelProvider,
   createProviderModel as createProviderModelV2,
@@ -117,7 +118,7 @@ function toProviderModelInput(input: Record<string, unknown>) {
 function toLegacyProviderTestResponse(result: HealthCheckResult): ProviderTestResponse {
   return {
     ok: result.success,
-    message: result.message || (result.success ? "连接正常" : "连接失败"),
+    message: result.message || translate(result.success ? "connection.healthy" : "connection.failed", {}, "model-management"),
     latency_ms: 0
   };
 }

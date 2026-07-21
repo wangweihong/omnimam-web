@@ -49,34 +49,36 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/ToastViewport";
 
+import { translate as i18nText } from "@/i18n";
+
 const defaultPurposes = [
   {
     purpose: "assistant.default",
-    title: "默认助手模型",
+    titleKey: "defaults.assistant.title",
     icon: MessageSquare,
-    description: "创建新助手时使用的模型，如果助手未设置模型，则使用此模型。"
+    descriptionKey: "defaults.assistant.description"
   },
   {
     purpose: "quick",
-    title: "快速模型",
+    titleKey: "defaults.quick.title",
     icon: Zap,
-    description: "执行话题命名、搜索关键词提炼等简单任务时使用的模型。"
+    descriptionKey: "defaults.quick.description"
   },
   {
     purpose: "translation",
-    title: "翻译模型",
+    titleKey: "defaults.translation.title",
     icon: Languages,
-    description: "翻译服务使用的模型。"
+    descriptionKey: "defaults.translation.description"
   }
 ];
 
 const modelTypeOptions = [
-  { key: "vision", label: "视觉", icon: Eye },
-  { key: "web", label: "联网", icon: Globe2 },
-  { key: "reasoning", label: "推理", icon: Brain },
-  { key: "tool", label: "工具调用", icon: Wrench },
-  { key: "rerank", label: "重排", icon: ListFilter },
-  { key: "embedding", label: "嵌入", icon: Box }
+  { key: "vision", labelKey: "modelTypes.vision", icon: Eye },
+  { key: "web", labelKey: "modelTypes.web", icon: Globe2 },
+  { key: "reasoning", labelKey: "modelTypes.reasoning", icon: Brain },
+  { key: "tool", labelKey: "modelTypes.tool", icon: Wrench },
+  { key: "rerank", labelKey: "modelTypes.rerank", icon: ListFilter },
+  { key: "embedding", labelKey: "modelTypes.embedding", icon: Box }
 ];
 
 const providerTypeOptions = ["deepseek", "openai-compatible"];
@@ -256,10 +258,14 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     const normalizedModel = model.trim().toLowerCase();
     const duplicates = (models[providerID] || []).filter((item) => item.id !== exceptID);
     if (duplicates.some((item) => item.name.trim().toLowerCase() === normalizedName)) {
-      return `模型名称「${name.trim()}」已存在`;
+      return i18nText("auto.bafabca16117", {
+        value0: name.trim()
+      }, "model-management");
     }
     if (duplicates.some((item) => item.model.trim().toLowerCase() === normalizedModel)) {
-      return `模型标识「${model.trim()}」已存在`;
+      return i18nText("auto.a1a9c9a6d452", {
+        value0: model.trim()
+      }, "model-management");
     }
     return "";
   }
@@ -273,9 +279,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     const name = String(form.get("name") || "").trim() || option.label;
     setAddProviderError(null);
     if (providerNameExists(name)) {
-      const err = new Error(`模型提供商名称「${name}」已存在`);
+      const err = new Error(i18nText("auto.ca871d609ede", {
+        value0: name
+      }, "model-management"));
       setAddProviderError(err);
-      toast.error("模型提供商添加失败", err);
+      toast.error(i18nText("auto.c49856ce1947", {}, "model-management"), err);
       return;
     }
     setBusy("add-provider");
@@ -292,11 +300,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       formElement.reset();
       setAddProviderOpen(false);
       setAddProviderError(null);
-      toast.success("模型提供商已添加", name);
+      toast.success(i18nText("auto.7aefc32f73f1", {}, "model-management"), name);
       await load();
     } catch (err) {
       setAddProviderError(err);
-      toast.error("模型提供商添加失败", err);
+      toast.error(i18nText("auto.c49856ce1947", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -306,7 +314,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (!selected) return;
     const nextName = draft.name.trim();
     if (providerNameExists(nextName, selected.id)) {
-      toast.error("模型提供商保存失败", new Error(`模型提供商名称「${nextName}」已存在`));
+      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), new Error(i18nText("auto.ca871d609ede", {
+        value0: nextName
+      }, "model-management")));
       return;
     }
     setBusy("save-provider");
@@ -316,10 +326,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         input.credential_ref = apiKey.trim();
       }
       await updateProvider(selected.id, input);
-      toast.success("模型提供商已保存", nextName);
+      toast.success(i18nText("auto.331f0e50df83", {}, "model-management"), nextName);
       await load();
     } catch (err) {
-      toast.error("模型提供商保存失败", err);
+      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -328,7 +338,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   async function testCurrentProvider() {
     if (!selected) return;
     if (!canTestProvider) {
-      toast.error("连接检测不可用", new Error("请先填写 API 地址和 API 密钥"));
+      toast.error(i18nText("auto.e32bad79c1e9", {}, "model-management"), new Error(i18nText("auto.c2b2fd471471", {}, "model-management")));
       return;
     }
     setBusy("test-provider");
@@ -338,10 +348,12 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         input.credential_ref = apiKey.trim();
       }
       const resp = await testProvider(selected.id, input);
-      const detail = Number.isFinite(resp.latency_ms) ? `响应 ${resp.latency_ms} ms` : undefined;
-      toast.success("连接成功", detail);
+      const detail = Number.isFinite(resp.latency_ms) ? i18nText("auto.3c14bf249158", {
+        value0: resp.latency_ms
+      }, "model-management") : undefined;
+      toast.success(i18nText("auto.77fee1bcbc03", {}, "model-management"), detail);
     } catch (err) {
-      toast.error("连接检测失败", err);
+      toast.error(i18nText("auto.842bdb0726f5", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -353,10 +365,14 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     try {
       const resp = await syncProviderModels(selected.id);
       setModels((current) => ({ ...current, [selected.id]: resp.models || [] }));
-      const detail = `新增 ${resp.created}，更新 ${resp.updated}，跳过 ${resp.skipped}`;
-      toast.success("模型列表已同步", detail);
+      const detail = i18nText("auto.e9ab9ff9dad5", {
+        value0: resp.created,
+        value1: resp.updated,
+        value2: resp.skipped
+      }, "model-management");
+      toast.success(i18nText("auto.dea1cf8e4c8c", {}, "model-management"), detail);
     } catch (err) {
-      toast.error("模型列表同步失败", err);
+      toast.error(i18nText("auto.40a6250cb420", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -370,16 +386,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     const groupName = addModelDraft.group_name.trim() || model;
     setAddModelError(null);
     if (!model) {
-      const err = new Error("模型 ID 不能为空");
+      const err = new Error(i18nText("auto.defcda9e167c", {}, "model-management"));
       setAddModelError(err);
-      toast.error("模型添加失败", err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
       return;
     }
     const duplicateMessage = findModelDuplicateMessage(selectedProvider, name, model);
     if (duplicateMessage) {
       const err = new Error(duplicateMessage);
       setAddModelError(err);
-      toast.error("模型添加失败", err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
       return;
     }
     setBusy("add-model");
@@ -392,11 +408,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       setAddModelOpen(false);
       setAddModelDraft({ model: "", name: "", group_name: "" });
       setAddModelError(null);
-      toast.success("模型已添加", name);
+      toast.success(i18nText("auto.0d277841ed7a", {}, "model-management"), name);
       await reloadProviderModels(selectedProvider);
     } catch (err) {
       setAddModelError(err);
-      toast.error("模型添加失败", err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -407,10 +423,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     try {
       await deleteProviderModel(model.provider_id, model.id);
       setDeleteModelTarget(null);
-      toast.success("模型已删除", model.name || model.model);
+      toast.success(i18nText("auto.75c9a215ae52", {}, "model-management"), model.name || model.model);
       await reloadProviderModels(model.provider_id);
     } catch (err) {
-      toast.error("模型删除失败", err);
+      toast.error(i18nText("auto.84a2d340ebb5", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -426,12 +442,12 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         [model.provider_id]: (current[model.provider_id] || []).map((item) => item.id === nextModel.id ? nextModel : item)
       }));
       if (nextModel.health_status === "healthy") {
-        toast.success("模型连接正常", nextModel.name || nextModel.model);
+        toast.success(i18nText("auto.1bd5abb17ed8", {}, "model-management"), nextModel.name || nextModel.model);
       } else {
-        toast.error("模型连接异常", new Error(nextModel.health_reason || "模型不可用"));
+        toast.error(i18nText("auto.4ea9fd7574e8", {}, "model-management"), new Error(nextModel.health_reason || i18nText("auto.a3fed4f64eac", {}, "model-management")));
       }
     } catch (err) {
-      toast.error("模型检测失败", err);
+      toast.error(i18nText("auto.d66e969f5192", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -451,7 +467,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       editingModel.id
     );
     if (duplicateMessage) {
-      toast.error("模型配置保存失败", new Error(duplicateMessage));
+      toast.error(i18nText("auto.185a62187497", {}, "model-management"), new Error(duplicateMessage));
       return;
     }
     setBusy("save-model");
@@ -467,10 +483,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       });
       setEditingModel(null);
       setModelDraft(null);
-      toast.success("模型配置已保存", modelDraft.name);
+      toast.success(i18nText("auto.738042d20a4f", {}, "model-management"), modelDraft.name);
       await reloadProviderModels(editingModel.provider_id);
     } catch (err) {
-      toast.error("模型配置保存失败", err);
+      toast.error(i18nText("auto.185a62187497", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -491,9 +507,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       });
       const resp = await putSystemLLMConfig(next);
       setConfigs(resp.configs || next);
-      toast.success("默认模型已保存", model.name || model.model);
+      toast.success(i18nText("auto.b874239a3819", {}, "model-management"), model.name || model.model);
     } catch (err) {
-      toast.error("默认模型保存失败", err);
+      toast.error(i18nText("auto.6c39a6543d9c", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -519,10 +535,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       if (selectedProvider === provider.id) {
         setSelectedProvider("");
       }
-      toast.success("模型提供商已删除", provider.name);
+      toast.success(i18nText("auto.3df939e3a6dd", {}, "model-management"), provider.name);
       await load();
     } catch (err) {
-      toast.error("模型提供商删除失败", err);
+      toast.error(i18nText("auto.0fbaf71cf244", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -557,9 +573,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (!providerEditState) return;
     const nextName = providerEditState.name.trim();
     if (providerNameExists(nextName, providerEditState.provider.id)) {
-      const err = new Error(`模型提供商名称「${nextName}」已存在`);
+      const err = new Error(i18nText("auto.ca871d609ede", {
+        value0: nextName
+      }, "model-management"));
       setProviderEditState((current) => current ? { ...current, error: err } : current);
-      toast.error("模型提供商保存失败", err);
+      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
       return;
     }
     setBusy("edit-provider");
@@ -570,11 +588,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         type: providerEditState.type
       });
       setProviderEditState(null);
-      toast.success("模型提供商已保存", nextName);
+      toast.success(i18nText("auto.331f0e50df83", {}, "model-management"), nextName);
       await load();
     } catch (err) {
       setProviderEditState((current) => current ? { ...current, error: err } : current);
-      toast.error("模型提供商保存失败", err);
+      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
     } finally {
       setBusy("");
     }
@@ -582,26 +600,22 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
   const headerActions = useMemo(() => (
     <button className="button" type="button" onClick={() => void load()}>
-      <RefreshCw size={16} /> 刷新
-    </button>
+      <RefreshCw size={16} />{i18nText("auto.825f7d8a17e7", {}, "model-management")}</button>
   ), []);
 
   return (
     <section onClick={() => setContextMenu(null)}>
       <PageHeader
-        title="模型管理"
+        title={i18nText("auto.a0995fc3200c", {}, "model-management")}
         actions={headerActions}
       />
       <ApiErrorView error={pageError} />
-
       <div className="settings-layout">
         <aside className="settings-nav panel">
           <button className={section === "services" ? "selected" : ""} type="button" onClick={() => setSection("services")}>
-            <Bot size={18} /> 模型提供商
-          </button>
+            <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "model-management")}</button>
           <button className={section === "defaults" ? "selected" : ""} type="button" onClick={() => setSection("defaults")}>
-            <Box size={18} /> 默认模型
-          </button>
+            <Box size={18} />{i18nText("auto.595971a4b12c", {}, "model-management")}</button>
         </aside>
 
         {section === "services" ? (
@@ -609,7 +623,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
             <div className="panel provider-list-panel">
               <div className="provider-search">
                 <Search size={16} />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索模型提供商..." />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={i18nText("auto.f233a3964993", {}, "model-management")} />
                 <Filter size={16} />
               </div>
               <div className="list">
@@ -638,14 +652,13 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     setAddProviderOpen(true);
                   }}
                 >
-                  <Plus size={16} /> 添加提供商
-                </button>
+                  <Plus size={16} />{i18nText("auto.a76024c1657a", {}, "model-management")}</button>
               ) : null}
               {contextMenu ? (
                 <div className="provider-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
-                  <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} /> 编辑</button>
-                  <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} /> 备注</button>
-                  <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} /> 删除</button>
+                  <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} />{i18nText("auto.92bf3d8dead0", {}, "model-management")}</button>
+                  <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} />{i18nText("auto.3ab3119a5841", {}, "model-management")}</button>
+                  <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "model-management")}</button>
                 </div>
               ) : null}
             </div>
@@ -669,7 +682,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
                   <div className="settings-form">
                     <label>
-                      <span>API 密钥</span>
+                      <span>{i18nText("auto.98d0c31562f4", {}, "model-management")}</span>
                       <div className="inline-input">
                         <input
                           type={showKey ? "text" : "password"}
@@ -681,35 +694,31 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                         <button className="icon-button button" type="button" onClick={() => setShowKey((value) => !value)}>
                           {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
-                        <button className="button" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>
-                          检测
-                        </button>
+                        <button className="button" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>{i18nText("auto.f533ae6595de", {}, "model-management")}</button>
                       </div>
-                      <small>多个密钥使用逗号分隔；检测可使用当前输入值，不会保存。</small>
+                      <small>{i18nText("auto.92d078f94117", {}, "model-management")}</small>
                     </label>
                     <label>
-                      <span>API 地址</span>
+                      <span>{i18nText("auto.965c2669173e", {}, "model-management")}</span>
                       <input
                         value={draft.base_url}
                         disabled={!canWrite}
                         placeholder="https://api.example.com"
                         onChange={(event) => setDraft((current) => ({ ...current, base_url: event.target.value }))}
                       />
-                      <small>预览：{previewChatEndpoint(draft.base_url)}</small>
+                      <small>{i18nText("auto.af83ecb772ce", {}, "model-management")}{previewChatEndpoint(draft.base_url)}</small>
                     </label>
                     <div className="form-actions">
                       <button className="button primary" type="button" disabled={!canWrite || busy === "save-provider"} onClick={() => void saveProvider()}>
-                        <Save size={16} /> 保存服务
-                      </button>
+                        <Save size={16} />{i18nText("auto.467e7fc7e687", {}, "model-management")}</button>
                     </div>
                   </div>
 
                   <div className="provider-model-head">
-                    <h2>模型 <span className="tag">{providerModels.length}</span></h2>
+                    <h2>{i18nText("auto.2c9e007deb50", {}, "model-management")}<span className="tag">{providerModels.length}</span></h2>
                     <div className="model-head-actions">
                       <button className="button" type="button" disabled={!canWrite || busy === "sync-models"} onClick={() => void syncModels()}>
-                        <RefreshCw size={16} /> 获取模型列表
-                      </button>
+                        <RefreshCw size={16} />{i18nText("auto.6364367e8486", {}, "model-management")}</button>
                       {canWrite ? (
                         <button
                           className="button primary"
@@ -721,8 +730,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             setAddModelOpen(true);
                           }}
                         >
-                          <Plus size={16} /> 添加模型
-                        </button>
+                          <Plus size={16} />{i18nText("auto.3c70361b71f4", {}, "model-management")}</button>
                       ) : null}
                     </div>
                   </div>
@@ -734,7 +742,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             <ModelHealthIcon model={model} />
                             {model.name || model.model}
                           </strong>
-                          <small>{model.model} · {model.group_name || "未分组"}</small>
+                          <small>{model.model} · {model.group_name || i18nText("auto.edc6f39b341c", {}, "model-management")}</small>
                           <span className="capability-list">
                             <ModelTypeIcons types={model.model_types || []} />
                           </span>
@@ -745,11 +753,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             type="button"
                             disabled={!canWrite || busy === `check-model-${model.id}`}
                             onClick={() => void checkModelHealth(model)}
-                            title="检测模型连接"
+                            title={i18nText("auto.fdbb1cb69126", {}, "model-management")}
                           >
                             <RefreshCw size={16} />
                           </button>
-                          <button className="icon-button button" type="button" disabled={!canWrite} onClick={() => openModelEditor(model)} title="编辑模型">
+                          <button className="icon-button button" type="button" disabled={!canWrite} onClick={() => openModelEditor(model)} title={i18nText("auto.52c58a221c90", {}, "model-management")}>
                             <Pencil size={16} />
                           </button>
                           <button
@@ -757,7 +765,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             type="button"
                             disabled={!canWrite || busy === "delete-model"}
                             onClick={() => setDeleteModelTarget(model)}
-                            title="删除模型"
+                            title={i18nText("auto.d3ae4fca1475", {}, "model-management")}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -767,7 +775,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   </div>
                 </>
               ) : (
-                <div className="empty-state">请选择或添加一个模型提供商。</div>
+                <div className="empty-state">{i18nText("auto.1124eb5f4c93", {}, "model-management")}</div>
               )}
             </div>
           </>
@@ -782,8 +790,8 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     <div className="default-model-title">
                       <Icon size={18} />
                       <div>
-                        <strong>{item.title}</strong>
-                        <small>{item.description}</small>
+                        <strong>{i18nText(item.titleKey, {}, "model-management")}</strong>
+                        <small>{i18nText(item.descriptionKey, {}, "model-management")}</small>
                       </div>
                     </div>
                     <div className="default-model-control">
@@ -792,14 +800,14 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                         disabled={!canWrite || busy === item.purpose}
                         onChange={(event) => void selectDefaultModel(item.purpose, event.target.value)}
                       >
-                        <option value="">请选择模型</option>
+                        <option value="">{i18nText("auto.66153c6e4449", {}, "model-management")}</option>
                         {availableModels.map((model) => (
                           <option key={model.id} value={model.id}>
                             {(model.name || model.model)} | {providerByID[model.provider_id]?.name || model.provider_id}
                           </option>
                         ))}
                       </select>
-                      <button className="icon-button button" type="button" title="参数设置">
+                      <button className="icon-button button" type="button" title={i18nText("auto.23a3a837fb2a", {}, "model-management")}>
                         <SlidersHorizontal size={16} />
                       </button>
                     </div>
@@ -810,7 +818,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
           </div>
         )}
       </div>
-
       {addProviderOpen ? (
         <AddProviderModal
           busy={busy === "add-provider"}
@@ -824,7 +831,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
           onSubmit={addProvider}
         />
       ) : null}
-
       {providerEditState ? (
         <ProviderEditModal
           canWrite={canWrite}
@@ -839,7 +845,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
           onSave={() => void saveProviderEditor()}
         />
       ) : null}
-
       {addModelOpen ? (
         <AddModelModal
           busy={busy === "add-model"}
@@ -857,7 +862,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
           onSubmit={addModel}
         />
       ) : null}
-
       {editingModel && modelDraft ? (
         <ModelEditModal
           model={editingModel}
@@ -875,15 +879,15 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       {remarkState ? (
         <div className="provider-remark-backdrop">
           <div className="provider-remark-dialog" onClick={(event) => event.stopPropagation()}>
-            <h3>备注 - {remarkState.provider.name}</h3>
+            <h3>{i18nText("auto.150815ae2406", {}, "model-management")}{remarkState.provider.name}</h3>
             <textarea
               className="provider-remark-textarea"
-              placeholder="输入备注内容..."
+              placeholder={i18nText("auto.2c755f06d7b4", {}, "model-management")}
               value={remarkState.value}
               onChange={(event) => setRemarkState((current) => (current ? { ...current, value: event.target.value } : current))}
             />
             <div className="provider-remark-actions">
-              <button className="button" type="button" onClick={() => setRemarkState(null)}>取消</button>
+              <button className="button" type="button" onClick={() => setRemarkState(null)}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
               <button
                 className="button primary"
                 type="button"
@@ -898,26 +902,27 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                       config: { ...(target.config || {}), remark: remarkState.value }
                     });
                     setRemarkState(null);
-                    toast.success("备注已保存", target.name);
+                    toast.success(i18nText("auto.dc59ec4d1c1a", {}, "model-management"), target.name);
                     await load();
                   } catch (err) {
-                    toast.error("备注保存失败", err);
+                    toast.error(i18nText("auto.1a213874b733", {}, "model-management"), err);
                   } finally {
                     setBusy("");
                   }
                 }}
               >
-                <Save size={16} /> 保存
-              </button>
+                <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "model-management")}</button>
             </div>
           </div>
         </div>
       ) : null}
       {deleteTarget ? (
         <ConfirmDialog
-          title={`删除模型提供商「${deleteTarget.name}」`}
-          description="删除后会同时清理该提供商下的模型和相关默认模型绑定，此操作不可撤销。"
-          confirmLabel="确认删除"
+          title={i18nText("auto.a496e14cfd58", {
+            value0: deleteTarget.name
+          }, "model-management")}
+          description={i18nText("auto.f2b143e39d50", {}, "model-management")}
+          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "model-management")}
           busy={busy === "delete-provider"}
           closeOnBackdrop={false}
           tone="danger"
@@ -931,9 +936,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       ) : null}
       {deleteModelTarget ? (
         <ConfirmDialog
-          title={`删除模型「${deleteModelTarget.name || deleteModelTarget.model}」`}
-          description="删除后会清理引用该模型的默认模型绑定，此操作不可撤销。"
-          confirmLabel="确认删除"
+          title={i18nText("auto.9762cd0912d0", {
+            value0: deleteModelTarget.name || deleteModelTarget.model
+          }, "model-management")}
+          description={i18nText("auto.dd1e2ce5fd72", {}, "model-management")}
+          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "model-management")}
           busy={busy === "delete-model"}
           closeOnBackdrop={false}
           tone="danger"
@@ -951,7 +958,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
 function ModelTypeIcons({ types }: { types: string[] }) {
   if (types.length === 0) {
-    return <span className="model-type-muted">未标记类型</span>;
+    return <span className="model-type-muted">{i18nText("auto.fddbc2248d7d", {}, "model-management")}</span>;
   }
   return (
     <span className="model-type-icons">
@@ -959,7 +966,7 @@ function ModelTypeIcons({ types }: { types: string[] }) {
         const option = modelTypeOptions.find((item) => item.key === type);
         const Icon = option?.icon || Sparkles;
         return (
-          <span className="model-type-icon" data-model-type={type} data-tooltip={option?.label || type} key={type}>
+          <span className="model-type-icon" data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "model-management") : type} key={type}>
             <Icon size={14} />
           </span>
         );
@@ -970,14 +977,14 @@ function ModelTypeIcons({ types }: { types: string[] }) {
 
 function ModelHealthIcon({ model }: { model: ProviderModel }) {
   const status = model.health_status || "unknown";
-  const reason = model.health_reason || (status === "healthy" ? "连接正常" : "尚未检测");
+  const reason = model.health_reason || (status === "healthy" ? i18nText("auto.9181db657143", {}, "model-management") : i18nText("auto.9bc4dcc4d724", {}, "model-management"));
   if (status === "healthy") {
-    return <span className="model-health-wrap" title={reason}><CircleCheck className="model-health-icon healthy" size={15} aria-label="健康" /></span>;
+    return <span className="model-health-wrap" title={reason}><CircleCheck className="model-health-icon healthy" size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "model-management")} /></span>;
   }
   if (status === "unhealthy") {
-    return <span className="model-health-wrap" title={reason}><CircleAlert className="model-health-icon unhealthy" size={15} aria-label="不健康" /></span>;
+    return <span className="model-health-wrap" title={reason}><CircleAlert className="model-health-icon unhealthy" size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "model-management")} /></span>;
   }
-  return <span className="model-health-wrap" title={reason}><CircleHelp className="model-health-icon unknown" size={15} aria-label="未检测" /></span>;
+  return <span className="model-health-wrap" title={reason}><CircleHelp className="model-health-icon unknown" size={15} aria-label={i18nText("auto.af55d33df726", {}, "model-management")} /></span>;
 }
 
 function AddProviderModal({
@@ -996,19 +1003,19 @@ function AddProviderModal({
       <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
         <div className="dialog-head">
           <div>
-            <h3>添加模型提供商</h3>
-            <small>添加后可继续配置 API 地址、密钥和模型列表。</small>
+            <h3>{i18nText("auto.210c6fa959d0", {}, "model-management")}</h3>
+            <small>{i18nText("auto.f3e775c5852c", {}, "model-management")}</small>
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="provider-add-avatar">P</div>
         <div className="settings-form">
           <label>
-            <span>模型提供商名称</span>
-            <input name="name" placeholder="例如 OpenAI" />
+            <span>{i18nText("auto.45566d126805", {}, "model-management")}</span>
+            <input name="name" placeholder={i18nText("auto.bdc9a19f411a", {}, "model-management")} />
           </label>
           <label>
-            <span>提供商类型</span>
+            <span>{i18nText("auto.6bd20b2c2f6c", {}, "model-management")}</span>
             <select name="provider_kind" defaultValue={providerAddOptions[0].key}>
               {providerAddOptions.map((option) => (
                 <option key={option.key} value={option.key}>{option.label}</option>
@@ -1018,10 +1025,9 @@ function AddProviderModal({
         </div>
         <ApiErrorView error={error} />
         <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>取消</button>
+          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
           <button className="button primary" type="submit" disabled={busy}>
-            <Plus size={16} /> 添加
-          </button>
+            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "model-management")}</button>
         </div>
       </form>
     </div>
@@ -1048,14 +1054,14 @@ function ProviderEditModal({
       <div className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
-            <h3>编辑模型提供商</h3>
+            <h3>{i18nText("auto.acfbb7a7bfd4", {}, "model-management")}</h3>
             <small>{state.provider.id}</small>
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form">
           <label>
-            <span>名称</span>
+            <span>{i18nText("auto.d959a4255cef", {}, "model-management")}</span>
             <input
               value={state.name}
               disabled={!canWrite || busy}
@@ -1063,7 +1069,7 @@ function ProviderEditModal({
             />
           </label>
           <label>
-            <span>类型</span>
+            <span>{i18nText("auto.3164bb6eb05f", {}, "model-management")}</span>
             <select
               value={state.type}
               disabled={!canWrite || busy}
@@ -1075,10 +1081,9 @@ function ProviderEditModal({
         </div>
         <ApiErrorView error={state.error} />
         <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>取消</button>
+          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
           <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} /> 保存
-          </button>
+            <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "model-management")}</button>
         </div>
       </div>
     </div>
@@ -1109,14 +1114,14 @@ function AddModelModal({
       <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
         <div className="dialog-head">
           <div>
-            <h3>添加模型</h3>
+            <h3>{i18nText("auto.3c70361b71f4", {}, "model-management")}</h3>
             <small>{providerName}</small>
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form">
           <label>
-            <span>模型 ID</span>
+            <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
             <input
               value={draft.model}
               disabled={!canWrite || busy}
@@ -1126,30 +1131,29 @@ function AddModelModal({
             />
           </label>
           <label>
-            <span>模型名称</span>
+            <span>{i18nText("auto.103deedee6bf", {}, "model-management")}</span>
             <input
               value={draft.name}
               disabled={!canWrite || busy}
-              placeholder="默认使用模型 ID"
+              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "model-management")}
               onChange={(event) => onChange({ ...draft, name: event.target.value })}
             />
           </label>
           <label>
-            <span>分组名称</span>
+            <span>{i18nText("auto.7fe38732a8a4", {}, "model-management")}</span>
             <input
               value={draft.group_name}
               disabled={!canWrite || busy}
-              placeholder="默认使用模型 ID"
+              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "model-management")}
               onChange={(event) => onChange({ ...draft, group_name: event.target.value })}
             />
           </label>
         </div>
         <ApiErrorView error={error} />
         <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>取消</button>
+          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
           <button className="button primary" type="submit" disabled={!canWrite || busy}>
-            <Plus size={16} /> 添加
-          </button>
+            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "model-management")}</button>
         </div>
       </form>
     </div>
@@ -1186,26 +1190,26 @@ function ModelEditModal({
       <div className="settings-dialog wide" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
-            <h3>编辑模型</h3>
+            <h3>{i18nText("auto.52c58a221c90", {}, "model-management")}</h3>
             <small>{model.model}</small>
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form two-column">
           <label>
-            <span>模型 ID</span>
+            <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
             <input value={model.model} disabled />
           </label>
           <label>
-            <span>模型名称</span>
+            <span>{i18nText("auto.103deedee6bf", {}, "model-management")}</span>
             <input value={draft.name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           </label>
           <label>
-            <span>分组名称</span>
+            <span>{i18nText("auto.7fe38732a8a4", {}, "model-management")}</span>
             <input value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
           </label>
           <div className="span-two model-type-picker">
-            <span>模型类型</span>
+            <span>{i18nText("auto.90891e773eb4", {}, "model-management")}</span>
             <div>
               {modelTypeOptions.map((item) => {
                 const Icon = item.icon;
@@ -1218,14 +1222,14 @@ function ModelEditModal({
                     type="button"
                     onClick={() => toggleModelType(item.key)}
                   >
-                    <Icon size={15} /> {item.label}
+                    <Icon size={15} /> {i18nText(item.labelKey, {}, "model-management")}
                   </button>
                 );
               })}
             </div>
           </div>
           <label>
-            <span>支持增量文本输出</span>
+            <span>{i18nText("auto.6d8c2dfb5ad0", {}, "model-management")}</span>
             <button
               className={`toggle model-stream-toggle ${draft.supports_stream ? "on" : ""}`}
               disabled={!canWrite}
@@ -1237,10 +1241,9 @@ function ModelEditModal({
           </label>
         </div>
         <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>取消</button>
+          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
           <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} /> 保存模型
-          </button>
+            <Save size={16} />{i18nText("auto.3eb8a650c3f1", {}, "model-management")}</button>
         </div>
       </div>
     </div>

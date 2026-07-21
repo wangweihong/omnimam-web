@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useTranslation } from "react-i18next"
 
 function FormSection({
   title,
@@ -53,6 +54,7 @@ function MoreSettings({
   forceOpen?: boolean
   className?: string
 }>) {
+  const { t } = useTranslation("common")
   const [open, setOpen] = React.useState(defaultOpen)
   const contentId = React.useId()
 
@@ -71,9 +73,9 @@ function MoreSettings({
         onClick={() => setOpen((current) => !current)}
       >
         <span className="grid gap-0.5 text-left">
-          <span className="text-sm font-medium">更多设置</span>
+          <span className="text-sm font-medium">{t("form.moreSettings")}</span>
           <span className="text-xs text-muted-foreground">
-            {configuredCount > 0 ? `已配置 ${configuredCount} 项` : "使用默认设置"}
+            {configuredCount > 0 ? t("form.configured", { count: configuredCount }) : t("form.defaults")}
           </span>
         </span>
         <ChevronDown

@@ -13,6 +13,7 @@ import {
 } from "@omnimam/shared";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { PageHeader } from "../components/PageHeader";
+import { useTranslation } from "react-i18next";
 
 function downloadJSON(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -25,6 +26,7 @@ function downloadJSON(name: string, data: unknown) {
 }
 
 export function Canvases() {
+  const { t } = useTranslation("canvas");
   const navigate = useNavigate();
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [canvases, setCanvases] = useState<CanvasRecord[]>([]);
@@ -48,7 +50,7 @@ export function Canvases() {
       const resp = await createCanvas({
         kind,
         icon: kind === "smart" ? "sparkles" : "layers",
-        title: kind === "smart" ? "智能画布" : "未命名画布"
+        title: kind === "smart" ? t("list.smartTitle") : t("list.untitled")
       });
       navigate(`/canvases/${resp.canvas.id}`);
     } catch (err) {
@@ -59,7 +61,7 @@ export function Canvases() {
   }
 
   async function rename(canvas: CanvasRecord) {
-    const next = window.prompt("画布名称", canvas.title || canvas.name || "");
+    const next = window.prompt(t("list.renamePrompt"), canvas.title || canvas.name || "");
     if (!next || next === canvas.title) return;
     setError(null);
     try {
@@ -71,7 +73,7 @@ export function Canvases() {
   }
 
   async function remove(canvas: CanvasRecord) {
-    if (!window.confirm(`删除画布「${canvas.title || canvas.name || canvas.id}」？`)) return;
+    if (!window.confirm(t("list.deleteConfirm", { name: canvas.title || canvas.name || canvas.id }))) return;
     setError(null);
     try {
       await deleteCanvas(canvas.id);
@@ -115,25 +117,25 @@ export function Canvases() {
   const headerActions = useMemo(() => (
     <>
       <button className="button" type="button" onClick={() => void load()}>
-        <RefreshCw size={16} /> 刷新
+        <RefreshCw size={16} /> {t("list.refresh")}
       </button>
       <button className="button" type="button" onClick={() => importInputRef.current?.click()}>
-        <FileUp size={16} /> 导入 JSON
+        <FileUp size={16} /> {t("list.importJson")}
       </button>
       <button className="button" type="button" disabled={busy === "classic"} onClick={() => void create("classic")}>
-        <Plus size={16} /> 普通画布
+        <Plus size={16} /> {t("list.classic")}
       </button>
       <button className="button primary" type="button" disabled={busy === "smart"} onClick={() => void create("smart")}>
-        <Sparkles size={16} /> 智能画布
+        <Sparkles size={16} /> {t("list.smart")}
       </button>
       <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importFile} />
     </>
-  ), [busy]);
+  ), [busy, t]);
 
   return (
     <section>
       <PageHeader
-        title="画布"
+        title={t("list.title")}
         actions={headerActions}
       />
       <ApiErrorView error={error} />
@@ -143,17 +145,17 @@ export function Canvases() {
             <button className="canvas-card-main" type="button" onClick={() => navigate(`/canvases/${canvas.id}`)}>
               {canvas.kind === "smart" ? <Sparkles size={20} /> : <GitBranch size={20} />}
               <strong>{canvas.title || canvas.name || canvas.id}</strong>
-              <span>{canvas.kind || "classic"} canvas · {canvas.node_count || 0} nodes</span>
-              <p>{canvas.description || "双击或点击进入编辑器。"}</p>
+              <span>{t("list.summary", { kind: canvas.kind === "smart" ? t("list.smart") : t("list.classic"), count: canvas.node_count || 0 })}</span>
+              <p>{canvas.description || t("list.openHint")}</p>
             </button>
             <div className="canvas-card-actions">
-              <button className="icon-button" type="button" title="重命名" onClick={() => void rename(canvas)}>
+              <button className="icon-button" type="button" title={t("list.rename")} aria-label={t("list.rename")} onClick={() => void rename(canvas)}>
                 Aa
               </button>
-              <button className="icon-button" type="button" title="导出" onClick={() => void exportOne(canvas)}>
+              <button className="icon-button" type="button" title={t("list.export")} aria-label={t("list.export")} onClick={() => void exportOne(canvas)}>
                 <Download size={15} />
               </button>
-              <button className="icon-button danger" type="button" title="删除" onClick={() => void remove(canvas)}>
+              <button className="icon-button danger" type="button" title={t("list.delete")} aria-label={t("list.delete")} onClick={() => void remove(canvas)}>
                 <Trash2 size={15} />
               </button>
             </div>
@@ -162,9 +164,8 @@ export function Canvases() {
         {!canvases.length && (
           <article className="canvas-card ghost">
             <GitBranch size={20} />
-            <strong>还没有画布</strong>
-            <span>create</span>
-            <p>创建普通画布或智能画布开始组织资产和任务。</p>
+            <strong>{t("list.empty")}</strong>
+            <p>{t("list.emptyHint")}</p>
           </article>
         )}
       </div>

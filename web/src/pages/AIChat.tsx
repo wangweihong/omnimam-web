@@ -71,6 +71,8 @@ import {
 import { useToast } from "../components/ToastViewport";
 import "./AIChat.css";
 
+import { formatDateTime, getActiveLocale, translate as i18nText } from "@/i18n";
+
 type Role = "user" | "assistant";
 type ModelCapability = "reasoning" | "vision" | "image" | "code";
 type AssistantTab = "model" | "prompt" | "phrase" | "mcp";
@@ -197,12 +199,16 @@ interface TextZipFile {
   content: string;
 }
 
-const modelCapabilities: Record<ModelCapability, { label: string; icon: typeof Brain }> = {
-  reasoning: { label: "推理", icon: Brain },
-  vision: { label: "视觉", icon: Eye },
-  image: { label: "图像", icon: Image },
-  code: { label: "代码", icon: Code2 }
+const modelCapabilities: Record<ModelCapability, { labelKey: string; icon: typeof Brain }> = {
+  reasoning: { labelKey: "capabilities.reasoning", icon: Brain },
+  vision: { labelKey: "capabilities.vision", icon: Eye },
+  image: { labelKey: "capabilities.image", icon: Image },
+  code: { labelKey: "capabilities.code", icon: Code2 }
 };
+
+function modelCapabilityLabel(capability: ModelCapability) {
+  return i18nText(modelCapabilities[capability].labelKey, {}, "ai-chat");
+}
 
 const modelOptions: ModelOption[] = [];
 
@@ -265,18 +271,18 @@ function defaultAssistantModelSettings(): Pick<AssistantPreset, "contextSize" | 
   };
 }
 
-const slashCommands = [
-  { id: "translate", command: "/翻译", label: "翻译", description: "临时调用翻译助手", assistantId: "translator", icon: Languages },
-  { id: "summary", command: "/总结", label: "总结", description: "提炼重点和行动项", assistantId: "general", icon: Sparkles },
-  { id: "code", command: "/解释代码", label: "解释代码", description: "临时调用代码解释助手", assistantId: "code", icon: Wand2 }
-];
+function getSlashCommands() { return [
+  { id: "translate", command: i18nText("commands.translate.command", {}, "ai-chat"), label: i18nText("commands.translate.label", {}, "ai-chat"), description: i18nText("commands.translate.description", {}, "ai-chat"), assistantId: "translator", icon: Languages },
+  { id: "summary", command: i18nText("commands.summary.command", {}, "ai-chat"), label: i18nText("commands.summary.label", {}, "ai-chat"), description: i18nText("commands.summary.description", {}, "ai-chat"), assistantId: "general", icon: Sparkles },
+  { id: "code", command: i18nText("commands.code.command", {}, "ai-chat"), label: i18nText("commands.code.label", {}, "ai-chat"), description: i18nText("commands.code.description", {}, "ai-chat"), assistantId: "code", icon: Wand2 }
+]; }
 
 function apiAssistantToPreset(assistant: ApiAssistant, models: ModelOption[]): AssistantPreset {
   const runtime = assistant.runtime_config || {};
   return {
     id: assistant.id,
     name: assistant.name,
-    description: assistant.system ? "系统助手" : "用户自定义预设",
+    description: assistant.system ? i18nText("auto.999492e3f11f", {}, "ai-chat") : i18nText("auto.25d7922e766d", {}, "ai-chat"),
     icon: assistant.system ? "AI" : "New",
     system: assistant.system,
     suggestedModel: assistant.suggested_model?.display_name || modelNameFromId(models, assistant.suggested_model_id),
@@ -330,7 +336,7 @@ function assistantPresetToRequest(assistant: AssistantPreset, models: ModelOptio
 }
 
 function apiMessageToChatMessage(message: ApiMessage): ChatMessage {
-  const assistantName = snapshotLabel(message.assistant_snapshot, "助手");
+  const assistantName = snapshotLabel(message.assistant_snapshot, i18nText("auto.364ec9627461", {}, "ai-chat"));
   const modelName = snapshotLabel(message.model_snapshot, "");
   return {
     id: message.id,
@@ -355,11 +361,11 @@ function apiMessageToChatMessage(message: ApiMessage): ChatMessage {
 
 function apiTopicToSummary(topic: ApiTopic, messages: ChatMessage[], models: ModelOption[], assistants: AssistantPreset[]): TopicSummary {
   const modelName = topic.model?.display_name || modelNameFromId(models, topic.model_id);
-  const assistantName = topic.assistant?.name || assistants.find((assistant) => assistant.id === topic.assistant_id)?.name || assistants[0]?.name || "助手";
+  const assistantName = topic.assistant?.name || assistants.find((assistant) => assistant.id === topic.assistant_id)?.name || assistants[0]?.name || i18nText("auto.364ec9627461", {}, "ai-chat");
   return {
     id: topic.id,
     title: topic.title,
-    lastActive: topic.last_active_at ? new Date(topic.last_active_at).toLocaleString("zh-CN") : "刚刚",
+    lastActive: topic.last_active_at ? formatDateTime(topic.last_active_at) : i18nText("auto.aa83d5b68444", {}, "ai-chat"),
     model: modelName,
     assistantName,
     pinned: topic.pinned,
@@ -412,13 +418,13 @@ function readImageAttachment(file: File): Promise<ComposerAttachment> {
         base64Data
       });
     };
-    reader.onerror = () => reject(reader.error || new Error("读取图片失败"));
+    reader.onerror = () => reject(reader.error || new Error(i18nText("auto.4680875933c2", {}, "ai-chat")));
     reader.readAsDataURL(file);
   });
 }
 
 function nowLabel() {
-  return new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  return new Intl.DateTimeFormat(getActiveLocale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 }
 
 function makeId(prefix: string) {
@@ -426,7 +432,7 @@ function makeId(prefix: string) {
 }
 
 function uniqueAssistantName(name: string, assistants: AssistantPreset[]) {
-  const base = name.trim() || "新建助手";
+  const base = name.trim() || i18nText("auto.c5a204bb49d4", {}, "ai-chat");
   const names = new Set(assistants.map((assistant) => assistant.name.trim().toLowerCase()));
   if (!names.has(base.toLowerCase())) return base;
   let index = 2;
@@ -436,7 +442,7 @@ function uniqueAssistantName(name: string, assistants: AssistantPreset[]) {
 
 function assistantInitial(name: string) {
   const trimmed = name.trim();
-  if (!trimmed) return "助";
+  if (!trimmed) return i18nText("auto.708fcbb6307d", {}, "ai-chat");
   const first = Array.from(trimmed)[0];
   return /[\u4e00-\u9fa5]/.test(first) ? first : first.toUpperCase();
 }
@@ -577,7 +583,7 @@ function downloadBlob(blob: Blob, fileName: string) {
 
 function conversationMarkdown(topic: TopicSummary, exportedAt: string) {
   const lines = [
-    `# ${topic.title || "未命名对话"}`,
+    `# ${topic.title || i18nText("auto.1f5ca0ac6077", {}, "ai-chat")}`,
     "",
     `- Topic ID: ${topic.id}`,
     `- Model: ${topic.model}`,
@@ -588,17 +594,17 @@ function conversationMarkdown(topic: TopicSummary, exportedAt: string) {
   ];
 
   topic.messages.forEach((message, index) => {
-    const speaker = message.role === "user" ? "你" : message.assistantName || "助手";
+    const speaker = message.role === "user" ? i18nText("auto.f75add12bdd2", {}, "ai-chat") : message.assistantName || i18nText("auto.364ec9627461", {}, "ai-chat");
     lines.push(`## ${index + 1}. ${speaker}`);
     lines.push(`- Role: ${message.role}`);
     lines.push(`- Created At: ${message.createdAt}`);
     if (message.model) lines.push(`- Model: ${message.model}`);
     if (message.version) lines.push(`- Version: v${message.version}`);
     if (message.status) lines.push(`- Status: ${message.status}`);
-    lines.push("", message.content || "（空消息）", "");
+    lines.push("", message.content || i18nText("auto.dc16f8735a24", {}, "ai-chat"), "");
   });
 
-  if (!topic.messages.length) lines.push("当前对话暂无消息。", "");
+  if (!topic.messages.length) lines.push(i18nText("auto.1f54cabc7943", {}, "ai-chat"), "");
   return lines.join("\n");
 }
 
@@ -610,12 +616,13 @@ function lastAssistantMessageIndex(messages: ChatMessage[]) {
 }
 
 export function AIChat({ canWrite }: { canWrite: boolean }) {
+  const slashCommands = getSlashCommands();
   const toast = useToast();
   const location = useLocation();
   const [assistants, setAssistants] = useState<AssistantPreset[]>([]);
   const [activeAssistantId, setActiveAssistantId] = useState("");
   const [activeModel, setActiveModel] = useState("");
-  const [topicTitle, setTopicTitle] = useState("未命名新话题");
+  const [topicTitle, setTopicTitle] = useState(i18nText("auto.d00a3ff8b212", {}, "ai-chat"));
   const [editingTitle, setEditingTitle] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -665,7 +672,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   const [topics, setTopics] = useState<TopicSummary[]>([]);
   const fallbackAssistant: AssistantPreset = {
     id: "",
-    name: "助手",
+    name: i18nText("auto.364ec9627461", {}, "ai-chat"),
     description: "",
     icon: "AI",
     system: true,
@@ -677,7 +684,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     maxTokens: 4096,
     ...defaultAssistantModelSettings()
   };
-  const fallbackModel: ModelOption = { id: "", name: "未选择模型", provider: "OmniMAM", capabilities: [] };
+  const fallbackModel: ModelOption = { id: "", name: i18nText("auto.1a29ab7c52f4", {}, "ai-chat"), provider: "OmniMAM", capabilities: [] };
 
   const activeAssistant = assistants.find((assistant) => assistant.id === activeAssistantId) || assistants[0] || fallbackAssistant;
   const activeModelOption = availableModels.find((model) => model.name === activeModel) || availableModels.find(isSelectableModel) || availableModels[0] || fallbackModel;
@@ -762,13 +769,13 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       } else {
         setSelectedTopicId("");
         setHistoryPreviewTopicId("");
-        setTopicTitle("未命名新话题");
+        setTopicTitle(i18nText("auto.d00a3ff8b212", {}, "ai-chat"));
         setMessages([]);
         setActiveModel(nextModels.find(isSelectableModel)?.name || "");
         setActiveAssistantId(nextAssistants[0]?.id || "");
       }
     } catch (error) {
-      toast.error("加载 AI 聊天失败", error);
+      toast.error(i18nText("auto.586648fec062", {}, "ai-chat"), error);
     }
   }
 
@@ -779,7 +786,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         const syntheticTopic: TopicSummary = {
           id: topicId,
           title: topicTitle,
-          lastActive: "刚刚",
+          lastActive: i18nText("auto.aa83d5b68444", {}, "ai-chat"),
           model: activeModel,
           assistantName: activeAssistant.name,
           pinned: selectedTopic?.pinned || false,
@@ -793,7 +800,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   async function ensureTopic() {
     if (selectedTopic) return selectedTopic;
     const topic = unwrapAiChatResponse(await createAiChatTopic({
-      title: topicTitle.trim() || "未命名新话题",
+      title: topicTitle.trim() || i18nText("auto.d00a3ff8b212", {}, "ai-chat"),
       assistant_id: activeAssistant.id || undefined,
       model_id: modelIdFromName(availableModels, activeModel)
     }));
@@ -826,7 +833,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             status: "generating" as const
           }
         ];
-      return { ...topic, lastActive: "刚刚", messages: nextMessages };
+      return { ...topic, lastActive: i18nText("auto.aa83d5b68444", {}, "ai-chat"), messages: nextMessages };
     });
   }
 
@@ -884,8 +891,8 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     });
   }
 
-  function showPending(title = "功能开发中") {
-    toast.info(title, "当前正式切片暂未开放该能力。");
+  function showPending(title = i18nText("auto.601f7e953222", {}, "ai-chat")) {
+    toast.info(title, i18nText("auto.977efb09d271", {}, "ai-chat"));
   }
 
   function toggleSlashShortcuts() {
@@ -893,16 +900,16 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       setSlashShortcutsEnabled(false);
       setSlashOpen(false);
       setSlashIndex(0);
-      toast.info("快捷键功能已关闭", "行首输入 / 将不再打开命令菜单，可在工具栏重新开启。");
+      toast.info(i18nText("auto.fcc7d25cfddd", {}, "ai-chat"), i18nText("auto.6a24624853a2", {}, "ai-chat"));
       return;
     }
     setSlashShortcutsEnabled(true);
-    toast.success("快捷键功能已开启", "行首输入 / 可预览命令。");
+    toast.success(i18nText("auto.d6f9b194bfd0", {}, "ai-chat"), i18nText("auto.edd2b0d05421", {}, "ai-chat"));
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }
 
   function showMissingTranslationModel() {
-    toast.warning("未设置默认翻译模型", "请前往模型管理 > 默认模型 > 翻译模型设置。");
+    toast.warning(i18nText("auto.bc9dfa531125", {}, "ai-chat"), i18nText("auto.f225d8f2d45c", {}, "ai-chat"));
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -915,12 +922,17 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   function attachmentSummary(attachments: ComposerAttachment[]) {
     if (!attachments.length) return "";
     const names = attachments.map((attachment) => attachment.name).join("、");
-    return `已附加 ${attachments.length} 个媒体：${names}`;
+    return i18nText("auto.3bf2f7a25c5f", {
+      value0: attachments.length,
+      value1: names
+    }, "ai-chat");
   }
 
   function openMediaUpload() {
     if (!canAttachVisualMedia) {
-      toast.warning("当前模型不支持图像或视觉能力", `${activeModelOption.name} 未声明 vision/image capability。`);
+      toast.warning(i18nText("auto.0fbdf487889f", {}, "ai-chat"), i18nText("auto.63b5632e4c76", {
+        value0: activeModelOption.name
+      }, "ai-chat"));
       window.setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
@@ -931,21 +943,23 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/bmp"]);
     const selectedFiles = Array.from(files || []).filter((file) => allowedTypes.has(file.type));
     if (!selectedFiles.length) {
-      toast.warning("请选择支持的图片", "支持 jpg、png、webp、bmp。");
+      toast.warning(i18nText("auto.327fc2e810d6", {}, "ai-chat"), i18nText("auto.33d3d3e3723c", {}, "ai-chat"));
       return;
     }
     const oversized = selectedFiles.find((file) => file.size > 5 * 1024 * 1024);
     if (oversized) {
-      toast.warning("图片超过 5MB", `${oversized.name} 超过单张图片大小限制。`);
+      toast.warning(i18nText("auto.f548a726a446", {}, "ai-chat"), i18nText("auto.f964049a570f", {
+        value0: oversized.name
+      }, "ai-chat"));
       return;
     }
     try {
       const nextAttachments = await Promise.all(selectedFiles.map(readImageAttachment));
       setComposerAttachments((current) => [...current, ...nextAttachments]);
-      toast.success("已添加图片", attachmentSummary(nextAttachments));
+      toast.success(i18nText("auto.807b38d4af9a", {}, "ai-chat"), attachmentSummary(nextAttachments));
       window.setTimeout(() => inputRef.current?.focus(), 0);
     } catch (error) {
-      toast.error("读取图片失败", error);
+      toast.error(i18nText("auto.4680875933c2", {}, "ai-chat"), error);
     }
   }
 
@@ -963,7 +977,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       return null;
     }
     if (!isSelectableModel(translationModelOption)) {
-      toast.warning("默认翻译模型异常", translationModelOption.healthReason || "请先在模型管理中检测并恢复模型连接。");
+      toast.warning(i18nText("auto.73c66b4c687e", {}, "ai-chat"), translationModelOption.healthReason || i18nText("auto.50d1aa181ede", {}, "ai-chat"));
       return null;
     }
     return translationModelOption;
@@ -974,7 +988,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     if (!model) return;
     const content = source.trim();
     if (!content) {
-      toast.warning("请输入需要翻译的内容");
+      toast.warning(i18nText("auto.860009ad759f", {}, "ai-chat"));
       window.setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
@@ -982,7 +996,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     if (composerTranslation && input === composerTranslation.translatedContent) {
       setInput(composerTranslation.originalContent);
       setComposerTranslation(null);
-      toast.info("已恢复原文");
+      toast.info(i18nText("auto.abcac197f3ad", {}, "ai-chat"));
       window.setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
@@ -1007,11 +1021,11 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         targetLanguage
       });
       setInputTranslating(false);
-      toast.success("已翻译输入内容", `${model.name} · ${targetLanguage}`);
+      toast.success(i18nText("auto.fd7dcb932180", {}, "ai-chat"), `${model.name} · ${targetLanguage}`);
       window.setTimeout(() => inputRef.current?.focus(), 0);
     } catch (error) {
       setInputTranslating(false);
-      toast.error("翻译输入内容失败", error);
+      toast.error(i18nText("auto.aa8b4757b761", {}, "ai-chat"), error);
     }
   }
 
@@ -1034,7 +1048,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             : item
         ))
       }));
-      toast.info("已取消译文");
+      toast.info(i18nText("auto.5348cca50d51", {}, "ai-chat"));
       return;
     }
     const model = getTranslationModelOrWarn();
@@ -1063,7 +1077,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             : item
         ))
       }));
-      toast.success("已翻译对话内容", `${model.name} · ${targetLanguage}`);
+      toast.success(i18nText("auto.88b67d1655d5", {}, "ai-chat"), `${model.name} · ${targetLanguage}`);
     } catch (error) {
       updateTopicState(selectedTopic.id, (topic) => ({
         ...topic,
@@ -1071,7 +1085,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
           item.id === message.id ? { ...item, translationStatus: undefined, translationContent: undefined } : item
         ))
       }));
-      toast.error("翻译对话内容失败", error);
+      toast.error(i18nText("auto.16e095f098ce", {}, "ai-chat"), error);
     }
   }
 
@@ -1087,8 +1101,8 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
 
   function confirmExportConversation() {
     if (!selectedTopic) {
-      setExportError("当前没有可导出的对话。");
-      toast.warning("没有可导出的对话");
+      setExportError(i18nText("auto.0abf635de71a", {}, "ai-chat"));
+      toast.warning(i18nText("auto.d0c51e8ce1d1", {}, "ai-chat"));
       return;
     }
 
@@ -1113,23 +1127,25 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       ]);
       downloadBlob(zip, `${sanitizeDownloadName(selectedTopic.title)}-conversation.zip`);
       closeExportConfirm();
-      toast.success("已导出当前对话", `${selectedTopic.messages.length} 条消息已打包下载。`);
+      toast.success(i18nText("auto.0db12fe42703", {}, "ai-chat"), i18nText("auto.ca57a885189d", {
+        value0: selectedTopic.messages.length
+      }, "ai-chat"));
     } catch (error) {
-      setExportError("导出失败，请重试。");
-      toast.error("导出失败", error);
+      setExportError(i18nText("auto.9ad925a81720", {}, "ai-chat"));
+      toast.error(i18nText("auto.79826873707d", {}, "ai-chat"), error);
     }
   }
 
   async function finishTopicTitleEdit() {
     setEditingTitle(false);
-    const title = topicTitle.trim() || "未命名新话题";
+    const title = topicTitle.trim() || i18nText("auto.d00a3ff8b212", {}, "ai-chat");
     setTopicTitle(title);
     if (selectedTopicId) {
       try {
         unwrapAiChatResponse(await updateAiChatTopic({ topic_id: selectedTopicId }, { title }));
         updateTopicState(selectedTopicId, (topic) => ({ ...topic, title }));
       } catch (error) {
-        toast.error("重命名话题失败", error);
+        toast.error(i18nText("auto.488c7ec43e58", {}, "ai-chat"), error);
       }
     }
   }
@@ -1138,7 +1154,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     if (!canWrite) return;
     try {
       const topic = unwrapAiChatResponse(await createAiChatTopic({
-        title: "未命名新话题",
+        title: i18nText("auto.d00a3ff8b212", {}, "ai-chat"),
         assistant_id: activeAssistant.id || undefined,
         model_id: modelIdFromName(availableModels, activeModel)
       }));
@@ -1148,9 +1164,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       setMessages([]);
       setSelectedTopicId(newTopic.id);
       setHistoryPreviewTopicId(newTopic.id);
-      toast.success("已创建新话题");
+      toast.success(i18nText("auto.df482b5adf5e", {}, "ai-chat"));
     } catch (error) {
-      toast.error("创建新话题失败", error);
+      toast.error(i18nText("auto.be00ddf2f11a", {}, "ai-chat"), error);
     }
   }
 
@@ -1166,7 +1182,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     if (!slashShortcutsEnabled) {
       setSlashOpen(false);
       setSlashIndex(0);
-      if (shouldOpenSlash) toast.info("快捷键功能已关闭", "可通过输入框工具栏重新开启快捷键。");
+      if (shouldOpenSlash) toast.info(i18nText("auto.fcc7d25cfddd", {}, "ai-chat"), i18nText("auto.3529e71d58c4", {}, "ai-chat"));
       return;
     }
     setSlashOpen(shouldOpenSlash);
@@ -1209,7 +1225,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     }
     setTemporaryCommand(command.command);
     setSlashOpen(false);
-    toast.info("斜杠命令功能开发中", `${command.command} 已作为本次请求的临时助手预览。`);
+    toast.info(i18nText("auto.93211bfd2456", {}, "ai-chat"), i18nText("auto.42dfbee1f911", {
+      value0: command.command
+    }, "ai-chat"));
     inputRef.current?.focus();
   }
 
@@ -1242,7 +1260,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         content: "",
         createdAt: nowLabel(),
         model: activeModel,
-        assistantName: command ? `${assistantForRun.name}（临时）` : assistantForRun.name,
+        assistantName: command ? i18nText("auto.bd4ebeaf05b6", {
+          value0: assistantForRun.name
+        }, "ai-chat") : assistantForRun.name,
         version: 1,
         status: "generating"
       };
@@ -1250,7 +1270,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         ...current,
         model: activeModel,
         assistantName: assistantForRun.name,
-        lastActive: "刚刚",
+        lastActive: i18nText("auto.aa83d5b68444", {}, "ai-chat"),
         messages: [...current.messages, userMessage, assistantMessage]
       }));
       setPendingRuns((current) => [...current, { id: assistantMessageId, topicId: topic.id, assistantMessageId }]);
@@ -1274,27 +1294,27 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       });
       setPendingRuns((current) => current.filter((run) => run.id !== assistantMessageId));
       await refreshTopic(topic.id);
-      toast.success("回复已生成", "AI 聊天消息已完成。");
+      toast.success(i18nText("auto.852eb5d0834e", {}, "ai-chat"), i18nText("auto.2dc608bfbd2e", {}, "ai-chat"));
     } catch (error) {
       setInput(content);
       setComposerAttachments(attachments);
       setPendingRuns((current) => current.filter((run) => run.topicId !== selectedTopicId));
-      toast.error("发送失败", error);
+      toast.error(i18nText("auto.826e69d3bd48", {}, "ai-chat"), error);
     }
   }
 
   async function stopGeneration() {
     if (!currentPendingRun?.generationId) {
-      toast.info("暂无运行中的生成");
+      toast.info(i18nText("auto.ec0c9e9ad1b2", {}, "ai-chat"));
       return;
     }
     try {
       unwrapAiChatResponse(await stopAiChatGeneration({ generation_id: currentPendingRun.generationId }));
       setPendingRuns((current) => current.filter((run) => run.id !== currentPendingRun.id));
       await refreshTopic(selectedTopicId);
-      toast.warning("已停止生成");
+      toast.warning(i18nText("auto.af8ff6f00368", {}, "ai-chat"));
     } catch (error) {
-      toast.error("停止生成失败", error);
+      toast.error(i18nText("auto.87c80188a056", {}, "ai-chat"), error);
     }
   }
 
@@ -1317,10 +1337,10 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       });
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
       await refreshTopic(selectedTopic.id);
-      toast.success("已重新生成");
+      toast.success(i18nText("auto.a48a8e46498e", {}, "ai-chat"));
     } catch (error) {
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
-      toast.error("重新生成失败", error);
+      toast.error(i18nText("auto.3ad86dd90d6f", {}, "ai-chat"), error);
     }
   }
 
@@ -1340,7 +1360,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     if (!selectedTopic || hasGenerating) return;
     const content = messageEditDraft.trim();
     if (!content) {
-      toast.warning("消息内容不能为空");
+      toast.warning(i18nText("auto.5a1a9eb52036", {}, "ai-chat"));
       return;
     }
     const runId = makeId("edit-regen");
@@ -1358,10 +1378,10 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       });
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
       await refreshTopic(selectedTopic.id);
-      toast.success("已编辑并重新生成");
+      toast.success(i18nText("auto.1808dc8b4bf3", {}, "ai-chat"));
     } catch (error) {
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
-      toast.error("编辑后重新生成失败", error);
+      toast.error(i18nText("auto.abcd6ef51e64", {}, "ai-chat"), error);
     }
   }
 
@@ -1381,10 +1401,10 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       });
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
       await refreshTopic(selectedTopic.id);
-      toast.success("已重新生成");
+      toast.success(i18nText("auto.a48a8e46498e", {}, "ai-chat"));
     } catch (error) {
       setPendingRuns((current) => current.filter((run) => run.id !== runId));
-      toast.error("重新生成失败", error);
+      toast.error(i18nText("auto.3ad86dd90d6f", {}, "ai-chat"), error);
     }
   }
 
@@ -1392,9 +1412,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     try {
       const topic = unwrapAiChatResponse(await branchAiChatMessage({ message_id: message.id }));
       await loadWorkspace(topic.id);
-      toast.success("已创建新分支", topic.title);
+      toast.success(i18nText("auto.9130b04b9e4f", {}, "ai-chat"), topic.title);
     } catch (error) {
-      toast.error("创建分支失败", error);
+      toast.error(i18nText("auto.24dbd4e37927", {}, "ai-chat"), error);
     }
   }
 
@@ -1418,13 +1438,13 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       if (selectedTopicId === topicId) {
         const fallback = nextTopics[0];
         setSelectedTopicId(fallback?.id || "");
-        setTopicTitle(fallback?.title || "未命名新话题");
+        setTopicTitle(fallback?.title || i18nText("auto.d00a3ff8b212", {}, "ai-chat"));
         setMessages(fallback?.messages || []);
       }
       setTopicMenu(null);
-      toast.success("已删除话题");
+      toast.success(i18nText("auto.6697efcc8798", {}, "ai-chat"));
     } catch (error) {
-      toast.error("删除话题失败", error);
+      toast.error(i18nText("auto.3d64db4f74d0", {}, "ai-chat"), error);
     }
   }
 
@@ -1444,7 +1464,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       setRenamingTopicId(null);
       setRenameDraft("");
     } catch (error) {
-      toast.error("重命名话题失败", error);
+      toast.error(i18nText("auto.488c7ec43e58", {}, "ai-chat"), error);
     }
   }
 
@@ -1462,7 +1482,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       updateTopicState(topicId, (topic) => ({ ...topic, pinned: !topic.pinned }));
       setTopicMenu(null);
     } catch (error) {
-      toast.error("更新置顶失败", error);
+      toast.error(i18nText("auto.ce8cd381e4e5", {}, "ai-chat"), error);
     }
   }
 
@@ -1473,7 +1493,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
 
   async function copyMessage(message: ChatMessage) {
     await navigator.clipboard.writeText(message.content);
-    toast.success("已复制");
+    toast.success(i18nText("auto.12a17b6535a5", {}, "ai-chat"));
     setContextMenu(null);
   }
 
@@ -1527,9 +1547,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     try {
       await deleteAiChatQuickPhrase({ quick_phrase_id: phraseId });
       setQuickPhrases((current) => current.filter((phrase) => phrase.id !== phraseId));
-      toast.success("已删除");
+      toast.success(i18nText("auto.132f335ee258", {}, "ai-chat"));
     } catch (error) {
-      toast.error("删除短语失败", error);
+      toast.error(i18nText("auto.814c821e7549", {}, "ai-chat"), error);
     }
   }
 
@@ -1542,7 +1562,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   function renderPhraseRows(phrases: QuickPhrase[], closePanelOnInsert: boolean) {
     return phrases.map((phrase) => {
       const KindIcon = phrase.kind === "prompt" ? Sparkles : MessageCirclePlus;
-      const kindLabel = phrase.kind === "prompt" ? "提示词" : "短语";
+      const kindLabel = phrase.kind === "prompt" ? i18nText("auto.740838382392", {}, "ai-chat") : i18nText("auto.3c1388c4034f", {}, "ai-chat");
       return (
         <div key={phrase.id} className="s0-phrase-row">
           <button className="s0-phrase-main" type="button" onClick={() => insertPhrase(phrase, closePanelOnInsert)}>
@@ -1551,8 +1571,8 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             <small>{phrase.content}</small>
           </button>
           <div className="s0-phrase-actions">
-            <button className="icon-button" type="button" title="编辑" aria-label="编辑" onClick={() => openEditPhraseDialog(phrase)}><Edit3 size={15} /></button>
-            <button className="icon-button" type="button" title="删除" aria-label="删除" onClick={() => deletePhrase(phrase.id)}><Trash2 size={15} /></button>
+            <button className="icon-button" type="button" title={i18nText("auto.437ef6805ddf", {}, "ai-chat")} aria-label={i18nText("auto.437ef6805ddf", {}, "ai-chat")} onClick={() => openEditPhraseDialog(phrase)}><Edit3 size={15} /></button>
+            <button className="icon-button" type="button" title={i18nText("auto.b264adbbd828", {}, "ai-chat")} aria-label={i18nText("auto.b264adbbd828", {}, "ai-chat")} onClick={() => deletePhrase(phrase.id)}><Trash2 size={15} /></button>
           </div>
         </div>
       );
@@ -1565,7 +1585,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     const title = String(form.get("title") || "").trim();
     const content = String(form.get("content") || "").trim();
     if (!title || !content) {
-      toast.warning("请填写标题和内容");
+      toast.warning(i18nText("auto.f51153b03a23", {}, "ai-chat"));
       return;
     }
     const draft = {
@@ -1579,15 +1599,15 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       if (editingPhraseId) {
         const phrase = unwrapAiChatResponse(await updateAiChatQuickPhrase({ quick_phrase_id: editingPhraseId }, localQuickPhraseToRequest(draft)));
         setQuickPhrases((current) => current.map((item) => (item.id === editingPhraseId ? apiQuickPhraseToLocal(phrase) : item)));
-        toast.success("已保存");
+        toast.success(i18nText("auto.8c723972e75e", {}, "ai-chat"));
       } else {
         const phrase = unwrapAiChatResponse(await createAiChatQuickPhrase(localQuickPhraseToRequest(draft)));
         setQuickPhrases((current) => [...current, apiQuickPhraseToLocal(phrase)]);
-        toast.success("已添加");
+        toast.success(i18nText("auto.4738288473a2", {}, "ai-chat"));
       }
       closePhraseDialog();
     } catch (error) {
-      toast.error(editingPhraseId ? "保存短语失败" : "添加短语失败", error);
+      toast.error(editingPhraseId ? i18nText("auto.7d58d57061ad", {}, "ai-chat") : i18nText("auto.6832aefc5ae7", {}, "ai-chat"), error);
     }
   }
 
@@ -1629,21 +1649,21 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
 
   function selectModel(model: ModelOption) {
     if (!isSelectableModel(model)) {
-      toast.warning("模型当前不可用", model.healthReason || "请先在模型管理中检测并恢复模型连接。");
+      toast.warning(i18nText("auto.4c8425b0678d", {}, "ai-chat"), model.healthReason || i18nText("auto.50d1aa181ede", {}, "ai-chat"));
       return;
     }
     if (modelPickerTarget === "assistant") {
       updateAssistantDraft("suggestedModel", model.name);
       updateAssistantDraft("suggestModelWhenUsing", true);
-      toast.success("建议模型已更新", model.name);
+      toast.success(i18nText("auto.56d140333d15", {}, "ai-chat"), model.name);
     } else {
       setActiveModel(model.name);
-      toast.success("模型已切换", model.name);
+      toast.success(i18nText("auto.9de0e52cac86", {}, "ai-chat"), model.name);
     }
     setModelOpen(false);
   }
 
-  function createAssistant(name = "新建助手") {
+  function createAssistant(name = i18nText("auto.c5a204bb49d4", {}, "ai-chat")) {
     const normalizedName = uniqueAssistantName(name, assistants);
     const id = makeId("assistant");
     setAssistants((current) => [
@@ -1651,7 +1671,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       {
         id,
         name: normalizedName,
-        description: "用户自定义预设",
+        description: i18nText("auto.25d7922e766d", {}, "ai-chat"),
         icon: "New",
         system: false,
         suggestedModel: activeModel,
@@ -1691,12 +1711,12 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   async function confirmAssistantSettings() {
     const name = activeAssistant.name.trim();
     if (!name) {
-      toast.warning("助手名称不能为空");
+      toast.warning(i18nText("auto.6b79f26869ec", {}, "ai-chat"));
       return;
     }
     const duplicated = assistants.some((assistant) => assistant.id !== activeAssistantId && assistant.name.trim().toLowerCase() === name.toLowerCase());
     if (duplicated) {
-      toast.warning("助手名称已存在", "助手名称需要保持唯一。");
+      toast.warning(i18nText("auto.780b0a351ad9", {}, "ai-chat"), i18nText("auto.5d90323c2bc6", {}, "ai-chat"));
       return;
     }
     try {
@@ -1712,9 +1732,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       }
       setAssistantEditOpen(false);
       setAssistantOpen(false);
-      toast.success(assistantEditorMode === "create" ? "助手已创建" : "助手配置已保存");
+      toast.success(assistantEditorMode === "create" ? i18nText("auto.f5aa49492a7e", {}, "ai-chat") : i18nText("auto.4e47dc8ac58d", {}, "ai-chat"));
     } catch (error) {
-      toast.error(assistantEditorMode === "create" ? "创建助手失败" : "保存助手失败", error);
+      toast.error(assistantEditorMode === "create" ? i18nText("auto.09fa222f4aaa", {}, "ai-chat") : i18nText("auto.8bf82b73b1ae", {}, "ai-chat"), error);
     }
   }
 
@@ -1722,7 +1742,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     const target = assistants.find((assistant) => assistant.id === assistantId);
     if (!target) return;
     if (target.system) {
-      toast.warning("系统助手不能删除");
+      toast.warning(i18nText("auto.158c084f5eb1", {}, "ai-chat"));
       return;
     }
     try {
@@ -1731,9 +1751,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
       setAssistants(nextAssistants);
       if (activeAssistantId === assistantId) setActiveAssistantId(nextAssistants[0]?.id || "");
       setAssistantMenuId(null);
-      toast.success("助手已删除");
+      toast.success(i18nText("auto.9abba12ee678", {}, "ai-chat"));
     } catch (error) {
-      toast.error("删除助手失败", error);
+      toast.error(i18nText("auto.65035988ae92", {}, "ai-chat"), error);
     }
   }
 
@@ -1753,7 +1773,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               <span className="s0-capability-mini">
                 {activeModelOption.capabilities.slice(0, 3).map((capability) => {
                   const Icon = modelCapabilities[capability].icon;
-                  return <span key={capability} title={modelCapabilities[capability].label}><Icon size={13} /></span>;
+                  return <span key={capability} title={modelCapabilityLabel(capability)}><Icon size={13} /></span>;
                 })}
               </span>
             </button>
@@ -1769,7 +1789,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             )}
           </div>
           <div className="s0-topbar-actions">
-            <button className="icon-button" type="button" title="历史" onClick={() => setHistoryOpen(true)}>
+            <button className="icon-button" type="button" title={i18nText("auto.99c3f5350753", {}, "ai-chat")} onClick={() => setHistoryOpen(true)}>
               <Clock3 size={18} />
             </button>
           </div>
@@ -1781,9 +1801,9 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             return (
               <div key={message.id} className={`s0-message-row ${message.role}`}>
                 <div className="s0-message-meta">
-                  {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>你</span>}
+                  {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>{i18nText("auto.f75add12bdd2", {}, "ai-chat")}</span>}
                   <time>{message.createdAt}</time>
-                  {message.version ? <button type="button" className="s0-version" onClick={() => showPending("版本链切换开发中")}>v{message.version}</button> : null}
+                  {message.version ? <button type="button" className="s0-version" onClick={() => showPending(i18nText("auto.65aa974a8577", {}, "ai-chat"))}>v{message.version}</button> : null}
                 </div>
                 {isEditingMessage ? (
                   <textarea
@@ -1805,7 +1825,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                       <div className={`s0-translation-result ${message.translationStatus}`}>
                         <div className="s0-translation-meta">
                           <Languages size={14} />
-                          <span>{message.translationStatus === "translating" ? "正在翻译..." : `${message.translationModel} · ${message.translationTarget ? `${message.translationTarget} · ` : ""}${message.translatedAt}`}</span>
+                          <span>{message.translationStatus === "translating" ? i18nText("auto.7efceba2483e", {}, "ai-chat") : `${message.translationModel} · ${message.translationTarget ? `${message.translationTarget} · ` : ""}${message.translatedAt}`}</span>
                         </div>
                         {message.translationStatus === "done" ? <p>{message.translationContent}</p> : null}
                       </div>
@@ -1816,13 +1836,13 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                   <div className="s0-message-actions">
                     {isEditingMessage ? (
                       <>
-                        <button className="icon-button" type="button" title="确认" aria-label="确认" onClick={() => confirmEditUserMessage(message)} disabled={hasGenerating}><Check size={15} /></button>
-                        <button className="icon-button" type="button" title="取消" aria-label="取消" onClick={cancelEditUserMessage}><X size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.60fb78ae5617", {}, "ai-chat")} aria-label={i18nText("auto.60fb78ae5617", {}, "ai-chat")} onClick={() => confirmEditUserMessage(message)} disabled={hasGenerating}><Check size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.75a7e0b587ca", {}, "ai-chat")} aria-label={i18nText("auto.75a7e0b587ca", {}, "ai-chat")} onClick={cancelEditUserMessage}><X size={15} /></button>
                       </>
                     ) : (
                       <>
-                        <button className="icon-button" type="button" title="编辑消息" aria-label="编辑消息" onClick={() => startEditUserMessage(message)} disabled={hasGenerating}><Edit3 size={15} /></button>
-                        <button className="icon-button" type="button" title="重新生成" aria-label="重新生成" onClick={() => regenerateFromUserMessage(message)} disabled={hasGenerating}><RefreshCw size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.f14b05d7abfa", {}, "ai-chat")} aria-label={i18nText("auto.f14b05d7abfa", {}, "ai-chat")} onClick={() => startEditUserMessage(message)} disabled={hasGenerating}><Edit3 size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.6a8966dfbdcf", {}, "ai-chat")} aria-label={i18nText("auto.6a8966dfbdcf", {}, "ai-chat")} onClick={() => regenerateFromUserMessage(message)} disabled={hasGenerating}><RefreshCw size={15} /></button>
                       </>
                     )}
                   </div>
@@ -1830,11 +1850,11 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                 {message.role === "assistant" ? (
                   <div className="s0-message-actions">
                     {message.status === "generating" ? (
-                      <button className="icon-button" type="button" title="停止" aria-label="停止" onClick={stopGeneration}><Square size={15} /></button>
+                      <button className="icon-button" type="button" title={i18nText("auto.044d2049a952", {}, "ai-chat")} aria-label={i18nText("auto.044d2049a952", {}, "ai-chat")} onClick={stopGeneration}><Square size={15} /></button>
                     ) : (
                       <>
-                        <button className="icon-button" type="button" title="重新生成" aria-label="重新生成" onClick={() => regenerate(message)} disabled={hasGenerating}><RefreshCw size={15} /></button>
-                        <button className="icon-button" type="button" title="新分支" aria-label="新分支" onClick={() => createBranchFrom(message)} disabled={hasGenerating}><GitBranch size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.6a8966dfbdcf", {}, "ai-chat")} aria-label={i18nText("auto.6a8966dfbdcf", {}, "ai-chat")} onClick={() => regenerate(message)} disabled={hasGenerating}><RefreshCw size={15} /></button>
+                        <button className="icon-button" type="button" title={i18nText("auto.7fe3f930f997", {}, "ai-chat")} aria-label={i18nText("auto.7fe3f930f997", {}, "ai-chat")} onClick={() => createBranchFrom(message)} disabled={hasGenerating}><GitBranch size={15} /></button>
                       </>
                     )}
                   </div>
@@ -1842,11 +1862,11 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               </div>
             );
           })}
-          {!messages.length ? <div className="s0-empty-chat">新话题已准备好</div> : null}
+          {!messages.length ? <div className="s0-empty-chat">{i18nText("auto.db7ec2ffd56b", {}, "ai-chat")}</div> : null}
         </main>
 
         <footer className="s0-composer">
-          {temporaryCommand ? <div className="s0-command-pill"><Sparkles size={14} /> {temporaryCommand} 本次临时助手 <button type="button" onClick={() => setTemporaryCommand(null)}><X size={14} /></button></div> : null}
+          {temporaryCommand ? <div className="s0-command-pill"><Sparkles size={14} /> {temporaryCommand}{i18nText("auto.2993b85ba64f", {}, "ai-chat")}<button type="button" onClick={() => setTemporaryCommand(null)}><X size={14} /></button></div> : null}
           <div className={`s0-input-wrap ${composerAttachments.length ? "has-attachments" : ""}`}>
             {slashShortcutsEnabled && slashOpen ? (
               <div className="s0-slash-menu">
@@ -1856,7 +1876,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                     <button key={command.id} type="button" className={index === slashIndex ? "active" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSlashCommand(command)}>
                       <Icon size={17} />
                       <span><strong>{command.command}</strong><small>{command.description}</small></span>
-                      <em>开发中</em>
+                      <em>{i18nText("auto.7847992ca061", {}, "ai-chat")}</em>
                     </button>
                   );
                 })}
@@ -1865,12 +1885,12 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             <textarea
               ref={inputRef}
               value={input}
-              placeholder={slashShortcutsEnabled ? "输入消息，行首输入 / 预览命令" : "输入消息，快捷键已关闭"}
+              placeholder={slashShortcutsEnabled ? i18nText("auto.0377b4489408", {}, "ai-chat") : i18nText("auto.3db45790dabc", {}, "ai-chat")}
               onChange={(event) => handleInputChange(event.target.value)}
               onKeyDown={handleInputKeyDown}
             />
             {composerAttachments.length ? (
-              <div className="s0-attachment-tray" aria-label="已选择媒体">
+              <div className="s0-attachment-tray" aria-label={i18nText("auto.852ed1b89d5d", {}, "ai-chat")}>
                 {composerAttachments.map((attachment) => (
                   <div key={attachment.id} className="s0-attachment-card">
                     <div className="s0-attachment-preview">
@@ -1878,9 +1898,11 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                     </div>
                     <span>
                       <strong>{attachment.name}</strong>
-                      <small>图片 · {attachment.mimeType} · {formatAttachmentSize(attachment.size)}</small>
+                      <small>{i18nText("auto.9432014b3659", {}, "ai-chat")}{attachment.mimeType} · {formatAttachmentSize(attachment.size)}</small>
                     </span>
-                    <button className="icon-button" type="button" title="移除媒体" aria-label={`移除 ${attachment.name}`} onClick={() => removeComposerAttachment(attachment.id)}>
+                    <button className="icon-button" type="button" title={i18nText("auto.533c3c1c388a", {}, "ai-chat")} aria-label={i18nText("auto.76c1be36a0e7", {
+                      value0: attachment.name
+                    }, "ai-chat")} onClick={() => removeComposerAttachment(attachment.id)}>
                       <X size={14} />
                     </button>
                   </div>
@@ -1899,37 +1921,41 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               }}
             />
             <div className="s0-tool-strip">
-              <button className="s0-tool" type="button" title="新增话题" onClick={startNewTopic}><Plus size={17} /></button>
-              <button className={`s0-tool ${canAttachVisualMedia ? "active" : "off"}`} type="button" title={canAttachVisualMedia ? "上传图片或视频" : "当前模型不支持图像或视觉能力"} onClick={openMediaUpload}><Paperclip size={17} /></button>
-              <button className="s0-tool" type="button" title="快捷短语" onClick={() => setQuickOpen(true)}><MessageCirclePlus size={17} /></button>
+              <button className="s0-tool" type="button" title={i18nText("auto.5f669052ad64", {}, "ai-chat")} onClick={startNewTopic}><Plus size={17} /></button>
+              <button className={`s0-tool ${canAttachVisualMedia ? "active" : "off"}`} type="button" title={canAttachVisualMedia ? i18nText("auto.dd6a1f5d9c42", {}, "ai-chat") : i18nText("auto.0fbdf487889f", {}, "ai-chat")} onClick={openMediaUpload}><Paperclip size={17} /></button>
+              <button className="s0-tool" type="button" title={i18nText("auto.d119a11ef37b", {}, "ai-chat")} onClick={() => setQuickOpen(true)}><MessageCirclePlus size={17} /></button>
               <button
                 className={`s0-tool ${translationModelOption ? "active" : "off"}`}
                 type="button"
-                title={inputTranslating ? "正在翻译输入内容" : translationModelOption ? `翻译输入内容：${translationModelOption.name}` : "未设置默认翻译模型"}
-                aria-label={inputTranslating ? "正在翻译输入内容" : translationModelOption ? `翻译输入内容：${translationModelOption.name}` : "未设置默认翻译模型"}
+                title={inputTranslating ? i18nText("auto.e8d9af440ced", {}, "ai-chat") : translationModelOption ? i18nText("auto.cc3b3d12ccfc", {
+                  value0: translationModelOption.name
+                }, "ai-chat") : i18nText("auto.bc9dfa531125", {}, "ai-chat")}
+                aria-label={inputTranslating ? i18nText("auto.e8d9af440ced", {}, "ai-chat") : translationModelOption ? i18nText("auto.cc3b3d12ccfc", {
+                  value0: translationModelOption.name
+                }, "ai-chat") : i18nText("auto.bc9dfa531125", {}, "ai-chat")}
                 disabled={inputTranslating}
                 onClick={() => translateComposerInput()}
               >
                 <Languages size={17} />
               </button>
-              <button className="s0-tool" type="button" title={toolbarExpanded ? "收起" : "展开"} onClick={() => setToolbarExpanded((current) => !current)}>
+              <button className="s0-tool" type="button" title={toolbarExpanded ? i18nText("auto.dd6c7d4cd0d8", {}, "ai-chat") : i18nText("auto.bb7d46763f57", {}, "ai-chat")} onClick={() => setToolbarExpanded((current) => !current)}>
                 {toolbarExpanded ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
               </button>
-              {guideVisible ? <span className="s0-guide">更多工具在这里</span> : null}
+              {guideVisible ? <span className="s0-guide">{i18nText("auto.0b456a1a5721", {}, "ai-chat")}</span> : null}
               {toolbarExpanded ? (
                 <>
-                  <button className="s0-tool pending" type="button" title="MCP 工具" onClick={() => showPending()}><Plug size={17} /></button>
+                  <button className="s0-tool pending" type="button" title={i18nText("auto.7213e895cc99", {}, "ai-chat")} onClick={() => showPending()}><Plug size={17} /></button>
                   <button
                     className={`s0-tool ${slashShortcutsEnabled ? "active" : "off"}`}
                     type="button"
-                    title={slashShortcutsEnabled ? "关闭快捷键" : "开启快捷键"}
-                    aria-label={slashShortcutsEnabled ? "关闭快捷键" : "开启快捷键"}
+                    title={slashShortcutsEnabled ? i18nText("auto.f72c029b8046", {}, "ai-chat") : i18nText("auto.d1074ca60a99", {}, "ai-chat")}
+                    aria-label={slashShortcutsEnabled ? i18nText("auto.f72c029b8046", {}, "ai-chat") : i18nText("auto.d1074ca60a99", {}, "ai-chat")}
                     onClick={toggleSlashShortcuts}
                   >
                     {slashShortcutsEnabled ? <Keyboard size={17} /> : <KeyboardOff size={17} />}
                   </button>
-                  <button className="s0-tool pending" type="button" title="消息收藏" onClick={() => showPending()}><Star size={17} /></button>
-                  <button className="s0-tool" type="button" title="对话导出" aria-label="对话导出" onClick={openExportConfirm}><Download size={17} /></button>
+                  <button className="s0-tool pending" type="button" title={i18nText("auto.d647512c100f", {}, "ai-chat")} onClick={() => showPending()}><Star size={17} /></button>
+                  <button className="s0-tool" type="button" title={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} aria-label={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} onClick={openExportConfirm}><Download size={17} /></button>
                 </>
               ) : null}
             </div>
@@ -1937,66 +1963,64 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               className="button primary s0-send"
               type="button"
               disabled={!canSendMessage}
-              title={!hasSelectedModel ? "请先在后端模型 API 中配置并启用可用模型" : undefined}
+              title={!hasSelectedModel ? i18nText("auto.cc9701af894d", {}, "ai-chat") : undefined}
               onClick={() => void sendMessage()}
             >
-              <Send size={17} /> 发送
-            </button>
+              <Send size={17} />{i18nText("auto.c0ae3257af7e", {}, "ai-chat")}</button>
           </div>
         </footer>
       </div>
-
       {contextMenu ? (
         <div className="s0-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
-          <button type="button" onClick={() => void copyMessage(contextMenu.message)}><Copy size={15} /> 复制</button>
-          <button type="button" onClick={() => quoteMessage(contextMenu.message)}><Quote size={15} /> 引用</button>
-          <button type="button" title="功能开发中，敬请期待" onClick={() => showPending()} disabled><Archive size={15} /> 构建资产</button>
+          <button type="button" onClick={() => void copyMessage(contextMenu.message)}><Copy size={15} />{i18nText("auto.b2eb90778ebe", {}, "ai-chat")}</button>
+          <button type="button" onClick={() => quoteMessage(contextMenu.message)}><Quote size={15} />{i18nText("auto.1577b46afafe", {}, "ai-chat")}</button>
+          <button type="button" title={i18nText("auto.74c703f5a5d9", {}, "ai-chat")} onClick={() => showPending()} disabled><Archive size={15} />{i18nText("auto.8f398870214a", {}, "ai-chat")}</button>
           <button
             className={translationModelOption ? "" : "warning"}
             type="button"
-            title={contextMenu.message.translationStatus || contextMenu.message.translationContent ? "取消翻译内容" : translationModelOption ? `使用翻译助手：${translationModelOption.name}` : "未设置默认翻译模型"}
+            title={contextMenu.message.translationStatus || contextMenu.message.translationContent ? i18nText("auto.af10ce040c6a", {}, "ai-chat") : translationModelOption ? i18nText("auto.b2e48d33a131", {
+              value0: translationModelOption.name
+            }, "ai-chat") : i18nText("auto.bc9dfa531125", {}, "ai-chat")}
             onClick={() => translateMessage(contextMenu.message)}
           >
-            <Languages size={15} /> {contextMenu.message.translationStatus || contextMenu.message.translationContent ? "取消翻译" : "翻译"}
+            <Languages size={15} /> {contextMenu.message.translationStatus || contextMenu.message.translationContent ? i18nText("auto.f8c7eb4e4eed", {}, "ai-chat") : i18nText("auto.781d900d78cb", {}, "ai-chat")}
           </button>
         </div>
       ) : null}
-
       {exportConfirmOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={closeExportConfirm}>
           <div className="settings-dialog s0-export-dialog" role="alertdialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
             <div className="dialog-head">
-              <h3>导出当前对话</h3>
+              <h3>{i18nText("auto.6a5c5743173f", {}, "ai-chat")}</h3>
               <button className="dialog-close" type="button" onClick={closeExportConfirm}><X size={18} /></button>
             </div>
-            <p className="s0-export-copy">确认后将提取当前话题的对话记录，打包为 ZIP 并下载到本地。</p>
+            <p className="s0-export-copy">{i18nText("auto.7a4fd6e03830", {}, "ai-chat")}</p>
             <div className="s0-export-summary">
-              <span><strong>{selectedTopic?.title || "未命名对话"}</strong><small>当前话题</small></span>
-              <span><strong>{selectedTopic?.messages.length ?? 0}</strong><small>{selectedTopic?.messages.length ? "条消息" : "当前对话暂无消息"}</small></span>
-              <span><strong>JSON + Markdown</strong><small>ZIP 压缩包</small></span>
+              <span><strong>{selectedTopic?.title || i18nText("auto.1f5ca0ac6077", {}, "ai-chat")}</strong><small>{i18nText("auto.7e0d46c4dc04", {}, "ai-chat")}</small></span>
+              <span><strong>{selectedTopic?.messages.length ?? 0}</strong><small>{selectedTopic?.messages.length ? i18nText("auto.ff66338b2d3d", {}, "ai-chat") : i18nText("auto.1db029cc2463", {}, "ai-chat")}</small></span>
+              <span><strong>JSON + Markdown</strong><small>{i18nText("auto.1092307eabfc", {}, "ai-chat")}</small></span>
             </div>
             {exportError ? <p className="s0-export-error">{exportError}</p> : null}
             <div className="form-actions">
-              <button className="button" type="button" onClick={closeExportConfirm}>取消</button>
-              <button className="button primary" type="button" onClick={confirmExportConversation}><Download size={16} /> 确认导出</button>
+              <button className="button" type="button" onClick={closeExportConfirm}>{i18nText("auto.75a7e0b587ca", {}, "ai-chat")}</button>
+              <button className="button primary" type="button" onClick={confirmExportConversation}><Download size={16} />{i18nText("auto.8f7f850e5a2f", {}, "ai-chat")}</button>
             </div>
           </div>
         </div>
       ) : null}
-
       {modelOpen ? (
         <div className="asset-modal-backdrop s0-model-dialog-backdrop" role="presentation" onMouseDown={() => setModelOpen(false)}>
           <div className="settings-dialog s0-model-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
             <div className="dialog-head">
-              <h3>{modelPickerTarget === "assistant" ? "选择建议模型" : "选择模型"}</h3>
+              <h3>{modelPickerTarget === "assistant" ? i18nText("auto.a6f7fbf1fc49", {}, "ai-chat") : i18nText("auto.5551133ef722", {}, "ai-chat")}</h3>
               <button className="dialog-close" type="button" onClick={() => setModelOpen(false)}><X size={18} /></button>
             </div>
-            <label className="s0-search"><Search size={16} /><input value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder="搜索模型或服务商" /></label>
+            <label className="s0-search"><Search size={16} /><input value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder={i18nText("auto.68dc08e4309b", {}, "ai-chat")} /></label>
             <div className="s0-capability-filter">
               {(Object.keys(modelCapabilities) as ModelCapability[]).map((capability) => {
                 const Icon = modelCapabilities[capability].icon;
                 return (
-                  <button key={capability} className={selectedCapabilities.includes(capability) ? "active" : ""} type="button" onClick={() => toggleCapability(capability)} title={modelCapabilities[capability].label} aria-label={modelCapabilities[capability].label}>
+                  <button key={capability} className={selectedCapabilities.includes(capability) ? "active" : ""} type="button" onClick={() => toggleCapability(capability)} title={modelCapabilityLabel(capability)} aria-label={modelCapabilityLabel(capability)}>
                     <Icon size={16} />
                   </button>
                 );
@@ -2009,70 +2033,67 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                   className={`${model.name === selectedModelName ? "active" : ""} ${isSelectableModel(model) ? "" : "unhealthy"}`}
                   type="button"
                   disabled={!isSelectableModel(model)}
-                  title={isSelectableModel(model) ? undefined : model.healthReason || "模型当前不可用"}
+                  title={isSelectableModel(model) ? undefined : model.healthReason || i18nText("auto.4c8425b0678d", {}, "ai-chat")}
                   onClick={() => selectModel(model)}
                 >
-                  <span><strong>{model.name}</strong><small>{model.provider}{!isSelectableModel(model) ? ` · ${model.healthReason || "模型异常"}` : ""}</small></span>
+                  <span><strong>{model.name}</strong><small>{model.provider}{!isSelectableModel(model) ? ` · ${model.healthReason || i18nText("auto.2a20a6c33673", {}, "ai-chat")}` : ""}</small></span>
                   <span className="s0-capability-icons">
                     {model.capabilities.map((capability) => {
                       const Icon = modelCapabilities[capability].icon;
-                      return <i key={capability} title={modelCapabilities[capability].label}><Icon size={15} /></i>;
+                      return <i key={capability} title={modelCapabilityLabel(capability)}><Icon size={15} /></i>;
                     })}
                   </span>
                 </button>
               ))}
-              {!filteredModels.length ? <div className="s0-empty-state">{availableModels.length ? "没有匹配模型" : "没有已启用模型"}</div> : null}
+              {!filteredModels.length ? <div className="s0-empty-state">{availableModels.length ? i18nText("auto.b2ac6f801b4d", {}, "ai-chat") : i18nText("auto.aab88ad5c97e", {}, "ai-chat")}</div> : null}
             </div>
           </div>
         </div>
       ) : null}
-
       {quickOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setQuickOpen(false)}>
           <div className="settings-dialog s0-side-panel" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
             <div className="dialog-head">
-              <h3>快捷短语</h3>
+              <h3>{i18nText("auto.d119a11ef37b", {}, "ai-chat")}</h3>
               <button className="dialog-close" type="button" onClick={() => setQuickOpen(false)}><X size={18} /></button>
             </div>
             <div className="s0-tabs">
-              <button className={quickTab === "global" ? "active" : ""} type="button" onClick={() => setQuickTab("global")}>全局</button>
-              <button className={quickTab === "assistant" ? "active" : ""} type="button" onClick={() => setQuickTab("assistant")}>当前助手</button>
+              <button className={quickTab === "global" ? "active" : ""} type="button" onClick={() => setQuickTab("global")}>{i18nText("auto.773e2b0bf87e", {}, "ai-chat")}</button>
+              <button className={quickTab === "assistant" ? "active" : ""} type="button" onClick={() => setQuickTab("assistant")}>{i18nText("auto.04881a940d2b", {}, "ai-chat")}</button>
             </div>
             <div className="s0-phrase-list">
               {renderPhraseRows(visibleQuickPhrases, true)}
-              {!visibleQuickPhrases.length ? <div className="s0-empty-state">暂无内容</div> : null}
+              {!visibleQuickPhrases.length ? <div className="s0-empty-state">{i18nText("auto.46f1e7c82ec5", {}, "ai-chat")}</div> : null}
             </div>
-            <div className="form-actions"><button className="button primary" type="button" onClick={() => openAddPhraseDialog(quickTab)}><Plus size={16} /> 添加</button></div>
+            <div className="form-actions"><button className="button primary" type="button" onClick={() => openAddPhraseDialog(quickTab)}><Plus size={16} />{i18nText("auto.d65d87657444", {}, "ai-chat")}</button></div>
           </div>
         </div>
       ) : null}
-
       {addPhraseOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={closePhraseDialog}>
           <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} onSubmit={savePhrase}>
-            <div className="dialog-head"><h3>{editingPhrase ? "编辑" : "添加"}</h3><button className="dialog-close" type="button" onClick={closePhraseDialog}><X size={18} /></button></div>
+            <div className="dialog-head"><h3>{editingPhrase ? i18nText("auto.437ef6805ddf", {}, "ai-chat") : i18nText("auto.d65d87657444", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={closePhraseDialog}><X size={18} /></button></div>
             <div className="settings-form">
               <div className="s0-tabs">
-                <button className={phraseKind === "phrase" ? "active" : ""} type="button" onClick={() => setPhraseKind("phrase")}><MessageCirclePlus size={15} /> 短语</button>
-                <button className={phraseKind === "prompt" ? "active" : ""} type="button" onClick={() => setPhraseKind("prompt")}><Sparkles size={15} /> 提示词</button>
+                <button className={phraseKind === "phrase" ? "active" : ""} type="button" onClick={() => setPhraseKind("phrase")}><MessageCirclePlus size={15} />{i18nText("auto.3c1388c4034f", {}, "ai-chat")}</button>
+                <button className={phraseKind === "prompt" ? "active" : ""} type="button" onClick={() => setPhraseKind("prompt")}><Sparkles size={15} />{i18nText("auto.740838382392", {}, "ai-chat")}</button>
               </div>
-              <label><span>标题</span><input name="title" maxLength={40} defaultValue={editingPhrase?.title || ""} required /></label>
-              <label><span>内容</span><textarea name="content" rows={5} defaultValue={editingPhrase?.content || ""} required /></label>
+              <label><span>{i18nText("auto.9ba1b6e02a1e", {}, "ai-chat")}</span><input name="title" maxLength={40} defaultValue={editingPhrase?.title || ""} required /></label>
+              <label><span>{i18nText("auto.04c7a5a8a6de", {}, "ai-chat")}</span><textarea name="content" rows={5} defaultValue={editingPhrase?.content || ""} required /></label>
             </div>
-            <div className="form-actions"><button className="button" type="button" onClick={closePhraseDialog}>取消</button><button className="button primary" type="submit">保存</button></div>
+            <div className="form-actions"><button className="button" type="button" onClick={closePhraseDialog}>{i18nText("auto.75a7e0b587ca", {}, "ai-chat")}</button><button className="button primary" type="submit">{i18nText("auto.877283f19038", {}, "ai-chat")}</button></div>
           </form>
         </div>
       ) : null}
-
       {historyOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setHistoryOpen(false)}>
           <div className="settings-dialog wide s0-history-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="dialog-head"><h3>对话历史</h3><button className="dialog-close" type="button" onClick={() => setHistoryOpen(false)}><X size={18} /></button></div>
+            <div className="dialog-head"><h3>{i18nText("auto.4eee41dc671f", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={() => setHistoryOpen(false)}><X size={18} /></button></div>
             <div className="s0-history-grid">
               <aside>
-                <label className="s0-search"><Search size={16} /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="搜索标题" /></label>
+                <label className="s0-search"><Search size={16} /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={i18nText("auto.89b58be291b3", {}, "ai-chat")} /></label>
                 <div className="s0-history-section">
-                  <h4>置顶</h4>
+                  <h4>{i18nText("auto.d4d737eb5794", {}, "ai-chat")}</h4>
                   <div className="s0-topic-list pinned">
                     {pinnedTopics.map((topic) => (
                       <div key={topic.id} className={`s0-topic-row ${topic.id === historyPreviewTopic?.id ? "active" : ""}`} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
@@ -2085,11 +2106,11 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                         <i onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
                       </div>
                     ))}
-                    {!pinnedTopics.length ? <div className="s0-history-empty">暂无置顶</div> : null}
+                    {!pinnedTopics.length ? <div className="s0-history-empty">{i18nText("auto.884f29b51445", {}, "ai-chat")}</div> : null}
                   </div>
                 </div>
                 <div className="s0-history-section">
-                  <h4>最近</h4>
+                  <h4>{i18nText("auto.c2e4428c374c", {}, "ai-chat")}</h4>
                   <div className="s0-topic-list recent">
                     {recentTopics.map((topic) => (
                       <div key={topic.id} className={`s0-topic-row ${topic.id === historyPreviewTopic?.id ? "active" : ""}`} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
@@ -2102,7 +2123,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                         <i onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
                       </div>
                     ))}
-                    {!recentTopics.length ? <div className="s0-history-empty">暂无最近对话</div> : null}
+                    {!recentTopics.length ? <div className="s0-history-empty">{i18nText("auto.37ac9476b343", {}, "ai-chat")}</div> : null}
                   </div>
                 </div>
               </aside>
@@ -2114,7 +2135,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                       {historyPreviewTopic.messages.map((message) => (
                         <div key={message.id} className={`s0-history-message ${message.role}`}>
                           <div className="s0-message-meta">
-                            {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>你</span>}
+                            {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>{i18nText("auto.f75add12bdd2", {}, "ai-chat")}</span>}
                             <time>{message.createdAt}</time>
                           </div>
                           <div className="s0-bubble">{message.content}</div>
@@ -2123,8 +2144,8 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                               <button
                                 className="icon-button s0-history-continue"
                                 type="button"
-                                title={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? "继续对话" : "从此处分支"}
-                                aria-label={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? "继续对话" : "从此处分支"}
+                                title={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? i18nText("auto.05e1c70b0108", {}, "ai-chat") : i18nText("auto.44e61909a786", {}, "ai-chat")}
+                                aria-label={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? i18nText("auto.05e1c70b0108", {}, "ai-chat") : i18nText("auto.44e61909a786", {}, "ai-chat")}
                                 onClick={() => createBranchFromTopic(historyPreviewTopic, message)}
                               >
                                 {lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? <Send size={15} /> : <GitBranch size={15} />}
@@ -2135,46 +2156,42 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                       ))}
                     </div>
                   </>
-                ) : <div className="s0-empty-state">暂无匹配历史</div>}
+                ) : <div className="s0-empty-state">{i18nText("auto.c8698c500032", {}, "ai-chat")}</div>}
               </section>
             </div>
           </div>
         </div>
       ) : null}
-
       {topicMenu && topicMenuTarget ? (
         <div className="s0-topic-menu" style={{ left: topicMenu.x, top: topicMenu.y }} onClick={(event) => event.stopPropagation()}>
           <button type="button" onClick={() => toggleTopicPinned(topicMenuTarget.id)}>
             {topicMenuTarget.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-            {topicMenuTarget.pinned ? "取消置顶" : "置顶"}
+            {topicMenuTarget.pinned ? i18nText("auto.e73f00779c72", {}, "ai-chat") : i18nText("auto.d4d737eb5794", {}, "ai-chat")}
           </button>
           <button type="button" onClick={() => startRenameTopic(topicMenuTarget)}>
-            <Edit3 size={14} /> 重命名
-          </button>
+            <Edit3 size={14} />{i18nText("auto.48b0bcffa71a", {}, "ai-chat")}</button>
           <button type="button" onClick={() => deleteTopic(topicMenuTarget.id)}>
-            <Trash2 size={14} /> 删除
-          </button>
+            <Trash2 size={14} />{i18nText("auto.b264adbbd828", {}, "ai-chat")}</button>
         </div>
       ) : null}
-
       {assistantOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setAssistantOpen(false)}>
           <div className="settings-dialog s0-assistant-picker" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="dialog-head"><h3>选择助手</h3><button className="dialog-close" type="button" onClick={() => setAssistantOpen(false)}><X size={18} /></button></div>
-            <label className="s0-search"><Search size={16} /><input value={assistantQuery} onChange={(event) => setAssistantQuery(event.target.value)} placeholder="搜索或输入新助手名称" autoFocus /></label>
+            <div className="dialog-head"><h3>{i18nText("auto.c74321d65b20", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={() => setAssistantOpen(false)}><X size={18} /></button></div>
+            <label className="s0-search"><Search size={16} /><input value={assistantQuery} onChange={(event) => setAssistantQuery(event.target.value)} placeholder={i18nText("auto.b42ab4b1d6c5", {}, "ai-chat")} autoFocus /></label>
             <div className="s0-assistant-pick-list">
               {assistantMatches.map((assistant) => (
                 <div key={assistant.id} className={`s0-assistant-row ${assistant.id === activeAssistantId ? "active" : ""}`} role="button" tabIndex={0} onClick={() => selectAssistant(assistant.id)} onKeyDown={(event) => { if (event.key === "Enter") selectAssistant(assistant.id); }}>
                   <span className="s0-avatar">{assistantInitial(assistant.name)}</span>
                   <strong>{assistant.name}</strong>
-                  {assistant.system ? <span className="s0-badge system">系统</span> : null}
+                  {assistant.system ? <span className="s0-badge system">{i18nText("auto.57fc7182fc1d", {}, "ai-chat")}</span> : null}
                   <span className="s0-row-spacer" />
                   <span className="s0-assistant-actions">
-                    <span className="s0-more" title="更多" onClick={(event) => { event.stopPropagation(); setAssistantMenuId((current) => current === assistant.id ? null : assistant.id); }}><MoreHorizontal size={17} /></span>
+                    <span className="s0-more" title={i18nText("auto.6662cb1c289b", {}, "ai-chat")} onClick={(event) => { event.stopPropagation(); setAssistantMenuId((current) => current === assistant.id ? null : assistant.id); }}><MoreHorizontal size={17} /></span>
                     {assistantMenuId === assistant.id ? (
                       <span className="s0-assistant-menu" onClick={(event) => event.stopPropagation()}>
-                        <button type="button" onClick={() => openAssistantEditor(assistant.id)}><Edit3 size={14} /> 编辑</button>
-                        <button type="button" disabled={assistant.system} title={assistant.system ? "系统助手不能删除" : "删除助手"} onClick={() => deleteAssistant(assistant.id)}><Trash2 size={14} /> 删除</button>
+                        <button type="button" onClick={() => openAssistantEditor(assistant.id)}><Edit3 size={14} />{i18nText("auto.437ef6805ddf", {}, "ai-chat")}</button>
+                        <button type="button" disabled={assistant.system} title={assistant.system ? i18nText("auto.158c084f5eb1", {}, "ai-chat") : i18nText("auto.1ecc8030e9d2", {}, "ai-chat")} onClick={() => deleteAssistant(assistant.id)}><Trash2 size={14} />{i18nText("auto.b264adbbd828", {}, "ai-chat")}</button>
                       </span>
                     ) : null}
                   </span>
@@ -2184,31 +2201,30 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                 <button className="new" type="button" onClick={() => createAssistant(assistantQuery.trim())}>
                   <span className="s0-avatar">{assistantInitial(assistantQuery)}</span>
                   <strong>{assistantQuery.trim()}</strong>
-                  <span className="s0-badge new">新建</span>
+                  <span className="s0-badge new">{i18nText("auto.afa5c9ef4773", {}, "ai-chat")}</span>
                 </button>
               ) : null}
-              {!assistantMatches.length && !canCreateAssistantFromQuery ? <div className="s0-empty-state">没有匹配助手</div> : null}
+              {!assistantMatches.length && !canCreateAssistantFromQuery ? <div className="s0-empty-state">{i18nText("auto.6f265c8e7c26", {}, "ai-chat")}</div> : null}
             </div>
           </div>
         </div>
       ) : null}
-
       {assistantEditOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setAssistantEditOpen(false)}>
           <div className="settings-dialog wide s0-assistant-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="dialog-head"><h3>{assistantEditorMode === "create" ? "新建助手" : "编辑助手"}</h3><button className="dialog-close" type="button" onClick={() => setAssistantEditOpen(false)}><X size={18} /></button></div>
+            <div className="dialog-head"><h3>{assistantEditorMode === "create" ? i18nText("auto.c5a204bb49d4", {}, "ai-chat") : i18nText("auto.cd1022aae646", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={() => setAssistantEditOpen(false)}><X size={18} /></button></div>
             <section>
               <div className="s0-tabs">
-                <button className={assistantTab === "model" ? "active" : ""} type="button" onClick={() => setAssistantTab("model")}>模型设置</button>
-                <button className={assistantTab === "prompt" ? "active" : ""} type="button" onClick={() => setAssistantTab("prompt")}>提示词</button>
-                <button className={assistantTab === "phrase" ? "active" : ""} type="button" onClick={() => setAssistantTab("phrase")}>短语</button>
-                <button className={assistantTab === "mcp" ? "active" : ""} type="button" onClick={() => setAssistantTab("mcp")}>MCP 服务器</button>
+                <button className={assistantTab === "model" ? "active" : ""} type="button" onClick={() => setAssistantTab("model")}>{i18nText("auto.e3f8626a9240", {}, "ai-chat")}</button>
+                <button className={assistantTab === "prompt" ? "active" : ""} type="button" onClick={() => setAssistantTab("prompt")}>{i18nText("auto.740838382392", {}, "ai-chat")}</button>
+                <button className={assistantTab === "phrase" ? "active" : ""} type="button" onClick={() => setAssistantTab("phrase")}>{i18nText("auto.3c1388c4034f", {}, "ai-chat")}</button>
+                <button className={assistantTab === "mcp" ? "active" : ""} type="button" onClick={() => setAssistantTab("mcp")}>{i18nText("auto.a20a92dd68c9", {}, "ai-chat")}</button>
               </div>
               {assistantTab === "model" ? (
                 <div className="settings-form two-column">
-                  <label><span>助手名称</span><input value={activeAssistant.name} readOnly={activeAssistant.system} onChange={(event) => updateAssistantDraft("name", event.target.value)} /></label>
+                  <label><span>{i18nText("auto.6808c5daed1e", {}, "ai-chat")}</span><input value={activeAssistant.name} readOnly={activeAssistant.system} onChange={(event) => updateAssistantDraft("name", event.target.value)} /></label>
                   <label className="span-two">
-                    <span>建议模型</span>
+                    <span>{i18nText("auto.935d94f9ceac", {}, "ai-chat")}</span>
                     <div className="s0-suggested-model-field">
                       <button className={`s0-suggested-model-button ${suggestedModelOption ? "" : "empty"}`} type="button" onClick={() => openModelPicker("assistant")}>
                         {suggestedModelOption ? (
@@ -2220,21 +2236,21 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                             <span className="s0-capability-icons">
                               {suggestedModelOption.capabilities.map((capability) => {
                                 const Icon = modelCapabilities[capability].icon;
-                                return <i key={capability} title={modelCapabilities[capability].label}><Icon size={15} /></i>;
+                                return <i key={capability} title={modelCapabilityLabel(capability)}><Icon size={15} /></i>;
                               })}
                             </span>
                           </>
                         ) : (
                           <>
                             <span>
-                              <strong>未设置建议模型</strong>
-                              <small>可从模型弹窗选择</small>
+                              <strong>{i18nText("auto.353ea633d6b9", {}, "ai-chat")}</strong>
+                              <small>{i18nText("auto.81501b720158", {}, "ai-chat")}</small>
                             </span>
                             <Plus size={16} />
                           </>
                         )}
                       </button>
-                      {suggestedModelOption ? <button className="icon-button s0-clear-suggested" type="button" title="移除建议模型" aria-label="移除建议模型" onClick={clearSuggestedModel}><X size={15} /></button> : null}
+                      {suggestedModelOption ? <button className="icon-button s0-clear-suggested" type="button" title={i18nText("auto.2124872952ab", {}, "ai-chat")} aria-label={i18nText("auto.2124872952ab", {}, "ai-chat")} onClick={clearSuggestedModel}><X size={15} /></button> : null}
                     </div>
                   </label>
                   <label className="s0-checkbox-row span-two">
@@ -2244,82 +2260,82 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                       disabled={!suggestedModelOption}
                       onChange={(event) => updateAssistantDraft("suggestModelWhenUsing", event.target.checked)}
                     />
-                    <span>使用助手时提示适用建议模型</span>
+                    <span>{i18nText("auto.2cbe684afeb4", {}, "ai-chat")}</span>
                   </label>
-                  <label><span>上下文数</span><input type="number" min="1" max="200" value={activeAssistant.contextSize} onChange={(event) => updateAssistantDraft("contextSize", Number(event.target.value))} /></label>
+                  <label><span>{i18nText("auto.a0d5c7aca616", {}, "ai-chat")}</span><input type="number" min="1" max="200" value={activeAssistant.contextSize} onChange={(event) => updateAssistantDraft("contextSize", Number(event.target.value))} /></label>
                   <label className="s0-checkbox-row">
                     <input type="checkbox" checked={activeAssistant.streamOutput} onChange={(event) => updateAssistantDraft("streamOutput", event.target.checked)} />
-                    <span>流式输出</span>
+                    <span>{i18nText("auto.bf52bb2bad5a", {}, "ai-chat")}</span>
                   </label>
                   <label className="span-two">
-                    <span>工具调用方式</span>
+                    <span>{i18nText("auto.51c449f4805a", {}, "ai-chat")}</span>
                     <div className="s0-segmented-control">
-                      <button className={activeAssistant.toolCallMode === "function" ? "active" : ""} type="button" onClick={() => updateAssistantDraft("toolCallMode", "function")}>函数</button>
-                      <button className={activeAssistant.toolCallMode === "prompt" ? "active" : ""} type="button" onClick={() => updateAssistantDraft("toolCallMode", "prompt")}>提示词</button>
+                      <button className={activeAssistant.toolCallMode === "function" ? "active" : ""} type="button" onClick={() => updateAssistantDraft("toolCallMode", "function")}>{i18nText("auto.50e0474969ca", {}, "ai-chat")}</button>
+                      <button className={activeAssistant.toolCallMode === "prompt" ? "active" : ""} type="button" onClick={() => updateAssistantDraft("toolCallMode", "prompt")}>{i18nText("auto.740838382392", {}, "ai-chat")}</button>
                     </div>
                   </label>
                   <label className="s0-checkbox-row">
                     <input type="checkbox" checked={activeAssistant.limitToolCalls} onChange={(event) => updateAssistantDraft("limitToolCalls", event.target.checked)} />
-                    <span>最大工具次数</span>
+                    <span>{i18nText("auto.39a1f063ebf8", {}, "ai-chat")}</span>
                   </label>
                   <label>
-                    <span>次数上限</span>
+                    <span>{i18nText("auto.e5973197a0ac", {}, "ai-chat")}</span>
                     <input type="number" min="1" max="200" value={activeAssistant.maxToolCalls} disabled={!activeAssistant.limitToolCalls} onChange={(event) => updateAssistantDraft("maxToolCalls", Number(event.target.value) || 20)} />
                   </label>
-                  <label><span>温度 {activeAssistant.temperature}</span><input type="range" min="0" max="1" step="0.05" value={activeAssistant.temperature} onChange={(event) => updateAssistantDraft("temperature", Number(event.target.value))} /></label>
+                  <label><span>{i18nText("auto.998fcc168e37", {}, "ai-chat")}{activeAssistant.temperature}</span><input type="range" min="0" max="1" step="0.05" value={activeAssistant.temperature} onChange={(event) => updateAssistantDraft("temperature", Number(event.target.value))} /></label>
                   <label><span>Top P {activeAssistant.topP}</span><input type="range" min="0" max="1" step="0.05" value={activeAssistant.topP} onChange={(event) => updateAssistantDraft("topP", Number(event.target.value))} /></label>
-                  <label><span>最大令牌数</span><input type="number" min="512" max="16000" step="256" value={activeAssistant.maxTokens} onChange={(event) => updateAssistantDraft("maxTokens", Number(event.target.value))} /></label>
+                  <label><span>{i18nText("auto.64a582f7fbfe", {}, "ai-chat")}</span><input type="number" min="512" max="16000" step="256" value={activeAssistant.maxTokens} onChange={(event) => updateAssistantDraft("maxTokens", Number(event.target.value))} /></label>
                   <div className="s0-parameter-editor span-two">
                     <div className="s0-parameter-head">
-                      <span>自定义参数</span>
-                      <button className="button" type="button" onClick={addAssistantParameter}><Plus size={15} /> 添加参数</button>
+                      <span>{i18nText("auto.644e01269fca", {}, "ai-chat")}</span>
+                      <button className="button" type="button" onClick={addAssistantParameter}><Plus size={15} />{i18nText("auto.357f5adfb743", {}, "ai-chat")}</button>
                     </div>
                     {activeAssistant.customParameters.length ? (
                       <div className="s0-parameter-table">
                         {activeAssistant.customParameters.map((parameter) => (
                           <div className="s0-parameter-row" key={parameter.id}>
-                            <input aria-label="参数名" placeholder="参数名" value={parameter.key} onChange={(event) => updateAssistantParameter(parameter.id, "key", event.target.value)} />
-                            <select aria-label="参数类型" value={parameter.type} onChange={(event) => updateAssistantParameter(parameter.id, "type", event.target.value as CustomParameterType)}>
-                              <option value="string">字符串</option>
-                              <option value="number">数字</option>
-                              <option value="boolean">布尔</option>
+                            <input aria-label={i18nText("auto.3fd0606df6bc", {}, "ai-chat")} placeholder={i18nText("auto.3fd0606df6bc", {}, "ai-chat")} value={parameter.key} onChange={(event) => updateAssistantParameter(parameter.id, "key", event.target.value)} />
+                            <select aria-label={i18nText("auto.a2a10b49b89b", {}, "ai-chat")} value={parameter.type} onChange={(event) => updateAssistantParameter(parameter.id, "type", event.target.value as CustomParameterType)}>
+                              <option value="string">{i18nText("auto.c333ac849d43", {}, "ai-chat")}</option>
+                              <option value="number">{i18nText("auto.719b2b2c9af4", {}, "ai-chat")}</option>
+                              <option value="boolean">{i18nText("auto.c9f95f719d27", {}, "ai-chat")}</option>
                             </select>
-                            <input aria-label="参数值" placeholder="参数值" value={parameter.value} onChange={(event) => updateAssistantParameter(parameter.id, "value", event.target.value)} />
-                            <button className="icon-button" type="button" title="删除参数" aria-label="删除参数" onClick={() => deleteAssistantParameter(parameter.id)}><Trash2 size={15} /></button>
+                            <input aria-label={i18nText("auto.db90620bec6c", {}, "ai-chat")} placeholder={i18nText("auto.db90620bec6c", {}, "ai-chat")} value={parameter.value} onChange={(event) => updateAssistantParameter(parameter.id, "value", event.target.value)} />
+                            <button className="icon-button" type="button" title={i18nText("auto.c0bc40faa44b", {}, "ai-chat")} aria-label={i18nText("auto.c0bc40faa44b", {}, "ai-chat")} onClick={() => deleteAssistantParameter(parameter.id)}><Trash2 size={15} /></button>
                           </div>
                         ))}
                       </div>
-                    ) : <div className="s0-empty-state">暂无自定义参数</div>}
+                    ) : <div className="s0-empty-state">{i18nText("auto.ec9baed6b74d", {}, "ai-chat")}</div>}
                   </div>
                 </div>
               ) : null}
               {assistantTab === "prompt" ? (
                 <div className="settings-form">
-                  <label><span>系统提示词</span><textarea rows={10} value={activeAssistant.prompt} onChange={(event) => updateAssistantDraft("prompt", event.target.value)} /></label>
+                  <label><span>{i18nText("auto.5e7f88c4c64d", {}, "ai-chat")}</span><textarea rows={10} value={activeAssistant.prompt} onChange={(event) => updateAssistantDraft("prompt", event.target.value)} /></label>
                 </div>
               ) : null}
               {assistantTab === "phrase" ? (
                 <div className="s0-assistant-phrase-panel">
                   <div className="s0-phrase-list">
                     {renderPhraseRows(visibleAssistantPhrases, false)}
-                    {!visibleAssistantPhrases.length ? <div className="s0-empty-state">暂无内容</div> : null}
+                    {!visibleAssistantPhrases.length ? <div className="s0-empty-state">{i18nText("auto.46f1e7c82ec5", {}, "ai-chat")}</div> : null}
                   </div>
-                  <div className="form-actions"><button className="button primary" type="button" onClick={() => openAddPhraseDialog("assistant")}><Plus size={16} /> 添加</button></div>
+                  <div className="form-actions"><button className="button primary" type="button" onClick={() => openAddPhraseDialog("assistant")}><Plus size={16} />{i18nText("auto.d65d87657444", {}, "ai-chat")}</button></div>
                 </div>
               ) : null}
               {assistantTab === "mcp" ? (
-                <div className="s0-mcp-options" role="radiogroup" aria-label="MCP 服务器">
-                  <button className="active" type="button"><Plug size={16} /> 禁用</button>
-                  <button type="button" disabled title="当前功能仍不支持"><Sparkles size={16} /> 自动</button>
-                  <button type="button" disabled title="当前功能仍不支持"><Settings size={16} /> 手动</button>
+                <div className="s0-mcp-options" role="radiogroup" aria-label={i18nText("auto.a20a92dd68c9", {}, "ai-chat")}>
+                  <button className="active" type="button"><Plug size={16} />{i18nText("auto.0d5b05a2df07", {}, "ai-chat")}</button>
+                  <button type="button" disabled title={i18nText("auto.bd45ca363c06", {}, "ai-chat")}><Sparkles size={16} />{i18nText("auto.b0ac0af1f34d", {}, "ai-chat")}</button>
+                  <button type="button" disabled title={i18nText("auto.bd45ca363c06", {}, "ai-chat")}><Settings size={16} />{i18nText("auto.956e0d44692c", {}, "ai-chat")}</button>
                 </div>
               ) : null}
             </section>
             <div className="form-actions s0-assistant-dialog-actions">
               {assistantEditorMode === "edit" && assistantTab === "model" ? (
-                <button className="button" type="button" onClick={() => toast.info("已重置默认值")}>重置默认值</button>
+                <button className="button" type="button" onClick={() => toast.info(i18nText("auto.e23612a919b0", {}, "ai-chat"))}>{i18nText("auto.a8efaf7f279b", {}, "ai-chat")}</button>
               ) : <span />}
-              <button className="button primary" type="button" onClick={confirmAssistantSettings}>确认</button>
+              <button className="button primary" type="button" onClick={confirmAssistantSettings}>{i18nText("auto.60fb78ae5617", {}, "ai-chat")}</button>
             </div>
           </div>
         </div>
@@ -2335,7 +2351,7 @@ function isSelectableModel(model: ModelOption) {
 function getSystemLanguageLabel() {
   const language = (document.documentElement.lang || navigator.language || "zh-CN").toLowerCase();
   if (language.startsWith("en")) return "English";
-  if (language.startsWith("ja")) return "日本語";
+  if (language.startsWith("ja")) return i18nText("auto.a65187bcfb8a", {}, "ai-chat");
   if (language.startsWith("ko")) return "한국어";
-  return "中文";
+  return i18nText("auto.36358aa7615a", {}, "ai-chat");
 }

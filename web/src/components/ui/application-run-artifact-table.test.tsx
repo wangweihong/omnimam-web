@@ -27,8 +27,8 @@ describe("ApplicationRunArtifactTable", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("processing")).toBeInTheDocument();
-    expect(screen.getByText("pending")).toBeInTheDocument();
+    expect(screen.getByText("Processing")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getByText("image")).toBeInTheDocument();
     expect(screen.getByText("Artifact v2")).toBeInTheDocument();
   });

@@ -1,6 +1,9 @@
 import { ApiError } from "@omnimam/shared";
+import { getLocalizedErrorMessage, translate } from "@/i18n";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+import { translate as i18nText } from "@/i18n";
 
 export type ToastTone = "success" | "info" | "warning" | "error";
 
@@ -47,12 +50,12 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function toastErrorDetail(error: unknown) {
   if (error instanceof ApiError) {
-    return error.detail || error.message || "请求失败";
+    return getLocalizedErrorMessage(error);
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return "未知错误";
+  return translate("errors.unknown");
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -129,7 +132,7 @@ function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (
           </button>
         ) : null}
       </div>
-      <button className="toast-close" type="button" onClick={() => onDismiss(message.id)} aria-label="关闭提示">
+      <button className="toast-close" type="button" onClick={() => onDismiss(message.id)} aria-label={i18nText("auto.944f918509fa", {}, "common")}>
         <X size={15} />
       </button>
     </div>

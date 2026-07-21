@@ -6,6 +6,9 @@ import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
+import { LanguageMenu } from "./components/ui/language-menu";
+import { translate } from "./i18n";
+import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
 import { Button, ErrorBoundary } from "./components/ui";
@@ -25,7 +28,7 @@ type NavPermission = string | string[];
 interface NavLeaf {
   type: "item";
   path: string;
-  label: string;
+  labelKey: string;
   icon: LucideIcon;
   permission: NavPermission;
   feature?: string;
@@ -34,7 +37,7 @@ interface NavLeaf {
 interface NavGroup {
   type: "group";
   id: string;
-  label: string;
+  labelKey: string;
   icon: LucideIcon;
   permission: NavPermission;
   feature?: string;
@@ -51,53 +54,53 @@ interface RouteWorkspaceMeta {
 }
 
 const navItems: NavEntry[] = [
-  { type: "item", path: "/dashboard", label: "工作台", icon: LayoutDashboard, permission: "" },
+  { type: "item", path: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, permission: "" },
   {
     type: "group",
     id: "assets",
-    label: "素材库",
+    labelKey: "nav.assets",
     icon: Archive,
     permission: ["asset.read", "asset.artifact.read"],
     basePath: "/assets",
     children: [
-      { type: "item", path: "/assets/library", label: "全部素材", icon: Images, permission: "asset.read" },
-      { type: "item", path: "/assets/collections", label: "Collection", icon: FolderTree, permission: "asset.collection.read" },
-      { type: "item", path: "/assets/artifacts", label: "任务制品", icon: PackageOpen, permission: "asset.artifact.read" },
-      { type: "item", path: "/assets/recycle-bin", label: "回收站", icon: Trash2, permission: ["asset.read", "asset.delete"] }
+      { type: "item", path: "/assets/library", labelKey: "nav.assetLibrary", icon: Images, permission: "asset.read" },
+      { type: "item", path: "/assets/collections", labelKey: "nav.collections", icon: FolderTree, permission: "asset.collection.read" },
+      { type: "item", path: "/assets/artifacts", labelKey: "nav.artifacts", icon: PackageOpen, permission: "asset.artifact.read" },
+      { type: "item", path: "/assets/recycle-bin", labelKey: "nav.recycleBin", icon: Trash2, permission: ["asset.read", "asset.delete"] }
     ]
   },
-  { type: "item", path: "/ai-chat", label: "AI 聊天", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
+  { type: "item", path: "/ai-chat", labelKey: "nav.aiChat", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
   {
     type: "group",
     id: "applications",
-    label: "应用平台",
+    labelKey: "nav.applications",
     icon: Boxes,
     permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
     basePath: "/applications",
     children: [
-      { type: "item", path: "/applications/provider-capabilities", label: "Provider 能力", icon: Workflow, permission: "aiapp.provider_capability.read" },
-      { type: "item", path: "/applications/workflows", label: "工作流", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
-      { type: "item", path: "/applications/templates", label: "模板", icon: FileCode2, permission: "aiapp.application.manage" },
-      { type: "item", path: "/applications/apps", label: "应用", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
-      { type: "item", path: "/applications/engines", label: "引擎", icon: Activity, permission: ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
+      { type: "item", path: "/applications/provider-capabilities", labelKey: "nav.providerCapabilities", icon: Workflow, permission: "aiapp.provider_capability.read" },
+      { type: "item", path: "/applications/workflows", labelKey: "nav.workflows", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
+      { type: "item", path: "/applications/templates", labelKey: "nav.templates", icon: FileCode2, permission: "aiapp.application.manage" },
+      { type: "item", path: "/applications/apps", labelKey: "nav.apps", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
+      { type: "item", path: "/applications/engines", labelKey: "nav.engines", icon: Activity, permission: ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
   {
     type: "group",
     id: "task-center",
-    label: "任务中心",
+    labelKey: "nav.taskCenter",
     icon: ListChecks,
     permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"],
     basePath: "/task-center",
     children: [
-      { type: "item", path: "/task-center/atomic", label: "原子任务", icon: Atom, permission: "task.atomic.operate" },
-      { type: "item", path: "/task-center/groups", label: "任务组", icon: Layers3, permission: "task.group.operate" },
-      { type: "item", path: "/task-center/dags", label: "DAG 任务组", icon: GitBranch, permission: "task.group.operate" },
-      { type: "item", path: "/task-center/schedules", label: "调度计划", icon: CalendarClock, permission: "task.schedule.manage" }
+      { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", icon: Atom, permission: "task.atomic.operate" },
+      { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", icon: Layers3, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/dags", labelKey: "nav.dagGroups", icon: GitBranch, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", icon: CalendarClock, permission: "task.schedule.manage" }
     ]
   },
-  { type: "item", path: "/canvases", label: "画布", icon: PanelsTopLeft, permission: "canvas.read" },
-  { type: "item", path: "/providers", label: "模型管理", icon: Bot, permission: "provider.manage" }
+  { type: "item", path: "/canvases", labelKey: "nav.canvases", icon: PanelsTopLeft, permission: "canvas.read" },
+  { type: "item", path: "/providers", labelKey: "nav.modelManagement", icon: Bot, permission: "provider.manage" }
 ];
 
 export function App() {
@@ -109,6 +112,7 @@ export function App() {
 }
 
 function AuthenticatedApp() {
+  const { locale } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const registeredHeader = useWorkspaceHeaderState();
@@ -152,7 +156,7 @@ function AuthenticatedApp() {
     [me]
   );
 
-  const routeMeta = useMemo(() => getRouteWorkspaceMeta(location.pathname), [location.pathname]);
+  const routeMeta = useMemo(() => getRouteWorkspaceMeta(location.pathname), [location.pathname, locale]);
   const workspaceHeader = useMemo<WorkspaceHeaderConfig>(
     () => ({
       ...routeMeta,
@@ -189,15 +193,15 @@ function AuthenticatedApp() {
   }
 
   if (loading) {
-    return <div className="boot">正在连接 OmniMAM API...</div>;
+    return <div className="boot">{translate("shell.connecting")}</div>;
   }
 
   if (error) {
     return (
       <div className="boot boot-error">
-        <ApiErrorView error={error} title="无法加载当前用户能力" />
+        <ApiErrorView error={error} title={translate("errors.loadUser")} />
         <button className="button primary" type="button" onClick={() => void loadMe()}>
-          <RefreshCw size={16} /> 重试
+          <RefreshCw size={16} /> {translate("actions.retry")}
         </button>
       </div>
     );
@@ -211,16 +215,16 @@ function AuthenticatedApp() {
           <div className="brand-mark">O</div>
           <div>
             <strong>OmniMAM</strong>
-            <span>AI capability hub</span>
+            <span>{translate("shell.brandTagline")}</span>
           </div>
         </div>
         <button
           className="sidebar-toggle"
           type="button"
           aria-expanded={sidebarExpanded}
-          aria-label={sidebarExpanded ? "收起导航" : "展开导航"}
-          title={sidebarExpanded ? "收起导航" : "展开导航"}
-          data-tooltip={sidebarExpanded ? "收起导航" : "展开导航"}
+          aria-label={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
+          title={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
+          data-tooltip={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
           onClick={() => setSidebarExpanded((value) => !value)}
         >
           {sidebarExpanded ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
@@ -230,9 +234,9 @@ function AuthenticatedApp() {
             const Icon = item.icon;
             if (item.type === "item") {
               return (
-                <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? "active" : "")} title={item.label} onClick={() => setOpenGroup(null)}>
+                <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? "active" : "")} title={translate(item.labelKey)} onClick={() => setOpenGroup(null)}>
                   <Icon size={18} />
-                  <span>{item.label}</span>
+                  <span>{translate(item.labelKey)}</span>
                 </NavLink>
               );
             }
@@ -245,30 +249,30 @@ function AuthenticatedApp() {
                   className="nav-group-button"
                   type="button"
                   aria-expanded={expanded}
-                  aria-label={item.label}
-                  title={item.label}
+                  aria-label={translate(item.labelKey)}
+                  title={translate(item.labelKey)}
                   onClick={() => handleGroupClick(item)}
                 >
                   <Icon size={18} />
-                  <span>{item.label}</span>
+                  <span>{translate(item.labelKey)}</span>
                   <ChevronDown className="nav-group-caret" size={15} />
                 </button>
                 <div className="nav-sublist">
                   {item.children.map((child) => {
                     const ChildIcon = child.icon;
                     return (
-                      <NavLink key={child.path} to={child.path} className={({ isActive }) => `nav-subitem ${isActive ? "active" : ""}`} title={child.label} onClick={() => setOpenGroup(item.id)}>
+                      <NavLink key={child.path} to={child.path} className={({ isActive }) => `nav-subitem ${isActive ? "active" : ""}`} title={translate(child.labelKey)} onClick={() => setOpenGroup(item.id)}>
                         <ChildIcon size={15} />
-                        <span>{child.label}</span>
+                        <span>{translate(child.labelKey)}</span>
                       </NavLink>
                     );
                   })}
                 </div>
-                <div className="nav-flyout" role="menu" aria-label={`${item.label} 子菜单`}>
-                  <strong>{item.label}</strong>
+                <div className="nav-flyout" role="menu" aria-label={translate("nav.submenu", { name: translate(item.labelKey) })}>
+                  <strong>{translate(item.labelKey)}</strong>
                   {item.children.map((child) => (
                     <NavLink key={child.path} to={child.path} className={({ isActive }) => (isActive ? "active" : "")} role="menuitem">
-                      {child.label}
+                      {translate(child.labelKey)}
                     </NavLink>
                   ))}
                 </div>
@@ -276,8 +280,9 @@ function AuthenticatedApp() {
             );
           })}
         </nav>
-        <div className={`mt-2 flex w-12 shrink-0 justify-center pt-2 max-[920px]:w-full max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
+        <div className={`mt-2 flex w-12 shrink-0 flex-col items-center justify-center gap-2 pt-2 max-[920px]:w-full max-[920px]:flex-row max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:flex-row min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
           <ModeToggle />
+          <LanguageMenu />
         </div>
         <div className="sidebar-footer">
           <CheckCircle2 size={16} />
@@ -298,8 +303,8 @@ function AuthenticatedApp() {
                 <button
                   className="icon-button workspace-fullscreen-toggle"
                   type="button"
-                  aria-label="进入全屏工作区"
-                  title="进入全屏工作区"
+                  aria-label={translate("shell.enterFullscreen")}
+                  title={translate("shell.enterFullscreen")}
                   onClick={() => setWorkspaceFullscreen(true)}
                 >
                   <Maximize2 size={16} />
@@ -311,8 +316,8 @@ function AuthenticatedApp() {
           <button
             className="workspace-exit-fullscreen"
             type="button"
-            aria-label="退出全屏工作区"
-            title="退出全屏工作区"
+            aria-label={translate("shell.exitFullscreen")}
+            title={translate("shell.exitFullscreen")}
             onClick={() => setWorkspaceFullscreen(false)}
           >
             <Minimize2 size={16} />
@@ -389,11 +394,11 @@ function TaskCenterRouteBoundary({ children, resetKey }: { children: ReactNode; 
       key={resetKey}
       fallback={({ error, reset }) => (
         <section className="task-center-page">
-          <PageHeader title="任务中心 / 页面错误" />
-          <ApiErrorView error={error} title="任务中心页面无法显示" />
+          <PageHeader title={`${translate("nav.taskCenter")} / ${translate("shell.pageError")}`} />
+          <ApiErrorView error={error} title={translate("shell.pageUnavailable")} />
           <div>
             <Button variant="outline" type="button" onClick={reset}>
-              <RefreshCw />重新加载
+              <RefreshCw />{translate("actions.reload")}
             </Button>
           </div>
         </section>
@@ -426,90 +431,91 @@ function taskCenterLandingPath(me: MeResponse | null, search: string) {
 }
 
 function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
+  const path = (...keys: string[]) => keys.map((key) => translate(key)).join(" / ");
   if (pathname.startsWith("/canvases/")) {
     return {
-      title: "画布",
+      title: translate("nav.canvases"),
       layoutMode: "canvas",
       fullscreenAvailable: true
     };
   }
   if (pathname === "/canvases") {
     return {
-      title: "画布",
+      title: translate("nav.canvases"),
       layoutMode: "management"
     };
   }
   if (pathname === "/ai-chat") {
     return {
-      title: "AI 聊天",
+      title: translate("nav.aiChat"),
       layoutMode: "workflow",
       fullscreenAvailable: true
     };
   }
   if (pathname.startsWith("/applications/workflows/")) {
-    return { title: "应用平台 / 工作流详情", layoutMode: "management" };
+    return { title: path("nav.applications", "nav.workflows", "shell.details"), layoutMode: "management" };
   }
   if (pathname.startsWith("/applications/provider-capabilities/")) {
-    return { title: "应用平台 / Provider 能力详情", layoutMode: "management" };
+    return { title: path("nav.applications", "nav.providerCapabilities", "shell.details"), layoutMode: "management" };
   }
   if (pathname === "/applications/provider-capabilities") {
-    return { title: "应用平台 / Provider 能力", layoutMode: "management" };
+    return { title: path("nav.applications", "nav.providerCapabilities"), layoutMode: "management" };
   }
   if (pathname === "/applications/workflows") {
-    return { title: "应用平台 / 工作流", layoutMode: "management" };
+    return { title: path("nav.applications", "nav.workflows"), layoutMode: "management" };
   }
   if (pathname.startsWith("/applications/templates/")) {
     return {
-      title: "应用平台 / 模板详情",
+      title: path("nav.applications", "nav.templates", "shell.details"),
       layoutMode: "management"
     };
   }
   if (pathname === "/applications/templates") {
     return {
-      title: "应用平台 / 模板",
+      title: path("nav.applications", "nav.templates"),
       layoutMode: "management"
     };
   }
   if (pathname === "/applications/engines") {
     return {
-      title: "应用平台 / 引擎",
+      title: path("nav.applications", "nav.engines"),
       layoutMode: "management"
     };
   }
   if (pathname.startsWith("/applications")) {
     return {
-      title: "应用平台 / 应用",
+      title: path("nav.applications", "nav.apps"),
       layoutMode: "management"
     };
   }
   const taskCenterMatch = pathname.match(/^\/task-center\/(atomic|groups|dags|schedules)(?:\/|$)/);
   if (taskCenterMatch) {
-    const label = ({ atomic: "原子任务", groups: "任务组", dags: "DAG 任务组", schedules: "调度计划" } as const)[taskCenterMatch[1] as "atomic" | "groups" | "dags" | "schedules"];
+    const labelKey = ({ atomic: "nav.atomicTasks", groups: "nav.taskGroups", dags: "nav.dagGroups", schedules: "nav.schedules" } as const)[taskCenterMatch[1] as "atomic" | "groups" | "dags" | "schedules"];
     return {
-      title: pathname.split("/").length > 3 ? `任务中心 / ${label} / 详情` : `任务中心 / ${label}`,
+      title: pathname.split("/").length > 3 ? path("nav.taskCenter", labelKey, "shell.details") : path("nav.taskCenter", labelKey),
       layoutMode: "management"
     };
   }
   if (pathname === "/task-center") {
     return {
-      title: "任务中心",
+      title: translate("nav.taskCenter"),
       layoutMode: "management"
     };
   }
   if (pathname.startsWith("/assets")) {
     return {
-      title: pathname.startsWith("/assets/artifacts") ? "素材库 / 任务制品" : pathname.startsWith("/assets/collections") ? "素材库 / Collection" : pathname.startsWith("/assets/recycle-bin") ? "素材库 / 回收站" : pathname.split("/").length > 3 ? "素材库 / 素材详情" : "素材库 / 全部素材",
+      title: pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : pathname.split("/").length > 3 ? path("nav.assets", "shell.assetDetails") : path("nav.assets", "nav.assetLibrary"),
       layoutMode: "management"
     };
   }
   if (pathname === "/providers") {
     return {
-      title: "模型管理",
+      title: translate("nav.modelManagement"),
       layoutMode: "management"
     };
   }
   return {
-    title: "工作台",
+    title: translate("nav.dashboard"),
     layoutMode: "management"
   };
 }

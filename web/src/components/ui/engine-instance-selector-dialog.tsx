@@ -25,6 +25,7 @@ import {
   ListToolbar,
 } from "./list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import { useTranslation } from "react-i18next";
 
 const pageSizes = [10, 20, 50, 100];
 
@@ -51,6 +52,7 @@ function EngineInstanceSelectorDialog({
   onConfirm: (selectedIDs: string[], selectedEngines: EngineInstanceSummary[]) => void;
   onClear?: () => void;
 }) {
+  const { t } = useTranslation("common");
   const [engines, setEngines] = useState<EngineInstanceSummary[]>([]);
   const [engineTypes, setEngineTypes] = useState<Array<{ id: string; name: string }>>([]);
   const [engineTypeFilter, setEngineTypeFilter] = useState("");
@@ -108,7 +110,7 @@ function EngineInstanceSelectorDialog({
   function disabledReason(engine: EngineInstanceSummary) {
     const reason = getDisabledReason?.(engine);
     if (reason) return reason;
-    if (selectableIDs && !selectableIDs.includes(engine.id)) return "与当前场景不兼容";
+    if (selectableIDs && !selectableIDs.includes(engine.id)) return t("engine.incompatible");
     return undefined;
   }
 
@@ -119,9 +121,9 @@ function EngineInstanceSelectorDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <ApiErrorView error={error} title="无法加载引擎列表" />
+        <ApiErrorView error={error} title={t("engine.loadFailed")} />
         <ListShell className="engine-instance-selector-list">
-          <ListToolbar leading={<strong>{selectionMode === "multiple" ? `引擎列表 · 已选 ${draftSelectedIDs.size}` : "引擎列表"}</strong>}>
+          <ListToolbar leading={<strong>{selectionMode === "multiple" ? t("engine.selected", { count: draftSelectedIDs.size }) : t("engine.list")}</strong>}>
             <ListSearchField
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
@@ -130,21 +132,21 @@ function EngineInstanceSelectorDialog({
                 event.preventDefault();
                 pageNum === 0 ? void load(0) : setPageNum(0);
               }}
-              placeholder="搜索引擎..."
-              aria-label="搜索引擎实例"
+              placeholder={t("engine.searchPlaceholder")}
+              aria-label={t("engine.search")}
             />
-            {!engineTypeID ? <ListSelectFilter label="类型" value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setPageNum(0); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} /> : null}
+            {!engineTypeID ? <ListSelectFilter label={t("engine.type")} value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setPageNum(0); }} options={[["__all", t("engine.allTypes")], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} /> : null}
             <Tooltip>
-              <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新引擎列表" disabled={loading} onClick={() => void load(pageNum)}><RefreshCw /></Button></TooltipTrigger>
-              <TooltipContent>刷新引擎列表</TooltipContent>
+              <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={t("engine.refresh")} disabled={loading} onClick={() => void load(pageNum)}><RefreshCw /></Button></TooltipTrigger>
+              <TooltipContent>{t("engine.refresh")}</TooltipContent>
             </Tooltip>
           </ListToolbar>
           <ListTableViewport>
             <EngineInstanceTable
               engines={engines}
               loading={loading}
-              ariaLabel="可选引擎列表"
-              emptyText="暂无可选引擎实例"
+              ariaLabel={t("engine.availableList")}
+              emptyText={t("engine.noAvailable")}
               selectionMode={selectionMode}
               selectedIDs={draftSelectedIDs}
               getDisabledReason={disabledReason}
@@ -176,14 +178,14 @@ function EngineInstanceSelectorDialog({
           />
         </ListShell>
         <DialogFooter>
-          {allowClear ? <Button variant="outline" type="button" onClick={() => onClear?.()}>由系统自动选择</Button> : null}
+          {allowClear ? <Button variant="outline" type="button" onClick={() => onClear?.()}>{t("engine.automatic")}</Button> : null}
           <Button variant="outline" type="button" onClick={onCancel}>
-            取消
+            {t("actions.cancel")}
           </Button>
           <Button type="button" disabled={selectionMode === "single" && draftSelectedIDs.size !== 1} onClick={() => {
             const ids = [...draftSelectedIDs];
             onConfirm(ids, ids.map((id) => selectedEngineRecords.get(id)).filter((engine): engine is EngineInstanceSummary => Boolean(engine)));
-          }}>确认</Button>
+          }}>{t("actions.confirm")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

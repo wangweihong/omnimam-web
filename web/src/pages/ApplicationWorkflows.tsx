@@ -93,6 +93,8 @@ import {
   TooltipTrigger,
 } from "../components/ui/tooltip";
 
+import { formatDateTime, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
+
 const pageSizes = [10, 20, 50, 100];
 const conversionTypes = [
   "DIRECT",
@@ -116,30 +118,30 @@ interface WorkflowPermissions {
   canTest: boolean;
 }
 
-const importSchema = z.object({
-  name: z.string().trim().min(1, "请输入工作流名称"),
+function importSchema() { return z.object({
+  name: z.string().trim().min(1, i18nText("validation.workflowNameRequired", {}, "application-platform")),
   description: z.string(),
-  source_engine_instance_id: z.string().min(1, "请选择来源实例"),
+  source_engine_instance_id: z.string().min(1, i18nText("validation.sourceEngineRequired", {}, "application-platform")),
   workflow_file: z.custom<File>((value) => value instanceof File, {
-    message: "请选择 Workflow 或 API JSON 文件",
+    message: i18nText("validation.workflowFileRequired", {}, "application-platform"),
   }),
-});
+}); }
 
-const metadataSchema = z.object({
-  name: z.string().trim().min(1, "请输入名称"),
+function metadataSchema() { return z.object({
+  name: z.string().trim().min(1, i18nText("validation.nameRequired", {}, "application-platform")),
   description: z.string(),
-});
-const convertSchema = z.object({
-  name: z.string().trim().min(1, "请输入模板名称"),
+}); }
+function convertSchema() { return z.object({
+  name: z.string().trim().min(1, i18nText("validation.templateNameRequired", {}, "application-platform")),
   description: z.string(),
-  capability_definition_id: z.string().min(1, "请选择能力定义"),
-  workflow_validation_id: z.string().min(1, "请选择 compatible 校验记录"),
+  capability_definition_id: z.string().min(1, i18nText("validation.capabilityRequired", {}, "application-platform")),
+  workflow_validation_id: z.string().min(1, i18nText("validation.compatibleValidationRequired", {}, "application-platform")),
   allowed_regions: z.string(),
-});
+}); }
 
-type ImportValues = z.infer<typeof importSchema>;
-type MetadataValues = z.infer<typeof metadataSchema>;
-type ConvertValues = z.infer<typeof convertSchema>;
+type ImportValues = z.infer<ReturnType<typeof importSchema>>;
+type MetadataValues = z.infer<ReturnType<typeof metadataSchema>>;
+type ConvertValues = z.infer<ReturnType<typeof convertSchema>>;
 
 export function ApplicationWorkflows({
   permissions,
@@ -197,17 +199,19 @@ export function ApplicationWorkflows({
     try {
       const result = unwrap(await import_comfyui_workflow(values));
       setShowImport(false);
-      toast.success("已导入 ComfyUI 工作流", result.workflow.name);
+      toast.success(i18nText("auto.e85851447e25", {}, "application-platform"), result.workflow.name);
       if (result.duplicate_content)
         toast.warning(
-          "检测到重复工作流内容",
-          `已有 ${result.duplicate_workflow_ids.length} 条相同内容记录`,
+          i18nText("auto.645b1d670e5b", {}, "application-platform"),
+          i18nText("auto.98abdeeb4c44", {
+            value0: result.duplicate_workflow_ids.length
+          }, "application-platform"),
         );
       setPageNum(0);
       await load(0);
     } catch (nextError) {
       setDialogError(nextError);
-      toast.error("导入工作流失败", nextError);
+      toast.error(i18nText("auto.de50bfb381c2", {}, "application-platform"), nextError);
     } finally {
       setBusy(false);
     }
@@ -216,17 +220,17 @@ export function ApplicationWorkflows({
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   return (
     <section className="application-platform-page workflow-page">
-      <PageHeader title="应用平台 / 工作流" />
+      <PageHeader title={i18nText("auto.95b828a5fe53", {}, "application-platform")} />
       {!permissions.canRead ? (
         <ApiErrorView
-          error={new Error("当前账号没有工作流读取权限")}
-          title="无法查看工作流"
+          error={new Error(i18nText("auto.dee2084423eb", {}, "application-platform"))}
+          title={i18nText("auto.38ee66f7dcd4", {}, "application-platform")}
         />
       ) : null}
-      <ApiErrorView error={error} title="无法加载 ComfyUI 工作流" />
+      <ApiErrorView error={error} title={i18nText("auto.1a17e9681be8", {}, "application-platform")} />
       {permissions.canRead ? (
         <ListShell className="application-platform-shell">
-          <ListToolbar leading={<strong>工作流列表</strong>}>
+          <ListToolbar leading={<strong>{i18nText("auto.9ae395a609c7", {}, "application-platform")}</strong>}>
             <ListSearchField
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
@@ -234,20 +238,20 @@ export function ApplicationWorkflows({
                 if (event.key === "Enter")
                   pageNum === 0 ? void load(0) : setPageNum(0);
               }}
-              placeholder="搜索名称..."
-              aria-label="搜索工作流"
+              placeholder={i18nText("auto.ac4430d7ef3e", {}, "application-platform")}
+              aria-label={i18nText("auto.b5e96095a2ed", {}, "application-platform")}
             />
             <ListSelectFilter
-              label="转换"
+              label={i18nText("auto.649535135368", {}, "application-platform")}
               value={converted || "__all"}
               onValueChange={(value) => {
                 setConverted(value === "__all" ? "" : value);
                 setPageNum(0);
               }}
               options={[
-                ["__all", "全部"],
-                ["false", "未转换"],
-                ["true", "已转换"],
+                ["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")],
+                ["false", i18nText("auto.a2c0ee29e742", {}, "application-platform")],
+                ["true", i18nText("auto.44b11ebf44a2", {}, "application-platform")],
               ]}
             />
             <Tooltip>
@@ -255,14 +259,14 @@ export function ApplicationWorkflows({
                 <Button
                   variant="outline"
                   size="icon"
-                  aria-label="刷新工作流列表"
+                  aria-label={i18nText("auto.067bad7870a2", {}, "application-platform")}
                   disabled={loading}
                   onClick={() => void load(pageNum)}
                 >
                   <RefreshCw />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>刷新工作流列表</TooltipContent>
+              <TooltipContent>{i18nText("auto.067bad7870a2", {}, "application-platform")}</TooltipContent>
             </Tooltip>
             {permissions.canManage ? (
               <Button
@@ -271,20 +275,18 @@ export function ApplicationWorkflows({
                   setShowImport(true);
                 }}
               >
-                <Plus />
-                导入工作流
-              </Button>
+                <Plus />{i18nText("auto.84b32aa35a9f", {}, "application-platform")}</Button>
             ) : null}
           </ListToolbar>
           <ListTableViewport>
             <div className="table application-platform-table workflow-table">
               <div className="table-head workflow-row">
-                <span>序号</span>
-                <span>名称</span>
-                <span>来源</span>
-                <span>API 状态</span>
-                <span>转换</span>
-                <span>更新时间</span>
+                <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span>
+                <span>{i18nText("auto.b7bfb65958b1", {}, "application-platform")}</span>
+                <span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span>
+                <span>{i18nText("auto.2e3451dc607a", {}, "application-platform")}</span>
+                <span>{i18nText("auto.649535135368", {}, "application-platform")}</span>
+                <span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span>
               </div>
               {workflows.map((workflow, index) => (
                 <div
@@ -318,9 +320,7 @@ export function ApplicationWorkflows({
                 </div>
               ))}
               {!loading && workflows.length === 0 ? (
-                <div className="table-row task-empty-row">
-                  暂无符合条件的工作流
-                </div>
+                <div className="table-row task-empty-row">{i18nText("auto.340051daa4f1", {}, "application-platform")}</div>
               ) : null}
             </div>
           </ListTableViewport>
@@ -433,7 +433,7 @@ export function ApplicationWorkflowDetail({
 
   async function updateMetadata(values: MetadataValues) {
     if (!workflow) return;
-    await runDialogAction("更新工作流失败", async () => {
+    await runDialogAction(i18nText("auto.34e7a6f61ba3", {}, "application-platform"), async () => {
       await update_comfyui_workflow_metadata(
         { workflow_id: workflow.id },
         {
@@ -443,7 +443,7 @@ export function ApplicationWorkflowDetail({
           resource_version: workflow.resource_version,
         },
       );
-      toast.success("已更新工作流", values.name);
+      toast.success(i18nText("auto.b2fe09278d97", {}, "application-platform"), values.name);
       setDialog(null);
       await load();
     });
@@ -451,14 +451,14 @@ export function ApplicationWorkflowDetail({
 
   async function convert(body: ComfyUIWorkflowConvertRequest) {
     if (!workflow) return;
-    await runDialogAction("转换应用模板失败", async () => {
+    await runDialogAction(i18nText("auto.f5addb4882d2", {}, "application-platform"), async () => {
       const result = unwrap(
         await convert_comfyui_workflow_to_application_template(
           { workflow_id: workflow.id },
           body,
         ),
       );
-      toast.success("已转换为应用模板", result.application_template.name);
+      toast.success(i18nText("auto.ec170305a0d2", {}, "application-platform"), result.application_template.name);
       setDialog(null);
       await load();
       navigate(
@@ -469,12 +469,12 @@ export function ApplicationWorkflowDetail({
 
   async function convertToApiWorkflow() {
     if (!workflow) return;
-    await runDialogAction("转换 API Workflow 失败", async () => {
+    await runDialogAction(i18nText("auto.79fc72ddfb24", {}, "application-platform"), async () => {
       await convert_comfyui_workflow_to_api(
         { workflow_id: workflow.id },
         { resource_version: workflow.resource_version },
       );
-      toast.success("已生成 API Workflow", workflow.name);
+      toast.success(i18nText("auto.126dc99d7153", {}, "application-platform"), workflow.name);
       await load();
     });
   }
@@ -509,39 +509,39 @@ export function ApplicationWorkflowDetail({
             type="button"
             onClick={() => navigate("/applications/workflows")}
           >
-            <ChevronLeft size={17} />
-            返回工作流列表
-          </button>
+            <ChevronLeft size={17} />{i18nText("auto.8a9713abd064", {}, "application-platform")}</button>
           <span>/</span>
-          <span>应用平台 / 工作流</span>
+          <span>{i18nText("auto.95b828a5fe53", {}, "application-platform")}</span>
           <span>/</span>
           <strong>{workflow?.name || workflowId}</strong>
         </div>
       </div>
       <PageHeader
-        title={`应用平台 / 工作流 / ${workflow?.name || workflowId}`}
+        title={i18nText("auto.fb7011df9067", {
+          value0: workflow?.name || workflowId
+        }, "application-platform")}
       />
-      <ApiErrorView error={error} title="无法加载工作流详情" />
+      <ApiErrorView error={error} title={i18nText("auto.b75118f0b67a", {}, "application-platform")} />
       {workflow ? (
         <div className="workflow-detail-layout">
           <aside className="workflow-detail-sidebar">
-            <Detail label="名称" value={workflow.name} />
+            <Detail label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={workflow.name} />
             <Detail
-              label="来源类型"
+              label={i18nText("auto.0b2805e3f373", {}, "application-platform")}
               value={<StatusBadge value={workflow.source_type} />}
             />
             <Detail
-              label="API 状态"
+              label={i18nText("auto.2e3451dc607a", {}, "application-platform")}
               value={<StatusBadge value={workflow.api_conversion_status} />}
             />
-            <Detail label="模板转换" value={<StatusBadge value={workflow.converted ? "converted" : "not_converted"} />} />
+            <Detail label={i18nText("auto.33c1eb1c3de3", {}, "application-platform")} value={<StatusBadge value={workflow.converted ? "converted" : "not_converted"} />} />
             <Detail
-              label="来源实例"
+              label={i18nText("auto.5d6b292e27ab", {}, "application-platform")}
               value={engineName(engines, workflow.source_engine_instance_id)}
             />
             <Detail label="Checksum" value={workflow.source_checksum} />
-            <Detail label="创建时间" value={formatTime(workflow.created_at)} />
-            <Detail label="更新时间" value={formatTime(workflow.updated_at)} />
+            <Detail label={i18nText("auto.044c61d5106c", {}, "application-platform")} value={formatTime(workflow.created_at)} />
+            <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatTime(workflow.updated_at)} />
             <div className="workflow-detail-actions">
               {permissions.canManage ? (
                 <Button
@@ -551,9 +551,7 @@ export function ApplicationWorkflowDetail({
                     setDialog("edit");
                   }}
                 >
-                  <Pencil />
-                  编辑
-                </Button>
+                  <Pencil />{i18nText("auto.5ff046592e1e", {}, "application-platform")}</Button>
               ) : null}
               {permissions.canConvert && convertible ? (
                 <Button
@@ -563,9 +561,7 @@ export function ApplicationWorkflowDetail({
                     setDialog("convert");
                   }}
                 >
-                  <WandSparkles />
-                  转换为应用模板
-                </Button>
+                  <WandSparkles />{i18nText("auto.a767d22b8729", {}, "application-platform")}</Button>
               ) : null}
             </div>
           </aside>
@@ -578,11 +574,11 @@ export function ApplicationWorkflowDetail({
               converting={busy}
               onConvert={() => void convertToApiWorkflow()}
             />
-            {auxiliaryError ? <ApiErrorView error={auxiliaryError} title="无法加载工作流辅助数据" /> : null}
+            {auxiliaryError ? <ApiErrorView error={auxiliaryError} title={i18nText("auto.d387f7fdf77e", {}, "application-platform")} /> : null}
           </main>
         </div>
       ) : loading ? (
-        <div className="empty-state">正在加载...</div>
+        <div className="empty-state">{i18nText("auto.73e590bac328", {}, "application-platform")}</div>
       ) : null}
       {dialog === "edit" && workflow ? (
         <MetadataDialog
@@ -628,7 +624,7 @@ function ImportDialog({
     watch,
     formState: { errors },
   } = useForm<ImportValues>({
-    resolver: zodResolver(importSchema),
+    resolver: zodResolver(importSchema()),
     defaultValues: { name: "", description: "", source_engine_instance_id: "" },
   });
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
@@ -671,19 +667,19 @@ function ImportDialog({
         className={`workflow-import-dialog${showPreview ? " has-preview" : ""}`}
       >
         <DialogHeader>
-          <DialogTitle>导入 ComfyUI 工作流</DialogTitle>
+          <DialogTitle>{i18nText("auto.4c51302eb654", {}, "application-platform")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
           <div
             className={`workflow-import-body${showPreview ? " has-preview" : ""}`}
           >
             <div className="workflow-import-form">
-              <ApiErrorView error={error} title="导入失败" />
-              <FormSection title="基本信息">
+              <ApiErrorView error={error} title={i18nText("auto.3f2f08e8ef34", {}, "application-platform")} />
+              <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
                 <FormGrid>
                   <FormGridItem fullWidth>
                     <Field
-                      label="名称"
+                      label={i18nText("auto.b7bfb65958b1", {}, "application-platform")}
                       required
                       error={errors.name?.message}
                       errorId={nameErrorId}
@@ -693,7 +689,7 @@ function ImportDialog({
                   </FormGridItem>
                   <FormGridItem fullWidth>
                     <Field
-                      label="来源 ComfyUI 实例"
+                      label={i18nText("auto.2540b0a1afa8", {}, "application-platform")}
                       required
                       error={errors.source_engine_instance_id?.message}
                       errorId={sourceErrorId}
@@ -718,16 +714,14 @@ function ImportDialog({
                             <StatusBadge value={selectedEngine.health_status} />
                           </>
                         ) : (
-                          <span className="workflow-engine-selector-placeholder">
-                            选择来源 ComfyUI 实例
-                          </span>
+                          <span className="workflow-engine-selector-placeholder">{i18nText("auto.d486d9858c8f", {}, "application-platform")}</span>
                         )}
                       </Button>
                     </Field>
                   </FormGridItem>
                 </FormGrid>
               </FormSection>
-              <FormSection title="工作流文件">
+              <FormSection title={i18nText("auto.4d415882a82f", {}, "application-platform")}>
                 <FileField
                   label="Workflow / API JSON"
                   required
@@ -739,14 +733,14 @@ function ImportDialog({
                     <StatusBadge value={kind} />
                     <span>
                       {kind === "visual_workflow"
-                        ? "Visual Workflow，可在详情中转换为 API"
-                        : "API Workflow，可直接配置并试运行"}
+                        ? i18nText("auto.a31b03d1efcc", {}, "application-platform")
+                        : i18nText("auto.fc77ea81f8be", {}, "application-platform")}
                     </span>
                   </div>
                 ) : null}
               </FormSection>
-              <FormSection title="可选信息">
-                <Field label="描述">
+              <FormSection title={i18nText("auto.2958d6ac9d58", {}, "application-platform")}>
+                <Field label={i18nText("auto.6a2221395e50", {}, "application-platform")}>
                   <Textarea {...register("description")} rows={2} />
                 </Field>
               </FormSection>
@@ -763,19 +757,17 @@ function ImportDialog({
               type="button"
               onClick={onCancel}
               disabled={busy}
-            >
-              取消
-            </Button>
+            >{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
             <Button type="submit" disabled={busy || !preview}>
               <FileUp />
-              {busy ? "检测并导入中..." : "导入"}
+              {busy ? i18nText("auto.87adafd18b62", {}, "application-platform") : i18nText("auto.323c6061ccf5", {}, "application-platform")}
             </Button>
           </DialogFooter>
         </form>
         {showEngineSelector ? (
           <EngineInstanceSelectorDialog
             engineTypeID="comfyui"
-            title="选择来源 ComfyUI 实例"
+            title={i18nText("auto.d486d9858c8f", {}, "application-platform")}
             selectedIDs={sourceEngineID ? [sourceEngineID] : []}
             getDisabledReason={getComfyEngineDisabledReason}
             onCancel={() => setShowEngineSelector(false)}
@@ -851,7 +843,7 @@ function WorkflowCanvasDetail({
           : null,
       );
     } catch (nextError) {
-      if (!silent) toast.error("加载试运行记录失败", nextError);
+      if (!silent) toast.error(i18nText("auto.ebc1e2108a57", {}, "application-platform"), nextError);
     } finally {
       if (!silent) setRunsLoading(false);
     }
@@ -874,16 +866,16 @@ function WorkflowCanvasDetail({
   async function cancelRun(run: ComfyUIWorkflowTestRunDetail) {
     try {
       await cancel_comfyui_workflow_test_run({ test_run_id: run.id });
-      toast.success("已提交取消请求", run.name);
+      toast.success(i18nText("auto.6bfae84e87e1", {}, "application-platform"), run.name);
       await loadRuns(true);
     } catch (nextError) {
-      toast.error("取消试运行失败", nextError);
+      toast.error(i18nText("auto.e79bb7874322", {}, "application-platform"), nextError);
     }
   }
   const runPageCount = Math.ceil(runTotal / runPageSize);
   return (
     <>
-      <FormSection title="工作流画布">
+      <FormSection title={i18nText("auto.6f40ecb11ac4", {}, "application-platform")}>
         <div className="workflow-canvas-toolbar">
           {workflow.source_type === "visual_workflow" ? (
             <>
@@ -891,9 +883,7 @@ function WorkflowCanvasDetail({
                 size="sm"
                 variant={view === "source" ? "default" : "outline"}
                 onClick={() => setView("source")}
-              >
-                原始 Workflow
-              </Button>
+              >{i18nText("auto.5ebd816377f9", {}, "application-platform")}</Button>
               <Button
                 size="sm"
                 variant={view === "api" ? "default" : "outline"}
@@ -916,9 +906,7 @@ function WorkflowCanvasDetail({
               disabled={converting}
               onClick={onConvert}
             >
-              <WandSparkles />
-              转换为 API JSON
-            </Button>
+              <WandSparkles />{i18nText("auto.148fd0515ce7", {}, "application-platform")}</Button>
           ) : null}
           {view === "api" && api && canTest ? (
             <Button
@@ -929,9 +917,7 @@ function WorkflowCanvasDetail({
                 setShowRunDialog(true);
               }}
             >
-              <Play />
-              试运行
-            </Button>
+              <Play />{i18nText("auto.96e8fea181ac", {}, "application-platform")}</Button>
           ) : null}
         </div>
         {value ? (
@@ -941,36 +927,40 @@ function WorkflowCanvasDetail({
             className="workflow-detail-canvas"
           />
         ) : (
-          <div className="empty-state">尚未生成 API Workflow</div>
+          <div className="empty-state">{i18nText("auto.a441a62bdeb9", {}, "application-platform")}</div>
         )}
       </FormSection>
       {api && canTest ? (
         <ListShell className="workflow-run-list">
-          <ListToolbar leading={<strong>试运行记录</strong>}>
+          <ListToolbar leading={<strong>{i18nText("auto.67b2dfeebd8b", {}, "application-platform")}</strong>}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="刷新试运行记录" disabled={runsLoading} onClick={() => void loadRuns()}>
+                <Button variant="ghost" size="icon" aria-label={i18nText("auto.66a2e53940dc", {}, "application-platform")} disabled={runsLoading} onClick={() => void loadRuns()}>
                   <RefreshCw className={runsLoading ? "spin" : ""} />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>刷新试运行记录</TooltipContent>
+              <TooltipContent>{i18nText("auto.66a2e53940dc", {}, "application-platform")}</TooltipContent>
             </Tooltip>
           </ListToolbar>
           <ListTableViewport>
-            <div className="workflow-run-row header"><span>序号</span><span>创建时间</span><span>运行实例</span><span>参数配置</span><span>状态</span><span>进度</span><span>操作</span></div>
+            <div className="workflow-run-row header"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.044c61d5106c", {}, "application-platform")}</span><span>{i18nText("auto.4ce847c9d699", {}, "application-platform")}</span><span>{i18nText("auto.0ae74bb07f79", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.9a1aa57dd235", {}, "application-platform")}</span><span>{i18nText("auto.147d833e89ae", {}, "application-platform")}</span></div>
             {runs.map((run, index) => {
               const stale = !isTestRunTerminal(run.status) && Date.now() - new Date(run.updated_at).getTime() >= 10 * 60 * 1000;
-              return <div className="workflow-run-row" key={run.id}>
-                <span>{index + 1}</span><span>{formatTime(run.created_at)}</span><span>{run.engine_instance_snapshot.name}</span>
-                <span>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</span>
-                <span><StatusBadge value={run.status} />{stale ? <small>状态长时间未更新</small> : null}</span><span>{formatRunProgress(run.progress)}</span>
-                <span className="workflow-run-row-actions">
-                  <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="查看试运行详情" onClick={() => setSelectedRun(run)}><Eye /></Button></TooltipTrigger><TooltipContent>查看试运行详情</TooltipContent></Tooltip>
-                  {!isTestRunTerminal(run.status) ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="取消试运行" onClick={() => void cancelRun(run)}><Square /></Button></TooltipTrigger><TooltipContent>取消试运行</TooltipContent></Tooltip> : null}
-                </span>
-              </div>;
+              return (
+                <div className="workflow-run-row" key={run.id}>
+                  <span>{index + 1}</span><span>{formatTime(run.created_at)}</span><span>{run.engine_instance_snapshot.name}</span>
+                  <span>{run.parameter_override_count > 0 ? i18nText("auto.09eb49da3092", {
+                    value0: run.parameter_override_count
+                  }, "application-platform") : i18nText("auto.6246ba6014c6", {}, "application-platform")}</span>
+                  <span><StatusBadge value={run.status} />{stale ? <small>{i18nText("auto.cece3a228dd4", {}, "application-platform")}</small> : null}</span><span>{formatRunProgress(run.progress)}</span>
+                  <span className="workflow-run-row-actions">
+                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={i18nText("auto.815a778210b1", {}, "application-platform")} onClick={() => setSelectedRun(run)}><Eye /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.815a778210b1", {}, "application-platform")}</TooltipContent></Tooltip>
+                    {!isTestRunTerminal(run.status) ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={i18nText("auto.fd22a1f831e2", {}, "application-platform")} onClick={() => void cancelRun(run)}><Square /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.fd22a1f831e2", {}, "application-platform")}</TooltipContent></Tooltip> : null}
+                  </span>
+                </div>
+              );
             })}
-            {!runsLoading && runs.length === 0 ? <div className="empty-state">暂无试运行记录</div> : null}
+            {!runsLoading && runs.length === 0 ? <div className="empty-state">{i18nText("auto.a463a5728684", {}, "application-platform")}</div> : null}
           </ListTableViewport>
           <ListPagination total={runTotal} itemCount={runs.length} pageIndex={runPage} pageSize={runPageSize} pageCount={runPageCount} loading={runsLoading} pageSizeOptions={pageSizes} onPageChange={setRunPage} onPageSizeChange={(size) => { setRunPageSize(size); setRunPage(0); }} />
         </ListShell>
@@ -981,9 +971,9 @@ function WorkflowCanvasDetail({
   );
 }
 
-const workflowTestRunSchema = z.object({
-  engineID: z.string().min(1, "请选择运行实例"),
-});
+function workflowTestRunSchema() { return z.object({
+  engineID: z.string().min(1, i18nText("validation.runEngineRequired", {}, "application-platform")),
+}); }
 
 function WorkflowTestRunDialog({
   workflow,
@@ -1013,8 +1003,8 @@ function WorkflowTestRunDialog({
   const [showEngineSelector, setShowEngineSelector] = useState(false);
   const [selectedEngineOverride, setSelectedEngineOverride] = useState<EngineInstanceSummary | null>(null);
   const toast = useToast();
-  const form = useForm<z.infer<typeof workflowTestRunSchema>>({
-    resolver: zodResolver(workflowTestRunSchema),
+  const form = useForm<z.infer<ReturnType<typeof workflowTestRunSchema>>>({
+    resolver: zodResolver(workflowTestRunSchema()),
     defaultValues: {
       engineID: preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine))
         ? preset.engine_instance_snapshot.id
@@ -1075,7 +1065,7 @@ function WorkflowTestRunDialog({
     try {
       validateRunParameter(candidate, values[inputID(candidate)] ?? candidate.current_value);
     } catch (nextError) {
-      invalidParameterMessages.set(inputID(candidate), nextError instanceof Error ? nextError.message : "参数值无效");
+      invalidParameterMessages.set(inputID(candidate), nextError instanceof Error ? nextError.message : i18nText("auto.c01f55fd4b74", {}, "application-platform"));
     }
   }
   const hasInvalidPreset = missingPresetParameters.length > 0 || invalidParameterMessages.size > 0;
@@ -1083,7 +1073,7 @@ function WorkflowTestRunDialog({
     (engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine),
   );
 
-  async function submit(valuesFromForm: z.infer<typeof workflowTestRunSchema>) {
+  async function submit(valuesFromForm: z.infer<ReturnType<typeof workflowTestRunSchema>>) {
     setBusy(true);
     setError(null);
     try {
@@ -1103,11 +1093,11 @@ function WorkflowTestRunDialog({
           idempotency_key: crypto.randomUUID(),
         },
       );
-      toast.success("已创建试运行", workflow.name);
+      toast.success(i18nText("auto.003b9be54fb8", {}, "application-platform"), workflow.name);
       await onCreated();
     } catch (nextError) {
       setError(nextError);
-      toast.error("创建试运行失败", nextError);
+      toast.error(i18nText("auto.c8719a58172d", {}, "application-platform"), nextError);
     } finally {
       setBusy(false);
     }
@@ -1117,17 +1107,17 @@ function WorkflowTestRunDialog({
     <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
       <DialogContent className="workflow-test-dialog">
         <DialogHeader>
-          <DialogTitle>试运行 / {workflow.name}</DialogTitle>
+          <DialogTitle>{i18nText("auto.1dadb879c981", {}, "application-platform")}{workflow.name}</DialogTitle>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(submit)}>
           <div className="workflow-test-dialog-body">
             <section className="workflow-test-canvas-section">
               <div className="workflow-test-section-title">
-                <strong>运行参数</strong>
-                <span>在节点中勾选本次需要覆盖的参数</span>
+                <strong>{i18nText("auto.0a204d71672f", {}, "application-platform")}</strong>
+                <span>{i18nText("auto.944ee6ab9428", {}, "application-platform")}</span>
               </div>
               {loading ? (
-                <div className="empty-state">正在加载可配置参数...</div>
+                <div className="empty-state">{i18nText("auto.0cd924ff1ccf", {}, "application-platform")}</div>
               ) : (
                 <ComfyWorkflowGraph
                   value={api}
@@ -1148,8 +1138,8 @@ function WorkflowTestRunDialog({
             </section>
             <section className="workflow-test-config-section">
               <div className="workflow-test-section-title">
-                <strong>已选参数</strong>
-                <span>{selectedParameters.length} 项</span>
+                <strong>{i18nText("auto.e9985ecabc0f", {}, "application-platform")}</strong>
+                <span>{selectedParameters.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span>
               </div>
               {selectedParameters.length ? (
                 <div className="workflow-run-parameters">
@@ -1159,7 +1149,7 @@ function WorkflowTestRunDialog({
                       <div className="workflow-run-parameter" key={id}>
                         <div className="workflow-run-parameter-label">
                           <strong>{item.input_name}</strong>
-                          <span>节点 {item.node_id}</span>
+                          <span>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{item.node_id}</span>
                         </div>
                         <RunParameterControl
                           candidate={item}
@@ -1178,38 +1168,37 @@ function WorkflowTestRunDialog({
                   })}
                 </div>
               ) : (
-                <div className="empty-state compact">未覆盖参数，将使用工作流默认值</div>
+                <div className="empty-state compact">{i18nText("auto.2007cbfde0cd", {}, "application-platform")}</div>
               )}
               {missingPresetParameters.map((item) => <div className="workflow-run-invalid-parameter" key={inputID(item)}>
-                <div><strong>{item.input_name}</strong><span>节点 {item.node_id}</span><small>该参数当前不存在或已不可编辑，请移除后再运行。</small></div>
-                <Button type="button" variant="outline" onClick={() => toggleSet(selected, setSelected, inputID(item))}>移除</Button>
+                <div><strong>{item.input_name}</strong><span>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{item.node_id}</span><small>{i18nText("auto.c0022827de3e", {}, "application-platform")}</small></div>
+                <Button type="button" variant="outline" onClick={() => toggleSet(selected, setSelected, inputID(item))}>{i18nText("auto.ec3103311e6b", {}, "application-platform")}</Button>
               </div>)}
             </section>
             <section className="workflow-test-config-section">
               <div className="workflow-test-section-title">
-                <Label>
-                  运行实例<span className="required-mark" aria-hidden="true">*</span>
+                <Label>{i18nText("auto.4ce847c9d699", {}, "application-platform")}<span className="required-mark" aria-hidden="true">*</span>
                 </Label>
-                <span>仅已启用且在线的实例可选</span>
+                <span>{i18nText("auto.573b024338de", {}, "application-platform")}</span>
               </div>
               <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
-                {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">选择运行实例</span>}
+                {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">{i18nText("auto.f38635ae792d", {}, "application-platform")}</span>}
               </Button>
-              {preset && !presetEngineAvailable ? <div className="workflow-run-preset-warning">历史实例“{preset.engine_instance_snapshot.name}”当前不可用，请重新选择运行实例。</div> : null}
+              {preset && !presetEngineAvailable ? <div className="workflow-run-preset-warning">{i18nText("auto.5596fac1b34f", {}, "application-platform")}{preset.engine_instance_snapshot.name}{i18nText("auto.8219d490dc33", {}, "application-platform")}</div> : null}
               {form.formState.errors.engineID ? <span className="field-error">{form.formState.errors.engineID.message}</span> : null}
             </section>
-            {error ? <ApiErrorView error={error} title="试运行配置不可用" /> : null}
+            {error ? <ApiErrorView error={error} title={i18nText("auto.f31a2960c2d9", {}, "application-platform")} /> : null}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>取消</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
             <Button type="submit" disabled={busy || loading || hasInvalidPreset}>
-              <Play />{busy ? "创建中..." : "开始试运行"}
+              <Play />{busy ? i18nText("auto.2944672f6b82", {}, "application-platform") : i18nText("auto.d8838443c79c", {}, "application-platform")}
             </Button>
           </DialogFooter>
         </form>
         {showEngineSelector ? <EngineInstanceSelectorDialog
           engineTypeID="comfyui"
-          title="选择试运行实例"
+          title={i18nText("auto.36b9bdd1fc3d", {}, "application-platform")}
           selectedIDs={engineID ? [engineID] : []}
           getDisabledReason={getComfyEngineDisabledReason}
           onCancel={() => setShowEngineSelector(false)}
@@ -1254,35 +1243,39 @@ function WorkflowTestRunDetailDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className={`workflow-run-detail-dialog${hasPreview ? " has-preview" : ""}`}>
-        <DialogHeader><DialogTitle>试运行详情</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{i18nText("auto.e3c59bf531b7", {}, "application-platform")}</DialogTitle></DialogHeader>
         <div className="workflow-run-detail-body">
           <div className="workflow-run-detail-main">
-            <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || "等待调度"}</strong><span>{formatRunProgress(run.progress)}</span></div>
+            <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || i18nText("auto.f28af5ca4bf5", {}, "application-platform")}</strong><span>{formatRunProgress(run.progress)}</span></div>
             <div className="workflow-run-snapshot-grid">
-              <div><span>运行实例</span><strong>{run.engine_instance_snapshot.name}</strong></div>
-              <div><span>实例 ID</span><strong>{run.engine_instance_snapshot.id}</strong></div>
-              <div><span>区域</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
-              <div><span>参数配置</span><strong>{run.parameter_override_count > 0 ? `${run.parameter_override_count} 项覆盖` : "使用默认参数"}</strong></div>
+              <div><span>{i18nText("auto.4ce847c9d699", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.name}</strong></div>
+              <div><span>{i18nText("auto.5b7901c3110c", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.id}</strong></div>
+              <div><span>{i18nText("auto.64a54473170a", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
+              <div><span>{i18nText("auto.0ae74bb07f79", {}, "application-platform")}</span><strong>{run.parameter_override_count > 0 ? i18nText("auto.09eb49da3092", {
+                value0: run.parameter_override_count
+              }, "application-platform") : i18nText("auto.6246ba6014c6", {}, "application-platform")}</strong></div>
             </div>
             <section className="workflow-run-detail-section">
-              <div className="workflow-test-section-title"><strong>参数覆盖项</strong><span>{parameters.length} 项</span></div>
-              {parameters.length ? <><p className="workflow-run-default-note">除以下覆盖项外，其余参数使用工作流默认值。</p><div className="workflow-run-parameter-snapshot">
-                {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>节点 {parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
-              </div></> : <div className="empty-state compact">本次运行使用工作流默认参数</div>}
+              <div className="workflow-test-section-title"><strong>{i18nText("auto.d6cb669f91aa", {}, "application-platform")}</strong><span>{parameters.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
+              {parameters.length ? <><p className="workflow-run-default-note">{i18nText("auto.9e51ec86751b", {}, "application-platform")}</p><div className="workflow-run-parameter-snapshot">
+                {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
+              </div></> : <div className="empty-state compact">{i18nText("auto.1070642fdb5c", {}, "application-platform")}</div>}
             </section>
             {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
-            <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>任务步骤</strong><span>{steps.length} 项</span></div><div className="workflow-run-steps">
-              {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : `队列 #${step.queue_position}`}</small><small>{step.error || step.provider_state || ""}</small></div>)}
+            <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div><div className="workflow-run-steps">
+              {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : i18nText("auto.45dcfc737ab2", {
+                value0: step.queue_position
+              }, "application-platform")}</small><small>{step.error || step.provider_state || ""}</small></div>)}
             </div></section>
-            {loading ? <div className="empty-state compact">正在加载完整运行详情...</div> : null}
-            {error ? <ApiErrorView error={error} title="无法刷新试运行详情" /> : null}
+            {loading ? <div className="empty-state compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</div> : null}
+            {error ? <ApiErrorView error={error} title={i18nText("auto.ac89fc61d58e", {}, "application-platform")} /> : null}
           </div>
-          {hasPreview ? <aside className="workflow-run-preview-panel" aria-label="临时制品预览">
-            <div className="workflow-test-section-title"><strong>临时制品预览</strong><span>{renderableOutputs.length} 项</span></div>
-            <div className="workflow-run-outputs">{renderableOutputs.map((output) => output.kind === "image" ? <img key={output.id} src={output.content_url || undefined} alt={output.filename || "ComfyUI 试运行结果"} /> : <pre key={output.id}>{output.text}</pre>)}</div>
+          {hasPreview ? <aside className="workflow-run-preview-panel" aria-label={i18nText("auto.adc73e72eda8", {}, "application-platform")}>
+            <div className="workflow-test-section-title"><strong>{i18nText("auto.adc73e72eda8", {}, "application-platform")}</strong><span>{renderableOutputs.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
+            <div className="workflow-run-outputs">{renderableOutputs.map((output) => output.kind === "image" ? <img key={output.id} src={output.content_url || undefined} alt={output.filename || i18nText("auto.1c61fd78d7c5", {}, "application-platform")} /> : <pre key={output.id}>{output.text}</pre>)}</div>
           </aside> : null}
         </div>
-        <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>关闭</Button><Button type="button" disabled={loading || Boolean(error)} onClick={() => onReuse(run)}><RotateCcw />使用此配置再次运行</Button></DialogFooter>
+        <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button><Button type="button" disabled={loading || Boolean(error)} onClick={() => onReuse(run)}><RotateCcw />{i18nText("auto.e75b3c5a6a11", {}, "application-platform")}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -1306,7 +1299,7 @@ function MetadataDialog({
     handleSubmit,
     formState: { errors },
   } = useForm<MetadataValues>({
-    resolver: zodResolver(metadataSchema),
+    resolver: zodResolver(metadataSchema()),
     defaultValues: {
       name: workflow.name,
       description: workflow.description || "",
@@ -1321,19 +1314,19 @@ function MetadataDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>编辑工作流</DialogTitle>
+          <DialogTitle>{i18nText("auto.9890d06caec1", {}, "application-platform")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
-          <ApiErrorView error={error} title="保存失败" />
-          <FormSection title="基本信息">
+          <ApiErrorView error={error} title={i18nText("auto.fafb78cdf371", {}, "application-platform")} />
+          <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
             <FormGrid>
               <FormGridItem fullWidth>
-                <Field label="名称" required error={errors.name?.message}>
+                <Field label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} required error={errors.name?.message}>
                   <Input {...register("name")} />
                 </Field>
               </FormGridItem>
               <FormGridItem fullWidth>
-                <Field label="描述">
+                <Field label={i18nText("auto.6a2221395e50", {}, "application-platform")}>
                   <Textarea {...register("description")} rows={3} />
                 </Field>
               </FormGridItem>
@@ -1345,11 +1338,9 @@ function MetadataDialog({
               type="button"
               onClick={onCancel}
               disabled={busy}
-            >
-              取消
-            </Button>
+            >{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "保存中..." : "保存"}
+              {busy ? i18nText("auto.c3e9d0332996", {}, "application-platform") : i18nText("auto.37dce1be2d04", {}, "application-platform")}
             </Button>
           </DialogFooter>
         </form>
@@ -1414,7 +1405,7 @@ function ConvertDialog({
     watch,
     formState: { errors },
   } = useForm<ConvertValues>({
-    resolver: zodResolver(convertSchema),
+    resolver: zodResolver(convertSchema()),
     defaultValues: {
       name: workflow.name,
       description: workflow.description || "",
@@ -1470,7 +1461,7 @@ function ConvertDialog({
   function submit(values: ConvertValues) {
     setContractError("");
     if (selectedOutputs.size === 0) {
-      setContractError("至少选择一个可提取输出");
+      setContractError(i18nText("auto.5ed96ac01539", {}, "application-platform"));
       return;
     }
     try {
@@ -1498,7 +1489,9 @@ function ConvertDialog({
               ? {
                   config: parseObject(
                     configText,
-                    `${item.input_name} 映射配置`,
+                    i18nText("auto.f01782391d3f", {
+                      value0: item.input_name
+                    }, "application-platform"),
                   ),
                 }
               : {}),
@@ -1553,20 +1546,20 @@ function ConvertDialog({
     >
       <DialogContent className="workflow-dialog workflow-convert-dialog">
         <DialogHeader>
-          <DialogTitle>转换为应用模板</DialogTitle>
+          <DialogTitle>{i18nText("auto.a767d22b8729", {}, "application-platform")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(submit)}>
           <ApiErrorView
             error={error || candidatesError || (contractError ? new Error(contractError) : null)}
-            title="无法转换"
+            title={i18nText("auto.45244ea43a8d", {}, "application-platform")}
           />
-          <FormSection title="模板信息">
+          <FormSection title={i18nText("auto.78d559c0048d", {}, "application-platform")}>
             <FormGrid>
-              <Field label="模板名称" required error={errors.name?.message}>
+              <Field label={i18nText("auto.8b323496884c", {}, "application-platform")} required error={errors.name?.message}>
                 <Input {...register("name")} />
               </Field>
               <Field
-                label="能力定义"
+                label={i18nText("auto.20619a44e7f7", {}, "application-platform")}
                 required
                 error={errors.capability_definition_id?.message}
               >
@@ -1579,7 +1572,7 @@ function ConvertDialog({
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="选择能力定义" />
+                    <SelectValue placeholder={i18nText("auto.c850b9c8961b", {}, "application-platform")} />
                   </SelectTrigger>
                   <SelectContent>
                     {capabilityDefinitions.map((id) => (
@@ -1592,7 +1585,7 @@ function ConvertDialog({
               </Field>
               <FormGridItem fullWidth>
                 <Field
-                  label="兼容校验"
+                  label={i18nText("auto.83bd126f0205", {}, "application-platform")}
                   required
                   error={errors.workflow_validation_id?.message}
                 >
@@ -1605,7 +1598,7 @@ function ConvertDialog({
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="选择 compatible 校验" />
+                      <SelectValue placeholder={i18nText("auto.e62fcab76e63", {}, "application-platform")} />
                     </SelectTrigger>
                     <SelectContent>
                       {validations.map((item) => (
@@ -1620,8 +1613,8 @@ function ConvertDialog({
               </FormGridItem>
             </FormGrid>
           </FormSection>
-          <FormSection title="暴露输入与参数映射">
-            {candidatesLoading ? <div className="empty-state">正在按目标实例解析输入候选...</div> : null}
+          <FormSection title={i18nText("auto.e9812a4656c3", {}, "application-platform")}>
+            {candidatesLoading ? <div className="empty-state">{i18nText("auto.c96f662c2358", {}, "application-platform")}</div> : null}
             <CandidateList
               items={exposable}
               selected={selectedInputs}
@@ -1657,8 +1650,10 @@ function ConvertDialog({
                       </SelectContent>
                     </Select>
                     <Input
-                      aria-label={`${item.input_name} 映射配置`}
-                      placeholder="可选 config JSON"
+                      aria-label={i18nText("auto.f01782391d3f", {
+                        value0: item.input_name
+                      }, "application-platform")}
+                      placeholder={i18nText("auto.a810b697f5c5", {}, "application-platform")}
                       value={mappingConfigs[id] || ""}
                       onChange={(event) =>
                         setMappingConfigs((current) => ({
@@ -1672,7 +1667,7 @@ function ConvertDialog({
               }}
             />
           </FormSection>
-          <FormSection title="固定参数">
+          <FormSection title={i18nText("auto.ba02ec3edd48", {}, "application-platform")}>
             <CandidateList
               items={fixedCandidates}
               selected={selectedFixed}
@@ -1688,7 +1683,7 @@ function ConvertDialog({
               )}
             />
           </FormSection>
-          <FormSection title="输出提取">
+          <FormSection title={i18nText("auto.6c2485c26745", {}, "application-platform")}>
             <CandidateList
               output
               items={extractableOutputs}
@@ -1701,7 +1696,7 @@ function ConvertDialog({
                   <span>
                     {item.node_id} / {item.output_index}
                   </span>
-                  <span>{item.output_name || "未命名"}</span>
+                  <span>{item.output_name || i18nText("auto.84faed77e300", {}, "application-platform")}</span>
                   <span>{item.data_type}</span>
                   <span>{normalizeMediaType(item.media_type)}</span>
                 </>
@@ -1715,27 +1710,29 @@ function ConvertDialog({
           >
             <FormGrid>
               <FormGridItem fullWidth>
-                <Field label="允许的引擎实例">
+                <Field label={i18nText("auto.7f73c1c14541", {}, "application-platform")}>
                   <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={busy} onClick={() => setShowEngineSelector(true)}>
-                    <span>{allowedEngines.size ? `已选择 ${allowedEngines.size} 个引擎实例` : "不限制引擎实例"}</span>
+                    <span>{allowedEngines.size ? i18nText("auto.c10fdfff8794", {
+                      value0: allowedEngines.size
+                    }, "application-platform") : i18nText("auto.6e1ba67ffd47", {}, "application-platform")}</span>
                   </Button>
                 </Field>
               </FormGridItem>
               <FormGridItem fullWidth>
-                <Field label="允许区域">
+                <Field label={i18nText("auto.80154bf6ee90", {}, "application-platform")}>
                   <Input
                     {...register("allowed_regions")}
-                    placeholder="多个区域使用逗号分隔"
+                    placeholder={i18nText("auto.7955e12c808c", {}, "application-platform")}
                   />
                 </Field>
               </FormGridItem>
-              <Field label="要求实例启用">
+              <Field label={i18nText("auto.2a340ab4d6de", {}, "application-platform")}>
                 <Switch
                   checked={requireEnabled}
                   onCheckedChange={setRequireEnabled}
                 />
               </Field>
-              <Field label="健康要求">
+              <Field label={i18nText("auto.8fb1b5b1344b", {}, "application-platform")}>
                 <Select
                   value={healthStatus}
                   onValueChange={(value) =>
@@ -1752,7 +1749,7 @@ function ConvertDialog({
                 </Select>
               </Field>
               <FormGridItem fullWidth>
-                <Field label="描述">
+                <Field label={i18nText("auto.6a2221395e50", {}, "application-platform")}>
                   <Textarea {...register("description")} rows={2} />
                 </Field>
               </FormGridItem>
@@ -1764,17 +1761,15 @@ function ConvertDialog({
               type="button"
               onClick={onCancel}
               disabled={busy}
-            >
-              取消
-            </Button>
+            >{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
             <Button type="submit" disabled={busy || candidatesLoading || Boolean(candidatesError)}>
-              {busy ? "转换中..." : "转换并创建模板"}
+              {busy ? i18nText("auto.a835a714532b", {}, "application-platform") : i18nText("auto.d199ac4ef443", {}, "application-platform")}
             </Button>
           </DialogFooter>
         </form>
         {showEngineSelector ? <EngineInstanceSelectorDialog
           engineTypeID="comfyui"
-          title="选择允许的引擎实例"
+          title={i18nText("auto.07795abd94e4", {}, "application-platform")}
           selectionMode="multiple"
           selectedIDs={[...allowedEngines]}
           getDisabledReason={getComfyEngineDisabledReason}
@@ -1821,7 +1816,7 @@ function CandidateList<
         );
       })}
       {items.length === 0 ? (
-        <div className="empty-state">没有可用候选项</div>
+        <div className="empty-state">{i18nText("auto.dc367dffd868", {}, "application-platform")}</div>
       ) : null}
     </div>
   );
@@ -1876,7 +1871,7 @@ function FileField({
     <Field label={label} required={required} error={error} errorId={errorId}>
       <label className="workflow-file-picker">
         <FileUp />
-        <span>{name || "选择 JSON 文件"}</span>
+        <span>{name || i18nText("auto.37050c87118a", {}, "application-platform")}</span>
         <input
           hidden
           type="file"
@@ -1922,13 +1917,11 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
 }
 function unwrap<T>(value: T | ErrorResponse): T {
   if (value && typeof value === "object" && "code" in value)
-    throw new Error(
-      (value as ErrorResponse).detail || (value as ErrorResponse).message,
-    );
+    throw new Error(getLocalizedErrorMessage(value));
   return value as T;
 }
 function formatTime(value?: string | null) {
-  return value ? new Date(value).toLocaleString() : "-";
+  return formatDateTime(value);
 }
 function inputID(item: { node_id: string; input_name: string }) {
   return `${item.node_id}:${item.input_name}`;
@@ -1958,7 +1951,9 @@ function parseObject(value: string, label: string) {
       throw new Error();
     return parsed as Record<string, unknown>;
   } catch {
-    throw new Error(`${label} 必须是 JSON object`);
+    throw new Error(i18nText("auto.8bc003210461", {
+      value0: label
+    }, "application-platform"));
   }
 }
 function normalizeMediaType(value?: string) {
@@ -1972,10 +1967,10 @@ function engineName(engines: EngineInstanceSummary[], id: string) {
 }
 
 function getComfyEngineDisabledReason(engine: EngineInstanceSummary) {
-  if (!engine.enabled) return "实例已停用";
-  if (engine.health_status !== "online") return engine.unhealthy_reason || "实例当前不在线";
-  if (!engine.object_info_available) return "当前 object_info 尚未获取";
-  if (engine.object_info_stale) return "当前 object_info 已超过 48 小时";
+  if (!engine.enabled) return i18nText("auto.44a117ec221e", {}, "application-platform");
+  if (engine.health_status !== "online") return engine.unhealthy_reason || i18nText("auto.0d049824c119", {}, "application-platform");
+  if (!engine.object_info_available) return i18nText("auto.eb5c6e4a067a", {}, "application-platform");
+  if (engine.object_info_stale) return i18nText("auto.3e1903e6d7d4", {}, "application-platform");
   return undefined;
 }
 function toggleSet(
@@ -2005,23 +2000,33 @@ function formatRunProgress(progress: number) {
 function validateRunParameter(candidate: ComfyUIWorkflowInputCandidate, value: unknown) {
   let schema: z.ZodType = z.unknown();
   if (typeof candidate.current_value === "number") {
-    let numberSchema = z.number({ error: `${candidate.input_name} 必须是数字` });
+    let numberSchema = z.number({ error: i18nText("auto.29449d3836b3", {
+      value0: candidate.input_name
+    }, "application-platform") });
     if (candidate.minimum != null) numberSchema = numberSchema.min(candidate.minimum);
     if (candidate.maximum != null) numberSchema = numberSchema.max(candidate.maximum);
     schema = numberSchema;
   } else if (typeof candidate.current_value === "boolean" || candidate.data_type === "BOOLEAN") {
-    schema = z.boolean({ error: `${candidate.input_name} 必须是布尔值` });
+    schema = z.boolean({ error: i18nText("auto.9dbe751bb4c3", {
+      value0: candidate.input_name
+    }, "application-platform") });
   } else if (typeof candidate.current_value === "string") {
-    schema = z.string({ error: `${candidate.input_name} 必须是文本` });
+    schema = z.string({ error: i18nText("auto.3c50b1211c35", {
+      value0: candidate.input_name
+    }, "application-platform") });
   }
   if (candidate.options?.length) {
     schema = schema.refine(
       (next) => candidate.options?.some((option) => String(option) === String(next)),
-      `${candidate.input_name} 的值不在允许范围内`,
+      i18nText("auto.c8f79900acf4", {
+        value0: candidate.input_name
+      }, "application-platform"),
     );
   }
   const result = schema.safeParse(value);
-  if (!result.success) throw new Error(result.error.issues[0]?.message || `${candidate.input_name} 参数无效`);
+  if (!result.success) throw new Error(result.error.issues[0]?.message || i18nText("auto.b86fdf4abc05", {
+    value0: candidate.input_name
+  }, "application-platform"));
   return result.data;
 }
 function RunParameterControl({ candidate, disabled, value, onChange }: { candidate: ComfyUIWorkflowInputCandidate; disabled: boolean; value: unknown; onChange: (value: unknown) => void }) {

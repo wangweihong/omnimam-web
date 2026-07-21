@@ -7,6 +7,7 @@ import { useToast } from "../ToastViewport";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import { useTranslation } from "react-i18next";
 
 type EngineInstanceSelectionMode = "none" | "single" | "multiple";
 
@@ -26,8 +27,8 @@ interface EngineInstanceTableProps {
 function EngineInstanceTable({
   engines,
   loading = false,
-  ariaLabel = "引擎列表",
-  emptyText = "暂无引擎",
+  ariaLabel,
+  emptyText,
   selectionMode = "none",
   selectedIDs = new Set<string>(),
   getDisabledReason,
@@ -35,6 +36,7 @@ function EngineInstanceTable({
   onRowClick,
   renderActions,
 }: EngineInstanceTableProps) {
+  const { t } = useTranslation("common");
   const toast = useToast();
   const selectableEngines = engines.filter((engine) => !getDisabledReason?.(engine));
   const selectedOnPage = selectableEngines.filter((engine) => selectedIDs.has(engine.id));
@@ -49,9 +51,9 @@ function EngineInstanceTable({
   async function copyEngineID(engine: EngineInstanceSummary) {
     try {
       await navigator.clipboard.writeText(engine.id);
-      toast.success("已复制引擎 UUID", engine.id);
+      toast.success(t("engine.copiedId"), engine.id);
     } catch (error) {
-      toast.error("复制引擎 UUID 失败", error);
+      toast.error(t("engine.copyIdFailed"), error);
     }
   }
 
@@ -87,21 +89,21 @@ function EngineInstanceTable({
   }
 
   return (
-    <div className="table application-platform-table engine-instance-table" aria-label={ariaLabel}>
+    <div className="table application-platform-table engine-instance-table" aria-label={ariaLabel || t("engine.list")}>
       <div className={`table-head ${rowClassName}`}>
-        <span>序号</span>
+        <span>{t("list.sequence")}</span>
         {selectionMode === "multiple" ? (
           <span className="engine-instance-selection-cell">
             <Checkbox
               checked={allOnPageSelected ? true : someOnPageSelected ? "indeterminate" : false}
-              aria-label="选择当前页全部可选引擎"
+              aria-label={t("engine.selectPage")}
               disabled={selectableEngines.length === 0}
               onCheckedChange={togglePage}
             />
           </span>
         ) : selectionMode === "single" ? <span className="engine-instance-selection-cell" /> : null}
-        <span>引擎</span><span>端点</span><span>类型</span><span>启用</span><span>健康</span><span>目录</span><span>区域</span>
-        {renderActions ? <span>动作</span> : null}
+        <span>{t("engine.name")}</span><span>{t("engine.endpoint")}</span><span>{t("engine.type")}</span><span>{t("engine.enabled")}</span><span>{t("engine.health")}</span><span>{t("engine.catalog")}</span><span>{t("engine.region")}</span>
+        {renderActions ? <span>{t("list.actions")}</span> : null}
       </div>
       {engines.map((engine, index) => {
         const disabledReason = getDisabledReason?.(engine);
@@ -124,7 +126,7 @@ function EngineInstanceTable({
               <span className="engine-instance-selection-cell" onClick={(event) => event.stopPropagation()}>
                 <Checkbox
                   checked={selected}
-                  aria-label={`选择引擎 ${engine.name}`}
+                  aria-label={t("engine.select", { name: engine.name })}
                   disabled={Boolean(disabledReason)}
                   onCheckedChange={() => toggle(engine)}
                 />
@@ -140,7 +142,7 @@ function EngineInstanceTable({
                       variant="ghost"
                       size="icon-sm"
                       type="button"
-                      aria-label={`复制引擎 ${engine.name} 的 UUID`}
+                      aria-label={t("engine.copyId", { name: engine.name })}
                       onClick={(event) => {
                         event.stopPropagation();
                         void copyEngineID(engine);
@@ -164,8 +166,8 @@ function EngineInstanceTable({
           </div>
         );
       })}
-      {loading ? <div className="table-row task-empty-row">正在加载引擎列表...</div> : null}
-      {!loading && engines.length === 0 ? <div className="table-row task-empty-row">{emptyText}</div> : null}
+      {loading ? <div className="table-row task-empty-row">{t("engine.loading")}</div> : null}
+      {!loading && engines.length === 0 ? <div className="table-row task-empty-row">{emptyText || t("engine.empty")}</div> : null}
     </div>
   );
 }

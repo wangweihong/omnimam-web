@@ -99,6 +99,8 @@ import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 
+import { formatDateTime, getLocalizedErrorMessage, getTaskDisplayName, translate as i18nText } from "@/i18n";
+
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
 type JsonObject = Record<string, unknown>;
@@ -175,68 +177,68 @@ const defaultTemplateContract = "{\n  \"fields\": []\n}";
 const defaultInputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultOutputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultParameterPolicies = "{\n  \n}";
-const semanticVersionSchema = z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, "请输入合法语义版本，例如 1.0.0");
-const jsonObjectTextSchema = z.string().superRefine((value, ctx) => {
+function semanticVersionSchema() { return z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, i18nText("validation.semanticVersion", {}, "application-platform")); }
+function jsonObjectTextSchema() { return z.string().superRefine((value, ctx) => {
   try {
     const parsed = JSON.parse(value || "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "必须是 JSON object" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: i18nText("auto.4e8e0cc23f54", {}, "application-platform") });
     }
   } catch {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "不是合法 JSON" });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: i18nText("auto.03acf2d1e113", {}, "application-platform") });
   }
-});
-const requiredTextSchema = z.string().trim().min(1, "必填");
-const positiveNumberSchema = z.number().min(1, "必须大于 0");
-const applicationFormSchema = z.object({
-  name: requiredTextSchema,
+}); }
+function requiredTextSchema() { return z.string().trim().min(1, i18nText("validation.required", {}, "application-platform")); }
+function positiveNumberSchema() { return z.number().min(1, i18nText("validation.positive", {}, "application-platform")); }
+function applicationFormSchema() { return z.object({
+  name: requiredTextSchema(),
   capability_definition_id: z.string().optional(),
   visibility: z.enum(["private", "global"]),
   run_enabled: z.boolean(),
   canvas_enabled: z.boolean(),
   copy_enabled: z.boolean(),
   preset_enabled: z.boolean()
-});
-const applicationVersionFormSchema = z.object({
-  semantic_version: semanticVersionSchema,
-  application_template_version_id: requiredTextSchema,
-  input_schema: jsonObjectTextSchema,
-  output_schema: jsonObjectTextSchema,
-  parameter_policies: jsonObjectTextSchema
-});
-const templateFormSchema = z.object({
-  name: requiredTextSchema.optional(),
+}); }
+function applicationVersionFormSchema() { return z.object({
+  semantic_version: semanticVersionSchema(),
+  application_template_version_id: requiredTextSchema(),
+  input_schema: jsonObjectTextSchema(),
+  output_schema: jsonObjectTextSchema(),
+  parameter_policies: jsonObjectTextSchema()
+}); }
+function templateFormSchema() { return z.object({
+  name: requiredTextSchema().optional(),
   capability_definition_id: z.string().optional(),
   capability_source_type: z.enum(["provider_capability", "comfyui_workflow"]),
   provider_capability_id: z.string().optional(),
   provider_operation_id: z.string().optional(),
   workflow_contract_revision: z.string().optional(),
-  comfyui_api_workflow: jsonObjectTextSchema.optional(),
-  template_contract: jsonObjectTextSchema
-});
-const engineFormSchema = z.object({
-  name: requiredTextSchema,
+  comfyui_api_workflow: jsonObjectTextSchema().optional(),
+  template_contract: jsonObjectTextSchema()
+}); }
+function engineFormSchema() { return z.object({
+  name: requiredTextSchema(),
   application_engine_type_id: z.string().optional(),
-  base_url: z.string().url("请输入合法 URL"),
+  base_url: z.string().url(i18nText("validation.url", {}, "application-platform")),
   auth_type: z.enum(["none", "api_key", "bearer_token", "ak_sk"]),
   api_key: z.string().optional(),
   bearer_token: z.string().optional(),
   access_key: z.string().optional(),
   secret_key: z.string().optional(),
-  max_concurrency: positiveNumberSchema,
-  request_timeout_seconds: positiveNumberSchema,
-  task_timeout_seconds: positiveNumberSchema
+  max_concurrency: positiveNumberSchema(),
+  request_timeout_seconds: positiveNumberSchema(),
+  task_timeout_seconds: positiveNumberSchema()
 }).superRefine((value, ctx) => {
-  if (value.auth_type === "api_key" && !value.api_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["api_key"], message: "请输入 API Key" });
-  if (value.auth_type === "bearer_token" && !value.bearer_token?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["bearer_token"], message: "请输入 Bearer Token" });
-  if (value.auth_type === "ak_sk" && !value.access_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["access_key"], message: "请输入 Access Key" });
-  if (value.auth_type === "ak_sk" && !value.secret_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["secret_key"], message: "请输入 Secret Key" });
-});
-const bindingFormSchema = z.object({
-  name: requiredTextSchema,
+  if (value.auth_type === "api_key" && !value.api_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["api_key"], message: i18nText("auto.d858524c8eb1", {}, "application-platform") });
+  if (value.auth_type === "bearer_token" && !value.bearer_token?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["bearer_token"], message: i18nText("auto.ddb89ef285b3", {}, "application-platform") });
+  if (value.auth_type === "ak_sk" && !value.access_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["access_key"], message: i18nText("auto.4add9435bb44", {}, "application-platform") });
+  if (value.auth_type === "ak_sk" && !value.secret_key?.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["secret_key"], message: i18nText("auto.2d835627c831", {}, "application-platform") });
+}); }
+function bindingFormSchema() { return z.object({
+  name: requiredTextSchema(),
   provider_capability_id: z.string().optional(),
-  restrictions: jsonObjectTextSchema
-});
+  restrictions: jsonObjectTextSchema()
+}); }
 
 export function ApplicationPlatform({ viewMode }: { viewMode: ApplicationPlatformViewMode }) {
   return viewMode === "applications" ? <ApplicationsPage /> : <TemplatesPage />;
@@ -254,16 +256,16 @@ export function ApplicationRunDetail() {
   const run = runQuery.data;
   const headerActions = (
     <div className="page-actions">
-      <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />返回应用</Button>
-      <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新应用运行" disabled={runQuery.isFetching} onClick={() => void runQuery.refetch()}><RefreshCw className={runQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>刷新应用运行</TooltipContent></Tooltip>
+      <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />{i18nText("auto.2992dda6cfd2", {}, "application-platform")}</Button>
+      <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.9ecbce97ac73", {}, "application-platform")} disabled={runQuery.isFetching} onClick={() => void runQuery.refetch()}><RefreshCw className={runQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.9ecbce97ac73", {}, "application-platform")}</TooltipContent></Tooltip>
     </div>
   );
 
   return (
     <section className="application-platform-page">
-      <PageHeader title="应用平台 / 应用运行 / 详情" actions={headerActions} />
-      <ApiErrorView error={runQuery.error} title="无法加载应用运行" />
-      {runQuery.isLoading ? <div className="task-detail-loading">正在加载应用运行...</div> : null}
+      <PageHeader title={i18nText("auto.0afc9455b3fd", {}, "application-platform")} actions={headerActions} />
+      <ApiErrorView error={runQuery.error} title={i18nText("auto.dcd084b1bea6", {}, "application-platform")} />
+      {runQuery.isLoading ? <div className="task-detail-loading">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
       {run ? (
         <div className="task-detail-layout application-run-detail-layout">
           <Card className="task-detail-control">
@@ -274,32 +276,32 @@ export function ApplicationRunDetail() {
             <Detail label="TemplateVersion" value={run.application_template_version ? `v${run.application_template_version.version} · ${run.application_template_version.status}` : run.application_template_version_id} />
             <Detail label="Engine" value={<Button variant="link" size="xs" type="button" onClick={() => navigate("/applications/engines")}>{run.engine_instance ? `${run.engine_instance.name} · ${run.engine_instance.health_status}` : run.engine_instance_id}</Button>} />
             {run.provider_capability_id ? <Detail label="ProviderCapability" value={<Button variant="link" size="xs" type="button" onClick={() => navigate(`/applications/provider-capabilities/${encodeURIComponent(run.provider_capability_id || "")}`)}>{run.provider_capability ? `${run.provider_capability.name} · ${run.provider_capability.operation_name || run.provider_capability.operation_id || run.provider_capability.revision}` : run.provider_capability_id}</Button>} /> : null}
-            <Detail label="来源修订" value={run.source_revision} />
-            <Detail label="创建时间" value={formatDateTime(run.created_at)} />
-            <Detail label="更新时间" value={formatDateTime(run.updated_at)} />
+            <Detail label={i18nText("auto.aac98cb12b51", {}, "application-platform")} value={run.source_revision} />
+            <Detail label={i18nText("auto.044c61d5106c", {}, "application-platform")} value={formatDateTime(run.created_at)} />
+            <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatDateTime(run.updated_at)} />
           </Card>
           <div className="task-detail-main">
             <Card className="task-detail-section">
-              <h3>任务投影</h3>
+              <h3>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</h3>
               <div className="task-detail-grid">
-                <Detail label="创建状态" value={<StatusBadge value={run.task_creation_status} />} />
-                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task ? `${run.atomic_task.name} · ${run.atomic_task.status}` : run.atomic_task_id}</Button> : "-"} />
-                <Detail label="任务状态" value={run.task_status_projection || "-"} />
-                <Detail label="任务版本" value={run.task_resource_version} />
-                <Detail label="运行版本" value={run.resource_version} />
+                <Detail label={i18nText("auto.cb7ec3573cd5", {}, "application-platform")} value={<StatusBadge value={run.task_creation_status} />} />
+                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task ? `${getTaskDisplayName({ name: run.atomic_task.name, functionRef: run.atomic_task.function_ref, systemGenerated: true })} · ${run.atomic_task.status}` : run.atomic_task_id}</Button> : "-"} />
+                <Detail label={i18nText("auto.3e244fea0a88", {}, "application-platform")} value={run.task_status_projection || "-"} />
+                <Detail label={i18nText("auto.5448d8e831c3", {}, "application-platform")} value={run.task_resource_version} />
+                <Detail label={i18nText("auto.b20a3f294228", {}, "application-platform")} value={run.resource_version} />
               </div>
-              {run.task_creation_failure || run.failure_summary ? <NoticeList title="运行失败" items={[run.task_creation_failure, run.failure_summary].filter((item): item is string => Boolean(item))} tone="danger" /> : null}
+              {run.task_creation_failure || run.failure_summary ? <NoticeList title={i18nText("auto.7a7c33423d32", {}, "application-platform")} items={[run.task_creation_failure, run.failure_summary].filter((item): item is string => Boolean(item))} tone="danger" /> : null}
             </Card>
             <Card className="task-detail-section">
               <h3>Artifact</h3>
               <ApplicationRunArtifactTable refs={artifactRefs} />
             </Card>
             <Card className="task-detail-section">
-              <h3>执行快照</h3>
-              <JsonBlock title="输入快照" value={run.input_snapshot} />
-              <JsonBlock title="执行快照" value={run.execution_snapshot} />
-              <JsonBlock title="输出映射快照" value={run.output_mapping_snapshot} />
-              {run.output_values ? <JsonBlock title="输出值" value={run.output_values} /> : null}
+              <h3>{i18nText("auto.83473487e751", {}, "application-platform")}</h3>
+              <JsonBlock title={i18nText("auto.e4592232b695", {}, "application-platform")} value={run.input_snapshot} />
+              <JsonBlock title={i18nText("auto.83473487e751", {}, "application-platform")} value={run.execution_snapshot} />
+              <JsonBlock title={i18nText("auto.612bfc02a02a", {}, "application-platform")} value={run.output_mapping_snapshot} />
+              {run.output_values ? <JsonBlock title={i18nText("auto.e483605d49bc", {}, "application-platform")} value={run.output_values} /> : null}
             </Card>
           </div>
         </div>
@@ -358,7 +360,7 @@ function ApplicationsPage() {
       ]);
       setVersions((versionResp.items || []).map(asApplicationVersion));
     } catch (err) {
-      toast.error("加载应用详情失败", err);
+      toast.error(i18nText("auto.d024ef23aead", {}, "application-platform"), err);
     } finally {
       setDetailLoading(false);
     }
@@ -385,13 +387,13 @@ function ApplicationsPage() {
     setDialogError(null);
     try {
       const app = unwrap(await create_application(body));
-      toast.success("已创建应用", app.name);
+      toast.success(i18nText("auto.b3f3ed262e9c", {}, "application-platform"), app.name);
       setDialog(null);
       await load(0);
       await loadDetail(app);
     } catch (err) {
       setDialogError(err);
-      toast.error("创建应用失败", err);
+      toast.error(i18nText("auto.473faf5cdb61", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -403,13 +405,13 @@ function ApplicationsPage() {
     setDialogError(null);
     try {
       const app = unwrap(await update_application({ application_id: selected.id }, body));
-      toast.success("已保存应用", app.name);
+      toast.success(i18nText("auto.19cbf7643370", {}, "application-platform"), app.name);
       setDialog(null);
       await load(state.pageNum);
       await loadDetail(app);
     } catch (err) {
       setDialogError(err);
-      toast.error("保存应用失败", err);
+      toast.error(i18nText("auto.a7f5530e496e", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -422,12 +424,12 @@ function ApplicationsPage() {
     try {
       const created = asApplicationVersion(unwrap(await create_application_version({ application_id: selected.id }, body)));
       const published = asApplicationVersion(unwrap(await publish_application_version({ application_version_id: created.id })));
-      toast.success("已发布应用版本", published.semantic_version);
+      toast.success(i18nText("auto.f0199ef749a8", {}, "application-platform"), published.semantic_version);
       setDialog(null);
       await loadDetail(selected);
     } catch (err) {
       setDialogError(err);
-      toast.error("创建应用版本失败", err);
+      toast.error(i18nText("auto.9e3b25e23cb6", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -435,23 +437,22 @@ function ApplicationsPage() {
 
   return (
     <section className="application-platform-page">
-      <PageHeader title="应用平台 / 应用" />
-      <ApiErrorView error={error} title="无法加载应用" />
+      <PageHeader title={i18nText("auto.a5a101ee9cdc", {}, "application-platform")} />
+      <ApiErrorView error={error} title={i18nText("auto.bc039eddcc50", {}, "application-platform")} />
       <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>应用列表</strong>}>
-          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder="输入关键字筛选..." aria-label="搜索应用" />
-          <ListSelectFilter label="可见性" value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["private", "private"], ["global", "global"]]} />
-          <ListSelectFilter label="运行" value={runEnabled || "__all"} onValueChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部"], ["true", "允许"], ["false", "禁用"]]} />
+        <ListToolbar leading={<strong>{i18nText("auto.daa40dc3a3e3", {}, "application-platform")}</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.fd3728ed8928", {}, "application-platform")} />
+          <ListSelectFilter label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["private", "private"], ["global", "global"]]} />
+          <ListSelectFilter label={i18nText("auto.da963a461445", {}, "application-platform")} value={runEnabled || "__all"} onValueChange={(value) => { setRunEnabled(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["true", i18nText("auto.72af56f4ef95", {}, "application-platform")], ["false", i18nText("auto.066e953155ea", {}, "application-platform")]]} />
           <Tooltip>
-            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新应用列表" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
-            <TooltipContent>刷新应用列表</TooltipContent>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.40c9cf364457", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>{i18nText("auto.40c9cf364457", {}, "application-platform")}</TooltipContent>
           </Tooltip>
-          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建应用</button>
+          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.54430ef5ae4f", {}, "application-platform")}</button>
         </ListToolbar>
         <ListTableViewport><ApplicationTable applications={applications} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
         <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
-
       {selected ? (
         <ApplicationDetail
           application={selected}
@@ -464,7 +465,6 @@ function ApplicationsPage() {
           onRun={() => { setDialogError(null); setDialog("run"); }}
         />
       ) : null}
-
       {dialog === "create" ? <ApplicationDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitCreate(body as ApplicationCreateRequest)} /> : null}
       {dialog === "edit" && selected ? <ApplicationDialog application={selected} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitEdit(body as ApplicationUpdateRequest)} /> : null}
       {dialog === "version" && selected ? <ApplicationVersionDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
@@ -515,13 +515,13 @@ function TemplatesPage() {
     setDialogError(null);
     try {
       const template = unwrap(await create_application_template(body));
-      toast.success("已创建模板草稿", template.name);
+      toast.success(i18nText("auto.5c43d3f9f270", {}, "application-platform"), template.name);
       setDialog(null);
       await load(0);
       navigate(`/applications/templates/${encodeURIComponent(template.id)}`);
     } catch (err) {
       setDialogError(err);
-      toast.error("创建模板失败", err);
+      toast.error(i18nText("auto.b5b981ba8041", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -529,16 +529,16 @@ function TemplatesPage() {
 
   return (
     <section className="application-platform-page">
-      <PageHeader title="应用平台 / 模板" />
-      <ApiErrorView error={error} title="无法加载模板" />
+      <PageHeader title={i18nText("auto.b84421c58d73", {}, "application-platform")} />
+      <ApiErrorView error={error} title={i18nText("auto.50c6f7d57398", {}, "application-platform")} />
       <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>模板列表</strong>}>
-          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder="输入关键字筛选..." aria-label="搜索应用模板" />
+        <ListToolbar leading={<strong>{i18nText("auto.cc2947cac264", {}, "application-platform")}</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.5373b1d70bd2", {}, "application-platform")} />
           <Tooltip>
-            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新模板列表" onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
-            <TooltipContent>刷新模板列表</TooltipContent>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.2e2ead8e61c4", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>{i18nText("auto.2e2ead8e61c4", {}, "application-platform")}</TooltipContent>
           </Tooltip>
-          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} /> 新建模板</button>
+          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.2c5383dd3b57", {}, "application-platform")}</button>
         </ListToolbar>
         <ListTableViewport><TemplateTable templates={templates} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} /></ListTableViewport>
         <TableFooter total={total} itemCount={templates.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
@@ -613,7 +613,7 @@ export function ApplicationEngines({
       const resp = await list_engine_capability_bindings({ page_num: 0, page_size: 100, engine_instance_id: engine.id });
       setBindings(resp.items || []);
     } catch (err) {
-      toast.error("加载能力绑定失败", err);
+      toast.error(i18nText("auto.05c9b721deb1", {}, "application-platform"), err);
     } finally {
       setDetailLoading(false);
     }
@@ -630,7 +630,7 @@ export function ApplicationEngines({
       const engine = editingEngine
         ? unwrap(await update_engine_instance({ engine_instance_id: editingEngine.id }, body as EngineInstanceUpdateRequest))
         : unwrap(await create_engine_instance(body as EngineInstanceCreateRequest));
-      toast.success(editingEngine ? "已更新引擎实例" : "已创建引擎实例", engine.name);
+      toast.success(editingEngine ? i18nText("auto.8d547f334827", {}, "application-platform") : i18nText("auto.787e83174ad1", {}, "application-platform"), engine.name);
       setDialog(null);
       setEditingEngine(null);
       await load(state.pageNum);
@@ -645,7 +645,7 @@ export function ApplicationEngines({
       }
     } catch (err) {
       setDialogError(err);
-      toast.error(editingEngine ? "更新引擎失败" : "创建引擎失败", err);
+      toast.error(editingEngine ? i18nText("auto.ed944b1a9d22", {}, "application-platform") : i18nText("auto.f2db07032753", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -657,17 +657,17 @@ export function ApplicationEngines({
     try {
       if (editingBinding) {
         unwrap(await update_engine_capability_binding({ binding_id: editingBinding.id }, body as EngineCapabilityBindingUpdateRequest));
-        toast.success("已更新能力绑定", editingBinding.name);
+        toast.success(i18nText("auto.d268b12d8a75", {}, "application-platform"), editingBinding.name);
       } else {
         const binding = unwrap(await create_engine_capability_binding(body as EngineCapabilityBindingCreateRequest));
-        toast.success("已创建能力绑定", binding.name);
+        toast.success(i18nText("auto.ea6b2ab0913c", {}, "application-platform"), binding.name);
       }
       setDialog(null);
       setEditingBinding(null);
       if (selected) await loadBindings(selected);
     } catch (err) {
       setDialogError(err);
-      toast.error(editingBinding ? "更新绑定失败" : "创建绑定失败", err);
+      toast.error(editingBinding ? i18nText("auto.96247e957467", {}, "application-platform") : i18nText("auto.d34bb8d65c40", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -696,11 +696,11 @@ export function ApplicationEngines({
         { engine_instance_id: engine.id },
         { enabled: !engine.enabled, resource_version: detail.resource_version }
       ));
-      toast.success(engine.enabled ? "已暂停引擎" : "已启用引擎", updated.name);
+      toast.success(engine.enabled ? i18nText("auto.ae47714ba098", {}, "application-platform") : i18nText("auto.701f0d274613", {}, "application-platform"), updated.name);
       setSelected((current) => current?.id === updated.id ? { ...current, enabled: updated.enabled } : current);
       await load(state.pageNum);
     } catch (err) {
-      toast.error(engine.enabled ? "暂停引擎失败" : "启用引擎失败", err);
+      toast.error(engine.enabled ? i18nText("auto.d0d0b7105f73", {}, "application-platform") : i18nText("auto.1684d17d29b8", {}, "application-platform"), err);
     } finally {
       setTogglingEngineId(null);
     }
@@ -712,18 +712,18 @@ export function ApplicationEngines({
       setEditingEngine(unwrap(await get_engine_instance({ engine_instance_id: engine.id })));
       setDialog("engine");
     } catch (err) {
-      toast.error("加载引擎详情失败", err);
+      toast.error(i18nText("auto.64e003bf9263", {}, "application-platform"), err);
     }
   }
 
   async function checkEngineHealth(engine: EngineInstanceSummary) {
     try {
       const result = unwrap(await check_engine_instance_health({ engine_instance_id: engine.id }));
-      toast.success("健康检查完成", `${result.health_status}${result.failure_summary ? ` / ${result.failure_summary}` : ""}`);
+      toast.success(i18nText("auto.f76ee4c9fb7b", {}, "application-platform"), `${result.health_status}${result.failure_summary ? ` / ${result.failure_summary}` : ""}`);
       await load(state.pageNum);
       await loadBindings(engine);
     } catch (err) {
-      toast.error("健康检查失败", err);
+      toast.error(i18nText("auto.4c5c18e5960d", {}, "application-platform"), err);
     }
   }
 
@@ -745,11 +745,11 @@ export function ApplicationEngines({
     setRefreshingObjectInfoID(engine.id);
     try {
       const result = unwrap(await refresh_engine_instance_object_info({ engine_instance_id: engine.id }));
-      toast.success("object_info 刷新完成", result.refreshed_at ? formatDateTime(result.refreshed_at) : engine.name);
+      toast.success(i18nText("auto.714e0129e795", {}, "application-platform"), result.refreshed_at ? formatDateTime(result.refreshed_at) : engine.name);
       await load(state.pageNum);
       if (objectInfoEngine?.id === engine.id) await viewObjectInfo(engine);
     } catch (err) {
-      toast.error("刷新 object_info 失败", err);
+      toast.error(i18nText("auto.f41543729181", {}, "application-platform"), err);
     } finally {
       setRefreshingObjectInfoID(null);
     }
@@ -757,12 +757,14 @@ export function ApplicationEngines({
 
   function confirmDeleteEngine(engine: EngineInstanceSummary) {
     setConfirm({
-      title: "删除引擎",
-      description: `删除未被历史运行引用的引擎实例：${engine.name}`,
-      label: "删除",
+      title: i18nText("auto.8664a289fbd2", {}, "application-platform"),
+      description: i18nText("auto.af62e807150b", {
+        value0: engine.name
+      }, "application-platform"),
+      label: i18nText("auto.90cc2c53d39d", {}, "application-platform"),
       onConfirm: async () => {
         await delete_engine_instance({ engine_instance_id: engine.id });
-        toast.success("已删除引擎", engine.name);
+        toast.success(i18nText("auto.7a26b731c0e7", {}, "application-platform"), engine.name);
         if (selected?.id === engine.id) setSelected(null);
       }
     });
@@ -770,18 +772,18 @@ export function ApplicationEngines({
 
   return (
     <section className="application-platform-page">
-      <PageHeader title="应用平台 / 引擎" />
-      <ApiErrorView error={error} title="无法加载引擎实例" />
+      <PageHeader title={i18nText("auto.f53d7da4a0d4", {}, "application-platform")} />
+      <ApiErrorView error={error} title={i18nText("auto.9b671d99ec6b", {}, "application-platform")} />
       <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>引擎列表</strong>}>
-          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder="输入关键字筛选..." aria-label="搜索引擎" />
-          <ListSelectFilter label="类型" value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部类型"], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
-          <ListSelectFilter label="健康" value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", "全部状态"], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
+        <ListToolbar leading={<strong>{i18nText("auto.df33253e3eeb", {}, "application-platform")}</strong>}>
+          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.2e1a3a5cec02", {}, "application-platform")} />
+          <ListSelectFilter label={i18nText("auto.81cfd1d7322b", {}, "application-platform")} value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.59df81775fae", {}, "application-platform")], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
+          <ListSelectFilter label={i18nText("auto.b0df22db69e5", {}, "application-platform")} value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.f76641e8a0b6", {}, "application-platform")], ...healthStatuses.map((status) => [status, status] as [string, string])]} />
           <Tooltip>
-            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label="刷新引擎列表" disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
-            <TooltipContent>刷新引擎列表</TooltipContent>
+            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.ffe48f706663", {}, "application-platform")} disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
+            <TooltipContent>{i18nText("auto.ffe48f706663", {}, "application-platform")}</TooltipContent>
           </Tooltip>
-          {canManageEngines ? <Button type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} />新建引擎</Button> : null}
+          {canManageEngines ? <Button type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} />{i18nText("auto.bac2ba7d163b", {}, "application-platform")}</Button> : null}
         </ListToolbar>
         <ListTableViewport>
         <EngineInstanceTable
@@ -789,21 +791,27 @@ export function ApplicationEngines({
           onRowClick={canManageBindings ? loadBindings : undefined}
           renderActions={(engine) => <>
             {engine.application_engine_type_id === "comfyui" ? <>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`查看引擎 ${engine.name} 的 object_info`} disabled={!engine.object_info_available} onClick={() => void viewObjectInfo(engine)}><FileJson2 size={15} /></Button></TooltipTrigger><TooltipContent>{engine.object_info_available ? "查看 object_info" : "尚无 object_info"}</TooltipContent></Tooltip>
-              {canManageEngines ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`刷新引擎 ${engine.name} 的 object_info`} disabled={refreshingObjectInfoID === engine.id || !engine.enabled || engine.health_status !== "online"} onClick={() => void refreshObjectInfo(engine)}><RefreshCw className={refreshingObjectInfoID === engine.id ? "spin" : ""} size={15} /></Button></TooltipTrigger><TooltipContent>{!engine.enabled ? "实例已停用" : engine.health_status !== "online" ? "实例当前不在线" : "刷新 object_info"}</TooltipContent></Tooltip> : null}
+              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5e7cd73222b6", {
+                value0: engine.name
+              }, "application-platform")} disabled={!engine.object_info_available} onClick={() => void viewObjectInfo(engine)}><FileJson2 size={15} /></Button></TooltipTrigger><TooltipContent>{engine.object_info_available ? i18nText("auto.ada4295dd300", {}, "application-platform") : i18nText("auto.03c7504f946e", {}, "application-platform")}</TooltipContent></Tooltip>
+              {canManageEngines ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.c31445dee072", {
+                value0: engine.name
+              }, "application-platform")} disabled={refreshingObjectInfoID === engine.id || !engine.enabled || engine.health_status !== "online"} onClick={() => void refreshObjectInfo(engine)}><RefreshCw className={refreshingObjectInfoID === engine.id ? "spin" : ""} size={15} /></Button></TooltipTrigger><TooltipContent>{!engine.enabled ? i18nText("auto.44a117ec221e", {}, "application-platform") : engine.health_status !== "online" ? i18nText("auto.0d049824c119", {}, "application-platform") : i18nText("auto.f08aec134721", {}, "application-platform")}</TooltipContent></Tooltip> : null}
             </> : null}
             {canManageEngines ? <>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`${engine.enabled ? "暂停" : "启用"}引擎 ${engine.name}`} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? "暂停引擎" : "启用引擎"}</TooltipContent></Tooltip>
-              <button className="icon-button" type="button" title="编辑引擎" aria-label="编辑引擎" onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
-              <button className="icon-button" type="button" title="健康检查" aria-label="健康检查" onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
-              <button className="icon-button danger" type="button" title="删除引擎" aria-label="删除引擎" onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
+              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.46a0019847bc", {
+                value0: engine.enabled ? i18nText("actions.pause", {}, "application-platform") : i18nText("actions.enable", {}, "application-platform"),
+                value1: engine.name
+              }, "application-platform")} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? i18nText("auto.8c4f2af74797", {}, "application-platform") : i18nText("auto.f5cf9d33b05c", {}, "application-platform")}</TooltipContent></Tooltip>
+              <button className="icon-button" type="button" title={i18nText("auto.97ac5755c3e0", {}, "application-platform")} aria-label={i18nText("auto.97ac5755c3e0", {}, "application-platform")} onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
+              <button className="icon-button" type="button" title={i18nText("auto.9e1266c7f6b1", {}, "application-platform")} aria-label={i18nText("auto.9e1266c7f6b1", {}, "application-platform")} onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
+              <button className="icon-button danger" type="button" title={i18nText("auto.8664a289fbd2", {}, "application-platform")} aria-label={i18nText("auto.8664a289fbd2", {}, "application-platform")} onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
             </> : null}
           </>}
         />
         </ListTableViewport>
         <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
-
       {selected && canManageBindings ? (
         <EngineBindingPanel
           engine={selected}
@@ -813,17 +821,18 @@ export function ApplicationEngines({
           onCreate={() => { setEditingBinding(null); setDialogError(null); setDialog("binding"); }}
           onEdit={(binding) => { setEditingBinding(binding); setDialogError(null); setDialog("binding"); }}
           onDelete={(binding) => setConfirm({
-            title: "删除能力绑定",
-            description: `删除绑定：${binding.name}`,
-            label: "删除",
+            title: i18nText("auto.b6ed7ca764f8", {}, "application-platform"),
+            description: i18nText("auto.91b65a058f1f", {
+              value0: binding.name
+            }, "application-platform"),
+            label: i18nText("auto.90cc2c53d39d", {}, "application-platform"),
             onConfirm: async () => {
               await delete_engine_capability_binding({ binding_id: binding.id });
-              toast.success("已删除绑定", binding.name);
+              toast.success(i18nText("auto.ef7ad45f0348", {}, "application-platform"), binding.name);
             }
           })}
         />
       ) : null}
-
       {dialog === "engine" ? <EngineDialog engine={editingEngine} engineTypes={engineTypes} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingEngine(null); }} onSubmit={submitEngine} /> : null}
       {dialog === "binding" && selected ? <BindingDialog engine={selected} binding={editingBinding} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingBinding(null); }} onSubmit={submitBinding} /> : null}
       {confirm ? <ConfirmDialog title={confirm.title} description={confirm.description} confirmLabel={confirm.label} tone="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
@@ -854,12 +863,12 @@ function ObjectInfoDialog({
           <span>ComfyUI {value.comfyui_version || "-"}</span>
           <span>{value.refreshed_at ? formatDateTime(value.refreshed_at) : "-"}</span>
           <StatusBadge value={value.stale ? "stale" : "available"} />
-          <span>{Object.keys(value.object_info).length} 个节点类型</span>
+          <span>{Object.keys(value.object_info).length}{i18nText("auto.6c781b9d3315", {}, "application-platform")}</span>
         </div> : null}
-        {loading ? <div className="empty-state">正在加载 object_info...</div> : null}
-        <ApiErrorView error={error} title="无法读取 object_info" />
+        {loading ? <div className="empty-state">{i18nText("auto.6b52c38255e1", {}, "application-platform")}</div> : null}
+        <ApiErrorView error={error} title={i18nText("auto.c67c35f4c0fb", {}, "application-platform")} />
         {value ? <pre className="object-info-raw">{raw}</pre> : null}
-        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>关闭</Button></DialogFooter>
+        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -903,10 +912,10 @@ export function ApplicationTemplateDetail() {
   async function publishVersion(version: LocalTemplateVersion) {
     try {
       const published = asTemplateVersion(unwrap(await publish_application_template_version({ application_template_version_id: version.id })));
-      toast.success("已发布模板版本", `v${published.version}`);
+      toast.success(i18nText("auto.fb1ac3d5bb78", {}, "application-platform"), `v${published.version}`);
       await load();
     } catch (err) {
-      toast.error("发布模板版本失败", err);
+      toast.error(i18nText("auto.560c20a6f25e", {}, "application-platform"), err);
     }
   }
 
@@ -916,12 +925,12 @@ export function ApplicationTemplateDetail() {
     setDialogError(null);
     try {
       const version = asTemplateVersion(unwrap(await create_application_template_version({ application_template_id: template.id }, body)));
-      toast.success("已创建模板版本", `v${version.version}`);
+      toast.success(i18nText("auto.debb938faf15", {}, "application-platform"), `v${version.version}`);
       setDialog(null);
       await load();
     } catch (err) {
       setDialogError(err);
-      toast.error("创建模板版本失败", err);
+      toast.error(i18nText("auto.72b3ee19ce6b", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -950,12 +959,12 @@ export function ApplicationTemplateDetail() {
         parameter_policies: body.parameter_policies
       })));
       const published = asApplicationVersion(unwrap(await publish_application_version({ application_version_id: version.id })));
-      toast.success("已创建并发布应用", `${app.name} ${published.semantic_version}`);
+      toast.success(i18nText("auto.e2ebe1aa4a14", {}, "application-platform"), `${app.name} ${published.semantic_version}`);
       setDialog(null);
       navigate("/applications/apps");
     } catch (err) {
       setDialogError(err);
-      toast.error("从模板创建应用失败", err);
+      toast.error(i18nText("auto.2e266501e7c8", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -965,34 +974,34 @@ export function ApplicationTemplateDetail() {
     <section className="application-platform-page">
       <div className="task-detail-nav">
         <div className="task-detail-breadcrumb">
-          <button className="task-detail-back" type="button" onClick={() => navigate("/applications/templates")}><ChevronLeft size={17} /> 返回模板列表</button>
-          <span>/</span><span>应用平台 / 模板</span><span>/</span><strong>{template?.name || templateId}</strong>
+          <button className="task-detail-back" type="button" onClick={() => navigate("/applications/templates")}><ChevronLeft size={17} />{i18nText("auto.e859514a446e", {}, "application-platform")}</button>
+          <span>/</span><span>{i18nText("auto.b84421c58d73", {}, "application-platform")}</span><span>/</span><strong>{template?.name || templateId}</strong>
         </div>
-        <button className="button" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> 刷新</button>
+        <button className="button" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} />{i18nText("auto.38cef4e8e218", {}, "application-platform")}</button>
       </div>
-      <ApiErrorView error={error} title="无法加载模板详情" />
-      {loading && !template ? <div className="panel task-detail-empty">正在加载模板详情...</div> : null}
+      <ApiErrorView error={error} title={i18nText("auto.da06b396d3af", {}, "application-platform")} />
+      {loading && !template ? <div className="panel task-detail-empty">{i18nText("auto.f31a21b23224", {}, "application-platform")}</div> : null}
       {template ? (
         <div className="task-detail-layout" aria-busy={loading}>
           <aside className="panel task-detail-control">
             <section>
-              <h2>通用信息</h2>
+              <h2>{i18nText("auto.f812288aeb67", {}, "application-platform")}</h2>
               <div className="task-control-list">
-                <Detail label="名称" value={template.name} />
-                <Detail label="模板 ID" value={template.id} />
-                <Detail label="能力定义" value={template.capability_definition_id} />
-                <Detail label="来源" value={template.capability_source_type} />
-                <Detail label="当前版本" value={template.current_version_id || "-"} />
-                <Detail label="创建时间" value={formatDateTime(template.created_at)} />
-                <Detail label="更新时间" value={formatDateTime(template.updated_at)} />
+                <Detail label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={template.name} />
+                <Detail label={i18nText("auto.bab6803047cb", {}, "application-platform")} value={template.id} />
+                <Detail label={i18nText("auto.20619a44e7f7", {}, "application-platform")} value={template.capability_definition_id} />
+                <Detail label={i18nText("auto.0849562a58c2", {}, "application-platform")} value={template.capability_source_type} />
+                <Detail label={i18nText("auto.cb04b29ad55f", {}, "application-platform")} value={template.current_version_id || "-"} />
+                <Detail label={i18nText("auto.044c61d5106c", {}, "application-platform")} value={formatDateTime(template.created_at)} />
+                <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatDateTime(template.updated_at)} />
               </div>
             </section>
           </aside>
           <main className="task-detail-main">
             <section className="task-detail-section">
               <div className="task-detail-section-title">
-                <h2>模板版本</h2>
-                <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("version"); }}><Plus size={16} /> 新建版本</button>
+                <h2>{i18nText("auto.7ae9c1afc100", {}, "application-platform")}</h2>
+                <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("version"); }}><Plus size={16} />{i18nText("auto.9f85ffcebe3b", {}, "application-platform")}</button>
               </div>
               <TemplateVersionTable
                 versions={versions}
@@ -1002,7 +1011,7 @@ export function ApplicationTemplateDetail() {
             </section>
           </main>
         </div>
-      ) : !loading ? <div className="panel task-detail-empty">暂无模板详情</div> : null}
+      ) : !loading ? <div className="panel task-detail-empty">{i18nText("auto.81ae26cd63ae", {}, "application-platform")}</div> : null}
       {dialog === "version" && template ? <TemplateVersionDialog template={template} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
       {dialog === "application" && selectedVersion ? <TemplateApplicationDialog version={selectedVersion} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitApplication} /> : null}
     </section>
@@ -1011,9 +1020,9 @@ export function ApplicationTemplateDetail() {
 
 function ApplicationTable({ applications, onOpen, onRun }: { applications: Application[]; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
   return (
-    <div className="table application-platform-table" aria-label="应用列表">
-      <div className="table-head application-platform-app-row"><span>序号</span><span>应用</span><span>能力定义</span><span>可见性</span><span>运行</span><span>画布</span><span>当前版本</span><span>动作</span></div>
-      {applications.length === 0 ? <div className="table-row task-empty-row">暂无应用</div> : applications.map((application, index) => (
+    <div className="table application-platform-table" aria-label={i18nText("auto.daa40dc3a3e3", {}, "application-platform")}>
+      <div className="table-head application-platform-app-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8ee24dd8d818", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.f2db1ff21a81", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>{i18nText("auto.6a86bd8b9925", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+      {applications.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.fe732503cfe7", {}, "application-platform")}</div> : applications.map((application, index) => (
         <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{application.name}</strong><small>{application.id}</small></span>
@@ -1023,7 +1032,7 @@ function ApplicationTable({ applications, onOpen, onRun }: { applications: Appli
           <span><StatusBadge value={application.canvas_enabled ? "enabled" : "disabled"} /></span>
           <span>{application.current_version_id || "-"}</span>
           <span className="task-actions" onClick={(event) => event.stopPropagation()}>
-            <button className="icon-button" type="button" title="创建运行" aria-label="创建运行" disabled={!application.run_enabled || !application.current_version_id} onClick={() => onRun(application)}><Play size={15} /></button>
+            <button className="icon-button" type="button" title={i18nText("auto.0292263d334a", {}, "application-platform")} aria-label={i18nText("auto.0292263d334a", {}, "application-platform")} disabled={!application.run_enabled || !application.current_version_id} onClick={() => onRun(application)}><Play size={15} /></button>
           </span>
         </div>
       ))}
@@ -1033,9 +1042,9 @@ function ApplicationTable({ applications, onOpen, onRun }: { applications: Appli
 
 function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]; onOpen: (template: ApplicationTemplate) => void }) {
   return (
-    <div className="table application-platform-table" aria-label="模板列表">
-      <div className="table-head application-platform-template-row"><span>序号</span><span>模板</span><span>能力定义</span><span>来源</span><span>当前版本</span><span>更新时间</span><span>动作</span></div>
-      {templates.length === 0 ? <div className="table-row task-empty-row">暂无模板</div> : templates.map((template, index) => (
+    <div className="table application-platform-table" aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}>
+      <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.11885009a3bf", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+      {templates.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.10c6063a00b9", {}, "application-platform")}</div> : templates.map((template, index) => (
         <div className="table-row application-platform-template-row clickable" key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{template.name}</strong><small>{template.id}</small></span>
@@ -1043,7 +1052,7 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
           <span><StatusBadge value={template.capability_source_type} /></span>
           <span>{template.current_version_id || "-"}</span>
           <span>{formatDateTime(template.updated_at)}</span>
-          <span className="task-actions"><button className="icon-button" type="button" title="查看模板" aria-label="查看模板"><FileCode2 size={15} /></button></span>
+          <span className="task-actions"><button className="icon-button" type="button" title={i18nText("auto.7d90d85a69dc", {}, "application-platform")} aria-label={i18nText("auto.7d90d85a69dc", {}, "application-platform")}><FileCode2 size={15} /></button></span>
         </div>
       ))}
     </div>
@@ -1063,22 +1072,22 @@ function ApplicationDetail({ application, versions, runs, loading, onRefresh, on
   return (
     <section className="task-detail-section application-detail-panel" aria-busy={loading}>
       <div className="task-detail-section-title">
-        <h2>应用详情：{application.name}</h2>
+        <h2>{i18nText("auto.2380d41867d1", {}, "application-platform")}{application.name}</h2>
         <div className="page-actions">
-          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} /> 刷新详情</button>
-          <button className="button" type="button" onClick={onNewVersion}><Plus size={16} /> 新建版本</button>
-          <button className="button" type="button" disabled={!application.current_version_id || !application.run_enabled} onClick={onRun}><Play size={16} /> 创建运行</button>
-          <button className="button primary" type="button" onClick={onEdit}><Boxes size={16} /> 编辑应用</button>
+          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} />{i18nText("auto.d96bf4766fa4", {}, "application-platform")}</button>
+          <button className="button" type="button" onClick={onNewVersion}><Plus size={16} />{i18nText("auto.9f85ffcebe3b", {}, "application-platform")}</button>
+          <button className="button" type="button" disabled={!application.current_version_id || !application.run_enabled} onClick={onRun}><Play size={16} />{i18nText("auto.0292263d334a", {}, "application-platform")}</button>
+          <button className="button primary" type="button" onClick={onEdit}><Boxes size={16} />{i18nText("auto.c048850be2ae", {}, "application-platform")}</button>
         </div>
       </div>
       <div className="application-detail-grid">
         <div className="application-readonly-card">
           <InfoStrip items={[
-            ["能力定义", application.capability_definition_id],
-            ["可见性", application.visibility],
-            ["当前版本", application.current_version_id || "-"],
-            ["运行", application.run_enabled ? "enabled" : "disabled"],
-            ["画布", application.canvas_enabled ? "enabled" : "disabled"]
+            [i18nText("auto.20619a44e7f7", {}, "application-platform"), application.capability_definition_id],
+            [i18nText("auto.f2db1ff21a81", {}, "application-platform"), application.visibility],
+            [i18nText("auto.cb04b29ad55f", {}, "application-platform"), application.current_version_id || "-"],
+            [i18nText("auto.da963a461445", {}, "application-platform"), application.run_enabled ? "enabled" : "disabled"],
+            [i18nText("auto.6a86bd8b9925", {}, "application-platform"), application.canvas_enabled ? "enabled" : "disabled"]
           ]} />
         </div>
       </div>
@@ -1100,15 +1109,15 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
   return (
     <section className="task-detail-section application-detail-panel" aria-busy={loading}>
       <div className="task-detail-section-title">
-        <h2>引擎能力绑定：{engine.name}</h2>
+        <h2>{i18nText("auto.766075b559af", {}, "application-platform")}{engine.name}</h2>
         <div className="page-actions">
-          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} /> 刷新绑定</button>
-          <button className="button primary" type="button" onClick={onCreate}><Link2 size={16} /> 新建绑定</button>
+          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} />{i18nText("auto.d3fc5f72dfd7", {}, "application-platform")}</button>
+          <button className="button primary" type="button" onClick={onCreate}><Link2 size={16} />{i18nText("auto.97f2a898bca8", {}, "application-platform")}</button>
         </div>
       </div>
       <div className="table application-platform-table">
-        <div className="table-head engine-binding-row"><span>序号</span><span>绑定</span><span>能力</span><span>修订</span><span>启用</span><span>有效状态</span><span>更新时间</span><span>动作</span></div>
-        {bindings.length === 0 ? <div className="table-row task-empty-row">暂无能力绑定</div> : bindings.map((binding, index) => (
+        <div className="table-head engine-binding-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.c480d5d836dc", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.36828815c2b5", {}, "application-platform")}</span><span>{i18nText("auto.b0a8daba70af", {}, "application-platform")}</span><span>{i18nText("auto.87825ace411f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+        {bindings.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.84b85d75c1e9", {}, "application-platform")}</div> : bindings.map((binding, index) => (
           <div className="table-row engine-binding-row" key={binding.id}>
             <span className="table-sequence-cell">{index + 1}</span>
             <span><strong>{binding.name}</strong><small>{binding.id}</small></span>
@@ -1118,8 +1127,8 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
             <span><StatusBadge value={binding.effective_status} /></span>
             <span>{formatDateTime(binding.updated_at)}</span>
             <span className="task-actions">
-              <button className="icon-button" type="button" title="编辑绑定" aria-label="编辑绑定" onClick={() => onEdit(binding)}><ServerCog size={15} /></button>
-              <button className="icon-button danger" type="button" title="删除绑定" aria-label="删除绑定" onClick={() => onDelete(binding)}><Trash2 size={15} /></button>
+              <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={() => onEdit(binding)}><ServerCog size={15} /></button>
+              <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={() => onDelete(binding)}><Trash2 size={15} /></button>
             </span>
           </div>
         ))}
@@ -1131,8 +1140,8 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
 function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersion[] }) {
   return (
     <div className="table application-run-table">
-      <div className="table-head application-run-row"><span>序号</span><span>版本</span><span>状态</span><span>模板版本</span><span>发布于</span><span>更新时间</span></div>
-      {versions.length === 0 ? <div className="table-row task-empty-row">暂无应用版本</div> : versions.map((version, index) => (
+      <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.7ae9c1afc100", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span></div>
+      {versions.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.002ebefd51ee", {}, "application-platform")}</div> : versions.map((version, index) => (
         <div className="table-row application-run-row" key={version.id}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{version.semantic_version}</strong><small>{version.id}</small></span>
@@ -1150,8 +1159,8 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
   const navigate = useNavigate();
   return (
     <div className="table application-run-table">
-      <div className="table-head application-run-row"><span>序号</span><span>运行</span><span>AtomicTask</span><span>创建状态</span><span>任务投影</span><span>来源修订</span><span>制品</span></div>
-      {runs.length === 0 ? <div className="table-row task-empty-row">暂无应用运行</div> : runs.map((run, index) => (
+      <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>AtomicTask</span><span>{i18nText("auto.cb7ec3573cd5", {}, "application-platform")}</span><span>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</span><span>{i18nText("auto.aac98cb12b51", {}, "application-platform")}</span><span>{i18nText("auto.23e790e91c40", {}, "application-platform")}</span></div>
+      {runs.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.6edec5a382e1", {}, "application-platform")}</div> : runs.map((run, index) => (
         <div className="table-row application-run-row" key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
@@ -1169,8 +1178,8 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
 function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: LocalTemplateVersion[]; onPublish: (version: LocalTemplateVersion) => void; onCreateApp: (version: LocalTemplateVersion) => void }) {
   return (
     <div className="table application-platform-table">
-      <div className="table-head application-platform-template-row"><span>序号</span><span>版本</span><span>状态</span><span>来源</span><span>能力/工作流</span><span>发布于</span><span>动作</span></div>
-      {versions.length === 0 ? <div className="table-row task-empty-row">暂无模板版本</div> : versions.map((version, index) => (
+      <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.9ef37aed5fef", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+      {versions.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.7e7218d7bd78", {}, "application-platform")}</div> : versions.map((version, index) => (
         <div className="table-row application-platform-template-row" key={version.id}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>v{version.version}</strong><small>{version.id}</small></span>
@@ -1179,8 +1188,8 @@ function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: 
           <span>{version.provider_capability_id || version.workflow_contract_revision || "-"}</span>
           <span>{formatDateTime(version.published_at || "")}</span>
           <span className="task-actions">
-            <button className="icon-button" type="button" title="发布模板版本" aria-label="发布模板版本" disabled={version.status === "published"} onClick={() => onPublish(version)}><Rocket size={15} /></button>
-            <button className="icon-button" type="button" title="创建应用" aria-label="创建应用" disabled={version.status !== "published"} onClick={() => onCreateApp(version)}><Wand2 size={15} /></button>
+            <button className="icon-button" type="button" title={i18nText("auto.3b0d18f1e1e4", {}, "application-platform")} aria-label={i18nText("auto.3b0d18f1e1e4", {}, "application-platform")} disabled={version.status === "published"} onClick={() => onPublish(version)}><Rocket size={15} /></button>
+            <button className="icon-button" type="button" title={i18nText("auto.952478873bc9", {}, "application-platform")} aria-label={i18nText("auto.952478873bc9", {}, "application-platform")} disabled={version.status !== "published"} onClick={() => onCreateApp(version)}><Wand2 size={15} /></button>
           </span>
         </div>
       ))}
@@ -1189,7 +1198,7 @@ function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: 
 }
 
 function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { application?: Application; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: ApplicationCreateRequest | ApplicationUpdateRequest) => void }) {
-  const validate = useFormGuard(applicationFormSchema);
+  const validate = useFormGuard(applicationFormSchema());
   const [name, setName] = useState(application?.name || "");
   const [description, setDescription] = useState(application?.description || "");
   const [capabilityDefinitionID, setCapabilityDefinitionID] = useState(application?.capability_definition_id || "");
@@ -1214,12 +1223,12 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
   }
 
   return (
-    <ModalFrame title={application ? "编辑应用" : "新建应用"} error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={application ? i18nText("auto.c048850be2ae", {}, "application-platform") : i18nText("auto.54430ef5ae4f", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="基本信息">
+        <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="名称" value={name} onChange={setName} />
-            {!application ? <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
+            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
+            {!application ? <RequiredText label={i18nText("auto.5b8b97299918", {}, "application-platform")} value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} /> : null}
           </FormGrid>
         </FormSection>
         <MoreSettings configuredCount={countConfigured(
@@ -1231,15 +1240,15 @@ function ApplicationDialog({ application, busy, error, onCancel, onSubmit }: { a
           presetEnabled
         )}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={3} /></FormGridItem>
-            <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
-            <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
-            <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
-            <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
-            <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
+            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={3} /></FormGridItem>
+            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={runEnabled} onChange={setRunEnabled} />
+            <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={canvasEnabled} onChange={setCanvasEnabled} />
+            <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={copyEnabled} onChange={setCopyEnabled} />
+            <CheckboxField label={i18nText("auto.bf218da98594", {}, "application-platform")} checked={presetEnabled} onChange={setPresetEnabled} />
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel={application ? "保存" : "创建"} />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={application ? i18nText("auto.37dce1be2d04", {}, "application-platform") : i18nText("auto.e828fa8b124d", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
@@ -1269,7 +1278,7 @@ type LocalApplicationVersionCreateBody = {
 };
 
 function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalApplicationVersionCreateBody) => void }) {
-  const validate = useFormGuard(applicationVersionFormSchema);
+  const validate = useFormGuard(applicationVersionFormSchema());
   const [semanticVersion, setSemanticVersion] = useState("1.0.0");
   const [templateVersionID, setTemplateVersionID] = useState("");
   const [inputSchema, setInputSchema] = useState(defaultInputSchema);
@@ -1286,29 +1295,29 @@ function ApplicationVersionDialog({ busy, error, onCancel, onSubmit }: { busy: b
     onSubmit({
       semantic_version: semanticVersion.trim(),
       application_template_version_id: templateVersionID.trim(),
-      input_schema: parseJsonObject(inputSchema, "输入 Schema"),
-      output_schema: parseJsonObject(outputSchema, "输出 Schema"),
-      parameter_policies: parseJsonObject(policies, "参数策略")
+      input_schema: parseJsonObject(inputSchema, i18nText("auto.75c36848b52b", {}, "application-platform")),
+      output_schema: parseJsonObject(outputSchema, i18nText("auto.5dd0179462d3", {}, "application-platform")),
+      parameter_policies: parseJsonObject(policies, i18nText("auto.0016acf2a9d4", {}, "application-platform"))
     });
   }
 
   return (
-    <ModalFrame title="新建并发布应用版本" error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.85baa040e6b2", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="版本信息">
+        <FormSection title={i18nText("auto.e8ca438a8bae", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
-            <RequiredText label="模板版本 ID" value={templateVersionID} onChange={setTemplateVersionID} />
+            <RequiredText label={i18nText("auto.eb850872199a", {}, "application-platform")} value={semanticVersion} onChange={setSemanticVersion} />
+            <RequiredText label={i18nText("auto.906a2e8c22a5", {}, "application-platform")} value={templateVersionID} onChange={setTemplateVersionID} />
           </FormGrid>
         </FormSection>
-        <FormSection title="版本契约">
+        <FormSection title={i18nText("auto.e9cb0684b2fc", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label="参数策略" value={policies} onChange={setPolicies} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.75c36848b52b", {}, "application-platform")} value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.5dd0179462d3", {}, "application-platform")} value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.0016acf2a9d4", {}, "application-platform")} value={policies} onChange={setPolicies} required /></FormGridItem>
           </FormGrid>
         </FormSection>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建并发布" />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.e80b137c2087", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
@@ -1379,12 +1388,12 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
     setLocalError(null);
     try {
       const run = unwrap(await create_application_run({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, inputs: values, idempotency_key: crypto.randomUUID() }));
-      toast.success("已创建应用运行", run.id);
+      toast.success(i18nText("auto.3bdcbde5931c", {}, "application-platform"), run.id);
       onCreated(run);
       onCancel();
     } catch (err) {
       setLocalError(err);
-      toast.error("创建运行失败", err);
+      toast.error(i18nText("auto.f4486bb9f5ad", {}, "application-platform"), err);
     } finally {
       setSubmitting(false);
     }
@@ -1398,21 +1407,21 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
   );
 
   return (
-    <ModalFrame title="创建应用运行" error={error || localError} busy={busy || submitting} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.31746e0236d1", {}, "application-platform")} error={error || localError} busy={busy || submitting} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="运行配置">
+        <FormSection title={i18nText("auto.3c736a520cd4", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label="应用版本" value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.31846a975015", {}, "application-platform")} value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${version.status}`] as [string, string])} /></FormGridItem>
           </FormGrid>
         </FormSection>
-        {loading ? <div className="task-empty-row">正在解析运行表单...</div> : null}
+        {loading ? <div className="task-empty-row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</div> : null}
         {formSchema ? (
           <>
-            <InfoStrip items={[["来源", formSchema.capability_source_type], ["Revision", formSchema.source_revision], ["兼容引擎", formSchema.compatible_engine_instance_ids.length]]} />
-            {formSchema.changes.length ? <NoticeList title="系统修正" items={formSchema.changes.map((change) => `${change.field}: ${change.strategy} / ${change.reason}`)} /> : null}
-            {formSchema.violations.length ? <NoticeList title="未解决违规" tone="danger" items={formSchema.violations.map((violation) => `${violation.field}: ${violation.message}`)} /> : null}
+            <InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), formSchema.capability_source_type], ["Revision", formSchema.source_revision], [i18nText("auto.f8ac48fdf176", {}, "application-platform"), formSchema.compatible_engine_instance_ids.length]]} />
+            {formSchema.changes.length ? <NoticeList title={i18nText("auto.d1b0c36f0c79", {}, "application-platform")} items={formSchema.changes.map((change) => `${change.field}: ${change.strategy} / ${change.reason}`)} /> : null}
+            {formSchema.violations.length ? <NoticeList title={i18nText("auto.33dbc676e2d1", {}, "application-platform")} tone="danger" items={formSchema.violations.map((violation) => `${violation.field}: ${violation.message}`)} /> : null}
             {requiredRuntimeFields.length ? (
-              <FormSection title="必填参数">
+              <FormSection title={i18nText("auto.89d639efc18f", {}, "application-platform")}>
                 <FormGrid>
                   {requiredRuntimeFields.map((field) => (
                     <FormGridItem key={field.name} fullWidth={isLongRuntimeField(field)}>
@@ -1427,9 +1436,9 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
         <MoreSettings configuredCount={optionalRuntimeConfiguredCount} forceOpen={optionalRuntimeFields.some((field) => field.required)}>
           <FormGrid>
             <FormGridItem fullWidth>
-              <FormFieldRow label="指定引擎实例">
+              <FormFieldRow label={i18nText("auto.63fef0e52f46", {}, "application-platform")}>
                 <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={loading || !formSchema} onClick={() => setShowEngineSelector(true)}>
-                  {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">由系统自动选择</span>}
+                  {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">{i18nText("auto.ae098c3e8828", {}, "application-platform")}</span>}
                 </Button>
               </FormFieldRow>
             </FormGridItem>
@@ -1440,14 +1449,14 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
             ))}
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy || submitting} onCancel={onCancel} submitLabel="创建运行" disabled={!formSchema || formSchema.violations.length > 0 || !versionID} />
+        <DialogActions busy={busy || submitting} onCancel={onCancel} submitLabel={i18nText("auto.0292263d334a", {}, "application-platform")} disabled={!formSchema || formSchema.violations.length > 0 || !versionID} />
       </form>
       {showEngineSelector ? <EngineInstanceSelectorDialog
-        title="选择应用运行引擎"
+        title={i18nText("auto.8bba5b6ce916", {}, "application-platform")}
         selectedIDs={engineID ? [engineID] : []}
         selectableIDs={formSchema?.compatible_engine_instance_ids || []}
         allowClear
-        getDisabledReason={(engine) => !engine.enabled ? "实例已停用" : undefined}
+        getDisabledReason={(engine) => !engine.enabled ? i18nText("auto.44a117ec221e", {}, "application-platform") : undefined}
         onCancel={() => setShowEngineSelector(false)}
         onClear={() => {
           setEngineID("");
@@ -1469,7 +1478,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
 type LocalTemplateCreateBody = ApplicationTemplateCreateRequest;
 
 function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateCreateBody) => void }) {
-  const validate = useFormGuard(templateFormSchema);
+  const validate = useFormGuard(templateFormSchema());
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [capabilityDefinitionID, setCapabilityDefinitionID] = useState("");
@@ -1500,34 +1509,34 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
       capability_source_type: "provider_capability" as const,
       provider_capability_id: providerCapability?.id || "",
       provider_operation_id: providerOperationID,
-      template_contract: parseJsonObject(templateContractText, "模板契约")
+      template_contract: parseJsonObject(templateContractText, i18nText("auto.22edee68bbee", {}, "application-platform"))
     };
     onSubmit(common);
   }
 
   return (
-    <ModalFrame title="新建模板" error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.2c5383dd3b57", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="基本信息">
+        <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="名称" value={name} onChange={setName} />
-            <RequiredText label="能力定义 ID" value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
+            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
+            <RequiredText label={i18nText("auto.5b8b97299918", {}, "application-platform")} value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
           </FormGrid>
         </FormSection>
-        <FormSection title="能力来源">
+        <FormSection title={i18nText("auto.12ce6362dcf3", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><InfoStrip items={[["来源", "provider_capability"]]} /></FormGridItem>
+            <FormGridItem fullWidth><InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), "provider_capability"]]} /></FormGridItem>
             <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); const operation = capability.operations[0]; setProviderOperationID(operation?.id || ""); setCapabilityDefinitionID(operation?.capability_definition_id || ""); }} /></FormGridItem>
-            <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => { setProviderOperationID(value === "__empty" ? "" : value); const operation = operations.find((item) => item.id === value); if (operation) setCapabilityDefinitionID(operation.capability_definition_id); }} required options={[["__empty", "请选择 Operation"], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => { setProviderOperationID(value === "__empty" ? "" : value); const operation = operations.find((item) => item.id === value); if (operation) setCapabilityDefinitionID(operation.capability_definition_id); }} required options={[["__empty", i18nText("auto.4383181007bd", {}, "application-platform")], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
             <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
           </FormGrid>
         </FormSection>
         <MoreSettings configuredCount={countConfigured(Boolean(description.trim()))}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建模板" />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.49586bb3833e", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
@@ -1542,7 +1551,7 @@ type LocalTemplateVersionCreateBody = {
 };
 
 function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { template: ApplicationTemplate; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateVersionCreateBody) => void }) {
-  const validate = useFormGuard(templateFormSchema);
+  const validate = useFormGuard(templateFormSchema());
   const [sourceType, setSourceType] = useState<CapabilitySourceType>(template.capability_source_type);
   const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
   const [providerOperationID, setProviderOperationID] = useState("");
@@ -1564,7 +1573,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
     }
     const common = {
       capability_source_type: sourceType,
-      template_contract: parseJsonObject(templateContractText, "模板契约")
+      template_contract: parseJsonObject(templateContractText, i18nText("auto.22edee68bbee", {}, "application-platform"))
     };
     if (sourceType === "provider_capability") {
       onSubmit({ ...common, provider_capability_id: providerCapability?.id || "", provider_operation_id: providerOperationID });
@@ -1574,15 +1583,15 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
   }
 
   return (
-    <ModalFrame title="新建模板版本" error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.aa9e8b07798e", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="版本能力来源">
+        <FormSection title={i18nText("auto.43786dddfb4c", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><FormSelectField label="来源" value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
+            <FormGridItem fullWidth><FormSelectField label={i18nText("auto.0849562a58c2", {}, "application-platform")} value={sourceType} onChange={(value) => setSourceType(value as CapabilitySourceType)} required options={capabilitySourceTypes.map((item) => [item, item] as [string, string])} /></FormGridItem>
             {sourceType === "provider_capability" ? (
               <>
                 <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); setProviderOperationID(capability.operations[0]?.id || ""); }} /></FormGridItem>
-                <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择 Operation"], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} /></FormGridItem>
+                <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => setProviderOperationID(value === "__empty" ? "" : value)} required options={[["__empty", i18nText("auto.4383181007bd", {}, "application-platform")], ...(providerCapability?.operations || []).map((operation) => [operation.id, operation.id] as [string, string])]} /></FormGridItem>
               </>
             ) : (
               <FormGridItem fullWidth><JsonField label="ComfyUI API Workflow" value={workflowText} onChange={setWorkflowText} required /></FormGridItem>
@@ -1590,7 +1599,7 @@ function TemplateVersionDialog({ template, busy, error, onCancel, onSubmit }: { 
             <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
           </FormGrid>
         </FormSection>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建版本" />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.04e98c88ec59", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
@@ -1611,8 +1620,8 @@ type TemplateApplicationCreateBody = {
 };
 
 function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }: { version: LocalTemplateVersion; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: TemplateApplicationCreateBody) => void }) {
-  const validateApp = useFormGuard(applicationFormSchema);
-  const validateVersion = useFormGuard(applicationVersionFormSchema);
+  const validateApp = useFormGuard(applicationFormSchema());
+  const validateVersion = useFormGuard(applicationVersionFormSchema());
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"private" | "global">("private");
@@ -1642,27 +1651,27 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
       copy_enabled: copyEnabled,
       preset_enabled: presetEnabled,
       semantic_version: semanticVersion.trim(),
-      input_schema: parseJsonObject(inputSchema, "输入 Schema"),
-      output_schema: parseJsonObject(outputSchema, "输出 Schema"),
-      parameter_policies: parseJsonObject(policies, "参数策略")
+      input_schema: parseJsonObject(inputSchema, i18nText("auto.75c36848b52b", {}, "application-platform")),
+      output_schema: parseJsonObject(outputSchema, i18nText("auto.5dd0179462d3", {}, "application-platform")),
+      parameter_policies: parseJsonObject(policies, i18nText("auto.0016acf2a9d4", {}, "application-platform"))
     });
   }
 
   return (
-    <ModalFrame title="从模板创建应用" error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.ede1d32d4346", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <InfoStrip items={[["模板版本", version.id], ["来源", version.capability_source_type], ["Revision", version.source_revision]]} />
-        <FormSection title="应用与版本">
+        <InfoStrip items={[[i18nText("auto.7ae9c1afc100", {}, "application-platform"), version.id], [i18nText("auto.0849562a58c2", {}, "application-platform"), version.capability_source_type], ["Revision", version.source_revision]]} />
+        <FormSection title={i18nText("auto.304d032ea703", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="应用名称" value={name} onChange={setName} />
-            <RequiredText label="语义版本" value={semanticVersion} onChange={setSemanticVersion} />
+            <RequiredText label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} value={name} onChange={setName} />
+            <RequiredText label={i18nText("auto.eb850872199a", {}, "application-platform")} value={semanticVersion} onChange={setSemanticVersion} />
           </FormGrid>
         </FormSection>
-        <FormSection title="版本契约">
+        <FormSection title={i18nText("auto.e9cb0684b2fc", {}, "application-platform")}>
           <FormGrid>
-            <FormGridItem fullWidth><JsonField label="输入 Schema" value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label="输出 Schema" value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label="参数策略" value={policies} onChange={setPolicies} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.75c36848b52b", {}, "application-platform")} value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.5dd0179462d3", {}, "application-platform")} value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
+            <FormGridItem fullWidth><JsonField label={i18nText("auto.0016acf2a9d4", {}, "application-platform")} value={policies} onChange={setPolicies} required /></FormGridItem>
           </FormGrid>
         </FormSection>
         <MoreSettings configuredCount={countConfigured(
@@ -1674,22 +1683,22 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
           presetEnabled
         )}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
-            <FormSelectField label="可见性" value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
-            <CheckboxField label="允许运行" checked={runEnabled} onChange={setRunEnabled} />
-            <CheckboxField label="允许画布引用" checked={canvasEnabled} onChange={setCanvasEnabled} />
-            <CheckboxField label="允许复制" checked={copyEnabled} onChange={setCopyEnabled} />
-            <CheckboxField label="允许预设创建" checked={presetEnabled} onChange={setPresetEnabled} />
+            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", "private"], ["global", "global"]]} />
+            <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={runEnabled} onChange={setRunEnabled} />
+            <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={canvasEnabled} onChange={setCanvasEnabled} />
+            <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={copyEnabled} onChange={setCopyEnabled} />
+            <CheckboxField label={i18nText("auto.bf218da98594", {}, "application-platform")} checked={presetEnabled} onChange={setPresetEnabled} />
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel="创建并发布应用" />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.25c9cb0a56d6", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
 }
 
 function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: { engine: EngineInstance | null; engineTypes: ApplicationEngineType[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest) => void }) {
-  const validate = useFormGuard(engineFormSchema);
+  const validate = useFormGuard(engineFormSchema());
   const [name, setName] = useState(engine?.name || "");
   const [description, setDescription] = useState(engine?.description || "");
   const [engineTypeID, setEngineTypeID] = useState(engine?.application_engine_type_id || engineTypes[0]?.id || "");
@@ -1733,23 +1742,23 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   }
 
   return (
-    <ModalFrame title={engine ? "编辑引擎实例" : "新建引擎实例"} error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={engine ? i18nText("auto.cc0d5103b673", {}, "application-platform") : i18nText("auto.79f1c3a76eb3", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <FormSection title="基本信息">
+        <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="名称" value={name} onChange={setName} />
-            {!engine ? <FormSelectField label="引擎类型" value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", "请选择引擎类型"], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[["引擎类型", engine.application_engine_type_id]]} />}
+            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
+            {!engine ? <FormSelectField label={i18nText("auto.073d368bea8d", {}, "application-platform")} value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", i18nText("auto.4e341b0bf58e", {}, "application-platform")], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[[i18nText("auto.073d368bea8d", {}, "application-platform"), engine.application_engine_type_id]]} />}
           </FormGrid>
         </FormSection>
-        <FormSection title="连接与运行">
+        <FormSection title={i18nText("auto.d8c8cb103d4a", {}, "application-platform")}>
           <FormGrid>
             <FormGridItem fullWidth><RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} /></FormGridItem>
-            <FormSelectField label="鉴权类型" value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={(engineTypes.find((item) => item.id === engineTypeID)?.authentication_types || ["none"]).map((item) => [item, item] as [string, string])} />
-            <NumberField label="最大并发" value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
+            <FormSelectField label={i18nText("auto.d986cd160e87", {}, "application-platform")} value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={(engineTypes.find((item) => item.id === engineTypeID)?.authentication_types || ["none"]).map((item) => [item, item] as [string, string])} />
+            <NumberField label={i18nText("auto.eee19f3f9876", {}, "application-platform")} value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
             {authType === "api_key" ? <FormGridItem fullWidth><RequiredText label="API Key" value={apiKey} onChange={setApiKey} inputType="password" /></FormGridItem> : null}
             {authType === "bearer_token" ? <FormGridItem fullWidth><RequiredText label="Bearer Token" value={bearerToken} onChange={setBearerToken} inputType="password" /></FormGridItem> : null}
             {authType === "ak_sk" ? <><RequiredText label="Access Key" value={accessKey} onChange={setAccessKey} inputType="password" /><RequiredText label="Secret Key" value={secretKey} onChange={setSecretKey} inputType="password" /></> : null}
-            <FormGridItem fullWidth><CheckboxField label="启用" checked={enabled} onChange={setEnabled} required /></FormGridItem>
+            <FormGridItem fullWidth><CheckboxField label={i18nText("auto.b0a8daba70af", {}, "application-platform")} checked={enabled} onChange={setEnabled} required /></FormGridItem>
           </FormGrid>
         </FormSection>
         <MoreSettings configuredCount={countConfigured(
@@ -1759,20 +1768,20 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
           taskTimeout !== 3600
         )}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
-            <TextField label="区域" value={region} onChange={setRegion} />
-            <NumberField label="请求超时秒数" value={requestTimeout} onChange={setRequestTimeout} min={1} />
-            <NumberField label="任务超时秒数" value={taskTimeout} onChange={setTaskTimeout} min={1} />
+            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <TextField label={i18nText("auto.64a54473170a", {}, "application-platform")} value={region} onChange={setRegion} />
+            <NumberField label={i18nText("auto.fdf0c6160154", {}, "application-platform")} value={requestTimeout} onChange={setRequestTimeout} min={1} />
+            <NumberField label={i18nText("auto.abc0a232b9bc", {}, "application-platform")} value={taskTimeout} onChange={setTaskTimeout} min={1} />
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel={engine ? "保存" : "创建"} />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={engine ? i18nText("auto.37dce1be2d04", {}, "application-platform") : i18nText("auto.e828fa8b124d", {}, "application-platform")} />
       </form>
     </ModalFrame>
   );
 }
 
 function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { engine: EngineInstanceSummary; binding: EngineCapabilityBinding | null; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineCapabilityBindingCreateRequest | EngineCapabilityBindingUpdateRequest) => void }) {
-  const validate = useFormGuard(bindingFormSchema);
+  const validate = useFormGuard(bindingFormSchema());
   const [name, setName] = useState(binding?.name || "");
   const [description, setDescription] = useState(binding?.description || "");
   const [enabled, setEnabled] = useState(binding?.enabled ?? true);
@@ -1790,30 +1799,30 @@ function BindingDialog({ engine, binding, busy, error, onCancel, onSubmit }: { e
       name: name.trim(),
       description: description.trim() || undefined,
       enabled,
-      restrictions: parseJsonObject(restrictions, "能力限制")
+      restrictions: parseJsonObject(restrictions, i18nText("auto.5590d2815778", {}, "application-platform"))
     };
     if (binding) onSubmit({ ...base, resource_version: binding.resource_version });
     else onSubmit({ ...base, engine_instance_id: engine.id, provider_capability_id: capability?.id || "" });
   }
 
   return (
-    <ModalFrame title={binding ? "编辑能力绑定" : "新建能力绑定"} error={error} busy={busy} onCancel={onCancel}>
+    <ModalFrame title={binding ? i18nText("auto.56076db9ffc3", {}, "application-platform") : i18nText("auto.374f3c3c909d", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
       <form className="settings-form" onSubmit={submit}>
-        <InfoStrip items={[["引擎实例", engine.name], ["引擎类型", engine.application_engine_type_id]]} />
-        <FormSection title="绑定配置">
+        <InfoStrip items={[[i18nText("auto.c8513994dc17", {}, "application-platform"), engine.name], [i18nText("auto.073d368bea8d", {}, "application-platform"), engine.application_engine_type_id]]} />
+        <FormSection title={i18nText("auto.8846d60c8462", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label="名称" value={name} onChange={setName} />
-            <CheckboxField label="启用" checked={enabled} onChange={setEnabled} required />
+            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
+            <CheckboxField label={i18nText("auto.b0a8daba70af", {}, "application-platform")} checked={enabled} onChange={setEnabled} required />
             <FormGridItem fullWidth>{!binding ? <ProviderCapabilityPicker engineTypeID={engine.application_engine_type_id} selected={capability} onSelect={setCapability} /> : <InfoStrip items={[["ProviderCapability", binding.provider_capability_id], ["Revision", binding.provider_capability_revision]]} />}</FormGridItem>
             <FormGridItem fullWidth><JsonField label="Restrictions" value={restrictions} onChange={setRestrictions} required rows={4} /></FormGridItem>
           </FormGrid>
         </FormSection>
         <MoreSettings configuredCount={countConfigured(Boolean(description.trim()))}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label="描述" value={description} onChange={setDescription} rows={2} /></FormGridItem>
+            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
           </FormGrid>
         </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel={binding ? "保存" : "创建绑定"} disabled={!binding && !capability} />
+        <DialogActions busy={busy} onCancel={onCancel} submitLabel={binding ? i18nText("auto.37dce1be2d04", {}, "application-platform") : i18nText("auto.e83965f32568", {}, "application-platform")} disabled={!binding && !capability} />
       </form>
     </ModalFrame>
   );
@@ -1825,8 +1834,8 @@ function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engine
     <div className="grid gap-3">
       <FormFieldRow label="ProviderCapability" required>
         <div className="input-with-action">
-          <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder="选择只读能力目录" />
-          <button className="button" type="button" onClick={() => setOpen(true)}><Search size={16} /> 选择</button>
+          <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder={i18nText("auto.d6ff41a13eca", {}, "application-platform")} />
+          <button className="button" type="button" onClick={() => setOpen(true)}><Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}</button>
         </div>
       </FormFieldRow>
       {selected ? <ProviderCapabilitySummary capability={selected} compact /> : null}
@@ -1860,15 +1869,15 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
   }, [availability, engineTypeID]);
 
   return (
-    <ModalFrame title="选择 ProviderCapability" error={error} busy={loading} onCancel={onCancel}>
+    <ModalFrame title={i18nText("auto.367659d54b90", {}, "application-platform")} error={error} busy={loading} onCancel={onCancel}>
       <ListShell>
         <ListToolbar>
-          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder="输入关键字筛选..." aria-label="搜索 Provider Capability" />
-          <ListSelectFilter label="可用性" value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", "全部"], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
+          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.f7ae99f4fa60", {}, "application-platform")} />
+          <ListSelectFilter label={i18nText("auto.386b9cc2338e", {}, "application-platform")} value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, item] as [string, string])]} />
         </ListToolbar>
         <ListTableViewport><div className="table application-platform-table">
-        <div className="table-head provider-capability-row"><span>序号</span><span>能力</span><span>类型</span><span>状态</span><span>模型</span><span>Operation</span><span>Variant</span><span>动作</span></div>
-        {items.length === 0 ? <div className="table-row task-empty-row">暂无能力</div> : items.map((capability, index) => (
+        <div className="table-head provider-capability-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.81cfd1d7322b", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+        {items.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.2839e9d1fe58", {}, "application-platform")}</div> : items.map((capability, index) => (
           <div className="table-row provider-capability-row" key={capability.id}>
             <span className="table-sequence-cell">{index + 1}</span>
             <span><strong>{capability.name}</strong><small>{capability.id} / {capability.revision}</small></span>
@@ -1877,7 +1886,7 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
             <span>{capability.models.length}</span>
             <span>{capability.operations.length}</span>
             <span>{capability.variants.length}</span>
-            <span className="task-actions"><button className="icon-button" type="button" title={capability.availability === "available" ? "选择能力" : capability.unavailable_summary || "能力不可绑定"} aria-label="选择能力" disabled={capability.availability !== "available"} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
+            <span className="task-actions"><button className="icon-button" type="button" title={capability.availability === "available" ? i18nText("auto.aee17dce691d", {}, "application-platform") : capability.unavailable_summary || i18nText("auto.291cd587f40c", {}, "application-platform")} aria-label={i18nText("auto.aee17dce691d", {}, "application-platform")} disabled={capability.availability !== "available"} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
           </div>
         ))}
         </div></ListTableViewport>
@@ -1891,15 +1900,15 @@ function ProviderCapabilitySummary({ capability, compact = false }: { capability
   return (
     <div className="application-readonly-card">
       <InfoStrip items={[
-        ["能力", capability.name],
+        [i18nText("auto.245cb3737921", {}, "application-platform"), capability.name],
         ["ID", capability.id],
         ["Revision", capability.revision],
-        ["状态", capability.availability],
-        ["模型", String(capability.models.length)],
+        [i18nText("auto.39cbe62d4fe5", {}, "application-platform"), capability.availability],
+        [i18nText("auto.2f633c646a6f", {}, "application-platform"), String(capability.models.length)],
         ["Operation", String(capability.operations.length)],
         ["Variant", String(capability.variants.length)]
       ]} />
-      {!compact ? <JsonBlock title="能力摘要" value={{ models: capability.models, operations: capability.operations, variants: capability.variants }} /> : <small>{operationText || capability.unavailable_summary || capability.description || "-"}</small>}
+      {!compact ? <JsonBlock title={i18nText("auto.1611c56fbbfb", {}, "application-platform")} value={{ models: capability.models, operations: capability.operations, variants: capability.variants }} /> : <small>{operationText || capability.unavailable_summary || capability.description || "-"}</small>}
     </div>
   );
 }
@@ -1907,9 +1916,7 @@ function ProviderCapabilitySummary({ capability, compact = false }: { capability
 function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField; value: unknown; onChange: (value: RuntimeValue) => void }) {
   const label = field.ui?.label ? String(field.ui.label) : field.name;
   if (field.options.length > 0) {
-    return (
-      <FormSelectField label={label} value={String(value ?? "__empty")} onChange={(next) => onChange(next === "__empty" ? "" : next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} options={[["__empty", "请选择"], ...field.options.map((option, index) => [String(option), String(option || index)] as [string, string])]} />
-    );
+    return (<FormSelectField label={label} value={String(value ?? "__empty")} onChange={(next) => onChange(next === "__empty" ? "" : next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} options={[["__empty", i18nText("auto.cf6032342502", {}, "application-platform")], ...field.options.map((option, index) => [String(option), String(option || index)] as [string, string])]} />);
   }
   if (field.type === "boolean") {
     return <CheckboxField label={label} checked={Boolean(value)} onChange={(next) => onChange(next)} required={field.required} />;
@@ -1936,7 +1943,7 @@ function ModalFrame({ title, error, busy, onCancel, children }: { title: string;
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <ApiErrorView error={error} title="操作失败" />
+        <ApiErrorView error={error} title={i18nText("auto.be5e5c80ddad", {}, "application-platform")} />
         {children}
       </DialogContent>
     </Dialog>
@@ -1946,7 +1953,7 @@ function ModalFrame({ title, error, busy, onCancel, children }: { title: string;
 function DialogActions({ busy, onCancel, submitLabel, disabled = false }: { busy: boolean; onCancel: () => void; submitLabel: string; disabled?: boolean }) {
   return (
     <DialogFooter>
-      <Button variant="outline" type="button" disabled={busy} onClick={onCancel}>取消</Button>
+      <Button variant="outline" type="button" disabled={busy} onClick={onCancel}>{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
       <Button type="submit" disabled={busy || disabled}>{submitLabel}</Button>
     </DialogFooter>
   );
@@ -1973,7 +1980,7 @@ function NumberField({ label, value, onChange, min, required = false }: { label:
 }
 
 function JsonField({ label, value, onChange, required = false, rows = 8 }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; rows?: number }) {
-  const validation = jsonObjectTextSchema.safeParse(value);
+  const validation = jsonObjectTextSchema().safeParse(value);
   return (
     <FormFieldRow label={label} required={required} error={validation.success ? undefined : validation.error.issues[0]?.message}>
       <Textarea className={rows <= 4 ? "!min-h-[96px]" : undefined} value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} aria-label={label} aria-required={required} aria-invalid={!validation.success} />
@@ -2079,11 +2086,15 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
 function parseJsonObject(value: string, label: string): JsonObject {
   try {
     const parsed = JSON.parse(value || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(`${label} 必须是 JSON object`);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(i18nText("auto.8bc003210461", {
+      value0: label
+    }, "application-platform"));
     return parsed as JsonObject;
   } catch (err) {
     if (err instanceof Error) throw err;
-    throw new Error(`${label} 不是合法 JSON`);
+    throw new Error(i18nText("auto.24af495ec9bd", {
+      value0: label
+    }, "application-platform"));
   }
 }
 
@@ -2116,7 +2127,7 @@ function useFormGuard<TSchema extends z.ZodTypeAny>(schema: TSchema) {
       result.error.issues.forEach((issue) => {
         form.setError(issue.path.join(".") as never, { message: issue.message });
       });
-      throw new Error(result.error.issues[0]?.message || "表单校验失败");
+      throw new Error(result.error.issues[0]?.message || i18nText("auto.d0b4166e1eb1", {}, "application-platform"));
     }
     return result.data as z.output<TSchema>;
   };
@@ -2124,7 +2135,7 @@ function useFormGuard<TSchema extends z.ZodTypeAny>(schema: TSchema) {
 
 function unwrap<T>(value: T | ErrorResponse): T {
   if (isErrorResponse(value)) {
-    throw new Error(value.messages?.["zh-CN"] || value.message || value.code);
+    throw new Error(getLocalizedErrorMessage(value));
   }
   return value as T;
 }
@@ -2232,13 +2243,6 @@ function asRuntimeField(value: unknown): LocalRuntimeFormField {
 
 function formatOperation(operation: ProviderOperation) {
   return `${operation.id} (${operation.capability_definition_id})`;
-}
-
-function formatDateTime(value: string) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
 }
 
 function authValue(config: EngineInstance["auth_config"], key: "api_key" | "bearer_token" | "access_key" | "secret_key") {

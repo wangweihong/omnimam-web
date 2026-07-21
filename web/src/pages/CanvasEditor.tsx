@@ -83,6 +83,8 @@ import {
 import { ApiErrorView } from "../components/ApiErrorView";
 import { useWorkspaceHeader } from "../components/WorkspaceHeaderContext";
 
+import { translate as i18nText } from "@/i18n";
+
 type DragState =
   | { type: "pan"; sx: number; sy: number; start: CanvasViewport }
   | { type: "node"; id: string; sx: number; sy: number; start: CanvasNode[]; cloned?: boolean }
@@ -125,8 +127,8 @@ type ImageEditMode = "preview" | "crop" | "outpaint" | "mask" | "brush" | "grid"
 
 type PromptTemplate = {
   id: string;
-  category: string;
-  title: string;
+  categoryKey: string;
+  titleKey: string;
   text: string;
 };
 
@@ -181,26 +183,26 @@ const NODE_SIZE: Record<string, { w: number; h: number }> = {
 const PROMPT_TEMPLATES: PromptTemplate[] = [
   {
     id: "portrait",
-    category: "摄影",
-    title: "产品级肖像",
+    categoryKey: "templates.categories.photography",
+    titleKey: "templates.portrait",
     text: "clean portrait, natural light, detailed texture, controlled background, commercial photography"
   },
   {
     id: "ideogram4",
-    category: "文生图",
-    title: "Ideogram 4 海报",
+    categoryKey: "templates.categories.textToImage",
+    titleKey: "templates.ideogramPoster",
     text: "bold editorial poster, crisp typography, centered subject, high contrast, refined layout"
   },
   {
     id: "video-story",
-    category: "视频",
-    title: "分镜视频提示词",
+    categoryKey: "templates.categories.video",
+    titleKey: "templates.videoStoryboard",
     text: "cinematic camera move, consistent character, clear scene transition, realistic lighting, 5 second shot"
   },
   {
     id: "asset-tagging",
-    category: "资产",
-    title: "资产智能标签",
+    categoryKey: "templates.categories.asset",
+    titleKey: "templates.assetTagging",
     text: "analyze media content and produce concise tags for subject, style, usage, quality, and risk"
   }
 ];
@@ -262,23 +264,23 @@ function downloadBlob(blob: Blob, name: string) {
 
 function nodeTitle(type: string) {
   const labels: Record<string, string> = {
-    image: "图片",
-    prompt: "提示词",
-    loop: "循环",
+    image: i18nText("auto.9a8525551f0c", {}, "canvas"),
+    prompt: i18nText("auto.afcd29f264d4", {}, "canvas"),
+    loop: i18nText("auto.2e671e0d8aa5", {}, "canvas"),
     llm: "LLM",
-    generator: "图片生成",
+    generator: i18nText("auto.54841e3bf0cf", {}, "canvas"),
     msgen: "ModelScope",
-    video: "视频生成",
+    video: i18nText("auto.fc612ee91cca", {}, "canvas"),
     rh: "RunningHub",
     comfy: "ComfyUI",
     ltxDirector: "LTX Director",
     output: "Output",
-    group: "分组",
-    promptGroup: "提示词组",
-    "smart-image": "智能媒体",
-    "smart-prompt": "智能提示词",
-    "smart-loop": "智能循环",
-    "smart-group": "智能分组"
+    group: i18nText("auto.b9a7d9598f16", {}, "canvas"),
+    promptGroup: i18nText("auto.84f7a6b2b1b5", {}, "canvas"),
+    "smart-image": i18nText("auto.099018a969f3", {}, "canvas"),
+    "smart-prompt": i18nText("auto.2d0113d7c23c", {}, "canvas"),
+    "smart-loop": i18nText("auto.ed64de30cb31", {}, "canvas"),
+    "smart-group": i18nText("auto.fb24c03e424c", {}, "canvas")
   };
   return labels[type] || type;
 }
@@ -356,7 +358,7 @@ export function CanvasEditor() {
   const [assetManagerTab, setAssetManagerTab] = useState<"assets" | "workflows" | "prompts">("assets");
   const [assetTab, setAssetTab] = useState<"image" | "workflow">("image");
   const [promptTemplateSearch, setPromptTemplateSearch] = useState("");
-  const [promptPresetName, setPromptPresetName] = useState("默认预设");
+  const [promptPresetName, setPromptPresetName] = useState(i18nText("auto.206797c18b1d", {}, "canvas"));
   const [promptPresetText, setPromptPresetText] = useState("");
   const [smartPrompt, setSmartPrompt] = useState("");
   const [smartEngine, setSmartEngine] = useState("api");
@@ -401,12 +403,13 @@ export function CanvasEditor() {
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const selectedNodes = useMemo(() => nodes.filter((node) => selectedSet.has(node.id)), [nodes, selectedSet]);
   const activeNode = selectedNodes.length === 1 ? selectedNodes[0] : null;
-  const templateCategories = useMemo(() => [...new Set(PROMPT_TEMPLATES.map((item) => item.category))], []);
+  const promptTemplates = PROMPT_TEMPLATES.map((item) => ({ ...item, category: i18nText(item.categoryKey, {}, "canvas"), title: i18nText(item.titleKey, {}, "canvas") }));
+  const templateCategories = [...new Set(promptTemplates.map((item) => item.category))];
   const filteredTemplates = useMemo(() => {
     const keyword = promptTemplateSearch.trim().toLowerCase();
-    if (!keyword) return PROMPT_TEMPLATES;
-    return PROMPT_TEMPLATES.filter((item) => `${item.category} ${item.title} ${item.text}`.toLowerCase().includes(keyword));
-  }, [promptTemplateSearch]);
+    if (!keyword) return promptTemplates;
+    return promptTemplates.filter((item) => `${item.category} ${item.title} ${item.text}`.toLowerCase().includes(keyword));
+  }, [promptTemplateSearch, promptTemplates]);
   const selectedBounds = useMemo(() => {
     if (!selectedNodes.length) return null;
     const rects = selectedNodes.map((node) => ({ ...node, ...nodeSize(node) }));
@@ -601,7 +604,7 @@ export function CanvasEditor() {
     setError(null);
     try {
       const updated = await saveCanvas(canvas.id, {
-        title: canvas.title || "未命名画布",
+        title: canvas.title || i18nText("auto.301a29fe00b9", {}, "canvas"),
         icon: canvas.icon || (canvas.kind === "smart" ? "sparkles" : "layers"),
         kind: canvas.kind || "classic",
         nodes,
@@ -1319,7 +1322,7 @@ export function CanvasEditor() {
       y: output.y + 60 + index * 28,
       w: NODE_SIZE.image.w,
       h: NODE_SIZE.image.h,
-      title: "图片",
+      title: i18nText("auto.9a8525551f0c", {}, "canvas"),
       name: String(item.name || `output-${index + 1}`),
       asset_id: item.asset_id,
       url: item.asset_id ? assetContentURL(String(item.asset_id)) : item.url,
@@ -1329,7 +1332,7 @@ export function CanvasEditor() {
     const group: CanvasNode = {
       id: uid("group"),
       type: "group",
-      title: "输出分组",
+      title: i18nText("auto.0deba67267bb", {}, "canvas"),
       x: output.x,
       y: output.y + 40,
       w: Math.max(320, NODE_SIZE.image.w + 56),
@@ -1395,7 +1398,7 @@ export function CanvasEditor() {
     const group: CanvasNode = {
       id: uid("group"),
       type: "group",
-      title: "分组",
+      title: i18nText("auto.b9a7d9598f16", {}, "canvas"),
       x: Math.round(selectedBounds.x - 24),
       y: Math.round(selectedBounds.y - 54),
       w: Math.round(Math.max(320, selectedBounds.w + 48)),
@@ -1634,53 +1637,42 @@ export function CanvasEditor() {
 
   const headerActions = useMemo(() => (
     <>
-      <button className="icon-button" type="button" title="返回画布列表" aria-label="返回画布列表" onClick={() => workspaceActionRef.current.back()}>
+      <button className="icon-button" type="button" title={i18nText("auto.cdd6806040fb", {}, "canvas")} aria-label={i18nText("auto.cdd6806040fb", {}, "canvas")} onClick={() => workspaceActionRef.current.back()}>
         <ArrowLeft size={16} />
       </button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openWorkflow()}>
-        <PackageOpen size={16} /> 工作流
-      </button>
+        <PackageOpen size={16} />{i18nText("auto.58c10c22a498", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openAssetPanel()}>
-        <Library size={16} /> 资产
-      </button>
+        <Library size={16} />{i18nText("auto.3c5b5da6df43", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openAssetManager()}>
-        <Layers size={16} /> 管理
-      </button>
+        <Layers size={16} />{i18nText("auto.9786647c3165", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openPromptTemplate()}>
-        <TextCursorInput size={16} /> 模板
-      </button>
+        <TextCursorInput size={16} />{i18nText("auto.d12ca4d6d1c4", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openRunSettings()}>
-        <Settings2 size={16} /> 参数
-      </button>
+        <Settings2 size={16} />{i18nText("auto.eb81235a78d1", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openLog()}>
-        <ListTodo size={16} /> 日志
-      </button>
+        <ListTodo size={16} />{i18nText("auto.c360c57c46b1", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.openShortcuts()}>
-        <Keyboard size={16} /> 快捷键
-      </button>
-      <button className="icon-button" type="button" title="撤销" aria-label="撤销" onClick={() => workspaceActionRef.current.undo()}>
+        <Keyboard size={16} />{i18nText("auto.1f5fb2d5629c", {}, "canvas")}</button>
+      <button className="icon-button" type="button" title={i18nText("auto.33feea115164", {}, "canvas")} aria-label={i18nText("auto.33feea115164", {}, "canvas")} onClick={() => workspaceActionRef.current.undo()}>
         <Undo2 size={16} />
       </button>
-      <button className="icon-button" type="button" title="重做" aria-label="重做" onClick={() => workspaceActionRef.current.redo()}>
+      <button className="icon-button" type="button" title={i18nText("auto.7b92bca2d853", {}, "canvas")} aria-label={i18nText("auto.7b92bca2d853", {}, "canvas")} onClick={() => workspaceActionRef.current.redo()}>
         <Redo2 size={16} />
       </button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.load()}>
-        <RefreshCw size={16} /> 刷新
-      </button>
+        <RefreshCw size={16} />{i18nText("auto.2418dba99912", {}, "canvas")}</button>
       <button className="button" type="button" onClick={() => workspaceActionRef.current.persist()}>
-        <Save size={16} /> 保存
-      </button>
+        <Save size={16} />{i18nText("auto.f8b3b4d9b5f8", {}, "canvas")}</button>
       <button className="button primary" type="button" onClick={() => workspaceActionRef.current.run()}>
-        <Play size={16} /> 运行
-      </button>
+        <Play size={16} />{i18nText("auto.18c6945a3791", {}, "canvas")}</button>
       <button className="button" type="button" disabled={selectedNodes.length !== 1} onClick={() => workspaceActionRef.current.runSelectedNode()}>
-        <Play size={16} /> 运行节点
-      </button>
+        <Play size={16} />{i18nText("auto.906cb51371f8", {}, "canvas")}</button>
     </>
   ), [selectedNodes.length]);
 
   const workspaceHeader = useMemo(() => ({
-    title: canvas?.title || "画布",
+    title: canvas?.title || i18nText("auto.0c5025a9741f", {}, "canvas"),
     status,
     actions: headerActions,
     layoutMode: "canvas" as const,
@@ -1703,32 +1695,24 @@ export function CanvasEditor() {
               ))}
             </select>
             <div className="canvas-segmented">
-              <button className={smartKind === "image" ? "active" : ""} type="button" onClick={() => setSmartKind("image")}>
-                图片
-              </button>
-              <button className={smartKind === "video" ? "active" : ""} type="button" onClick={() => setSmartKind("video")}>
-                视频
-              </button>
+              <button className={smartKind === "image" ? "active" : ""} type="button" onClick={() => setSmartKind("image")}>{i18nText("auto.9a8525551f0c", {}, "canvas")}</button>
+              <button className={smartKind === "video" ? "active" : ""} type="button" onClick={() => setSmartKind("video")}>{i18nText("auto.ff9b3c6b9df2", {}, "canvas")}</button>
             </div>
           </div>
           <textarea
             value={smartPrompt}
-            placeholder="描述你想生成或编辑的图片，可从模板库插入，也可引用画布中的媒体节点。"
+            placeholder={i18nText("auto.494461ae6138", {}, "canvas")}
             onChange={(event) => setSmartPrompt(event.target.value)}
           />
           <div className="canvas-smart-composer-actions">
             <button className="button" type="button" onClick={() => setPromptTemplateOpen(true)}>
-              <Library size={16} /> 模板库
-            </button>
+              <Library size={16} />{i18nText("auto.536c66e8d5aa", {}, "canvas")}</button>
             <button className="button" type="button" onClick={() => setPromptPresetOpen(true)}>
-              <Pencil size={16} /> 预设
-            </button>
+              <Pencil size={16} />{i18nText("auto.5862660d878a", {}, "canvas")}</button>
             <button className="button" type="button" onClick={() => void runSmartComposer(true)}>
-              <Workflow size={16} /> 一键运行
-            </button>
+              <Workflow size={16} />{i18nText("auto.bc34ce35dc0e", {}, "canvas")}</button>
             <button className="button primary" type="button" onClick={() => void runSmartComposer(false)}>
-              <Sparkles size={16} /> 运行
-            </button>
+              <Sparkles size={16} />{i18nText("auto.18c6945a3791", {}, "canvas")}</button>
           </div>
         </div>
       )}
@@ -1773,7 +1757,7 @@ export function CanvasEditor() {
                 className={`canvas-link-delete ${hoveredConnectionID === conn.id ? "visible" : ""}`}
                 style={{ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 }}
                 type="button"
-                title="删除连线"
+                title={i18nText("auto.11d8dfac379d", {}, "canvas")}
                 onPointerEnter={() => setHoveredConnectionID(conn.id || "")}
                 onPointerLeave={() => setHoveredConnectionID("")}
                 onClick={() => deleteConnection(conn.id)}
@@ -1803,9 +1787,9 @@ export function CanvasEditor() {
                 <div className="canvas-node-head">
                   <span>{nodeIcon(node.type)}</span>
                   <strong>{node.title || nodeTitle(node.type)}</strong>
-                  <button className="canvas-port out" type="button" title="拖拽输出，或点击后再点输入" onPointerDown={(event) => startLink(event, node.id, "out")} />
+                  <button className="canvas-port out" type="button" title={i18nText("auto.268ae1ff1fb5", {}, "canvas")} onPointerDown={(event) => startLink(event, node.id, "out")} />
                 </div>
-                <button className="canvas-port in" type="button" title="输入" onPointerDown={(event) => startLink(event, node.id, "in")} onClick={() => connect(node.id)} />
+                <button className="canvas-port in" type="button" title={i18nText("auto.81c3bf194914", {}, "canvas")} onPointerDown={(event) => startLink(event, node.id, "in")} onClick={() => connect(node.id)} />
                 <NodeBody
                   node={node}
                   onChange={(patch) => updateNode(node.id, patch)}
@@ -1820,7 +1804,7 @@ export function CanvasEditor() {
                   }}
                   onRun={() => void runNode(node)}
                 />
-                <button className="canvas-resize-handle" type="button" title="调整大小" onPointerDown={(event) => startResize(event, node)} />
+                <button className="canvas-resize-handle" type="button" title={i18nText("auto.6c6a6d520162", {}, "canvas")} onPointerDown={(event) => startResize(event, node)} />
               </div>
             );
           })}
@@ -1861,7 +1845,7 @@ export function CanvasEditor() {
             />
           ))}
         </div>
-        <div className="canvas-hint">拖动空白处平移，滚轮缩放，Ctrl 拖拽框选，Delete 删除，Ctrl+S 保存。</div>
+        <div className="canvas-hint">{i18nText("auto.ce888c00d7a3", {}, "canvas")}</div>
         {selectedBounds && (
           <div
             className="canvas-selection-hub"
@@ -1873,33 +1857,33 @@ export function CanvasEditor() {
             }}
           >
             <span>{selected.length} selected</span>
-            <button type="button" title="复制" onClick={copySelected}>
+            <button type="button" title={i18nText("auto.28aea1875313", {}, "canvas")} onClick={copySelected}>
               <Copy size={14} />
             </button>
-            <button type="button" title="分组" onClick={groupSelected}>
+            <button type="button" title={i18nText("auto.b9a7d9598f16", {}, "canvas")} onClick={groupSelected}>
               <BoxSelect size={14} />
             </button>
-            <button type="button" title="取消分组" onClick={ungroupSelected}>
+            <button type="button" title={i18nText("auto.f918cf389bb5", {}, "canvas")} onClick={ungroupSelected}>
               <Ungroup size={14} />
             </button>
-            <button type="button" title="下载资产" onClick={() => void downloadSelectedAssets()}>
+            <button type="button" title={i18nText("auto.94c2720830cd", {}, "canvas")} onClick={() => void downloadSelectedAssets()}>
               <Download size={14} />
             </button>
-            <button type="button" title="删除" onClick={deleteSelected}>
+            <button type="button" title={i18nText("auto.28b946990964", {}, "canvas")} onClick={deleteSelected}>
               <Trash2 size={14} />
             </button>
             {selectedNodes.some((node) => node.type === "output") && (
               <>
-                <button type="button" title="输出转分组" onClick={() => convertOutput(false)}>
+                <button type="button" title={i18nText("auto.98713cbac66f", {}, "canvas")} onClick={() => convertOutput(false)}>
                   <GitBranch size={14} />
                 </button>
-                <button type="button" title="复制输出分组" onClick={() => convertOutput(true)}>
+                <button type="button" title={i18nText("auto.67a7bdcceda5", {}, "canvas")} onClick={() => convertOutput(true)}>
                   <Copy size={14} />
                 </button>
               </>
             )}
             {selectedNodes.length === 1 && selectedNodes[0].asset_id && (
-              <button type="button" title="注册输出" onClick={() => void registerSelectedOutput()}>
+              <button type="button" title={i18nText("auto.5496579f517a", {}, "canvas")} onClick={() => void registerSelectedOutput()}>
                 <Sparkles size={14} />
               </button>
             )}
@@ -1935,7 +1919,7 @@ export function CanvasEditor() {
               event.stopPropagation();
             }}
           >
-            <strong>{linkMenu.originKind === "out" ? "添加下游" : "添加上游"}</strong>
+            <strong>{linkMenu.originKind === "out" ? i18nText("auto.0cb399675a34", {}, "canvas") : i18nText("auto.7b4c82d6a33e", {}, "canvas")}</strong>
             {linkCreateOptions(linkMenu.originId, linkMenu.originKind).map((type) => {
               const origin = nodes.find((node) => node.id === linkMenu.originId);
               if (!origin) return null;
@@ -1960,42 +1944,35 @@ export function CanvasEditor() {
           <div className="canvas-node-menu" style={{ left: nodeMenu.x - (boardRef.current?.getBoundingClientRect().left || 0), top: nodeMenu.y - (boardRef.current?.getBoundingClientRect().top || 0) }}>
             <strong>{nodeMenu.node.title || nodeTitle(nodeMenu.node.type)}</strong>
             <button type="button" onClick={() => void runSelectedNode()}>
-              <Play size={15} /> 运行节点
-            </button>
+              <Play size={15} />{i18nText("auto.906cb51371f8", {}, "canvas")}</button>
             {(nodeMenu.kind === "image" || nodeMenu.node.asset_id || nodeMenu.node.url) && (
               <>
                 <button type="button" onClick={() => openNodePreview(nodeMenu.node)}>
-                  <Eye size={15} /> 预览
-                </button>
+                  <Eye size={15} />{i18nText("auto.e4e4243cc741", {}, "canvas")}</button>
                 <button type="button" onClick={() => setImageEditor({ node: nodeMenu.node, mode: "crop" })}>
-                  <Crop size={15} /> 编辑图片
-                </button>
+                  <Crop size={15} />{i18nText("auto.08f028a70b80", {}, "canvas")}</button>
               </>
             )}
             {nodeMenu.kind === "output" && (
               <>
                 <button type="button" onClick={() => setOutputPreview({ node: nodeMenu.node, index: 0 })}>
-                  <Eye size={15} /> 查看输出
-                </button>
+                  <Eye size={15} />{i18nText("auto.9dc5249aefb1", {}, "canvas")}</button>
                 <button type="button" onClick={() => convertOutput(false)}>
-                  <GitBranch size={15} /> 输出转输入分组
-                </button>
+                  <GitBranch size={15} />{i18nText("auto.ee8200cffaec", {}, "canvas")}</button>
                 <button type="button" onClick={() => convertOutput(true)}>
-                  <Copy size={15} /> 复制输出分组
-                </button>
+                  <Copy size={15} />{i18nText("auto.67a7bdcceda5", {}, "canvas")}</button>
                 <button type="button" onClick={() => void downloadSelectedAssets()}>
-                  <Archive size={15} /> 批量下载
-                </button>
+                  <Archive size={15} />{i18nText("auto.4ba26ab74ba9", {}, "canvas")}</button>
               </>
             )}
             <div className="canvas-node-menu-grid">
-              <span>快速创建下游</span>
+              <span>{i18nText("auto.baa05bebc97a", {}, "canvas")}</span>
               {(["generator", "video", "llm", "output"] as CanvasNodeType[]).map((type) => (
                 <button key={type} type="button" title={nodeTitle(type)} onClick={() => addLinkedNode(type, nodeMenu.node, "downstream")}>
                   {nodeIcon(type)}
                 </button>
               ))}
-              <span>快速创建上游</span>
+              <span>{i18nText("auto.b02039be5a0f", {}, "canvas")}</span>
               {(["image", "prompt", "loop", "smart-prompt"] as CanvasNodeType[]).map((type) => (
                 <button key={type} type="button" title={nodeTitle(type)} onClick={() => addLinkedNode(type, nodeMenu.node, "upstream")}>
                   {nodeIcon(type)}
@@ -2003,44 +1980,40 @@ export function CanvasEditor() {
               ))}
             </div>
             <button type="button" onClick={copySelected}>
-              <Copy size={15} /> 复制
-            </button>
+              <Copy size={15} />{i18nText("auto.28aea1875313", {}, "canvas")}</button>
             <button type="button" onClick={deleteSelected}>
-              <Trash2 size={15} /> 删除
-            </button>
+              <Trash2 size={15} />{i18nText("auto.28b946990964", {}, "canvas")}</button>
           </div>
         )}
       </div>
       {assetPanelOpen && (
         <aside className="canvas-side-panel">
-          <PanelHead title="资产库" onClose={() => setAssetPanelOpen(false)} />
+          <PanelHead title={i18nText("auto.8bc3f3ba1ebc", {}, "canvas")} onClose={() => setAssetPanelOpen(false)} />
           <div className="canvas-asset-panel-body">
             <div className="canvas-tabs compact">
-              <button className={assetTab === "image" ? "active" : ""} type="button" onClick={() => setAssetTab("image")}>图片资产</button>
-              <button className={assetTab === "workflow" ? "active" : ""} type="button" onClick={() => setAssetTab("workflow")}>工作流</button>
+              <button className={assetTab === "image" ? "active" : ""} type="button" onClick={() => setAssetTab("image")}>{i18nText("auto.baffe60bec0e", {}, "canvas")}</button>
+              <button className={assetTab === "workflow" ? "active" : ""} type="button" onClick={() => setAssetTab("workflow")}>{i18nText("auto.58c10c22a498", {}, "canvas")}</button>
             </div>
             <select className="canvas-asset-select" defaultValue="default">
-              <option value="default">默认资产库</option>
-              <option value="project">当前项目</option>
+              <option value="default">{i18nText("auto.026a8bcf9671", {}, "canvas")}</option>
+              <option value="project">{i18nText("auto.21be5c91a155", {}, "canvas")}</option>
             </select>
             <div className="canvas-asset-category-row">
               <select className="canvas-asset-select" defaultValue="all">
-                <option value="all">全部分类</option>
-                <option value="uploads">上传</option>
-                <option value="outputs">输出</option>
+                <option value="all">{i18nText("auto.59c9e8bab531", {}, "canvas")}</option>
+                <option value="uploads">{i18nText("auto.4d1c1a5d0b56", {}, "canvas")}</option>
+                <option value="outputs">{i18nText("auto.242f0da38f33", {}, "canvas")}</option>
               </select>
-              <button className="icon-button" type="button" title="新建分组"><FolderPlus size={16} /></button>
-              <button className="icon-button" type="button" title="重命名分组"><Pencil size={16} /></button>
+              <button className="icon-button" type="button" title={i18nText("auto.1b30771c0a8a", {}, "canvas")}><FolderPlus size={16} /></button>
+              <button className="icon-button" type="button" title={i18nText("auto.dc2577ec8936", {}, "canvas")}><Pencil size={16} /></button>
             </div>
-            <div className="canvas-asset-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => void onDrop(event)}>
-              拖入图片、视频、音频或输出保存到当前分组
-            </div>
+            <div className="canvas-asset-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => void onDrop(event)}>{i18nText("auto.6024cc536fab", {}, "canvas")}</div>
             {assetTab === "workflow" ? (
               <div className="canvas-manager-empty">
                 <Package size={26} />
-                <strong>工作流资产</strong>
-                <p>导入 JSON/package 后会追加到当前画布。</p>
-                <button className="button primary" type="button" onClick={() => setWorkflowOpen(true)}>打开工作流面板</button>
+                <strong>{i18nText("auto.b09ebf47212d", {}, "canvas")}</strong>
+                <p>{i18nText("auto.c4e0b59a6b16", {}, "canvas")}</p>
+                <button className="button primary" type="button" onClick={() => setWorkflowOpen(true)}>{i18nText("auto.8581785aa032", {}, "canvas")}</button>
               </div>
             ) : (
               <div className="canvas-asset-list">
@@ -2066,56 +2039,51 @@ export function CanvasEditor() {
       )}
       {workflowOpen && (
         <aside className="canvas-side-panel workflow">
-          <PanelHead title="工作流" onClose={() => setWorkflowOpen(false)} />
+          <PanelHead title={i18nText("auto.58c10c22a498", {}, "canvas")} onClose={() => setWorkflowOpen(false)} />
           <div className="canvas-workflow-actions">
-            <p>导出当前选中的节点，或导入 JSON / package 工作流到当前画布。</p>
-            <div className="canvas-workflow-drop" onClick={() => workflowInputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={workflowDrop}>
-              拖入 JSON 工作流，或点击选择文件
-            </div>
+            <p>{i18nText("auto.503e6c220ab4", {}, "canvas")}</p>
+            <div className="canvas-workflow-drop" onClick={() => workflowInputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={workflowDrop}>{i18nText("auto.f9f8b440351c", {}, "canvas")}</div>
             <button className="button" type="button" disabled={!selectedNodes.length} onClick={() => void exportWorkflowJSON()}>
-              <Download size={16} /> 导出选中 JSON
-            </button>
+              <Download size={16} />{i18nText("auto.90308670f32a", {}, "canvas")}</button>
             <button className="button" type="button" disabled={!selectedNodes.length} onClick={() => void exportWorkflowPackageJSON()}>
-              <Download size={16} /> 导出 Package
-            </button>
+              <Download size={16} />{i18nText("auto.ab93e1fb1ba8", {}, "canvas")}</button>
             <button className="button primary" type="button" onClick={() => workflowInputRef.current?.click()}>
-              <FileUp size={16} /> 导入 JSON
-            </button>
+              <FileUp size={16} />{i18nText("auto.83c68a5c293b", {}, "canvas")}</button>
             <input ref={workflowInputRef} hidden type="file" accept="application/json,.json" onChange={importWorkflowFile} />
           </div>
         </aside>
       )}
       {logOpen && (
         <aside className="canvas-side-panel">
-          <PanelHead title="日志" onClose={() => setLogOpen(false)} />
+          <PanelHead title={i18nText("auto.c360c57c46b1", {}, "canvas")} onClose={() => setLogOpen(false)} />
           <pre className="canvas-log">{JSON.stringify(canvas?.logs || [], null, 2)}</pre>
         </aside>
       )}
       {shortcutOpen && (
         <aside className="canvas-side-panel shortcuts">
-          <PanelHead title="快捷键" onClose={() => setShortcutOpen(false)} />
+          <PanelHead title={i18nText("auto.1f5fb2d5629c", {}, "canvas")} onClose={() => setShortcutOpen(false)} />
           <div className="canvas-shortcuts">
-            <Shortcut keys="Ctrl + 拖拽" text="框选节点" />
-            <Shortcut keys="Ctrl + G" text="把选中节点放入分组" />
-            <Shortcut keys="Ctrl + Shift + G" text="取消选中分组" />
-            <Shortcut keys="Ctrl + Z / Y" text="撤销 / 重做" />
-            <Shortcut keys="Ctrl + C / V" text="复制 / 粘贴节点和内部连线" />
-            <Shortcut keys="A" text="打开或关闭资产库" />
-            <Shortcut keys="Z" text="缩放到全部节点" />
-            <Shortcut keys="双击空白处" text="打开快捷创建菜单" />
-            <Shortcut keys="滚轮" text="缩放画布" />
-            <Shortcut keys="Del" text="删除选中节点" />
+            <Shortcut keys={i18nText("auto.45b0a4454b97", {}, "canvas")} text={i18nText("auto.0652e0e89835", {}, "canvas")} />
+            <Shortcut keys="Ctrl + G" text={i18nText("auto.0642cbe8cdf8", {}, "canvas")} />
+            <Shortcut keys="Ctrl + Shift + G" text={i18nText("auto.ee745c3ddb4d", {}, "canvas")} />
+            <Shortcut keys="Ctrl + Z / Y" text={i18nText("auto.a5942518736f", {}, "canvas")} />
+            <Shortcut keys="Ctrl + C / V" text={i18nText("auto.383e67c2aab1", {}, "canvas")} />
+            <Shortcut keys="A" text={i18nText("auto.ab44e8dd48cf", {}, "canvas")} />
+            <Shortcut keys="Z" text={i18nText("auto.fbd36386d1f3", {}, "canvas")} />
+            <Shortcut keys={i18nText("auto.4e163b577873", {}, "canvas")} text={i18nText("auto.3f4e305d7cbf", {}, "canvas")} />
+            <Shortcut keys={i18nText("auto.e24daadb3c99", {}, "canvas")} text={i18nText("auto.76628e71e33e", {}, "canvas")} />
+            <Shortcut keys="Del" text={i18nText("auto.3cb9550592c8", {}, "canvas")} />
           </div>
         </aside>
       )}
       {assetManagerOpen && (
         <div className="canvas-modal-backdrop" onMouseDown={() => setAssetManagerOpen(false)}>
           <div className="canvas-manager-panel" onMouseDown={(event) => event.stopPropagation()}>
-            <PanelHead title="资产库管理" onClose={() => setAssetManagerOpen(false)} />
+            <PanelHead title={i18nText("auto.ec22cd77680c", {}, "canvas")} onClose={() => setAssetManagerOpen(false)} />
             <div className="canvas-tabs">
               {(["assets", "workflows", "prompts"] as const).map((tab) => (
                 <button key={tab} className={assetManagerTab === tab ? "active" : ""} type="button" onClick={() => setAssetManagerTab(tab)}>
-                  {tab === "assets" ? "图片资产" : tab === "workflows" ? "工作流" : "提示词库"}
+                  {tab === "assets" ? i18nText("auto.baffe60bec0e", {}, "canvas") : tab === "workflows" ? i18nText("auto.58c10c22a498", {}, "canvas") : i18nText("auto.d8117fd5fd8e", {}, "canvas")}
                 </button>
               ))}
             </div>
@@ -2133,16 +2101,14 @@ export function CanvasEditor() {
               {assetManagerTab === "workflows" && (
                 <div className="canvas-manager-empty">
                   <Workflow size={28} />
-                  <strong>工作流资产</strong>
-                  <p>支持 JSON/package 导入导出，后续可通过 Asset media type 统一管理。</p>
-                  <button className="button primary" type="button" onClick={() => setWorkflowOpen(true)}>
-                    打开工作流面板
-                  </button>
+                  <strong>{i18nText("auto.b09ebf47212d", {}, "canvas")}</strong>
+                  <p>{i18nText("auto.c4e3a2618a1e", {}, "canvas")}</p>
+                  <button className="button primary" type="button" onClick={() => setWorkflowOpen(true)}>{i18nText("auto.8581785aa032", {}, "canvas")}</button>
                 </div>
               )}
               {assetManagerTab === "prompts" && (
                 <div className="canvas-template-list">
-                  {PROMPT_TEMPLATES.map((template) => (
+                  {promptTemplates.map((template) => (
                     <button key={template.id} type="button" onClick={() => insertTemplateText(template.text)}>
                       <span>{template.category}</span>
                       <strong>{template.title}</strong>
@@ -2157,11 +2123,11 @@ export function CanvasEditor() {
       )}
       {promptTemplateOpen && (
         <aside className="canvas-side-panel template-panel">
-          <PanelHead title="提示词模板库" onClose={() => setPromptTemplateOpen(false)} />
+          <PanelHead title={i18nText("auto.e78a34d71855", {}, "canvas")} onClose={() => setPromptTemplateOpen(false)} />
           <div className="canvas-template-panel-body">
             <label className="canvas-search">
               <Search size={15} />
-              <input value={promptTemplateSearch} placeholder="搜索模板..." onChange={(event) => setPromptTemplateSearch(event.target.value)} />
+              <input value={promptTemplateSearch} placeholder={i18nText("auto.d4dbfa1fb109", {}, "canvas")} onChange={(event) => setPromptTemplateSearch(event.target.value)} />
             </label>
             <div className="canvas-template-cats">
               {templateCategories.map((category) => (
@@ -2178,31 +2144,26 @@ export function CanvasEditor() {
               ))}
             </div>
             <button className="button" type="button" onClick={saveActivePromptAsPreset}>
-              <Save size={16} /> 当前提示词存为预设
-            </button>
+              <Save size={16} />{i18nText("auto.3a0f67b4a104", {}, "canvas")}</button>
           </div>
         </aside>
       )}
       {promptPresetOpen && (
         <aside className="canvas-side-panel preset-panel">
-          <PanelHead title="提示词预设" onClose={() => setPromptPresetOpen(false)} />
+          <PanelHead title={i18nText("auto.b7f3c541fd69", {}, "canvas")} onClose={() => setPromptPresetOpen(false)} />
           <div className="canvas-form-grid">
-            <input value={promptPresetName} placeholder="预设名称" onChange={(event) => setPromptPresetName(event.target.value)} />
-            <textarea value={promptPresetText} placeholder="预设内容" onChange={(event) => setPromptPresetText(event.target.value)} />
+            <input value={promptPresetName} placeholder={i18nText("auto.bb673aaa962e", {}, "canvas")} onChange={(event) => setPromptPresetName(event.target.value)} />
+            <textarea value={promptPresetText} placeholder={i18nText("auto.a1cd793b13c0", {}, "canvas")} onChange={(event) => setPromptPresetText(event.target.value)} />
             <div className="canvas-form-row">
-              <button className="button danger" type="button" onClick={() => setPromptPresetText("")}>
-                删除
-              </button>
-              <button className="button primary" type="button" onClick={applyPromptPreset}>
-                应用
-              </button>
+              <button className="button danger" type="button" onClick={() => setPromptPresetText("")}>{i18nText("auto.28b946990964", {}, "canvas")}</button>
+              <button className="button primary" type="button" onClick={applyPromptPreset}>{i18nText("auto.3da693be7e73", {}, "canvas")}</button>
             </div>
           </div>
         </aside>
       )}
       {runSettingsOpen && (
         <aside className="canvas-side-panel settings-panel">
-          <PanelHead title="生成参数" onClose={() => setRunSettingsOpen(false)} />
+          <PanelHead title={i18nText("auto.b484f4827e37", {}, "canvas")} onClose={() => setRunSettingsOpen(false)} />
           <div className="canvas-form-grid">
             <label>Provider / Engine</label>
             <select value={String(canvas?.settings?.engine || smartEngine)} onChange={(event) => updateCanvasSetting("engine", event.target.value)}>
@@ -2343,7 +2304,7 @@ function OutputLightbox({
           </button>
         </div>
         <aside className="canvas-output-side">
-          <PanelHead title="输出预览" onClose={onClose} />
+          <PanelHead title={i18nText("auto.31ae697bff3e", {}, "canvas")} onClose={onClose} />
           <div className="canvas-form-grid">
             <div className="canvas-output-meta">
               <strong>{String(item.name || preview.node.name || "output")}</strong>
@@ -2352,14 +2313,11 @@ function OutputLightbox({
             <label>Compare</label>
             <input type="range" min={1} max={99} value={comparePos} onChange={(event) => onComparePos(Number(event.target.value))} />
             <button className="button" type="button" onClick={onCompare}>
-              <Columns2 size={16} /> 对比原图
-            </button>
+              <Columns2 size={16} />{i18nText("auto.9df1f47385a1", {}, "canvas")}</button>
             <button className="button" type="button" onClick={onDownload}>
-              <Archive size={16} /> 下载全部
-            </button>
+              <Archive size={16} />{i18nText("auto.8fb1740a0970", {}, "canvas")}</button>
             <button className="button primary" type="button" onClick={onRerun}>
-              <RefreshCw size={16} /> 再次运行
-            </button>
+              <RefreshCw size={16} />{i18nText("auto.20b957fb608c", {}, "canvas")}</button>
             <pre>{String(item.prompt || preview.node.prompt || preview.node.text || "")}</pre>
           </div>
         </aside>
@@ -2404,7 +2362,7 @@ function ImageEditorModal({
       <div className="canvas-image-editor" onMouseDown={(event) => event.stopPropagation()}>
         <div className="canvas-image-editor-head">
           <div>
-            <strong>编辑图片</strong>
+            <strong>{i18nText("auto.08f028a70b80", {}, "canvas")}</strong>
             <span>{state.node.name || state.node.title || "media"}</span>
           </div>
           <div className="canvas-image-editor-modes">
@@ -2423,29 +2381,25 @@ function ImageEditorModal({
           {state.mode === "preview" && (
             <>
               <button className="button" type="button">
-                <Columns2 size={16} /> 对比原图
-              </button>
+                <Columns2 size={16} />{i18nText("auto.9df1f47385a1", {}, "canvas")}</button>
               <button className="button" type="button">
-                <ImageDown size={16} /> 导出画面
-              </button>
+                <ImageDown size={16} />{i18nText("auto.880aa6e421c2", {}, "canvas")}</button>
               {isVideo && (
                 <>
                   <button className="button" type="button">
-                    <SkipBack size={16} /> 导出首帧
-                  </button>
+                    <SkipBack size={16} />{i18nText("auto.2a62175ee69c", {}, "canvas")}</button>
                   <button className="button" type="button">
-                    <SkipForward size={16} /> 导出尾帧
-                  </button>
+                    <SkipForward size={16} />{i18nText("auto.fe613f2d23fa", {}, "canvas")}</button>
                 </>
               )}
             </>
           )}
           {state.mode === "mask" && (
             <>
-              <label>笔刷 <input type="range" min={4} max={160} defaultValue={42} /></label>
-              <button className="button" type="button"><Undo2 size={16} /> 撤销</button>
-              <button className="button" type="button"><Redo2 size={16} /> 恢复</button>
-              <button className="button" type="button"><Eraser size={16} /> 清空</button>
+              <label>{i18nText("auto.b64f5224d5a0", {}, "canvas")}<input type="range" min={4} max={160} defaultValue={42} /></label>
+              <button className="button" type="button"><Undo2 size={16} />{i18nText("auto.33feea115164", {}, "canvas")}</button>
+              <button className="button" type="button"><Redo2 size={16} />{i18nText("auto.110c21da8c7c", {}, "canvas")}</button>
+              <button className="button" type="button"><Eraser size={16} />{i18nText("auto.cb915b76b5fc", {}, "canvas")}</button>
             </>
           )}
           {state.mode === "brush" && (
@@ -2457,7 +2411,7 @@ function ImageEditorModal({
                 </button>
               ))}
               <input type="color" defaultValue="#ff2d55" />
-              <label>笔刷 <input type="range" min={2} max={80} defaultValue={14} /></label>
+              <label>{i18nText("auto.b64f5224d5a0", {}, "canvas")}<input type="range" min={2} max={80} defaultValue={14} /></label>
             </>
           )}
           {state.mode === "grid" && (
@@ -2465,12 +2419,12 @@ function ImageEditorModal({
               <button className="button" type="button" onClick={() => { setGridRows(1); setGridCols(2); }}>1x2</button>
               <button className="button" type="button" onClick={() => { setGridRows(2); setGridCols(1); }}>2x1</button>
               <button className="button" type="button" onClick={() => { setGridRows(2); setGridCols(2); }}>2x2</button>
-              <label>横向线 <input type="number" min={0} max={20} value={gridRows} onChange={(event) => setGridRows(Number(event.target.value))} /></label>
-              <label>竖向线 <input type="number" min={0} max={20} value={gridCols} onChange={(event) => setGridCols(Number(event.target.value))} /></label>
-              <label>间隔 <input type="range" min={0} max={240} value={gridGap} onChange={(event) => setGridGap(Number(event.target.value))} /></label>
+              <label>{i18nText("auto.7a521e71e37f", {}, "canvas")}<input type="number" min={0} max={20} value={gridRows} onChange={(event) => setGridRows(Number(event.target.value))} /></label>
+              <label>{i18nText("auto.b5a3a786ae9d", {}, "canvas")}<input type="number" min={0} max={20} value={gridCols} onChange={(event) => setGridCols(Number(event.target.value))} /></label>
+              <label>{i18nText("auto.f7632b784634", {}, "canvas")}<input type="range" min={0} max={240} value={gridGap} onChange={(event) => setGridGap(Number(event.target.value))} /></label>
             </>
           )}
-          {state.mode === "outpaint" && <span>拖动扩展边界后应用，后端将通过 Asset 派生任务记录结果。</span>}
+          {state.mode === "outpaint" && <span>{i18nText("auto.065a7180878f", {}, "canvas")}</span>}
         </div>
         <div className={`canvas-image-editor-stage mode-${state.mode}`}>
           {isVideo ? <video src={url} controls playsInline /> : <img src={url} alt={state.node.name || "edit"} />}
@@ -2484,9 +2438,9 @@ function ImageEditorModal({
         </div>
         <div className="canvas-image-editor-actions">
           <span>100%</span>
-          <button className="button" type="button"><RotateCcw size={16} /> 重置</button>
-          <button className="button" type="button" onClick={onClose}>取消</button>
-          <button className="button primary" type="button" onClick={onApply}><Crop size={16} /> 应用</button>
+          <button className="button" type="button"><RotateCcw size={16} />{i18nText("auto.4759634b8447", {}, "canvas")}</button>
+          <button className="button" type="button" onClick={onClose}>{i18nText("auto.503ad898dbbe", {}, "canvas")}</button>
+          <button className="button primary" type="button" onClick={onApply}><Crop size={16} />{i18nText("auto.3da693be7e73", {}, "canvas")}</button>
         </div>
       </div>
     </div>
@@ -2524,14 +2478,14 @@ function NodeBody({
         ) : node.asset_id || node.url ? (
           <img className="canvas-node-image" src={node.asset_id ? assetThumbnailURL(String(node.asset_id)) : String(node.url)} alt={node.name || "asset"} />
         ) : (
-          <div className="canvas-node-placeholder">拖入图片或从资产库选择</div>
+          <div className="canvas-node-placeholder">{i18nText("auto.6f237146ae22", {}, "canvas")}</div>
         )}
-        <input value={node.name || ""} placeholder="名称" onChange={(event) => onChange({ name: event.target.value })} />
+        <input value={node.name || ""} placeholder={i18nText("auto.c1c6deaa4f07", {}, "canvas")} onChange={(event) => onChange({ name: event.target.value })} />
         <div className="canvas-node-actions">
-          <button type="button" onClick={onPreview}><Eye size={14} /> 预览</button>
-          <button type="button" onClick={() => onEdit("crop")}><Crop size={14} /> 裁剪</button>
-          <button type="button" onClick={() => onEdit("mask")}><Brush size={14} /> 遮罩</button>
-          <button type="button" onClick={() => onEdit("grid")}><Grid3X3 size={14} /> 宫格</button>
+          <button type="button" onClick={onPreview}><Eye size={14} />{i18nText("auto.e4e4243cc741", {}, "canvas")}</button>
+          <button type="button" onClick={() => onEdit("crop")}><Crop size={14} />{i18nText("auto.5f7dcc1eec16", {}, "canvas")}</button>
+          <button type="button" onClick={() => onEdit("mask")}><Brush size={14} />{i18nText("auto.ddb0fd98448b", {}, "canvas")}</button>
+          <button type="button" onClick={() => onEdit("grid")}><Grid3X3 size={14} />{i18nText("auto.702ea533d7fb", {}, "canvas")}</button>
         </div>
       </div>
     );
@@ -2542,17 +2496,16 @@ function NodeBody({
         <div className="canvas-prompt-toolbar">
           <span>{String(node.text || "").length} / 20,000</span>
         </div>
-        <textarea value={node.text || ""} placeholder="输入提示词..." onChange={(event) => onChange({ text: event.target.value })} />
+        <textarea value={node.text || ""} placeholder={i18nText("auto.d89c9a5c4c4d", {}, "canvas")} onChange={(event) => onChange({ text: event.target.value })} />
         <div className="canvas-node-actions">
-          <button type="button" onClick={onTemplate}><Library size={14} /> 模板</button>
+          <button type="button" onClick={onTemplate}><Library size={14} />{i18nText("auto.d12ca4d6d1c4", {}, "canvas")}</button>
           <button type="button" onClick={() => onChange({ text: `${String(node.text || "")}\n--style cinematic --quality high` })}>
-            <Sparkles size={14} /> 预设
-          </button>
+            <Sparkles size={14} />{i18nText("auto.5862660d878a", {}, "canvas")}</button>
         </div>
         {node.type === "llm" && (
           <div className="canvas-node-subpanel">
             <label>Chat input</label>
-            <textarea value={String(node.chatInput || "")} placeholder="输入对话消息..." onChange={(event) => onChange({ chatInput: event.target.value })} />
+            <textarea value={String(node.chatInput || "")} placeholder={i18nText("auto.99eb1fd7d7d6", {}, "canvas")} onChange={(event) => onChange({ chatInput: event.target.value })} />
             <label>System prompt</label>
             <input value={String(node.systemPrompt || "")} onChange={(event) => onChange({ systemPrompt: event.target.value })} />
           </div>
@@ -2563,18 +2516,18 @@ function NodeBody({
   if (node.type === "loop" || node.type === "smart-loop") {
     return (
       <div className="canvas-node-body compact">
-        <label>次数</label>
+        <label>{i18nText("auto.b46a4d687055", {}, "canvas")}</label>
         <input type="number" min={1} max={99} value={Number(node.count || 3)} onChange={(event) => onChange({ count: Number(event.target.value) })} />
-        <label>模式</label>
+        <label>{i18nText("auto.5095011e2683", {}, "canvas")}</label>
         <select value={String(node.mode || "serial")} onChange={(event) => onChange({ mode: event.target.value })}>
           <option value="serial">serial</option>
           <option value="batch">batch</option>
           <option value="cascade">cascade</option>
         </select>
-        <label>变量</label>
-        <textarea value={String(node.variables || "")} placeholder="每行一个变量，运行时按轮次注入" onChange={(event) => onChange({ variables: event.target.value })} />
-        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.showPrompt)} onChange={(event) => onChange({ showPrompt: event.target.checked })} /> 展示提示词</label>
-        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.imageInput)} onChange={(event) => onChange({ imageInput: event.target.checked })} /> 图片输入</label>
+        <label>{i18nText("auto.65440c4de82b", {}, "canvas")}</label>
+        <textarea value={String(node.variables || "")} placeholder={i18nText("auto.44437a2a7e6d", {}, "canvas")} onChange={(event) => onChange({ variables: event.target.value })} />
+        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.showPrompt)} onChange={(event) => onChange({ showPrompt: event.target.checked })} />{i18nText("auto.3a826d68c9c5", {}, "canvas")}</label>
+        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.imageInput)} onChange={(event) => onChange({ imageInput: event.target.checked })} />{i18nText("auto.4b2d2214a1a5", {}, "canvas")}</label>
       </div>
     );
   }
@@ -2616,8 +2569,8 @@ function NodeBody({
           </>
         )}
         <div className="canvas-node-actions">
-          <button type="button" onClick={onRun}><Play size={14} /> 运行</button>
-          <button type="button" onClick={onRun}><Workflow size={14} /> 级联</button>
+          <button type="button" onClick={onRun}><Play size={14} />{i18nText("auto.18c6945a3791", {}, "canvas")}</button>
+          <button type="button" onClick={onRun}><Workflow size={14} />{i18nText("auto.d56975e6e4c4", {}, "canvas")}</button>
         </div>
       </div>
     );
@@ -2631,10 +2584,10 @@ function NodeBody({
         <textarea value={String(node.inputsText || "")} placeholder="prompt/image/video/audio field mapping" onChange={(event) => onChange({ inputsText: event.target.value })} />
         <label>Params JSON</label>
         <textarea value={String(node.paramsText || "{}")} onChange={(event) => onChange({ paramsText: event.target.value })} />
-        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.randomSeed)} onChange={(event) => onChange({ randomSeed: event.target.checked })} /> 随机 seed</label>
+        <label className="canvas-check"><input type="checkbox" checked={Boolean(node.randomSeed)} onChange={(event) => onChange({ randomSeed: event.target.checked })} />{i18nText("auto.3de7bfbe5476", {}, "canvas")}</label>
         <div className="canvas-node-actions">
-          <button type="button" onClick={onRun}><Play size={14} /> 运行</button>
-          <button type="button" onClick={onRun}><Workflow size={14} /> 级联</button>
+          <button type="button" onClick={onRun}><Play size={14} />{i18nText("auto.18c6945a3791", {}, "canvas")}</button>
+          <button type="button" onClick={onRun}><Workflow size={14} />{i18nText("auto.d56975e6e4c4", {}, "canvas")}</button>
         </div>
       </div>
     );
@@ -2649,8 +2602,8 @@ function NodeBody({
         <label>Frame rate</label>
         <input type="number" min={1} max={60} value={Number(node.frameRate || 24)} onChange={(event) => onChange({ frameRate: Number(event.target.value) })} />
         <div className="canvas-node-actions">
-          <button type="button" onClick={onRun}><Play size={14} /> 运行</button>
-          <button type="button" onClick={() => onChange({ timeline_exported_at: new Date().toISOString() })}><Download size={14} /> 导出时间线</button>
+          <button type="button" onClick={onRun}><Play size={14} />{i18nText("auto.18c6945a3791", {}, "canvas")}</button>
+          <button type="button" onClick={() => onChange({ timeline_exported_at: new Date().toISOString() })}><Download size={14} />{i18nText("auto.4cb8fc57003d", {}, "canvas")}</button>
         </div>
       </div>
     );
@@ -2661,19 +2614,21 @@ function NodeBody({
         <input value={node.model || ""} placeholder="model / output name" onChange={(event) => onChange({ model: event.target.value })} />
         {String(node.type).includes("group") ? (
           <div className="canvas-node-subpanel">
-            <p>用于组织节点，支持工作流导入导出、释放分组、复制分组和拖入媒体。</p>
-            <label>成员</label>
+            <p>{i18nText("auto.765b6d88d183", {}, "canvas")}</p>
+            <label>{i18nText("auto.bd66457b953c", {}, "canvas")}</label>
             <textarea value={Array.isArray(node.items) ? node.items.map(String).join("\n") : ""} onChange={(event) => onChange({ items: event.target.value.split("\n").filter(Boolean) })} />
           </div>
         ) : node.type === "output" ? (
-          <p>{outputItems(node).length ? `${outputItems(node).length} 个输出。可预览、转为输入分组或下载资产。` : "等待生成结果注册为 Asset。"}</p>
+          <p>{outputItems(node).length ? i18nText("auto.6977244630ad", {
+            value0: outputItems(node).length
+          }, "canvas") : i18nText("auto.3440fb252192", {}, "canvas")}</p>
         ) : (
-          <p>执行统一创建 Provider/Task，由 worker 处理真实生成。</p>
+          <p>{i18nText("auto.093ac3c6d464", {}, "canvas")}</p>
         )}
         {node.type === "output" && (
           <textarea
             value={JSON.stringify(node.images || [], null, 2)}
-            placeholder={'输出资产 JSON，如 [{"asset_id":"..."}]'}
+            placeholder={i18nText("auto.316055bef872", {}, "canvas")}
             onChange={(event) => {
               try {
                 onChange({ images: JSON.parse(event.target.value) });

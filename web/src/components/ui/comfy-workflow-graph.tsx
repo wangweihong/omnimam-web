@@ -14,6 +14,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Checkbox } from "./checkbox";
 
+import { translate as i18nText } from "@/i18n";
+
 type JsonRecord = Record<string, unknown>;
 type GraphData = {
   title: string;
@@ -32,7 +34,7 @@ type GraphData = {
 export type ComfyWorkflowKind = "visual_workflow" | "api_workflow";
 
 export function detectComfyWorkflow(value: unknown): ComfyWorkflowKind {
-  if (!record(value)) throw new Error("工作流必须是 JSON object");
+  if (!record(value)) throw new Error(i18nText("auto.c65fd80d0d7d", {}, "common"));
   if (Array.isArray(value.nodes) && Array.isArray(value.links))
     return "visual_workflow";
   const nodes = Object.values(value);
@@ -46,7 +48,7 @@ export function detectComfyWorkflow(value: unknown): ComfyWorkflowKind {
     )
   )
     return "api_workflow";
-  throw new Error("无法识别该文件，请上传标准 ComfyUI Workflow 或 API JSON");
+  throw new Error(i18nText("auto.c5f57634f3d1", {}, "common"));
 }
 
 export function ComfyWorkflowGraph({
@@ -123,7 +125,9 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
             {parameter.selectable ? (
               <Checkbox
                 checked={parameter.selected}
-                aria-label={`选择运行参数 ${parameter.name}`}
+                aria-label={i18nText("auto.a0a3bd653d61", {
+                  value0: parameter.name
+                }, "common")}
                 onCheckedChange={parameter.onToggle}
                 onPointerDown={(event) => event.stopPropagation()}
               />
@@ -181,11 +185,13 @@ function visualGraph(value: JsonRecord) {
         title: typeof node.title === "string" ? node.title : String(node.type),
         nodeType: String(node.type),
         parameters: inputs.map((input) => ({
-          name: String(input.name ?? "输入"),
-          value: input.link == null ? "未连接" : `连接 ${String(input.link)}`,
+          name: String(input.name ?? i18nText("auto.71ef3600c677", {}, "common")),
+          value: input.link == null ? i18nText("auto.399ebc651db1", {}, "common") : i18nText("auto.b120a505b570", {
+            value0: String(input.link)
+          }, "common"),
           connection: input.link != null,
         })),
-        outputs: outputs.map((output) => String(output.name ?? "输出")),
+        outputs: outputs.map((output) => String(output.name ?? i18nText("auto.e6d0947a7bf3", {}, "common"))),
       },
     };
   });
@@ -271,7 +277,7 @@ function apiGraph(
               : undefined,
           };
         }),
-        outputs: ["输出"],
+        outputs: [i18nText("auto.e6d0947a7bf3", {}, "common")],
       },
     } satisfies Node<GraphData>;
   });

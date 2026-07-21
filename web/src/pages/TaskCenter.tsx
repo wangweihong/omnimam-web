@@ -68,6 +68,8 @@ import { Textarea } from "../components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
 
+import { formatDateTime, getTaskDisplayName, translate as i18nText } from "@/i18n";
+
 const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
 const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
 const scheduleStatuses: TaskScheduleStatus[] = ["ACTIVE", "PAUSED", "COMPLETED", "DELETED"];
@@ -149,12 +151,12 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
         { task_schedule_id: editingSchedule.id },
         reconcileScheduleUpdate(values)
       );
-      toast.success("已更新系统巡检计划", resourceName(editingSchedule));
+      toast.success(i18nText("auto.5cc54f04b7bd", {}, "task-center"), resourceName(editingSchedule));
       setEditingSchedule(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.schedules });
     } catch (err) {
       setEditError(err);
-      toast.error("更新系统巡检计划失败", err);
+      toast.error(i18nText("auto.e0ea5d1413c8", {}, "task-center"), err);
     } finally {
       setEditBusy(false);
     }
@@ -184,49 +186,59 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
 
   return (
     <section className="task-center-page">
-      <PageHeader title={`任务中心 / ${viewLabel(view)}`} />
-      <ApiErrorView error={error} title={`无法加载${viewLabel(view)}`} />
+      <PageHeader title={i18nText("auto.b910b62fc86e", {
+        value0: viewLabel(view)
+      }, "task-center")} />
+      <ApiErrorView error={error} title={i18nText("auto.e6c943d02cbd", {
+        value0: viewLabel(view)
+      }, "task-center")} />
       <ListShell>
         <ListToolbar>
           <ListSearchField
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }}
-            placeholder={`搜索${viewLabel(view)}...`}
-            aria-label={`搜索${viewLabel(view)}`}
+            placeholder={i18nText("auto.1789f0629682", {
+              value0: viewLabel(view)
+            }, "task-center")}
+            aria-label={i18nText("auto.cb4ab567f94a", {
+              value0: viewLabel(view)
+            }, "task-center")}
           />
           <ListSelectFilter
-            label="状态"
+            label={i18nText("auto.eda64897c756", {}, "task-center")}
             value={status || "__all"}
             onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
-            options={[["__all", "全部状态"], ...statuses.map((item) => [item, item] as const)]}
+            options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, item] as const)]}
           />
           {view === "schedules" ? (
             <ListSelectFilter
-              label="执行模式"
+              label={i18nText("auto.a97c04826558", {}, "task-center")}
               value={executionMode || "__all"}
               onValueChange={(value) => { setExecutionMode(value === "__all" ? "" : value); setPageNum(0); }}
-              options={[["__all", "全部模式"], ...scheduleExecutionModes.map((item) => [item, scheduleExecutionModeLabel(item)] as const)]}
+              options={[["__all", i18nText("auto.728edd89c9bf", {}, "task-center")], ...scheduleExecutionModes.map((item) => [item, scheduleExecutionModeLabel(item)] as const)]}
             />
           ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="outline" size="icon" type="button" aria-label={`刷新${viewLabel(view)}`} disabled={loading} onClick={() => void listQuery.refetch()}>
+              <Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.1f33f6893a75", {
+                value0: viewLabel(view)
+              }, "task-center")} disabled={loading} onClick={() => void listQuery.refetch()}>
                 <RefreshCw className={loading ? "animate-spin" : ""} />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>刷新{viewLabel(view)}</TooltipContent>
+            <TooltipContent>{i18nText("auto.6c1e85051f98", {}, "task-center")}{viewLabel(view)}</TooltipContent>
           </Tooltip>
         </ListToolbar>
         <ListTableViewport>
           <div className={`table task-resource-table task-resource-${view}`} aria-busy={loading}>
             <div className="table-head task-resource-table-row">
-              <span>序号</span><span>名称</span><span>状态</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? "下次触发" : "进度"}</span><span>创建时间</span><span>操作</span>
+              <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
             </div>
             {loading && items.length === 0 ? (
-              <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />正在加载...</div>
+              <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</div>
             ) : items.length === 0 ? (
-              <div className="table-row task-empty-row">暂无{viewLabel(view)}</div>
+              <div className="table-row task-empty-row">{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</div>
             ) : items.map((item, index) => (
               <div className="table-row task-resource-table-row task-run-row" key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
                 <span className="table-sequence-cell">{index + 1}</span>
@@ -318,12 +330,12 @@ export function TaskResourceDetail(props: TaskPermissions) {
         { task_schedule_id: editingSchedule.id },
         reconcileScheduleUpdate(values)
       );
-      toast.success("已更新系统巡检计划", resourceName(editingSchedule));
+      toast.success(i18nText("auto.5cc54f04b7bd", {}, "task-center"), resourceName(editingSchedule));
       setEditingSchedule(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.schedules });
     } catch (err) {
       setEditError(err);
-      toast.error("更新系统巡检计划失败", err);
+      toast.error(i18nText("auto.e0ea5d1413c8", {}, "task-center"), err);
     } finally {
       setEditBusy(false);
     }
@@ -335,34 +347,38 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const canOperate = view === "atomic" ? props.canOperateAtomic : view === "schedules" ? props.canManageSchedules : props.canOperateGroups;
   const headerActions = useMemo(() => resource ? (
     <div className="task-detail-actions">
-      <Button variant="outline" type="button" onClick={() => navigate(`/task-center/${view}${location.search}`)}><ArrowLeft />返回列表</Button>
+      <Button variant="outline" type="button" onClick={() => navigate(`/task-center/${view}${location.search}`)}><ArrowLeft />{i18nText("auto.c5fa86d789d3", {}, "task-center")}</Button>
       {canOperate ? renderActions(view, resource, (action) => { setActionError(null); setConfirm({ action, view, item: resource }); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}
     </div>
   ) : null, [canOperate, location.search, navigate, props.canAdministerSystemSchedules, resource, view]);
 
   return (
     <section className="task-center-page">
-      <PageHeader title={`任务中心 / ${viewLabel(view)} / 详情`} actions={headerActions} />
-      <ApiErrorView error={error} title={`无法加载${viewLabel(view)}详情`} />
-      {loading && !resource ? <div className="task-detail-loading"><LoaderCircle className="animate-spin" />正在加载详情...</div> : null}
+      <PageHeader title={i18nText("auto.25e6348fde82", {
+        value0: viewLabel(view)
+      }, "task-center")} actions={headerActions} />
+      <ApiErrorView error={error} title={i18nText("auto.02800ac9daf8", {
+        value0: viewLabel(view)
+      }, "task-center")} />
+      {loading && !resource ? <div className="task-detail-loading"><LoaderCircle className="animate-spin" />{i18nText("auto.ca09512c9586", {}, "task-center")}</div> : null}
       {resource ? (
         <div className="task-detail-layout">
           <Card className="task-detail-control">
             <h3>{resourceName(resource)}</h3>
             <StatusBadge value={resource.status} />
             <Detail label="ID" value={resource.id} />
-            <Detail label="项目" value={"project_id" in resource ? resource.project_id : "-"} />
-            <Detail label="命名空间" value={"namespace" in resource ? resource.namespace : "-"} />
-            <Detail label="创建时间" value={formatTime(resource.created_at)} />
-            <Detail label="更新时间" value={formatTime(resource.updated_at)} />
+            <Detail label={i18nText("auto.d93d4eb1462e", {}, "task-center")} value={"project_id" in resource ? resource.project_id : "-"} />
+            <Detail label={i18nText("auto.a454eed92c45", {}, "task-center")} value={"namespace" in resource ? resource.namespace : "-"} />
+            <Detail label={i18nText("auto.d07d0744b393", {}, "task-center")} value={formatTime(resource.created_at)} />
+            <Detail label={i18nText("auto.fb943f9f0ebe", {}, "task-center")} value={formatTime(resource.updated_at)} />
           </Card>
           <div className="task-detail-main">
             <Card className="task-detail-section">
-              <h3>运行信息</h3>
+              <h3>{i18nText("auto.27f33ee19dfa", {}, "task-center")}</h3>
               {hasInvalidDAGStructure(view, resource) ? (
                 <div className="task-structure-warning" role="alert">
-                  <strong>结构数据异常</strong>
-                  <span>节点或连线结构无法读取，已禁用重跑。资源 ID：{resource.id}</span>
+                  <strong>{i18nText("auto.565b6e87aeaa", {}, "task-center")}</strong>
+                  <span>{i18nText("auto.2e4dffdc91dd", {}, "task-center")}{resource.id}</span>
                 </div>
               ) : null}
               <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
@@ -375,8 +391,8 @@ export function TaskResourceDetail(props: TaskPermissions) {
               <h3>{relatedTitle(view)}</h3>
               <ListTableViewport>
                 <div className="table task-related-table">
-                  <div className="table-head task-related-table-row"><span>序号</span><span>{view === "schedules" ? "目标 / 巡检轮次" : "标识"}</span><span>状态</span><span>{view === "atomic" ? "尝试 / 外部作业" : view === "schedules" ? "类型 / 摘要 / 原因" : "类型 / 函数"}</span><span>开始 / 计划时间</span><span>完成时间</span></div>
-                  {related.length === 0 ? <div className="table-row task-empty-row">暂无{relatedTitle(view)}</div> : related.map((item, index) => <RelatedRow key={item.id} item={item} index={index} selected={"schedule_id" in item && item.id === requestedExecutionID} navigate={navigate} />)}
+                  <div className="table-head task-related-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{view === "schedules" ? i18nText("auto.9c3d465b9a6e", {}, "task-center") : i18nText("auto.5518a5fec928", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{view === "atomic" ? i18nText("auto.673174ac5564", {}, "task-center") : view === "schedules" ? i18nText("auto.17ee10c91cdc", {}, "task-center") : i18nText("auto.4081364146ca", {}, "task-center")}</span><span>{i18nText("auto.d7ea8f7a7dba", {}, "task-center")}</span><span>{i18nText("auto.85af4fe76c2a", {}, "task-center")}</span></div>
+                  {related.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.534fe8082a82", {}, "task-center")}{relatedTitle(view)}</div> : related.map((item, index) => <RelatedRow key={item.id} item={item} index={index} selected={"schedule_id" in item && item.id === requestedExecutionID} navigate={navigate} />)}
                 </div>
               </ListTableViewport>
               <ListPagination total={relatedTotal} itemCount={related.length} pageIndex={Math.min(pageNum, pageCount - 1)} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
@@ -394,7 +410,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
 
 function DAGExecutionGraph({ dag, tasks }: { dag: DAGTaskGroup; tasks: AtomicTask[] }) {
   const statusByKey = new Map(tasks.map((task) => [task.child_key, task.status]));
-  return <Card className="task-detail-section"><h3>执行图</h3><div className="task-dag-graph">{dag.nodes.map((node) => <div className="task-dag-node" key={node.key}><strong>{node.task.name || node.key}</strong><small>{node.task.function_ref}</small><StatusBadge value={statusByKey.get(node.key) || "PENDING"} /><div>{dag.edges.filter((edge) => edge.from_node === node.key).map((edge) => <span key={`${edge.from_node}-${edge.to_node}`}>→ {edge.to_node}</span>)}</div></div>)}</div></Card>;
+  return <Card className="task-detail-section"><h3>{i18nText("auto.0e24b6295022", {}, "task-center")}</h3><div className="task-dag-graph">{dag.nodes.map((node) => <div className="task-dag-node" key={node.key}><strong>{node.task.name || node.key}</strong><small>{node.task.function_ref}</small><StatusBadge value={statusByKey.get(node.key) || "PENDING"} /><div>{dag.edges.filter((edge) => edge.from_node === node.key).map((edge) => <span key={`${edge.from_node}-${edge.to_node}`}>→ {edge.to_node}</span>)}</div></div>)}</div></Card>;
 }
 
 interface TaskListState {
@@ -471,15 +487,15 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
   const representations = output.representation_refs ?? [];
   return (
     <Card className="task-detail-section">
-      <h3>任务输出</h3>
+      <h3>{i18nText("auto.7b64572ec710", {}, "task-center")}</h3>
       {artifacts.length ? (
         <ListTableViewport>
           <div className="table task-output-table">
-            <div className="table-head task-output-table-row"><span>序号</span><span>Artifact</span><span>输出键</span><span>顺序</span><span>操作</span></div>
+            <div className="table-head task-output-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>Artifact</span><span>{i18nText("auto.281b1920c02b", {}, "task-center")}</span><span>{i18nText("auto.9f577a8cc31b", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span></div>
             {artifacts.map((artifact, index) => (
               <div className="table-row task-output-table-row" key={artifact.artifact_id}>
                 <span className="table-sequence-cell">{index + 1}</span><span>{artifact.artifact_id}</span><span>{artifact.output_key}</span><span>{artifact.sequence}</span>
-                <span><Button variant="link" size="xs" type="button" onClick={() => navigate(`/assets/artifacts?keyword=${encodeURIComponent(artifact.artifact_id)}`)}>查看制品</Button></span>
+                <span><Button variant="link" size="xs" type="button" onClick={() => navigate(`/assets/artifacts?keyword=${encodeURIComponent(artifact.artifact_id)}`)}>{i18nText("auto.e2bac5ca2c76", {}, "task-center")}</Button></span>
               </div>
             ))}
           </div>
@@ -488,7 +504,7 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
       {representations.length ? (
         <ListTableViewport>
           <div className="table task-representation-table">
-            <div className="table-head task-representation-table-row"><span>序号</span><span>Representation</span><span>版本</span><span>类型</span><span>Profile</span></div>
+            <div className="table-head task-representation-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>Representation</span><span>{i18nText("auto.13acf57effe1", {}, "task-center")}</span><span>{i18nText("auto.3535c2f30d90", {}, "task-center")}</span><span>Profile</span></div>
             {representations.map((representation, index) => (
               <div className="table-row task-representation-table-row" key={representation.representation_id}>
                 <span className="table-sequence-cell">{index + 1}</span><span>{representation.representation_id}</span><span>{representation.asset_version_id}</span><span>{representation.representation_type}</span><span>{representation.profile || "-"} · v{representation.profile_version}</span>
@@ -497,16 +513,16 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
           </div>
         </ListTableViewport>
       ) : null}
-      {output.result ? <div className="task-output-result"><h4>结果摘要</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
-      {!artifacts.length && !representations.length && !output.result ? <div className="task-empty-row">暂无输出</div> : null}
+      {output.result ? <div className="task-output-result"><h4>{i18nText("auto.840671df953f", {}, "task-center")}</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
+      {!artifacts.length && !representations.length && !output.result ? <div className="task-empty-row">{i18nText("auto.9a05c6938f11", {}, "task-center")}</div> : null}
     </Card>
   );
 }
 
 async function executeAction(action: ConfirmAction, view: TaskView, id: string): Promise<TaskResource | null> {
   if (view === "atomic") {
-    if (action === "cancel") return cancel_atomic_task({ atomic_task_id: id }, { reason: "用户在任务中心发起取消" });
-    if (action === "retry") return retry_atomic_task({ atomic_task_id: id }, { reason: "用户在任务中心发起手动重试" });
+    if (action === "cancel") return cancel_atomic_task({ atomic_task_id: id }, { reason: i18nText("auto.c6fd76638f72", {}, "task-center") });
+    if (action === "retry") return retry_atomic_task({ atomic_task_id: id }, { reason: i18nText("auto.a754041c8c4f", {}, "task-center") });
   }
   if (view === "groups") {
     if (action === "cancel") return cancel_task_group({ task_group_id: id });
@@ -540,9 +556,19 @@ function renderActions(
     const canManageThisSchedule = !isSystem || canAdministerSystemSchedules;
     const canEditReconcile = isSystem && schedule.execution_mode === "RECONCILE" && canAdministerSystemSchedules && status !== "DELETED" && onEditSchedule;
     if (!canManageThisSchedule || status === "DELETED") return null;
-    return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`操作调度计划 ${resourceName(item)}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />编辑运行参数</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />暂停</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />恢复</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />删除</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>;
+    return (
+      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5339f46fe67f", {
+        value0: resourceName(item)
+      }, "task-center")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />{i18nText("auto.f7cf7b66683d", {}, "task-center")}</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />{i18nText("auto.d16ca3a293f5", {}, "task-center")}</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />{i18nText("auto.e077f038b804", {}, "task-center")}</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />{i18nText("auto.144e8f4e1851", {}, "task-center")}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>
+    );
   }
-  return <>{canCancel ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`取消 ${resourceName(item)}`} onClick={() => onAction("cancel")}><Ban /></Button></TooltipTrigger><TooltipContent>取消</TooltipContent></Tooltip> : null}{canRetry ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={`重跑 ${resourceName(item)}`} onClick={() => onAction("retry")}><RotateCcw /></Button></TooltipTrigger><TooltipContent>创建新的重跑资源</TooltipContent></Tooltip> : null}</>;
+  return (
+    <>{canCancel ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.e34aa4ae4e90", {
+      value0: resourceName(item)
+    }, "task-center")} onClick={() => onAction("cancel")}><Ban /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.9f04cfd1712e", {}, "task-center")}</TooltipContent></Tooltip> : null}{canRetry ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.062176f92160", {
+      value0: resourceName(item)
+    }, "task-center")} onClick={() => onAction("retry")}><RotateCcw /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.f48adee33a2a", {}, "task-center")}</TooltipContent></Tooltip> : null}</>
+  );
 }
 
 function parseView(value: string | null): TaskView {
@@ -550,41 +576,62 @@ function parseView(value: string | null): TaskView {
 }
 
 function normalizePageSize(value: number) { return pageSizeOptions.includes(value) ? value : 20; }
-function viewLabel(view: TaskView) { return ({ atomic: "原子任务", groups: "任务组", dags: "DAG 任务组", schedules: "调度计划" } as const)[view]; }
-function relatedTitle(view: TaskView) { return view === "atomic" ? "执行尝试" : view === "schedules" ? "调度历史" : "子任务"; }
-function resourceName(item: TaskResource) { return item.name || item.id; }
-function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? "执行函数" : view === "groups" ? "模式" : view === "dags" ? "节点 / 边" : "模式 / 调度对象"; }
+function viewLabel(view: TaskView) { return ({ atomic: i18nText("auto.6ecd3456335b", {}, "task-center"), groups: i18nText("auto.24771b1d375d", {}, "task-center"), dags: i18nText("auto.cb31818904e7", {}, "task-center"), schedules: i18nText("auto.158c2975cb88", {}, "task-center") } as const)[view]; }
+function relatedTitle(view: TaskView) { return view === "atomic" ? i18nText("auto.8c3ba1ab5b78", {}, "task-center") : view === "schedules" ? i18nText("auto.a194afa0cf10", {}, "task-center") : i18nText("auto.0fb7ed734b70", {}, "task-center"); }
+function resourceName(item: TaskResource) {
+  if ("execution_mode" in item) {
+    return getTaskDisplayName({
+      name: item.name || item.id,
+      systemKey: item.system_key,
+      reconcileRef: item.reconcile_spec?.reconcile_ref,
+      systemGenerated: item.management_mode === "SYSTEM"
+    });
+  }
+  if ("function_ref" in item) {
+    return getTaskDisplayName({
+      name: item.name || item.id,
+      functionRef: item.function_ref,
+      systemGenerated: false
+    });
+  }
+  return item.name || item.id;
+}
+function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? i18nText("auto.ba0c8099eeba", {}, "task-center") : view === "groups" ? i18nText("auto.90b10d6b98bd", {}, "task-center") : view === "dags" ? i18nText("auto.d6b8d4155b50", {}, "task-center") : i18nText("auto.217105781ac7", {}, "task-center"); }
 function secondaryColumnValue(view: TaskView, item: TaskResource) {
   if (view === "atomic") return (item as AtomicTask).function_ref;
   if (view === "groups") return (item as TaskGroup).mode;
   if (view === "dags") {
     const structure = inspectDAGStructure(item as DAGTaskGroup);
-    return structure.valid ? `${structure.nodeCount} / ${structure.edgeCount}` : "结构数据异常";
+    return structure.valid ? `${structure.nodeCount} / ${structure.edgeCount}` : i18nText("auto.565b6e87aeaa", {}, "task-center");
   }
   const schedule = item as TaskSchedule;
   return schedule.execution_mode === "RECONCILE"
-    ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "巡检器不可用"
-    : schedule.target_summary?.name || schedule.target?.type || "目标不可用";
+    ? getTaskDisplayName({ name: schedule.reconcile_spec?.display_name, systemKey: schedule.system_key, reconcileRef: schedule.reconcile_spec?.reconcile_ref, systemGenerated: schedule.management_mode === "SYSTEM" })
+    : schedule.target_summary?.name || schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
 }
 
 function detailFields(view: TaskView, item: TaskResource): Array<[string, ReactNode]> {
   if (view === "atomic") {
     const task = item as AtomicTask;
-    return [["执行函数", task.function_ref], ["进度", formatProgress(task.progress)], ["当前尝试", task.current_attempt ?? 0], ["所属资源", taskOwnerLink(task.owner, task.owner_id)], ["重试来源", atomicTaskLink(task.retry_of_task, task.retry_of_task_id)], ["链路根任务", atomicTaskLink(task.root_task, task.root_task_id || task.id)]];
+    return [[i18nText("auto.ba0c8099eeba", {}, "task-center"), task.function_ref], [i18nText("auto.169dfcc5056a", {}, "task-center"), formatProgress(task.progress)], [i18nText("auto.6e854da1de76", {}, "task-center"), task.current_attempt ?? 0], [i18nText("auto.61862acd7d7c", {}, "task-center"), taskOwnerLink(task.owner, task.owner_id)], [i18nText("auto.a1740f1960f6", {}, "task-center"), atomicTaskLink(task.retry_of_task, task.retry_of_task_id)], [i18nText("auto.1c39004f06c1", {}, "task-center"), atomicTaskLink(task.root_task, task.root_task_id || task.id)]];
   }
-  if (view === "groups") { const group = item as TaskGroup; return [["模式", group.mode], ["进度", formatProgress(group.progress)], ["任务总数", group.summary.total ?? 0], ["运行中", group.summary.running ?? 0], ["成功", group.summary.success ?? 0], ["失败", group.summary.failed ?? 0], ["重跑来源", taskOwnerLink(group.retry_of, group.retry_of_id)]]; }
+  if (view === "groups") { const group = item as TaskGroup; return [[i18nText("auto.90b10d6b98bd", {}, "task-center"), group.mode], [i18nText("auto.169dfcc5056a", {}, "task-center"), formatProgress(group.progress)], [i18nText("auto.024a67c50fed", {}, "task-center"), group.summary.total ?? 0], [i18nText("auto.a36718df1cc8", {}, "task-center"), group.summary.running ?? 0], [i18nText("auto.e69e399cc5f4", {}, "task-center"), group.summary.success ?? 0], [i18nText("auto.f9684c9794cf", {}, "task-center"), group.summary.failed ?? 0], [i18nText("auto.d13eeae22104", {}, "task-center"), taskOwnerLink(group.retry_of, group.retry_of_id)]]; }
   if (view === "dags") {
     const dag = item as DAGTaskGroup;
     const structure = inspectDAGStructure(dag);
-    return [["节点", structure.valid ? structure.nodeCount : "无法读取"], ["边", structure.valid ? structure.edgeCount : "无法读取"], ["进度", formatProgress(dag.progress)], ["运行定义", dag.runtime_definition_name], ["定义版本", dag.runtime_definition_version], ["成功", dag.summary.success ?? 0], ["失败", dag.summary.failed ?? 0], ["重跑来源", taskOwnerLink(dag.retry_of, dag.retry_of_id)]];
+    return [[i18nText("auto.69d7a475cbfd", {}, "task-center"), structure.valid ? structure.nodeCount : i18nText("auto.074218cf14d2", {}, "task-center")], [i18nText("auto.17019d1dac1e", {}, "task-center"), structure.valid ? structure.edgeCount : i18nText("auto.074218cf14d2", {}, "task-center")], [i18nText("auto.169dfcc5056a", {}, "task-center"), formatProgress(dag.progress)], [i18nText("auto.de063837f7b9", {}, "task-center"), dag.runtime_definition_name], [i18nText("auto.863cda4d0df3", {}, "task-center"), dag.runtime_definition_version], [i18nText("auto.e69e399cc5f4", {}, "task-center"), dag.summary.success ?? 0], [i18nText("auto.f9684c9794cf", {}, "task-center"), dag.summary.failed ?? 0], [i18nText("auto.d13eeae22104", {}, "task-center"), taskOwnerLink(dag.retry_of, dag.retry_of_id)]];
   }
   const schedule = item as TaskSchedule;
-  const common: Array<[string, string | number]> = [["执行模式", scheduleExecutionModeLabel(schedule.execution_mode)], ["管理模式", scheduleManagementModeLabel(schedule.management_mode)], ["触发类型", schedule.trigger_type], ["CRON", schedule.cron_expression || "-"], ["单次时间", formatTime(schedule.run_at)], ["时区", schedule.time_zone || "UTC"], ["下次触发", formatTime(schedule.next_trigger_at)], ["触发总数", schedule.summary.total_triggered ?? 0], ["重叠跳过", schedule.summary.skipped_overlap ?? 0]];
+  const common: Array<[string, string | number]> = [[i18nText("auto.a97c04826558", {}, "task-center"), scheduleExecutionModeLabel(schedule.execution_mode)], [i18nText("auto.a843284c3e15", {}, "task-center"), scheduleManagementModeLabel(schedule.management_mode)], [i18nText("auto.215c926b0796", {}, "task-center"), schedule.trigger_type], ["CRON", schedule.cron_expression || "-"], [i18nText("auto.eb3a3b4f80b4", {}, "task-center"), formatTime(schedule.run_at)], [i18nText("auto.b34f1a312315", {}, "task-center"), schedule.time_zone || "UTC"], [i18nText("auto.b3c2ee4ea16f", {}, "task-center"), formatTime(schedule.next_trigger_at)], [i18nText("auto.fed0f9e950d1", {}, "task-center"), schedule.summary.total_triggered ?? 0], [i18nText("auto.54356fecc13d", {}, "task-center"), schedule.summary.skipped_overlap ?? 0]];
   if (schedule.execution_mode === "RECONCILE") {
     const spec = schedule.reconcile_spec;
-    return [...common, ["巡检器", spec?.display_name || spec?.reconcile_ref || "-"], ["巡检引用", spec?.reconcile_ref || "-"], ["最大并发", spec?.max_parallelism ?? "-"], ["单轮上限", spec?.max_items_per_run ?? "-"], ["单项超时", spec ? `${spec.per_item_timeout_seconds} 秒` : "-"], ["整轮超时", spec ? `${spec.overall_timeout_seconds} 秒` : "-"], ["保留成功轮次", schedule.history_retention.success_count], ["保留失败轮次", schedule.history_retention.failure_count], ["失败保留时长", formatDuration(schedule.history_retention.failure_duration_seconds)], ["保留重叠轮次", schedule.history_retention.skipped_count], ["运行时保留时长", formatDuration(schedule.history_retention.runtime_retention_seconds)]];
+    return [...common, [i18nText("auto.9a7336cb9188", {}, "task-center"), spec?.display_name || spec?.reconcile_ref || "-"], [i18nText("auto.629bfb7aa82f", {}, "task-center"), spec?.reconcile_ref || "-"], [i18nText("auto.262b0b66dd9b", {}, "task-center"), spec?.max_parallelism ?? "-"], [i18nText("auto.78cb0601bbe5", {}, "task-center"), spec?.max_items_per_run ?? "-"], [i18nText("auto.b196f248cbff", {}, "task-center"), spec ? i18nText("auto.499ccb9ef75e", {
+      value0: spec.per_item_timeout_seconds
+    }, "task-center") : "-"], [i18nText("auto.4d050dbc8758", {}, "task-center"), spec ? i18nText("auto.499ccb9ef75e", {
+      value0: spec.overall_timeout_seconds
+    }, "task-center") : "-"], [i18nText("auto.57c1f6341880", {}, "task-center"), schedule.history_retention.success_count], [i18nText("auto.bd8a94e412fe", {}, "task-center"), schedule.history_retention.failure_count], [i18nText("auto.f55021036dc7", {}, "task-center"), formatDuration(schedule.history_retention.failure_duration_seconds)], [i18nText("auto.6156d4ab72dc", {}, "task-center"), schedule.history_retention.skipped_count], [i18nText("auto.4fbf509e8fa6", {}, "task-center"), formatDuration(schedule.history_retention.runtime_retention_seconds)]];
   }
-  return [...common, ["目标类型", schedule.target_summary?.type || schedule.target?.type || "-"], ["目标名称", schedule.target_summary?.name || "-"], ["执行函数", schedule.target_summary?.function_ref || "-"], ["目标任务数", schedule.target_summary?.task_count ?? "-"]];
+  return [...common, [i18nText("auto.a8bcd37e72ae", {}, "task-center"), schedule.target_summary?.type || schedule.target?.type || "-"], [i18nText("auto.a08af04d3e0f", {}, "task-center"), schedule.target_summary?.name || "-"], [i18nText("auto.ba0c8099eeba", {}, "task-center"), schedule.target_summary?.function_ref || "-"], [i18nText("auto.cde46700e21a", {}, "task-center"), schedule.target_summary?.task_count ?? "-"]];
 }
 
 type DAGStructure =
@@ -603,43 +650,53 @@ function hasInvalidDAGStructure(view: TaskView, item: TaskResource) {
 }
 
 function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, unknown]> {
-  if (view === "atomic") { const task = item as AtomicTask; return [["输入参数", task.arguments], ["最近错误", task.last_error]]; }
-  if (view === "groups") return [["执行策略", (item as TaskGroup).strategy], ["汇总结果", (item as TaskGroup).result]];
-  if (view === "dags") { const dag = item as DAGTaskGroup; return [["工作流输入", dag.input], ["输出映射", dag.output_mapping], ["汇总结果", dag.result]]; }
+  if (view === "atomic") { const task = item as AtomicTask; return [[i18nText("auto.59c95a9ed483", {}, "task-center"), task.arguments], [i18nText("auto.02e8c5381069", {}, "task-center"), task.last_error]]; }
+  if (view === "groups") return [[i18nText("auto.047654d89fb2", {}, "task-center"), (item as TaskGroup).strategy], [i18nText("auto.975f5f17d9e9", {}, "task-center"), (item as TaskGroup).result]];
+  if (view === "dags") { const dag = item as DAGTaskGroup; return [[i18nText("auto.7ac0e32c876a", {}, "task-center"), dag.input], [i18nText("auto.01add1c1d570", {}, "task-center"), dag.output_mapping], [i18nText("auto.975f5f17d9e9", {}, "task-center"), dag.result]]; }
   const schedule = item as TaskSchedule;
   return schedule.execution_mode === "RECONCILE"
-    ? [["巡检配置", schedule.reconcile_spec?.config], ["最近执行", schedule.last_execution]]
-    : [["目标模板", schedule.target?.template], ["最近执行", schedule.last_execution]];
+    ? [[i18nText("auto.074f2eb5f52b", {}, "task-center"), schedule.reconcile_spec?.config], [i18nText("auto.cc5328ab36a7", {}, "task-center"), schedule.last_execution]]
+    : [[i18nText("auto.7d01654170ff", {}, "task-center"), schedule.target?.template], [i18nText("auto.cc5328ab36a7", {}, "task-center"), schedule.last_execution]];
 }
 
-function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? "巡检轮次" : item.target_summary?.name || item.target_id || "未创建目标" : item.name || item.id; }
-function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? `${item.external_job_id || `Attempt ${item.attempt_no}`} · v${item.resource_version}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || "未创建目标", item.reason].filter(Boolean).join(" · ") : item.function_ref; }
+function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? i18nText("auto.7adc363c3df3", {}, "task-center") : item.target_summary?.name || item.target_id || i18nText("auto.bf8522c63556", {}, "task-center") : item.name || item.id; }
+function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? `${item.external_job_id || `Attempt ${item.attempt_no}`} · v${item.resource_version}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || i18nText("auto.bf8522c63556", {}, "task-center"), item.reason].filter(Boolean).join(" · ") : item.function_ref; }
 function relatedStartTime(item: RelatedResource) { return formatTime("scheduled_at" in item ? item.scheduled_at : item.started_at || item.created_at); }
 
 function confirmationCopy(confirm: ConfirmState) {
   const name = resourceName(confirm.item);
   const copy = {
-    cancel: { title: "取消运行", description: `确认请求取消“${name}”及契约定义的未终态子任务？`, confirmLabel: "确认取消", tone: "danger" as const },
-    retry: { title: "创建重跑资源", description: `确认基于“${name}”创建新的重跑资源？原运行历史不会被覆盖。`, confirmLabel: "创建重跑", tone: "default" as const },
-    pause: { title: "暂停调度计划", description: `暂停“${name}”只会阻止未来触发，不会取消已启动执行。`, confirmLabel: "确认暂停", tone: "default" as const },
-    resume: { title: "恢复调度计划", description: `恢复“${name}”后只处理未来周期，不补发停机期间错过的触发。`, confirmLabel: "确认恢复", tone: "default" as const },
-    delete: { title: "删除调度计划", description: `确认软删除“${name}”？历史执行记录会保留。`, confirmLabel: "确认删除", tone: "danger" as const }
+    cancel: { title: i18nText("auto.47d2da961cd7", {}, "task-center"), description: i18nText("auto.ce9592dff15c", {
+      value0: name
+    }, "task-center"), confirmLabel: i18nText("auto.6dbdb9707136", {}, "task-center"), tone: "danger" as const },
+    retry: { title: i18nText("auto.4abf6952e47a", {}, "task-center"), description: i18nText("auto.fc6aa3204765", {
+      value0: name
+    }, "task-center"), confirmLabel: i18nText("auto.e533e190d14f", {}, "task-center"), tone: "default" as const },
+    pause: { title: i18nText("auto.3b7c61fc6d36", {}, "task-center"), description: i18nText("auto.35c1692117b0", {
+      value0: name
+    }, "task-center"), confirmLabel: i18nText("auto.7177812029f1", {}, "task-center"), tone: "default" as const },
+    resume: { title: i18nText("auto.53f89a3270ca", {}, "task-center"), description: i18nText("auto.b7325e18bb20", {
+      value0: name
+    }, "task-center"), confirmLabel: i18nText("auto.bf7c07f453af", {}, "task-center"), tone: "default" as const },
+    delete: { title: i18nText("auto.fd69273d37af", {}, "task-center"), description: i18nText("auto.ec9a9c241549", {
+      value0: name
+    }, "task-center"), confirmLabel: i18nText("auto.a7e4b4c4364e", {}, "task-center"), tone: "danger" as const }
   };
   return copy[confirm.action];
 }
 
-function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: "已请求取消", retry: "已创建重跑资源", pause: "已暂停调度计划", resume: "已恢复调度计划", delete: "已删除调度计划" } as const)[action]; }
-function actionErrorCopy(action: ConfirmAction) { return ({ cancel: "取消失败", retry: "重跑失败", pause: "暂停失败", resume: "恢复失败", delete: "删除失败" } as const)[action]; }
+function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.fab75a1e8c9b", {}, "task-center"), retry: i18nText("auto.e07760d967df", {}, "task-center"), pause: i18nText("auto.0f4c4b5deb6c", {}, "task-center"), resume: i18nText("auto.73bc9b1c5e07", {}, "task-center"), delete: i18nText("auto.73ed115129fa", {}, "task-center") } as const)[action]; }
+function actionErrorCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.0b060807751a", {}, "task-center"), retry: i18nText("auto.bf22f5604efb", {}, "task-center"), pause: i18nText("auto.bc5414229cfa", {}, "task-center"), resume: i18nText("auto.8cfae3dcbbc8", {}, "task-center"), delete: i18nText("auto.360d3b00820e", {}, "task-center") } as const)[action]; }
 function buildSearchParams(state: { keyword: string; status: string; executionMode: string; pageNum: number; pageSize: number }) { const params = new URLSearchParams(); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.executionMode) params.set("execution_mode", state.executionMode); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); return params; }
 function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }
-function formatTime(value?: string) { return value ? new Date(value).toLocaleString() : "-"; }
+function formatTime(value?: string) { return formatDateTime(value); }
 
 function Detail({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
 function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
 
 function ScheduleSourceLink({ source, navigate }: { source: ScheduleSourceSummary; navigate: ReturnType<typeof useNavigate> }) {
-  return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>调度 · {source.schedule_name}</Button>;
+  return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>{i18nText("auto.7ef169401e24", {}, "task-center")}{source.schedule_name}</Button>;
 }
 
 function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackID?: string) {
@@ -648,7 +705,7 @@ function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackI
 }
 
 function taskOwnerLink(summary: TaskOwnerSummary | null | undefined, fallbackID?: string) {
-  if (!summary) return fallbackID || "独立任务";
+  if (!summary) return fallbackID || i18nText("auto.fd7aec5cbc5b", {}, "task-center");
   const view = summary.type === "TASK_GROUP" ? "groups" : summary.type === "DAG_TASK_GROUP" ? "dags" : "schedules";
   return <Button asChild variant="link" size="xs"><Link to={`/task-center/${view}/${encodeURIComponent(summary.id)}`}>{summary.name || summary.id} · {summary.status}</Link></Button>;
 }
@@ -657,7 +714,7 @@ function RelatedRow({ item, index, selected, navigate }: { item: RelatedResource
   const execution = "schedule_id" in item ? item : null;
   const targetPath = execution?.target_id ? scheduleTargetPath(execution) : null;
   const open = targetPath ? () => navigate(targetPath) : undefined;
-  return <div className={`table-row task-related-table-row${open ? " task-run-row" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong><small>{execution?.target_id || item.id}</small></span><span><StatusBadge value={item.status} /></span><span><strong>{execution ? execution.execution_mode === "RECONCILE" ? "轻量巡检" : execution.target_summary?.type || execution.target_type || "未创建目标" : relatedTypeValue(item)}</strong>{execution ? <small>{relatedTypeValue(item)}</small> : null}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
+  return <div className={`table-row task-related-table-row${open ? " task-run-row" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong><small>{execution?.target_id || item.id}</small></span><span><StatusBadge value={item.status} /></span><span><strong>{execution ? execution.execution_mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : execution.target_summary?.type || execution.target_type || i18nText("auto.bf8522c63556", {}, "task-center") : relatedTypeValue(item)}</strong>{execution ? <small>{relatedTypeValue(item)}</small> : null}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
 }
 
 function scheduleTargetPath(execution: ScheduleExecution) {
@@ -668,29 +725,29 @@ function scheduleTargetPath(execution: ScheduleExecution) {
 
 function ScheduleModeAndTarget({ schedule }: { schedule: TaskSchedule }) {
   const subject = schedule.execution_mode === "RECONCILE"
-    ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "巡检器不可用"
-    : schedule.target_summary?.name || schedule.target?.type || "目标不可用";
+    ? getTaskDisplayName({ name: schedule.reconcile_spec?.display_name, systemKey: schedule.system_key, reconcileRef: schedule.reconcile_spec?.reconcile_ref, systemGenerated: schedule.management_mode === "SYSTEM" })
+    : schedule.target_summary?.name || schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
   return <><strong>{scheduleExecutionModeLabel(schedule.execution_mode)} · {scheduleManagementModeLabel(schedule.management_mode)}</strong><small>{subject}</small></>;
 }
 
 function ScheduleReconcileStateSection({ state, loading, error }: { state: ScheduleReconcileState | null; loading: boolean; error: unknown }) {
   return (
     <Card className="task-detail-section">
-      <h3>巡检状态</h3>
-      {loading && !state ? <div className="task-reconcile-loading"><LoaderCircle size={16} className="animate-spin" />正在加载巡检状态...</div> : null}
-      <ApiErrorView error={error} title="无法加载巡检状态" />
+      <h3>{i18nText("auto.caf36bc2ae05", {}, "task-center")}</h3>
+      {loading && !state ? <div className="task-reconcile-loading"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.7fc1089893c8", {}, "task-center")}</div> : null}
+      <ApiErrorView error={error} title={i18nText("auto.8545f72d8546", {}, "task-center")} />
       {state ? (
         <>
           <div className="task-detail-grid">
-            <Detail label="最近开始" value={formatTime(state.last_started_at)} />
-            <Detail label="最近完成" value={formatTime(state.last_completed_at)} />
-            <Detail label="Checkpoint 年龄" value={formatDuration(state.checkpoint_age_seconds)} />
-            <Detail label="连续失败" value={state.consecutive_failures} />
-            <Detail label="累计轮次" value={state.total_runs} />
-            <Detail label="累计扫描" value={state.total_scanned} />
-            <Detail label="累计发现" value={state.total_findings} />
-            <Detail label="累计修复动作" value={state.total_actions_created} />
-            <Detail label="状态更新时间" value={formatTime(state.updated_at)} />
+            <Detail label={i18nText("auto.0f838abf1b15", {}, "task-center")} value={formatTime(state.last_started_at)} />
+            <Detail label={i18nText("auto.f243b8d097af", {}, "task-center")} value={formatTime(state.last_completed_at)} />
+            <Detail label={i18nText("auto.84a9baf56dd4", {}, "task-center")} value={formatDuration(state.checkpoint_age_seconds)} />
+            <Detail label={i18nText("auto.47e70cdd767d", {}, "task-center")} value={state.consecutive_failures} />
+            <Detail label={i18nText("auto.a531327239fa", {}, "task-center")} value={state.total_runs} />
+            <Detail label={i18nText("auto.852f8cd487dd", {}, "task-center")} value={state.total_scanned} />
+            <Detail label={i18nText("auto.95d3f170811a", {}, "task-center")} value={state.total_findings} />
+            <Detail label={i18nText("auto.0eb78a99e36a", {}, "task-center")} value={state.total_actions_created} />
+            <Detail label={i18nText("auto.3121d9efaac7", {}, "task-center")} value={formatTime(state.updated_at)} />
           </div>
           {state.last_summary ? <ReconcileSummaryView summary={state.last_summary} /> : null}
         </>
@@ -702,41 +759,41 @@ function ScheduleReconcileStateSection({ state, loading, error }: { state: Sched
 function ReconcileSummaryView({ summary }: { summary: NonNullable<ScheduleReconcileState["last_summary"]> }) {
   return (
     <div className="task-reconcile-summary">
-      <h4>最近一轮摘要</h4>
+      <h4>{i18nText("auto.62b3c5cb90ea", {}, "task-center")}</h4>
       <div className="task-detail-grid">
-        <Detail label="扫描" value={summary.scanned} />
-        <Detail label="发现" value={summary.findings} />
-        <Detail label="创建动作" value={summary.actions_created} />
-        <Detail label="延后" value={summary.deferred} />
-        <Detail label="耗时" value={`${summary.duration_ms} ms`} />
-        <Detail label="Checkpoint 推进" value={booleanLabel(summary.checkpoint_advanced)} />
-        <Detail label="周期完成" value={booleanLabel(summary.cycle_completed)} />
+        <Detail label={i18nText("auto.b6e79cfb6af3", {}, "task-center")} value={summary.scanned} />
+        <Detail label={i18nText("auto.e2ecca1d88fb", {}, "task-center")} value={summary.findings} />
+        <Detail label={i18nText("auto.9bb29dcdc67c", {}, "task-center")} value={summary.actions_created} />
+        <Detail label={i18nText("auto.9346b8750ae4", {}, "task-center")} value={summary.deferred} />
+        <Detail label={i18nText("auto.03a98ef72dc2", {}, "task-center")} value={`${summary.duration_ms} ms`} />
+        <Detail label={i18nText("auto.9c780abbf17f", {}, "task-center")} value={booleanLabel(summary.checkpoint_advanced)} />
+        <Detail label={i18nText("auto.f3053b654c81", {}, "task-center")} value={booleanLabel(summary.cycle_completed)} />
       </div>
       {summary.summary ? <pre>{JSON.stringify(summary.summary, null, 2)}</pre> : null}
     </div>
   );
 }
 
-const reconcileScheduleSchema = z.object({
-  cron_expression: z.string().trim().min(1, "请输入六段 CRON 表达式").refine((value) => value.split(/\s+/).length === 6, "请输入六段 CRON 表达式"),
-  time_zone: z.string().trim().min(1, "请输入 IANA 时区").refine(isTimeZone, "请输入有效的 IANA 时区"),
-  max_parallelism: z.number().int().min(1, "最小为 1").max(64, "最大为 64"),
-  max_items_per_run: z.number().int().min(1, "最小为 1").max(1000, "最大为 1000"),
-  per_item_timeout_seconds: z.number().int().min(1, "最小为 1 秒").max(30, "最大为 30 秒"),
-  overall_timeout_seconds: z.number().int().min(1, "最小为 1 秒").max(300, "最大为 300 秒"),
-  config_json: z.string().refine(isJSONObject, "请输入 JSON 对象")
+function reconcileScheduleSchema() { return z.object({
+  cron_expression: z.string().trim().min(1, i18nText("validation.cron", {}, "task-center")).refine((value) => value.split(/\s+/).length === 6, i18nText("validation.cron", {}, "task-center")),
+  time_zone: z.string().trim().min(1, i18nText("validation.timeZoneRequired", {}, "task-center")).refine(isTimeZone, i18nText("validation.timeZoneInvalid", {}, "task-center")),
+  max_parallelism: z.number().int().min(1, i18nText("validation.min", { value: 1 }, "task-center")).max(64, i18nText("validation.max", { value: 64 }, "task-center")),
+  max_items_per_run: z.number().int().min(1, i18nText("validation.min", { value: 1 }, "task-center")).max(1000, i18nText("validation.max", { value: 1000 }, "task-center")),
+  per_item_timeout_seconds: z.number().int().min(1, i18nText("validation.minSeconds", { value: 1 }, "task-center")).max(30, i18nText("validation.maxSeconds", { value: 30 }, "task-center")),
+  overall_timeout_seconds: z.number().int().min(1, i18nText("validation.minSeconds", { value: 1 }, "task-center")).max(300, i18nText("validation.maxSeconds", { value: 300 }, "task-center")),
+  config_json: z.string().refine(isJSONObject, i18nText("validation.jsonObject", {}, "task-center"))
 }).superRefine((values, context) => {
   if (values.overall_timeout_seconds < values.per_item_timeout_seconds) {
-    context.addIssue({ code: "custom", path: ["overall_timeout_seconds"], message: "整轮超时不得小于单项超时" });
+    context.addIssue({ code: "custom", path: ["overall_timeout_seconds"], message: i18nText("auto.38922cd9550d", {}, "task-center") });
   }
-});
+}); }
 
-type ReconcileScheduleFormValues = z.infer<typeof reconcileScheduleSchema>;
+type ReconcileScheduleFormValues = z.infer<ReturnType<typeof reconcileScheduleSchema>>;
 
 function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit }: { schedule: TaskSchedule; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (values: ReconcileScheduleFormValues) => void | Promise<void> }) {
   const spec = schedule.reconcile_spec;
   const form = useForm<ReconcileScheduleFormValues>({
-    resolver: zodResolver(reconcileScheduleSchema),
+    resolver: zodResolver(reconcileScheduleSchema()),
     defaultValues: {
       cron_expression: schedule.cron_expression || "",
       time_zone: schedule.time_zone || "UTC",
@@ -751,31 +808,31 @@ function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className="task-schedule-edit-dialog">
-        <DialogHeader><DialogTitle>编辑系统巡检计划</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{i18nText("auto.64a298585511", {}, "task-center")}</DialogTitle></DialogHeader>
         <form className="task-schedule-edit-form" onSubmit={form.handleSubmit((values) => void onSubmit(values))}>
           <div className="task-schedule-edit-body">
-            <ApiErrorView error={error} title="保存失败" />
-            <FormSection title="调度配置">
+            <ApiErrorView error={error} title={i18nText("auto.18f966be6754", {}, "task-center")} />
+            <FormSection title={i18nText("auto.bc94e4401906", {}, "task-center")}>
               <FormGrid>
                 <FormGridItem fullWidth><ScheduleFormField label="CRON" required error={errors.cron_expression?.message}><Input {...form.register("cron_expression")} /></ScheduleFormField></FormGridItem>
-                <FormGridItem fullWidth><ScheduleFormField label="时区" required error={errors.time_zone?.message}><Input {...form.register("time_zone")} /></ScheduleFormField></FormGridItem>
+                <FormGridItem fullWidth><ScheduleFormField label={i18nText("auto.b34f1a312315", {}, "task-center")} required error={errors.time_zone?.message}><Input {...form.register("time_zone")} /></ScheduleFormField></FormGridItem>
               </FormGrid>
             </FormSection>
-            <FormSection title="运行限制">
+            <FormSection title={i18nText("auto.2bb2473232b1", {}, "task-center")}>
               <FormGrid>
-                <ScheduleFormField label="最大并发" required error={errors.max_parallelism?.message}><Input type="number" min={1} max={64} {...form.register("max_parallelism", { valueAsNumber: true })} /></ScheduleFormField>
-                <ScheduleFormField label="单轮上限" required error={errors.max_items_per_run?.message}><Input type="number" min={1} max={1000} {...form.register("max_items_per_run", { valueAsNumber: true })} /></ScheduleFormField>
-                <ScheduleFormField label="单项超时（秒）" required error={errors.per_item_timeout_seconds?.message}><Input type="number" min={1} max={30} {...form.register("per_item_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
-                <ScheduleFormField label="整轮超时（秒）" required error={errors.overall_timeout_seconds?.message}><Input type="number" min={1} max={300} {...form.register("overall_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
+                <ScheduleFormField label={i18nText("auto.262b0b66dd9b", {}, "task-center")} required error={errors.max_parallelism?.message}><Input type="number" min={1} max={64} {...form.register("max_parallelism", { valueAsNumber: true })} /></ScheduleFormField>
+                <ScheduleFormField label={i18nText("auto.78cb0601bbe5", {}, "task-center")} required error={errors.max_items_per_run?.message}><Input type="number" min={1} max={1000} {...form.register("max_items_per_run", { valueAsNumber: true })} /></ScheduleFormField>
+                <ScheduleFormField label={i18nText("auto.96eeb5ef7f25", {}, "task-center")} required error={errors.per_item_timeout_seconds?.message}><Input type="number" min={1} max={30} {...form.register("per_item_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
+                <ScheduleFormField label={i18nText("auto.b93310edb5ef", {}, "task-center")} required error={errors.overall_timeout_seconds?.message}><Input type="number" min={1} max={300} {...form.register("overall_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
               </FormGrid>
             </FormSection>
-            <FormSection title="巡检配置">
+            <FormSection title={i18nText("auto.074f2eb5f52b", {}, "task-center")}>
               <ScheduleFormField label="Config JSON" error={errors.config_json?.message}><Textarea rows={8} spellCheck={false} {...form.register("config_json")} /></ScheduleFormField>
             </FormSection>
           </div>
           <DialogFooter>
-            <Button variant="outline" type="button" disabled={busy} onClick={onCancel}>取消</Button>
-            <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Pencil />}{busy ? "保存中..." : "保存"}</Button>
+            <Button variant="outline" type="button" disabled={busy} onClick={onCancel}>{i18nText("auto.9f04cfd1712e", {}, "task-center")}</Button>
+            <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Pencil />}{busy ? i18nText("auto.df0f907b7133", {}, "task-center") : i18nText("auto.0a981220bc21", {}, "task-center")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -820,8 +877,24 @@ function isTimeZone(value: string) {
   }
 }
 
-function scheduleExecutionModeLabel(mode: TaskScheduleExecutionMode) { return mode === "RECONCILE" ? "轻量巡检" : "完整作业"; }
-function scheduleManagementModeLabel(mode: TaskSchedule["management_mode"]) { return mode === "SYSTEM" ? "系统计划" : "用户计划"; }
-function booleanLabel(value: boolean) { return value ? "是" : "否"; }
-function reconcileSummaryText(summary?: ScheduleExecution["reconcile_summary"]) { return summary ? `扫描 ${summary.scanned} · 发现 ${summary.findings} · 动作 ${summary.actions_created} · 延后 ${summary.deferred} · ${summary.duration_ms} ms${summary.checkpoint_advanced ? " · 已推进" : ""}${summary.cycle_completed ? " · 周期完成" : ""}` : "暂无巡检摘要"; }
-function formatDuration(seconds?: number) { if (seconds === undefined) return "-"; if (seconds >= 86400 && seconds % 86400 === 0) return `${seconds / 86400} 天`; if (seconds >= 3600 && seconds % 3600 === 0) return `${seconds / 3600} 小时`; if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} 分钟`; return `${seconds} 秒`; }
+function scheduleExecutionModeLabel(mode: TaskScheduleExecutionMode) { return mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : i18nText("auto.48708d5ea2b3", {}, "task-center"); }
+function scheduleManagementModeLabel(mode: TaskSchedule["management_mode"]) { return mode === "SYSTEM" ? i18nText("auto.ad1fd52d9718", {}, "task-center") : i18nText("auto.db6bb62dbcd6", {}, "task-center"); }
+function booleanLabel(value: boolean) { return value ? i18nText("auto.d147bb610369", {}, "task-center") : i18nText("auto.950b20f2b4b3", {}, "task-center"); }
+function reconcileSummaryText(summary?: ScheduleExecution["reconcile_summary"]) { return summary ? i18nText("auto.f02ab4ed9a8f", {
+  value0: summary.scanned,
+  value1: summary.findings,
+  value2: summary.actions_created,
+  value3: summary.deferred,
+  value4: summary.duration_ms,
+  value5: summary.checkpoint_advanced ? i18nText("summary.checkpointAdvanced", {}, "task-center") : "",
+  value6: summary.cycle_completed ? i18nText("summary.cycleCompleted", {}, "task-center") : ""
+}, "task-center") : i18nText("auto.d7187b9649c2", {}, "task-center"); }
+function formatDuration(seconds?: number) { if (seconds === undefined) return "-"; if (seconds >= 86400 && seconds % 86400 === 0) return i18nText("auto.cff2a01c2f43", {
+  value0: seconds / 86400
+}, "task-center"); if (seconds >= 3600 && seconds % 3600 === 0) return i18nText("auto.e41beb2691f3", {
+  value0: seconds / 3600
+}, "task-center"); if (seconds >= 60 && seconds % 60 === 0) return i18nText("auto.508d11f6f52c", {
+  value0: seconds / 60
+}, "task-center"); return i18nText("auto.499ccb9ef75e", {
+  value0: seconds
+}, "task-center"); }

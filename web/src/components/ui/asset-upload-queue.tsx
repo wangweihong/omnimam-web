@@ -16,6 +16,8 @@ import {
 import { ApiError } from "../../shared/api/client";
 import { Button } from "./button";
 
+import { translate as i18nText } from "@/i18n";
+
 type UploadStatus = "hashing" | "queued" | "uploading" | "processing" | "deduplicated" | "completed" | "cancelled" | "failed";
 
 interface UploadEntry {
@@ -94,14 +96,18 @@ export function AssetUploadQueue({ disabled, targetAssetId, onComplete }: AssetU
 
   return (
     <div className="asset-upload-queue">
-      <Button type="button" disabled={disabled} onClick={() => inputRef.current?.click()}><Upload />{targetAssetId ? "上传新版本" : "上传文件"}</Button>
+      <Button type="button" disabled={disabled} onClick={() => inputRef.current?.click()}><Upload />{targetAssetId ? i18nText("auto.cc3ba5df835d", {}, "asset-library") : i18nText("auto.5fe936fce9c6", {}, "asset-library")}</Button>
       <input ref={inputRef} type="file" multiple={!targetAssetId} hidden onChange={(event) => void addFiles(event.target.files)} />
       {entries.length ? <div className="asset-upload-items" role="status">{entries.map((entry) => (
         <div className="asset-upload-item" key={entry.key}>
           <span className="asset-upload-icon">{entry.status === "completed" || entry.status === "deduplicated" ? <Check /> : ["hashing", "queued", "uploading", "processing"].includes(entry.status) ? <LoaderCircle className="animate-spin" /> : <Upload />}</span>
           <span><strong>{entry.file.name}</strong><small>{uploadStatusText(entry)}</small></span>
-          <progress max={100} value={entry.progress} aria-label={`${entry.file.name} 上传进度`} />
-          {!["completed", "deduplicated", "cancelled", "failed"].includes(entry.status) ? <Button variant="ghost" size="icon-sm" type="button" aria-label={`取消上传 ${entry.file.name}`} title="取消上传" onClick={() => void cancel(entry)}><X /></Button> : null}
+          <progress max={100} value={entry.progress} aria-label={i18nText("auto.9b6288db2854", {
+            value0: entry.file.name
+          }, "asset-library")} />
+          {!["completed", "deduplicated", "cancelled", "failed"].includes(entry.status) ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.723d51e3cf8e", {
+            value0: entry.file.name
+          }, "asset-library")} title={i18nText("auto.96f93c9f95e4", {}, "asset-library")} onClick={() => void cancel(entry)}><X /></Button> : null}
         </div>
       ))}</div> : null}
     </div>
@@ -114,7 +120,7 @@ async function runUpload(
   update: (key: string, value: Partial<UploadEntry>) => void,
   controllers: Map<string, AbortController>
 ) {
-  if (!initialized) throw new Error("服务端未返回上传会话");
+  if (!initialized) throw new Error(i18nText("auto.1e1791bbc17b", {}, "asset-library"));
   if (controllers.get(entry.key)?.signal.aborted) {
     update(entry.key, { status: "cancelled" });
     return;
@@ -124,7 +130,7 @@ async function runUpload(
     update(entry.key, { status: "deduplicated", progress: 100, asset: initialized.existing_asset });
     return;
   }
-  if (!initialized.upload) throw new Error("服务端未创建上传会话");
+  if (!initialized.upload) throw new Error(i18nText("auto.49b8550faf93", {}, "asset-library"));
   const controller = controllers.get(entry.key) ?? new AbortController();
   controllers.set(entry.key, controller);
   update(entry.key, { status: "uploading", uploadId: initialized.upload.id });
@@ -201,9 +207,11 @@ function unwrapAsset<T>(value: T): Exclude<T, { code: string }> {
 
 function uploadStatusText(entry: UploadEntry) {
   if (entry.error) return entry.error;
-  return ({ hashing: "正在计算 SHA256", queued: "等待上传", uploading: `上传中 ${entry.progress}%`, processing: "正在创建素材版本", deduplicated: "服务端已去重", completed: "上传完成", cancelled: "已取消", failed: "上传失败" } as const)[entry.status];
+  return ({ hashing: i18nText("auto.97944531fc62", {}, "asset-library"), queued: i18nText("auto.dceb62183d35", {}, "asset-library"), uploading: i18nText("auto.abce9423eeaa", {
+    value0: entry.progress
+  }, "asset-library"), processing: i18nText("auto.74f28ee653b2", {}, "asset-library"), deduplicated: i18nText("auto.c916dd386b16", {}, "asset-library"), completed: i18nText("auto.7592b50af0b9", {}, "asset-library"), cancelled: i18nText("auto.0907223a8760", {}, "asset-library"), failed: i18nText("auto.f9fff5b0f88b", {}, "asset-library") } as const)[entry.status];
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "上传失败";
+  return error instanceof Error ? error.message : i18nText("auto.f9fff5b0f88b", {}, "asset-library");
 }

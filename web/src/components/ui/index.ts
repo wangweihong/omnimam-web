@@ -10,6 +10,7 @@ export * from "./error-boundary";
 export * from "./form-layout";
 export * from "./input";
 export * from "./label";
+export * from "./language-menu";
 export * from "./list";
 export * from "./provider-capability-preview";
 export * from "./select";

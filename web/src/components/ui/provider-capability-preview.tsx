@@ -15,6 +15,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { translate as i18nText } from "@/i18n";
+
 type JsonSchemaNode = {
   type?: string | string[];
   title?: string;
@@ -42,35 +44,35 @@ type JsonSchemaNode = {
 type PreviewValues = Record<string, unknown>;
 
 const fieldLabels: Record<string, string> = {
-  prompt: "提示词",
-  input_images: "输入图片",
-  reference_images: "参考图片",
-  reference_videos: "参考视频",
-  reference_audios: "参考音频",
-  resolution: "分辨率",
-  ratio: "画面比例",
-  duration: "视频时长",
-  generate_audio: "生成音频",
-  watermark: "添加水印",
-  callback_url: "回调地址",
-  return_last_frame: "返回最后一帧",
-  priority: "优先级",
-  safety_identifier: "安全标识",
-  messages: "消息",
-  thinking: "思考模式",
-  reasoning_effort: "推理强度",
-  max_tokens: "最大输出 Token",
-  response_format: "响应格式",
-  stop: "停止序列",
-  stream: "流式输出",
-  stream_options: "流式选项",
-  temperature: "Temperature",
-  top_p: "Top P",
-  tools: "工具",
-  tool_choice: "工具选择",
-  logprobs: "返回 Logprobs",
-  top_logprobs: "Top Logprobs",
-  user_id: "用户标识",
+  prompt: "fields.prompt",
+  input_images: "fields.inputImages",
+  reference_images: "fields.referenceImages",
+  reference_videos: "fields.referenceVideos",
+  reference_audios: "fields.referenceAudios",
+  resolution: "fields.resolution",
+  ratio: "fields.ratio",
+  duration: "fields.duration",
+  generate_audio: "fields.generateAudio",
+  watermark: "fields.watermark",
+  callback_url: "fields.callbackUrl",
+  return_last_frame: "fields.returnLastFrame",
+  priority: "fields.priority",
+  safety_identifier: "fields.safetyIdentifier",
+  messages: "fields.messages",
+  thinking: "fields.thinking",
+  reasoning_effort: "fields.reasoningEffort",
+  max_tokens: "fields.maxTokens",
+  response_format: "fields.responseFormat",
+  stop: "fields.stop",
+  stream: "fields.stream",
+  stream_options: "fields.streamOptions",
+  temperature: "fields.temperature",
+  top_p: "fields.topP",
+  tools: "fields.tools",
+  tool_choice: "fields.toolChoice",
+  logprobs: "fields.logprobs",
+  top_logprobs: "fields.topLogprobs",
+  user_id: "fields.userId",
 };
 
 const primaryFieldNames = new Set([
@@ -126,7 +128,7 @@ function isNullable(node: JsonSchemaNode) {
 
 function readableFieldName(name: string, node: JsonSchemaNode) {
   if (node.title) return node.title;
-  if (fieldLabels[name]) return fieldLabels[name];
+  if (fieldLabels[name]) return i18nText(fieldLabels[name], {}, "application-platform");
   return name.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
@@ -137,19 +139,27 @@ function buildScalarValidator(node: JsonSchemaNode, required: boolean): z.ZodTyp
   if (type === "boolean") {
     validator = z.boolean();
   } else if (type === "integer" || type === "number") {
-    let numberValidator = type === "integer" ? z.number().int("请输入整数") : z.number();
-    if (typeof node.minimum === "number") numberValidator = numberValidator.min(node.minimum, `不得小于 ${node.minimum}`);
-    if (typeof node.maximum === "number") numberValidator = numberValidator.max(node.maximum, `不得大于 ${node.maximum}`);
+    let numberValidator = type === "integer" ? z.number().int(i18nText("auto.87a07a173f54", {}, "application-platform")) : z.number();
+    if (typeof node.minimum === "number") numberValidator = numberValidator.min(node.minimum, i18nText("auto.cba6a857d658", {
+      value0: node.minimum
+    }, "application-platform"));
+    if (typeof node.maximum === "number") numberValidator = numberValidator.max(node.maximum, i18nText("auto.708fd6f3a6a4", {
+      value0: node.maximum
+    }, "application-platform"));
     validator = numberValidator;
   } else {
     let stringValidator = z.string();
-    if (required) stringValidator = stringValidator.min(1, "此项为必填项");
-    if (typeof node.minLength === "number") stringValidator = stringValidator.min(node.minLength, `至少 ${node.minLength} 个字符`);
-    if (typeof node.maxLength === "number") stringValidator = stringValidator.max(node.maxLength, `最多 ${node.maxLength} 个字符`);
-    if (node.format === "uri") stringValidator = stringValidator.url("请输入有效 URL");
+    if (required) stringValidator = stringValidator.min(1, i18nText("auto.bf5775bf2ab5", {}, "application-platform"));
+    if (typeof node.minLength === "number") stringValidator = stringValidator.min(node.minLength, i18nText("auto.044d842660e9", {
+      value0: node.minLength
+    }, "application-platform"));
+    if (typeof node.maxLength === "number") stringValidator = stringValidator.max(node.maxLength, i18nText("auto.1ea528234b0b", {
+      value0: node.maxLength
+    }, "application-platform"));
+    if (node.format === "uri") stringValidator = stringValidator.url(i18nText("auto.be10735dada3", {}, "application-platform"));
     if (node.pattern) {
       try {
-        stringValidator = stringValidator.regex(new RegExp(node.pattern), "格式不正确");
+        stringValidator = stringValidator.regex(new RegExp(node.pattern), i18nText("auto.36ae82833c78", {}, "application-platform"));
       } catch {
         // Invalid contract patterns remain visible in technical details without breaking the preview.
       }
@@ -159,7 +169,7 @@ function buildScalarValidator(node: JsonSchemaNode, required: boolean): z.ZodTyp
 
   if (node.enum?.length) {
     const allowed = node.enum;
-    validator = validator.refine((value) => allowed.some((item) => Object.is(item, value)), "请选择有效选项");
+    validator = validator.refine((value) => allowed.some((item) => Object.is(item, value)), i18nText("auto.8e19f7289373", {}, "application-platform"));
   }
   if (isNullable(node)) validator = validator.nullable();
   if (!required) {
@@ -195,9 +205,11 @@ function defaultValues(schema: JsonSchemaNode): PreviewValues {
 }
 
 function formatEnumOption(value: unknown, fieldName: string) {
-  if (fieldName === "duration" && value === -1) return "自动（4–15 秒）";
-  if (fieldName === "duration" && typeof value === "number") return `${value} 秒`;
-  if (fieldName === "ratio" && value === "adaptive") return "自适应";
+  if (fieldName === "duration" && value === -1) return i18nText("auto.aa344bddb4d4", {}, "application-platform");
+  if (fieldName === "duration" && typeof value === "number") return i18nText("auto.26f70cd3f111", {
+    value0: value
+  }, "application-platform");
+  if (fieldName === "ratio" && value === "adaptive") return i18nText("auto.57b20364aeea", {}, "application-platform");
   return String(value);
 }
 
@@ -212,8 +224,11 @@ function MediaField({ name, node, required }: { name: string; node: JsonSchemaNo
   const [fileCount, setFileCount] = React.useState(0);
   const label = readableFieldName(name, node);
   const itemFormat = node.items?.format;
-  const unit = itemFormat === "asset_image" ? "张" : "个";
-  const limit = node.maxItems ? `最多 ${node.maxItems} ${unit}` : "选择文件";
+  const unit = itemFormat === "asset_image" ? i18nText("auto.c40fb1d335fe", {}, "application-platform") : i18nText("auto.98a6bc5be9e0", {}, "application-platform");
+  const limit = node.maxItems ? i18nText("auto.43018558f042", {
+    value0: node.maxItems,
+    value1: unit
+  }, "application-platform") : i18nText("auto.2871c7a400d6", {}, "application-platform");
   const range = node.minItems && node.maxItems ? `${node.minItems}–${node.maxItems} ${unit}` : limit;
 
   return (
@@ -224,7 +239,9 @@ function MediaField({ name, node, required }: { name: string; node: JsonSchemaNo
       </Label>
       <label className={cn(buttonVariants({ variant: "outline" }), "w-fit cursor-pointer") }>
         <Upload aria-hidden="true" />
-        {fileCount ? `已选择 ${fileCount} 个文件` : "选择文件"}
+        {fileCount ? i18nText("auto.f3b9f129961d", {
+          value0: fileCount
+        }, "application-platform") : i18nText("auto.2871c7a400d6", {}, "application-platform")}
         <input
           className="sr-only"
           type="file"
@@ -239,11 +256,17 @@ function MediaField({ name, node, required }: { name: string; node: JsonSchemaNo
 
 function ComplexFieldSummary({ name, node, required }: { name: string; node: JsonSchemaNode; required: boolean }) {
   const type = nodeType(node);
-  const details = [type === "array" ? "数组" : "对象"];
-  if (typeof node.minItems === "number") details.push(`至少 ${node.minItems} 项`);
-  if (typeof node.maxItems === "number") details.push(`最多 ${node.maxItems} 项`);
+  const details = [type === "array" ? i18nText("auto.104b53b9320b", {}, "application-platform") : i18nText("auto.af553b63bd3b", {}, "application-platform")];
+  if (typeof node.minItems === "number") details.push(i18nText("auto.49cf7b2f23a9", {
+    value0: node.minItems
+  }, "application-platform"));
+  if (typeof node.maxItems === "number") details.push(i18nText("auto.da155d891ab7", {
+    value0: node.maxItems
+  }, "application-platform"));
   if (node.items?.format) details.push(node.items.format);
-  if (node.properties) details.push(`${Object.keys(node.properties).length} 个字段`);
+  if (node.properties) details.push(i18nText("auto.b885d3de6b96", {
+    value0: Object.keys(node.properties).length
+  }, "application-platform"));
 
   return (
     <div className="provider-preview-field provider-preview-field-complex">
@@ -339,9 +362,9 @@ function ProviderCapabilityParameterPreview({ variant, contextLabel }: { variant
                     field.onChange(original ?? value);
                   }
                 }}>
-                  <SelectTrigger id={`provider-preview-${name}`} className="w-full"><SelectValue placeholder="请选择" /></SelectTrigger>
+                  <SelectTrigger id={`provider-preview-${name}`} className="w-full"><SelectValue placeholder={i18nText("auto.cf6032342502", {}, "application-platform")} /></SelectTrigger>
                   <SelectContent>
-                    {!required ? <SelectItem value="__empty">未设置</SelectItem> : null}
+                    {!required ? <SelectItem value="__empty">{i18nText("auto.af62b32dc920", {}, "application-platform")}</SelectItem> : null}
                     {node.enum.map((option) => <SelectItem key={String(option)} value={String(option)}>{formatEnumOption(option, name)}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -351,7 +374,7 @@ function ProviderCapabilityParameterPreview({ variant, contextLabel }: { variant
               return <Switch id={`provider-preview-${name}`} checked={Boolean(field.value)} onCheckedChange={field.onChange} />;
             }
             if (name === "prompt") {
-              return <Textarea id={`provider-preview-${name}`} value={String(field.value ?? "")} onChange={field.onChange} placeholder="描述希望生成的内容" />;
+              return <Textarea id={`provider-preview-${name}`} value={String(field.value ?? "")} onChange={field.onChange} placeholder={i18nText("auto.b752a4e88779", {}, "application-platform")} />;
             }
             if (type === "integer" || type === "number") {
               return (
@@ -378,14 +401,14 @@ function ProviderCapabilityParameterPreview({ variant, contextLabel }: { variant
     <Card size="sm" className="provider-preview-card">
       <CardHeader className="provider-preview-card-header">
         <div>
-          <CardTitle>参数</CardTitle>
+          <CardTitle>{i18nText("auto.9f2949a2502c", {}, "application-platform")}</CardTitle>
           <p>{contextLabel}</p>
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="恢复参数默认值" onClick={() => form.reset(defaults)}><RotateCcw /></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={i18nText("auto.b27be1753078", {}, "application-platform")} onClick={() => form.reset(defaults)}><RotateCcw /></Button>
           </TooltipTrigger>
-          <TooltipContent>恢复参数默认值</TooltipContent>
+          <TooltipContent>{i18nText("auto.b27be1753078", {}, "application-platform")}</TooltipContent>
         </Tooltip>
       </CardHeader>
       <CardContent>
@@ -393,9 +416,7 @@ function ProviderCapabilityParameterPreview({ variant, contextLabel }: { variant
           <div className="provider-preview-grid">{primaryEntries.map(([name, node]) => renderField(name, node))}</div>
           {advancedEntries.length ? (
             <div className="provider-preview-more">
-              <Button type="button" variant="ghost" className="provider-preview-more-trigger" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
-                更多参数
-                <ChevronDown className={cn("transition-transform", moreOpen && "rotate-180")} />
+              <Button type="button" variant="ghost" className="provider-preview-more-trigger" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>{i18nText("auto.b39df582ddb9", {}, "application-platform")}<ChevronDown className={cn("transition-transform", moreOpen && "rotate-180")} />
               </Button>
               {moreOpen ? <div className="provider-preview-grid provider-preview-more-content">{advancedEntries.map(([name, node]) => renderField(name, node))}</div> : null}
             </div>

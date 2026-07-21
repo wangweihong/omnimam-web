@@ -6,6 +6,7 @@ import { Button } from "./button"
 import { Input } from "./input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
+import { useTranslation } from "react-i18next"
 
 type ListOption = readonly [value: string, label: React.ReactNode]
 
@@ -30,13 +31,14 @@ function ListToolbar({
 function ListSearchField({
   className,
   inputClassName,
-  "aria-label": ariaLabel = "搜索列表",
+  "aria-label": ariaLabel,
   ...props
 }: React.ComponentProps<typeof Input> & { inputClassName?: string }) {
+  const { t } = useTranslation("common")
   return (
     <div data-slot="list-search-field" className={cn("list-search-field", className)}>
       <Search aria-hidden="true" />
-      <Input className={inputClassName} aria-label={ariaLabel} {...props} />
+      <Input className={inputClassName} aria-label={ariaLabel || t("list.search")} {...props} />
     </div>
   )
 }
@@ -107,6 +109,7 @@ function ListPagination({
   onPageSizeChange: (pageSize: number) => void
   className?: string
 }) {
+  const { t } = useTranslation("common")
   const labelId = React.useId()
   const start = total === 0 ? 0 : pageIndex * pageSize + 1
   const end = Math.min(total, pageIndex * pageSize + itemCount)
@@ -115,35 +118,35 @@ function ListPagination({
 
   return (
     <div data-slot="list-pagination" className={cn("list-pagination", className)}>
-      <span>{loading ? "加载中..." : <>显示 <strong>{start}-{end}</strong></>}</span>
-      <span>共 <strong>{total}</strong> 条</span>
+      <span>{loading ? t("list.loading") : t("list.showing", { start, end })}</span>
+      <span>{t("list.total", { total })}</span>
       <ListSelectFilter
         id={labelId}
-        label="每页"
+        label={t("list.perPage")}
         value={String(pageSize)}
         onValueChange={(value) => onPageSizeChange(Number(value))}
-        options={pageSizeOptions.map((option) => [String(option), `${option} 条`] as const)}
+        options={pageSizeOptions.map((option) => [String(option), t("list.items", { count: option })] as const)}
         disabled={loading}
         className="list-page-size"
         triggerClassName="list-page-size-trigger"
       />
-      <span><strong>{visiblePage}</strong> / <strong>{visiblePageCount}</strong> 页</span>
+      <span>{t("list.page", { page: visiblePage, total: visiblePageCount })}</span>
       <div className="list-pagination-actions">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" type="button" aria-label="上一页" onClick={() => onPageChange(pageIndex - 1)} disabled={loading || pageIndex <= 0 || total === 0}>
+            <Button variant="ghost" size="icon" type="button" aria-label={t("list.previous")} onClick={() => onPageChange(pageIndex - 1)} disabled={loading || pageIndex <= 0 || total === 0}>
               <ChevronLeft />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>上一页</TooltipContent>
+          <TooltipContent>{t("list.previous")}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" type="button" aria-label="下一页" onClick={() => onPageChange(pageIndex + 1)} disabled={loading || pageIndex >= pageCount - 1 || total === 0}>
+            <Button variant="ghost" size="icon" type="button" aria-label={t("list.next")} onClick={() => onPageChange(pageIndex + 1)} disabled={loading || pageIndex >= pageCount - 1 || total === 0}>
               <ChevronRight />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>下一页</TooltipContent>
+          <TooltipContent>{t("list.next")}</TooltipContent>
         </Tooltip>
       </div>
     </div>
