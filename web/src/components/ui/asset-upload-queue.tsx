@@ -2,7 +2,7 @@ import { createSHA256, sha256 } from "hash-wasm";
 import { Check, LoaderCircle, Upload, X } from "lucide-react";
 import pLimit from "p-limit";
 import pRetry from "p-retry";
-import { useRef, useState } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import {
   cancel_asset_upload,
   complete_asset_upload,
@@ -37,12 +37,18 @@ interface AssetUploadQueueProps {
   onComplete: () => void | Promise<void>;
 }
 
+export interface AssetUploadQueueHandle {
+  openPicker: () => void;
+}
+
 const uploadLimit = pLimit(2);
 
-export function AssetUploadQueue({ disabled, targetAssetId, onComplete }: AssetUploadQueueProps) {
+export const AssetUploadQueue = forwardRef<AssetUploadQueueHandle, AssetUploadQueueProps>(function AssetUploadQueue({ disabled, targetAssetId, onComplete }, ref) {
   const inputRef = useRef<HTMLInputElement>(null);
   const controllers = useRef(new Map<string, AbortController>());
   const [entries, setEntries] = useState<UploadEntry[]>([]);
+
+  useImperativeHandle(ref, () => ({ openPicker: () => { if (!disabled) inputRef.current?.click(); } }), [disabled]);
 
   const update = (key: string, value: Partial<UploadEntry>) => setEntries((current) => current.map((entry) => entry.key === key ? { ...entry, ...value } : entry));
 
@@ -96,7 +102,7 @@ export function AssetUploadQueue({ disabled, targetAssetId, onComplete }: AssetU
 
   return (
     <div className="asset-upload-queue">
-      <Button type="button" disabled={disabled} onClick={() => inputRef.current?.click()}><Upload />{targetAssetId ? i18nText("auto.cc3ba5df835d", {}, "asset-library") : i18nText("auto.5fe936fce9c6", {}, "asset-library")}</Button>
+      <Button type="button" disabled={disabled} title={disabled ? i18nText("workspace.uploadPermissionRequired", {}, "asset-library") : undefined} onClick={() => inputRef.current?.click()}><Upload />{targetAssetId ? i18nText("auto.cc3ba5df835d", {}, "asset-library") : i18nText("auto.5fe936fce9c6", {}, "asset-library")}</Button>
       <input ref={inputRef} type="file" multiple={!targetAssetId} hidden onChange={(event) => void addFiles(event.target.files)} />
       {entries.length ? <div className="asset-upload-items" role="status">{entries.map((entry) => (
         <div className="asset-upload-item" key={entry.key}>
@@ -112,7 +118,7 @@ export function AssetUploadQueue({ disabled, targetAssetId, onComplete }: AssetU
       ))}</div> : null}
     </div>
   );
-}
+});
 
 async function runUpload(
   entry: UploadEntry & { sha256: string },

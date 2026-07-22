@@ -1,6 +1,17 @@
 {
   "validation": { "nameRequired": "请输入名称", "contentRequired": "请输入内容" },
   "terminology": { "representation": "表现形式", "profile": "配置档案" },
+  "workspace": {
+    "searchMode": "搜索模式", "keywordSearch": "关键词搜索", "semanticSearch": "语义搜索", "searchPlaceholder": "搜索文件名、标签或媒体内容……", "moreFilters": "更多筛选",
+    "resultCount": "{{count}} 项", "selectedCount": "已选择 {{count}} 项", "cardSize": "调整素材显示尺寸", "smallerCards": "减小素材尺寸", "largerCards": "增大素材尺寸", "dimensionsOrDuration": "尺寸 / 时长", "mediaTypeColumn": "媒体类型", "mediaFormatColumn": "媒体格式", "capacityColumn": "容量", "backup": "备份", "selectLoaded": "选择已加载的全部素材",
+    "cycleViewMode": "当前{{current}}，切换到{{next}}", "nameColumn": "名称", "sortDescending": "按{{field}}降序排列", "sortAscending": "按{{field}}升序排列", "restoreDefaultSort": "恢复默认排序",
+    "loading": "正在加载素材", "loadingMore": "正在加载更多素材", "retryMore": "重新加载更多素材", "loadedCount": "已加载 {{count}} / {{total}} 项", "previewUnavailable": "预览不可用",
+    "versionAndReferences": "{{version}} 个版本 · {{references}} 个使用位置", "serverCapabilityPending": "等待服务端正式能力", "uploadPermissionRequired": "需要素材上传权限", "addToCollection": "加入集合", "favorite": "收藏素材", "download": "下载素材",
+    "viewer": "素材查看器", "closeViewer": "关闭素材查看器", "loadingViewer": "正在加载素材查看器", "toggleInfo": "显示或隐藏信息面板", "previousAsset": "上一个素材", "nextAsset": "下一个素材", "noBrowseContext": "从素材库打开后可在当前结果中切换",
+    "searchCurrentContext": "搜索当前素材结果", "tagsAndCollections": "标签和集合", "sourceAndUsage": "来源和使用关系", "basicInfo": "基本信息", "fullDetails": "完整详情", "backToViewer": "返回素材查看",
+    "zoomIn": "放大", "zoomOut": "缩小", "fitWindow": "适应窗口", "originalSize": "原始尺寸", "modelPosterOnly": "当前仅提供模型海报与基础信息",
+    "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项"
+  },
   "mediaTypes": {
     "image": "图片", "video": "视频", "audio": "音频", "text": "文本", "document": "文档", "model_3d": "3D 模型",
     "prompt": "提示词", "prompt_template": "提示词模板", "pdf": "PDF", "other": "其他"

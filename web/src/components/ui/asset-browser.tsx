@@ -1,0 +1,468 @@
+import { useQuery } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo, Play } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
+import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
+import { formatDateTime, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { Checkbox } from "./checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu";
+import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
+
+interface AssetBrowserProps {
+  assets: UserAsset[];
+  mode: AssetViewMode;
+  cardSize: number;
+  sortField: AssetSortField;
+  sortOrder: AssetSortOrder;
+  sortExplicit: boolean;
+  selectedIds: ReadonlySet<string>;
+  focusedAssetId?: string;
+  selectionAnchorId?: string;
+  initialScrollTop?: number;
+  queryKey: string;
+  loading?: boolean;
+  loadingMore?: boolean;
+  hasNextPage?: boolean;
+  nextPageError?: unknown;
+  onOpen: (asset: UserAsset, quick?: boolean) => void;
+  onLoadMore: () => void;
+  onRetryLoadMore: () => void;
+  onSelectionChange: (ids: Set<string>, anchorId?: string) => void;
+  onFocusedAssetChange: (id?: string) => void;
+  onScrollTopChange: (scrollTop: number) => void;
+  onSortChange: (field: AssetSortField) => void;
+  itemMenu?: (asset: UserAsset) => ReactNode;
+  batchMenu?: ReactNode;
+  blankMenu?: ReactNode;
+}
+
+export function AssetBrowser({
+  assets,
+  mode,
+  cardSize,
+  sortField,
+  sortOrder,
+  sortExplicit,
+  selectedIds,
+  focusedAssetId,
+  selectionAnchorId,
+  initialScrollTop = 0,
+  queryKey,
+  loading,
+  loadingMore,
+  hasNextPage,
+  nextPageError,
+  onOpen,
+  onLoadMore,
+  onRetryLoadMore,
+  onSelectionChange,
+  onFocusedAssetChange,
+  onScrollTopChange,
+  onSortChange,
+  itemMenu,
+  batchMenu,
+  blankMenu
+}: AssetBrowserProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const restoredKey = useRef<string>();
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [menu, setMenu] = useState<{ asset?: UserAsset; batch: boolean; blank?: boolean; x: number; y: number }>();
+  const [marquee, setMarquee] = useState<{ startX: number; startY: number; x: number; y: number }>();
+  const marqueeBaseSelection = useRef<Set<string>>(new Set());
+  const preferredCardWidth = mode === "small" ? Math.min(480, Math.max(280, cardSize * 1.8)) : cardSize;
+  const columns = mode === "list" ? 1 : calculateAssetColumnCount(containerWidth - 24, preferredCardWidth);
+  const rowCount = Math.ceil(assets.length / columns);
+  const gap = 12;
+  const actualCardWidth = columns > 0 ? Math.max(96, (containerWidth - 24 - gap * (columns - 1)) / columns) : cardSize;
+  const estimateSize = mode === "list" ? getAssetListRowHeight(cardSize) : mode === "small" ? 84 : Math.round(actualCardWidth + gap);
+  const virtualizer = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => estimateSize,
+    overscan: 3
+  });
+  const virtualRows = virtualizer.getVirtualItems();
+
+  useLayoutEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!scrollRef.current || restoredKey.current === queryKey) return;
+    scrollRef.current.scrollTop = initialScrollTop;
+    restoredKey.current = queryKey;
+  }, [initialScrollTop, queryKey]);
+
+  useEffect(() => {
+    const last = virtualRows[virtualRows.length - 1];
+    if (last && last.index >= rowCount - 3 && hasNextPage && !loadingMore) onLoadMore();
+  }, [hasNextPage, loadingMore, onLoadMore, rowCount, virtualRows]);
+
+  useEffect(() => virtualizer.measure(), [cardSize, columns, mode, virtualizer]);
+
+  const visibleIndexes = useMemo(() => new Set(virtualRows.flatMap((row) => Array.from({ length: columns }, (_, offset) => row.index * columns + offset))), [columns, virtualRows]);
+
+  function selectAsset(asset: UserAsset, event: MouseEvent | KeyboardEvent) {
+    const index = assets.findIndex((item) => item.id === asset.id);
+    const next = new Set(selectedIds);
+    if (event.shiftKey && selectionAnchorId) {
+      const anchorIndex = assets.findIndex((item) => item.id === selectionAnchorId);
+      if (anchorIndex >= 0 && index >= 0) {
+        const [start, end] = anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex];
+        assets.slice(start, end + 1).forEach((item) => next.add(item.id));
+        onSelectionChange(next, selectionAnchorId);
+        return;
+      }
+    }
+    if (next.has(asset.id)) next.delete(asset.id); else next.add(asset.id);
+    onSelectionChange(next, asset.id);
+  }
+
+  function handleClick(asset: UserAsset, event: MouseEvent) {
+    onFocusedAssetChange(asset.id);
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      selectAsset(asset, event);
+      setMenu(undefined);
+      return;
+    }
+    onSelectionChange(new Set([asset.id]), asset.id);
+    setMenu(undefined);
+  }
+
+  function handleDoubleClick(asset: UserAsset) {
+    setMenu(undefined);
+    onOpen(asset);
+  }
+
+  function handleContextMenu(asset: UserAsset, event: MouseEvent) {
+    event.preventDefault();
+    onFocusedAssetChange(asset.id);
+    if (selectedIds.size > 1) {
+      setMenu({ batch: true, x: event.clientX, y: event.clientY });
+      return;
+    }
+    if (!selectedIds.has(asset.id)) onSelectionChange(new Set([asset.id]), asset.id);
+    setMenu({ asset, batch: false, x: event.clientX, y: event.clientY });
+  }
+
+  function handleBrowserContextMenu(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    if (target.closest(".asset-list-header, [data-asset-id], button")) return;
+    event.preventDefault();
+    setMenu({ batch: false, blank: true, x: event.clientX, y: event.clientY });
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (mode === "list" || event.button !== 0 || (event.target as Element).closest("button, [data-asset-id]")) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    marqueeBaseSelection.current = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selectedIds) : new Set();
+    if (!event.shiftKey && !event.metaKey && !event.ctrlKey) onSelectionChange(new Set());
+    setMenu(undefined);
+    setMarquee({ startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY });
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!marquee) return;
+    const next = { ...marquee, x: event.clientX, y: event.clientY };
+    const left = Math.min(next.startX, next.x);
+    const right = Math.max(next.startX, next.x);
+    const top = Math.min(next.startY, next.y);
+    const bottom = Math.max(next.startY, next.y);
+    const selected = new Set(marqueeBaseSelection.current);
+    scrollRef.current?.querySelectorAll<HTMLElement>("[data-asset-id]").forEach((node) => {
+      const rect = node.getBoundingClientRect();
+      if (rect.left < right && rect.right > left && rect.top < bottom && rect.bottom > top) selected.add(node.dataset.assetId || "");
+    });
+    selected.delete("");
+    onSelectionChange(selected);
+    setMarquee(next);
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!marquee) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setMarquee(undefined);
+  }
+
+  function handleKeyDown(asset: UserAsset, event: KeyboardEvent<HTMLElement>) {
+    const index = assets.findIndex((item) => item.id === asset.id);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onSelectionChange(new Set());
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onOpen(asset);
+      return;
+    }
+    if (event.key === " ") {
+      event.preventDefault();
+      selectAsset(asset, event);
+      return;
+    }
+    const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" ? columns : event.key === "ArrowUp" ? -columns : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const nextIndex = Math.min(assets.length - 1, Math.max(0, index + delta));
+    const nextAsset = assets[nextIndex];
+    onFocusedAssetChange(nextAsset?.id);
+    virtualizer.scrollToIndex(Math.floor(nextIndex / columns), { align: "auto" });
+    requestAnimationFrame(() => scrollRef.current?.querySelector<HTMLElement>(`[data-asset-id="${CSS.escape(nextAsset?.id || "")}"]`)?.focus());
+  }
+
+  return (
+    <div
+      ref={scrollRef}
+      className={cn("asset-browser-virtual", `asset-browser-${mode}`)}
+      onScroll={(event) => onScrollTopChange(event.currentTarget.scrollTop)}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => setMarquee(undefined)}
+      onContextMenu={handleBrowserContextMenu}
+      aria-busy={loading || loadingMore}
+    >
+      <AssetListHeader selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
+      {loading && !assets.length ? <div className="asset-browser-state">{i18nText("workspace.loading", {}, "asset-library")}</div> : null}
+      {!loading && !assets.length ? <div className="asset-browser-state">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
+      {assets.length ? (
+        <div className="asset-virtual-spacer" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualRows.map((virtualRow) => {
+            const rowAssets = assets.slice(virtualRow.index * columns, virtualRow.index * columns + columns);
+            return (
+              <div
+                key={virtualRow.key}
+                className="asset-virtual-row"
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
+                style={{ transform: `translateY(${virtualRow.start}px)`, gridTemplateColumns: mode === "list" ? "1fr" : `repeat(${columns}, minmax(0, 1fr))` }}
+              >
+                {rowAssets.map((asset, offset) => (
+                  <AssetBrowserItem
+                    key={asset.id}
+                    asset={asset}
+                    index={virtualRow.index * columns + offset}
+                    mode={mode}
+                    selected={selectedIds.has(asset.id)}
+                    focused={focusedAssetId === asset.id}
+                    visible={visibleIndexes.has(virtualRow.index * columns + offset)}
+                    rowHeight={getAssetListRowHeight(cardSize)}
+                    onClick={handleClick}
+                    onDoubleClick={handleDoubleClick}
+                    onContextMenu={handleContextMenu}
+                    onKeyDown={handleKeyDown}
+                    onToggle={(item, checked) => {
+                      const next = new Set(selectedIds);
+                      if (checked) next.add(item.id); else next.delete(item.id);
+                      onSelectionChange(next, item.id);
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      {nextPageError || loadingMore ? <div className="asset-browser-footer">{nextPageError ? <button type="button" className="asset-load-retry" onClick={onRetryLoadMore}>{i18nText("workspace.retryMore", {}, "asset-library")}</button> : <span>{i18nText("workspace.loadingMore", {}, "asset-library")}</span>}</div> : null}
+      {marquee ? <span className="asset-selection-marquee" style={{ left: Math.min(marquee.startX, marquee.x), top: Math.min(marquee.startY, marquee.y), width: Math.abs(marquee.x - marquee.startX), height: Math.abs(marquee.y - marquee.startY) }} aria-hidden="true" /> : null}
+      <DropdownMenu open={Boolean(menu)} onOpenChange={(open) => { if (!open) setMenu(undefined); }}>
+        <DropdownMenuTrigger asChild><button type="button" className="asset-context-menu-anchor" style={{ left: menu?.x || 0, top: menu?.y || 0 }} aria-hidden="true" tabIndex={-1} /></DropdownMenuTrigger>
+        <DropdownMenuContent align="start" sideOffset={2}>{menu?.blank ? blankMenu : menu?.batch ? batchMenu : menu?.asset ? itemMenu?.(menu.asset) : null}</DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplicit, onSortChange, onSelectionChange }: {
+  selectedIds: ReadonlySet<string>;
+  assets: UserAsset[];
+  sortField: AssetSortField;
+  sortOrder: AssetSortOrder;
+  sortExplicit: boolean;
+  onSortChange: (field: AssetSortField) => void;
+  onSelectionChange: (ids: Set<string>, anchorId?: string) => void;
+}) {
+  const allSelected = assets.length > 0 && assets.every((asset) => selectedIds.has(asset.id));
+  const someSelected = assets.some((asset) => selectedIds.has(asset.id));
+  const selection = <Checkbox checked={someSelected && !allSelected ? "indeterminate" : allSelected} onCheckedChange={(checked) => onSelectionChange(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("workspace.selectLoaded", {}, "asset-library")} />;
+  return (
+    <div className="asset-list-header asset-list-columns" role="row">
+      <span role="columnheader">{selection}</span>
+      <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>
+      <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+      <SortableAssetHeader field="media_type" label={i18nText("workspace.mediaTypeColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+      <span role="columnheader">{i18nText("workspace.mediaFormatColumn", {}, "asset-library")}</span>
+      <SortableAssetHeader field="size_bytes" label={i18nText("workspace.capacityColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+      <span role="columnheader">{i18nText("auto.d45cb0d88922", {}, "asset-library")}</span>
+      <SortableAssetHeader field="updated_at" label={i18nText("auto.e1f31660a02b", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+    </div>
+  );
+}
+
+function SortableAssetHeader({ field, label, sortField, sortOrder, sortExplicit, onSortChange }: {
+  field: AssetSortField;
+  label: string;
+  sortField: AssetSortField;
+  sortOrder: AssetSortOrder;
+  sortExplicit: boolean;
+  onSortChange: (field: AssetSortField) => void;
+}) {
+  const active = sortExplicit && sortField === field;
+  const nextAction = !active ? i18nText("workspace.sortDescending", { field: label }, "asset-library") : sortOrder === "desc" ? i18nText("workspace.sortAscending", { field: label }, "asset-library") : i18nText("workspace.restoreDefaultSort", {}, "asset-library");
+  return (
+    <span role="columnheader" aria-sort={active ? sortOrder === "desc" ? "descending" : "ascending" : "none"}>
+      <button type="button" className={`asset-sort-button ${active ? "active" : ""}`} onClick={() => onSortChange(field)} aria-label={nextAction} title={nextAction}>{label}<span className="asset-sort-indicator" aria-hidden="true"><ChevronUp className={active && sortOrder === "asc" ? "selected" : ""} /><ChevronDown className={active && sortOrder === "desc" ? "selected" : ""} /></span></button>
+    </span>
+  );
+}
+
+function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
+  asset: UserAsset;
+  index: number;
+  mode: AssetViewMode;
+  selected: boolean;
+  focused: boolean;
+  visible: boolean;
+  rowHeight: number;
+  onClick: (asset: UserAsset, event: MouseEvent) => void;
+  onDoubleClick: (asset: UserAsset, event: MouseEvent) => void;
+  onContextMenu: (asset: UserAsset, event: MouseEvent) => void;
+  onKeyDown: (asset: UserAsset, event: KeyboardEvent<HTMLElement>) => void;
+  onToggle: (asset: UserAsset, checked: boolean) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [previewReady, setPreviewReady] = useState(false);
+  useEffect(() => {
+    if (!hovered) {
+      setPreviewReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setPreviewReady(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [hovered]);
+  const thumbnail = useAssetMediaUrl(asset, "thumbnail", visible);
+  const preview = useAssetMediaUrl(asset, asset.media_type === "video" ? "playback" : "preview", visible && previewReady && ["image", "video"].includes(asset.media_type));
+  const mediaUrl = preview.data || thumbnail.data;
+  const abnormal = asset.thumbnail_status === "failed" || asset.preview_status === "failed" || asset.current_version?.status === "failed" || asset.current_version?.status === "ready_with_warnings";
+  const itemProps = {
+    className: cn("asset-browser-item", `asset-browser-item-${mode}`, selected && "selected", focused && "focused"),
+    "data-asset-id": asset.id,
+    role: "button",
+    tabIndex: focused || (!focused && index === 0) ? 0 : -1,
+    "aria-selected": selected,
+    onClick: (event: MouseEvent<HTMLElement>) => onClick(asset, event),
+    onDoubleClick: (event: MouseEvent<HTMLElement>) => onDoubleClick(asset, event),
+    onContextMenu: (event: MouseEvent<HTMLElement>) => onContextMenu(asset, event),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => onKeyDown(asset, event),
+    onMouseEnter: () => setHovered(true),
+    onMouseLeave: () => setHovered(false)
+  } as const;
+
+  if (mode === "list") {
+    return (
+      <article {...itemProps} className={cn(itemProps.className, "asset-list-columns")} style={{ minHeight: rowHeight }}>
+        <span onClick={(event) => event.stopPropagation()}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
+        <span className="table-sequence-cell">{index + 1}</span>
+        <span className="asset-list-identity"><AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} /><span><strong>{asset.display_name}</strong></span></span>
+        <span>{getAssetMediaTypeLabel(asset.media_type)}</span>
+        <span>{asset.format || "-"}</span>
+        <span>{formatBytes(asset.size_bytes)}</span>
+        <span>{getAssetSourceTypeLabel(asset.source_type)}</span>
+        <span>{formatDateTime(asset.updated_at)}</span>
+      </article>
+    );
+  }
+
+  if (mode === "small") {
+    return (
+      <article {...itemProps}>
+        <div className="asset-tile-preview asset-small-preview">
+          <AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} />
+          {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
+        </div>
+        <div className="asset-small-copy">
+          <strong title={asset.display_name}>{asset.display_name}</strong>
+          <span>{formatBytes(asset.size_bytes)}</span>
+          <span>{formatDateTime(asset.updated_at)}</span>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article {...itemProps}>
+      <div className="asset-tile-preview">
+        <AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} />
+        {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
+        <span className="asset-tile-name" title={asset.display_name}>{asset.display_name}</span>
+      </div>
+    </article>
+  );
+}
+
+function AssetMedia({ asset, url, dynamic }: { asset: UserAsset; url?: string; dynamic?: boolean }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  if (!url || failedUrl === url) return <span className="asset-media-fallback">{mediaIcon(asset.media_type)}</span>;
+  if (asset.media_type === "video" && dynamic) return <video src={url} muted autoPlay loop playsInline onError={() => setFailedUrl(url)} />;
+  return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(url)} />;
+}
+
+export function useAssetMediaUrl(asset: UserAsset, type: "thumbnail" | "preview" | "playback", enabled: boolean) {
+  return useQuery({
+    queryKey: ["asset-media-url", asset.current_version_id, type],
+    enabled: enabled && Boolean(asset.current_version_id),
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const representations = unwrap(await list_asset_representations({ asset_version_id: asset.current_version_id || "" }, { signal }));
+      const candidates = type === "preview" ? ["preview", "thumbnail", "original"] : type === "playback" ? ["playback", "preview"] : ["thumbnail"];
+      const representation = candidates.map((candidate) => representations.items.find((item) => item.representation_type === candidate && item.status === "ready")).find(Boolean);
+      if (!representation) return null;
+      const access = unwrap(await get_asset_representation_access_url({ representation_id: representation.id, disposition: "inline" }, { signal }));
+      return access.access_url;
+    }
+  });
+}
+
+function unwrap<T>(value: T | BusinessError): T {
+  if (value && typeof value === "object" && "code" in value) throw new Error(getLocalizedErrorMessage(value));
+  return value as T;
+}
+
+function mediaIcon(mediaType: UserAsset["media_type"]) {
+  if (mediaType === "image") return <FileImage aria-hidden="true" />;
+  if (mediaType === "video") return <><FileVideo aria-hidden="true" /><Play className="asset-media-play" aria-hidden="true" /></>;
+  if (mediaType === "audio") return <FileAudio aria-hidden="true" />;
+  if (["text", "prompt", "prompt_template", "document", "pdf"].includes(mediaType)) return <FileText aria-hidden="true" />;
+  return <File aria-hidden="true" />;
+}
+
+function formatDimensionsOrDuration(asset: UserAsset) {
+  if (asset.duration_seconds !== undefined && asset.duration_seconds > 0) return formatDuration(asset.duration_seconds);
+  if (asset.width && asset.height) return `${asset.width} × ${asset.height}`;
+  return "-";
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remaining = Math.floor(seconds % 60);
+  return `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+}
+
+function formatBytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`;
+  return `${(value / 1024 ** 3).toFixed(1)} GB`;
+}
+
+export function selectAssetRepresentation(items: AssetRepresentation[], mediaType: UserAsset["media_type"]) {
+  const order = mediaType === "video" || mediaType === "audio" ? ["playback", "preview", "original"] : ["preview", "canonical", "original", "thumbnail"];
+  return order.map((type) => items.find((item) => item.representation_type === type && item.status === "ready")).find(Boolean);
+}

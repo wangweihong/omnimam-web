@@ -1,6 +1,17 @@
 {
   "validation": { "nameRequired": "Enter a name", "contentRequired": "Enter content" },
   "terminology": { "representation": "Representation", "profile": "Profile" },
+  "workspace": {
+    "searchMode": "Search mode", "keywordSearch": "Keyword search", "semanticSearch": "Semantic search", "searchPlaceholder": "Search filenames, tags, or media content…", "moreFilters": "More filters",
+    "resultCount": "{{count}} items", "selectedCount": "{{count}} selected", "cardSize": "Adjust asset display size", "smallerCards": "Decrease asset size", "largerCards": "Increase asset size", "dimensionsOrDuration": "Dimensions / Duration", "mediaTypeColumn": "Media type", "mediaFormatColumn": "Media format", "capacityColumn": "Size", "backup": "Back up", "selectLoaded": "Select all loaded assets",
+    "cycleViewMode": "Current: {{current}}; switch to {{next}}", "nameColumn": "Name", "sortDescending": "Sort {{field}} descending", "sortAscending": "Sort {{field}} ascending", "restoreDefaultSort": "Restore default sorting",
+    "loading": "Loading assets", "loadingMore": "Loading more assets", "retryMore": "Retry loading more assets", "loadedCount": "Loaded {{count}} of {{total}}", "previewUnavailable": "Preview unavailable",
+    "versionAndReferences": "{{version}} versions · {{references}} usages", "serverCapabilityPending": "Waiting for the server capability", "uploadPermissionRequired": "Asset upload permission is required", "addToCollection": "Add to collection", "favorite": "Favorite asset", "download": "Download asset",
+    "viewer": "Asset viewer", "closeViewer": "Close asset viewer", "loadingViewer": "Loading asset viewer", "toggleInfo": "Show or hide information panel", "previousAsset": "Previous asset", "nextAsset": "Next asset", "noBrowseContext": "Open from the asset library to navigate within the current results",
+    "searchCurrentContext": "Search the current asset results", "tagsAndCollections": "Tags and collections", "sourceAndUsage": "Source and usage", "basicInfo": "Basic information", "fullDetails": "Full details", "backToViewer": "Back to viewer",
+    "zoomIn": "Zoom in", "zoomOut": "Zoom out", "fitWindow": "Fit to window", "originalSize": "Original size", "modelPosterOnly": "Only the model poster and basic information are available",
+    "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets"
+  },
   "mediaTypes": {
     "image": "Image", "video": "Video", "audio": "Audio", "text": "Text", "document": "Document", "model_3d": "3D model",
     "prompt": "Prompt", "prompt_template": "Prompt template", "pdf": "PDF", "other": "Other"

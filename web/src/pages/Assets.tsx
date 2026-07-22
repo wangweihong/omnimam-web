@@ -1,28 +1,32 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArchiveRestore, Download, Grid2X2, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
-import pLimit from "p-limit";
-import { useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Archive, ArchiveRestore, BookmarkPlus, Boxes, Download, Grid2X2, LayoutGrid, List, Minus, MoreHorizontal, Plus, RefreshCw, RotateCcw, Save, SlidersHorizontal, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
-import { AssetTable, type AssetViewMode } from "../components/ui/asset-table";
-import { AssetUploadQueue } from "../components/ui/asset-upload-queue";
+import { AssetBrowser } from "../components/ui/asset-browser";
+import { AssetBatchCollectionDialog } from "../components/ui/asset-batch-collection-dialog";
+import { AssetTable } from "../components/ui/asset-table";
+import { AssetViewer } from "../components/ui/asset-viewer";
+import { assetWorkspaceQueryKey, getNextAssetSort, getNextAssetViewMode, parseAssetWorkspaceQuery, serializeAssetWorkspaceQuery, useAssetWorkspaceStore, type AssetWorkspaceQuery } from "../components/ui/asset-workspace-state";
+import { AssetUploadQueue, type AssetUploadQueueHandle } from "../components/ui/asset-upload-queue";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogFooter as DialogActions, DialogHeader, DialogTitle } from "../components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { FormGrid, FormGridItem, FormSection } from "../components/ui/form-layout";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { ListPagination, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Slider } from "../components/ui/slider";
 import { Switch } from "../components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Textarea } from "../components/ui/textarea";
@@ -96,53 +100,75 @@ const pageSizes = [10, 20, 50, 100];
 const mediaTypes: MediaType[] = ["image", "video", "audio", "text", "document", "model_3d", "prompt", "prompt_template", "pdf", "other"];
 const sourceTypes: SourceType[] = ["upload", "canvas_output", "application_output"];
 
-interface AssetListFilters {
-  keyword: string;
-  selector: string;
-  naturalLanguage: string;
-  mediaType: string;
-  sourceType: string;
-  status: "active" | "archived" | "deleted";
-  sortField: "display_name" | "size_bytes" | "media_type" | "format" | "created_at" | "updated_at";
-  sortOrder: "asc" | "desc";
-  pageNum: number;
-  pageSize: number;
-}
-
 export function Assets({ permissions }: { permissions: AssetPermissions }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { assetId } = useParams();
+  const [, setSearchParams] = useSearchParams();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [inputKeyword, setInputKeyword] = useState("");
-  const [filters, setFilters] = useState<AssetListFilters>({ keyword: "", selector: "", naturalLanguage: "", mediaType: "", sourceType: "", status: "active", sortField: "updated_at", sortOrder: "desc", pageNum: 0, pageSize: 20 });
-  const [viewMode, setViewMode] = useState<AssetViewMode>("list");
-  const [selectedIds, setSelectedIds] = useState(new Set<string>());
+  const uploadQueueRef = useRef<AssetUploadQueueHandle>(null);
+  const storedViewMode = useAssetWorkspaceStore((state) => state.viewMode);
+  const storedCardSize = useAssetWorkspaceStore((state) => state.cardSize);
+  const selectedIdList = useAssetWorkspaceStore((state) => state.selectedIds);
+  const focusedAssetId = useAssetWorkspaceStore((state) => state.focusedAssetId);
+  const selectionAnchorId = useAssetWorkspaceStore((state) => state.selectionAnchorId);
+  const scrollByQuery = useAssetWorkspaceStore((state) => state.scrollByQuery);
+  const setStoredViewMode = useAssetWorkspaceStore((state) => state.setViewMode);
+  const setStoredCardSize = useAssetWorkspaceStore((state) => state.setCardSize);
+  const setSelectedIdList = useAssetWorkspaceStore((state) => state.setSelectedIds);
+  const setFocusedAssetId = useAssetWorkspaceStore((state) => state.setFocusedAssetId);
+  const setSelectionAnchorId = useAssetWorkspaceStore((state) => state.setSelectionAnchorId);
+  const setScrollTop = useAssetWorkspaceStore((state) => state.setScrollTop);
+  const clearSelection = useAssetWorkspaceStore((state) => state.clearSelection);
+  const workspaceQuery = useMemo(() => parseAssetWorkspaceQuery(location.search, { viewMode: storedViewMode, cardSize: storedCardSize }), [location.search, storedCardSize, storedViewMode]);
+  const querySignature = useMemo(() => assetWorkspaceQueryKey(workspaceQuery), [workspaceQuery]);
+  const [inputQuery, setInputQuery] = useState(workspaceQuery.query);
+  const [inputSelector, setInputSelector] = useState(workspaceQuery.selector);
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(workspaceQuery.selector));
   const [canonicalOpen, setCanonicalOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
-  const query = useQuery({
-    queryKey: [...queryKeys.assets.lists, filters],
-    queryFn: async () => unwrap(await list_assets({
-      page_num: filters.pageNum,
-      page_size: filters.pageSize,
-      keyword: filters.keyword || undefined,
-      selector: filters.selector || undefined,
-      natural_language_query: filters.naturalLanguage || undefined,
-      media_type: (filters.mediaType || undefined) as MediaType | undefined,
-      source_type: (filters.sourceType || undefined) as SourceType | undefined,
-      status: filters.status,
-      sort_field: filters.sortField,
-      sort_order: filters.sortOrder
-    })),
-    placeholderData: (previous) => previous
+  const [collectionOpen, setCollectionOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserAsset>();
+  const selectedIds = useMemo(() => new Set(selectedIdList), [selectedIdList]);
+  const query = useInfiniteQuery({
+    queryKey: [...queryKeys.assets.lists, querySignature],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => unwrap(await list_assets({
+      page_num: pageParam,
+      page_size: 100,
+      keyword: workspaceQuery.searchMode === "keyword" ? workspaceQuery.query || undefined : undefined,
+      selector: workspaceQuery.selector || undefined,
+      natural_language_query: workspaceQuery.searchMode === "semantic" ? workspaceQuery.query || undefined : undefined,
+      media_type: workspaceQuery.mediaType || undefined,
+      source_type: workspaceQuery.sourceType || undefined,
+      status: workspaceQuery.status,
+      sort_field: workspaceQuery.sortField,
+      sort_order: workspaceQuery.sortOrder
+    }, { signal })),
+    getNextPageParam: (lastPage, pages) => pages.reduce((count, page) => count + page.items.length, 0) < lastPage.total ? pages.length : undefined
   });
-  const assets = query.data?.items ?? [];
-  const total = query.data?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
-  const thumbnailQuery = useQuery({
-    queryKey: ["asset-thumbnails", assets.map((asset) => [asset.id, asset.current_version_id, asset.resource_version, asset.thumbnail_status])],
-    queryFn: () => loadAssetThumbnailUrls(assets),
-    enabled: assets.some((asset) => asset.thumbnail_status === "ready" && asset.current_version_id)
-  });
+  const assets = useMemo(() => {
+    const byId = new Map<string, UserAsset>();
+    query.data?.pages.forEach((page) => page.items.forEach((asset) => byId.set(asset.id, asset)));
+    return [...byId.values()];
+  }, [query.data]);
+  const total = query.data?.pages[0]?.total ?? 0;
+  const contextAvailable = Boolean((location.state as { fromAssetLibrary?: boolean } | null)?.fromAssetLibrary);
+  const nextViewMode = getNextAssetViewMode(workspaceQuery.viewMode);
+  const ViewModeIcon = workspaceQuery.viewMode === "list" ? List : workspaceQuery.viewMode === "small" ? Grid2X2 : LayoutGrid;
+  const currentViewLabel = workspaceQuery.viewMode === "list" ? i18nText("auto.dbf93bf066e6", {}, "asset-library") : workspaceQuery.viewMode === "small" ? i18nText("auto.a523e9057f59", {}, "asset-library") : i18nText("auto.acb0cc2e8625", {}, "asset-library");
+  const nextViewLabel = nextViewMode === "list" ? i18nText("auto.dbf93bf066e6", {}, "asset-library") : nextViewMode === "small" ? i18nText("auto.a523e9057f59", {}, "asset-library") : i18nText("auto.acb0cc2e8625", {}, "asset-library");
+
+  useEffect(() => { setInputQuery(workspaceQuery.query); setInputSelector(workspaceQuery.selector); }, [workspaceQuery.query, workspaceQuery.selector]);
+  useEffect(() => { clearSelection(); }, [clearSelection, querySignature]);
+
+  const updateWorkspaceQuery = useCallback((patch: Partial<AssetWorkspaceQuery>) => {
+    const next = { ...workspaceQuery, ...patch };
+    if (patch.viewMode) setStoredViewMode(patch.viewMode);
+    if (patch.cardSize !== undefined) setStoredCardSize(patch.cardSize);
+    setSearchParams(serializeAssetWorkspaceQuery(next), { replace: true, state: location.state });
+  }, [location.state, setSearchParams, setStoredCardSize, setStoredViewMode, workspaceQuery]);
 
   async function archive(asset: UserAsset) {
     await unwrap(await update_asset({ asset_id: asset.id }, { status: "archived", resource_version: asset.resource_version }));
@@ -156,40 +182,79 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
     await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
   }
 
+  function openAsset(asset: UserAsset) {
+    setFocusedAssetId(asset.id);
+    navigate({ pathname: `/assets/library/${encodeURIComponent(asset.id)}`, search: location.search }, { state: { fromAssetLibrary: true } });
+  }
+
+  function navigateViewer(asset: UserAsset) {
+    setFocusedAssetId(asset.id);
+    navigate({ pathname: `/assets/library/${encodeURIComponent(asset.id)}`, search: location.search }, { replace: true, state: { fromAssetLibrary: contextAvailable } });
+  }
+
+  const itemMenu = useCallback((asset: UserAsset) => <>
+    <DropdownMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Download />{i18nText("workspace.download", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Save />{i18nText("workspace.backup", {}, "asset-library")}</DropdownMenuItem>
+    {permissions.canUpdate && asset.status === "active" ? <DropdownMenuItem onSelect={() => void archive(asset)}><ArchiveRestore />{i18nText("auto.fbd3f74cc826", {}, "asset-library")}</DropdownMenuItem> : null}
+    <DropdownMenuSeparator />
+    {permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(asset)}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem> : null}
+  </>, [permissions]);
+
+  const batchMenu = <>
+    <DropdownMenuLabel>{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</DropdownMenuLabel>
+    <DropdownMenuSeparator />
+    <DropdownMenuItem disabled={!permissions.canManageLabels} onSelect={() => setBatchOpen(true)}><BookmarkPlus />{i18nText("auto.22639aa0957c", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={!permissions.canManageCollections || !permissions.canReadCollections} onSelect={() => setCollectionOpen(true)}><Boxes />{i18nText("workspace.addToCollection", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Download />{i18nText("workspace.download", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Save />{i18nText("workspace.backup", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Archive />{i18nText("auto.816bb347a036", {}, "asset-library")}</DropdownMenuItem>
+    <DropdownMenuSeparator />
+    <DropdownMenuItem disabled variant="destructive" title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem>
+  </>;
+
   return (
-    <section className="asset-library-page">
-      <PageHeader title={i18nText("auto.dc5269c7bd69", {}, "asset-library")} />
-      <ApiErrorView error={query.error} title={i18nText("auto.c9a29094f0f7", {}, "asset-library")} />
-      <ListShell>
-        <ListToolbar leading={selectedIds.size ? <div className="asset-batch-actions"><strong>{i18nText("auto.a7961e638b7b", {}, "asset-library")}{selectedIds.size}{i18nText("auto.fd1c7f261650", {}, "asset-library")}</strong><Button variant="outline" type="button" disabled={!permissions.canManageLabels} onClick={() => setBatchOpen(true)}>{i18nText("auto.22639aa0957c", {}, "asset-library")}</Button><Button variant="outline" type="button" disabled title={i18nText("auto.2f1706765406", {}, "asset-library")}>{i18nText("auto.816bb347a036", {}, "asset-library")}</Button><Button variant="destructive" type="button" disabled title={i18nText("auto.9c004174a801", {}, "asset-library")}>{i18nText("auto.fc11bfa9bff8", {}, "asset-library")}</Button></div> : undefined}>
-          <ListSearchField value={inputKeyword} onChange={(event) => setInputKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") setFilters((current) => ({ ...current, keyword: inputKeyword.trim(), pageNum: 0 })); }} placeholder={i18nText("auto.e064d810de1f", {}, "asset-library")} aria-label={i18nText("auto.e064d810de1f", {}, "asset-library")} />
-          <ListSelectFilter label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")} value={filters.mediaType || "__all"} onValueChange={(value) => setFilters((current) => ({ ...current, mediaType: value === "__all" ? "" : value, pageNum: 0 }))} options={[["__all", i18nText("auto.221baea75ae6", {}, "asset-library")], ...mediaTypes.map((value) => [value, getAssetMediaTypeLabel(value)] as const)]} />
-          <ListSelectFilter label={i18nText("auto.d45cb0d88922", {}, "asset-library")} value={filters.sourceType || "__all"} onValueChange={(value) => setFilters((current) => ({ ...current, sourceType: value === "__all" ? "" : value, pageNum: 0 }))} options={[["__all", i18nText("auto.ae766d0c5861", {}, "asset-library")], ...sourceTypes.map((value) => [value, getAssetSourceTypeLabel(value)] as const)]} />
-          <ListSelectFilter label={i18nText("auto.7cbaa0975c90", {}, "asset-library")} value={filters.status} onValueChange={(value) => setFilters((current) => ({ ...current, status: value as AssetListFilters["status"], pageNum: 0 }))} options={[["active", getStatusLabel("active")], ["archived", getStatusLabel("archived")]]} />
-          <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.298875ee0a2d", {}, "asset-library")} disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.298875ee0a2d", {}, "asset-library")}</TooltipContent></Tooltip>
-          <div className="asset-view-switch" role="group" aria-label={i18nText("auto.1e11c809424b", {}, "asset-library")}><Button variant={viewMode === "list" ? "secondary" : "ghost"} size="icon-sm" type="button" aria-label={i18nText("auto.dbf93bf066e6", {}, "asset-library")} title={i18nText("auto.dbf93bf066e6", {}, "asset-library")} onClick={() => setViewMode("list")}><List /></Button><Button variant={viewMode === "small" ? "secondary" : "ghost"} size="icon-sm" type="button" aria-label={i18nText("auto.a523e9057f59", {}, "asset-library")} title={i18nText("auto.a523e9057f59", {}, "asset-library")} onClick={() => setViewMode("small")}><Grid2X2 /></Button><Button variant={viewMode === "large" ? "secondary" : "ghost"} size="icon-sm" type="button" aria-label={i18nText("auto.acb0cc2e8625", {}, "asset-library")} title={i18nText("auto.acb0cc2e8625", {}, "asset-library")} onClick={() => setViewMode("large")}><LayoutGrid /></Button></div>
-          {permissions.canCreate ? <Button type="button" onClick={() => setCanonicalOpen(true)}><Plus />{i18nText("auto.59ccb052c143", {}, "asset-library")}</Button> : null}
-          {permissions.canUpload ? <AssetUploadQueue onComplete={() => queryClient.invalidateQueries({ queryKey: queryKeys.assets.root })} /> : null}
-        </ListToolbar>
-        <div className="asset-advanced-filters"><Input value={filters.selector} onChange={(event) => setFilters((current) => ({ ...current, selector: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") setFilters((current) => ({ ...current, pageNum: 0 })); }} placeholder="Selector" aria-label={i18nText("auto.115a548eb0cb", {}, "asset-library")} /><Input value={filters.naturalLanguage} onChange={(event) => setFilters((current) => ({ ...current, naturalLanguage: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") setFilters((current) => ({ ...current, pageNum: 0 })); }} placeholder={i18nText("auto.b54a05b794a1", {}, "asset-library")} aria-label={i18nText("auto.b54a05b794a1", {}, "asset-library")} /><ListSelectFilter label={i18nText("auto.5bc36cb29f27", {}, "asset-library")} value={`${filters.sortField}:${filters.sortOrder}`} onValueChange={(value) => { const [sortField, sortOrder] = value.split(":") as [AssetListFilters["sortField"], AssetListFilters["sortOrder"]]; setFilters((current) => ({ ...current, sortField, sortOrder, pageNum: 0 })); }} options={[["updated_at:desc", i18nText("auto.7b6e4fb4ffc5", {}, "asset-library")], ["created_at:desc", i18nText("auto.72d104a07cc4", {}, "asset-library")], ["display_name:asc", i18nText("auto.0bc225abff16", {}, "asset-library")], ["size_bytes:desc", i18nText("auto.018a235595e1", {}, "asset-library")]]} /></div>
-        <AssetTable assets={assets} mode={viewMode} selectedIds={selectedIds} onSelectionChange={setSelectedIds} onOpen={(asset) => navigate(`/assets/library/${encodeURIComponent(asset.id)}`)} actions={(asset) => <AssetRowActions asset={asset} permissions={permissions} onArchive={() => void archive(asset)} onDelete={() => void remove(asset)} />} thumbnailUrls={thumbnailQuery.data} />
-        <ListPagination total={total} itemCount={assets.length} pageIndex={Math.min(filters.pageNum, pageCount - 1)} pageSize={filters.pageSize} pageCount={pageCount} loading={query.isFetching} pageSizeOptions={pageSizes} onPageChange={(pageNum) => setFilters((current) => ({ ...current, pageNum }))} onPageSizeChange={(pageSize) => setFilters((current) => ({ ...current, pageSize, pageNum: 0 }))} />
-      </ListShell>
-      {canonicalOpen ? <CanonicalAssetDialog onClose={() => setCanonicalOpen(false)} onCreated={async (asset) => { setCanonicalOpen(false); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); navigate(`/assets/library/${encodeURIComponent(asset.id)}`); }} /> : null}
-      {batchOpen ? <BatchLabelsDialog assetIds={[...selectedIds]} onClose={() => setBatchOpen(false)} onSaved={async () => { setBatchOpen(false); setSelectedIds(new Set()); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
+    <section className={`asset-workspace ${assetId ? "viewer-open" : ""}`}>
+      <div className="asset-workspace-browser">
+        <div className="asset-workspace-primary-toolbar">
+          <div className="asset-search-control">
+            <Select value={workspaceQuery.searchMode} onValueChange={(value) => updateWorkspaceQuery({ searchMode: value as AssetWorkspaceQuery["searchMode"], query: "" })}><SelectTrigger aria-label={i18nText("workspace.searchMode", {}, "asset-library")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="keyword">{i18nText("workspace.keywordSearch", {}, "asset-library")}</SelectItem><SelectItem value="semantic">{i18nText("workspace.semanticSearch", {}, "asset-library")}</SelectItem></SelectContent></Select>
+            <Input value={inputQuery} onChange={(event) => setInputQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") updateWorkspaceQuery({ query: inputQuery.trim() }); }} placeholder={i18nText("workspace.searchPlaceholder", {}, "asset-library")} aria-label={i18nText("workspace.searchPlaceholder", {}, "asset-library")} />
+          </div>
+          <div className="asset-workspace-create-actions"><AssetUploadQueue ref={uploadQueueRef} disabled={!permissions.canUpload} onComplete={() => queryClient.invalidateQueries({ queryKey: queryKeys.assets.root })} />{permissions.canCreate ? <Button type="button" onClick={() => setCanonicalOpen(true)}><Plus />{i18nText("auto.59ccb052c143", {}, "asset-library")}</Button> : null}</div>
+        </div>
+        <div className="asset-type-tabs" role="group" aria-label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")}>{mediaTypes.map((mediaType) => <Button key={mediaType} className={workspaceQuery.mediaType === mediaType ? "asset-type-filter is-active" : "asset-type-filter"} variant="ghost" size="sm" aria-pressed={workspaceQuery.mediaType === mediaType} onClick={() => updateWorkspaceQuery({ mediaType: workspaceQuery.mediaType === mediaType ? "" : mediaType })}>{getAssetMediaTypeLabel(mediaType)}</Button>)}<Button variant={advancedOpen ? "secondary" : "ghost"} size="sm" onClick={() => setAdvancedOpen((value) => !value)}><SlidersHorizontal />{i18nText("workspace.moreFilters", {}, "asset-library")}</Button><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="asset-view-cycle" aria-label={i18nText("workspace.cycleViewMode", { current: currentViewLabel, next: nextViewLabel }, "asset-library")} onClick={() => updateWorkspaceQuery({ viewMode: nextViewMode })}><ViewModeIcon /></Button></TooltipTrigger><TooltipContent>{i18nText("workspace.cycleViewMode", { current: currentViewLabel, next: nextViewLabel }, "asset-library")}</TooltipContent></Tooltip><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={i18nText("auto.298875ee0a2d", {}, "asset-library")} disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.298875ee0a2d", {}, "asset-library")}</TooltipContent></Tooltip></div>
+        {advancedOpen ? <div className="asset-advanced-filters"><Input value={inputSelector} onChange={(event) => setInputSelector(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") updateWorkspaceQuery({ selector: inputSelector.trim() }); }} placeholder={i18nText("auto.115a548eb0cb", {}, "asset-library")} /><ListSelectFilter label={i18nText("auto.d45cb0d88922", {}, "asset-library")} value={workspaceQuery.sourceType || "__all"} onValueChange={(value) => updateWorkspaceQuery({ sourceType: value === "__all" ? "" : value as SourceType })} options={[["__all", i18nText("auto.ae766d0c5861", {}, "asset-library")], ...sourceTypes.map((value) => [value, getAssetSourceTypeLabel(value)] as const)]} /><ListSelectFilter label={i18nText("auto.7cbaa0975c90", {}, "asset-library")} value={workspaceQuery.status} onValueChange={(value) => updateWorkspaceQuery({ status: value as AssetWorkspaceQuery["status"] })} options={[["active", getStatusLabel("active")], ["archived", getStatusLabel("archived")]]} /></div> : null}
+        {query.error && !query.isFetchNextPageError ? <ApiErrorView error={query.error} title={i18nText("auto.c9a29094f0f7", {}, "asset-library")} /> : null}
+        <AssetBrowser assets={assets} mode={workspaceQuery.viewMode} cardSize={workspaceQuery.cardSize} sortField={workspaceQuery.sortField} sortOrder={workspaceQuery.sortOrder} sortExplicit={workspaceQuery.sortExplicit} selectedIds={selectedIds} focusedAssetId={focusedAssetId} selectionAnchorId={selectionAnchorId} queryKey={querySignature} initialScrollTop={scrollByQuery[querySignature]} loading={query.isLoading} loadingMore={query.isFetchingNextPage} hasNextPage={query.hasNextPage} nextPageError={query.isFetchNextPageError ? query.error : undefined} onOpen={openAsset} onLoadMore={() => void query.fetchNextPage()} onRetryLoadMore={() => void query.fetchNextPage()} onSortChange={(field) => updateWorkspaceQuery(getNextAssetSort(workspaceQuery, field))} onSelectionChange={(ids, anchorId) => { setSelectedIdList([...ids]); setSelectionAnchorId(anchorId); }} onFocusedAssetChange={setFocusedAssetId} onScrollTopChange={(scrollTop) => setScrollTop(querySignature, scrollTop)} itemMenu={itemMenu} batchMenu={batchMenu} blankMenu={<DropdownMenuItem disabled={!permissions.canUpload} onSelect={() => uploadQueueRef.current?.openPicker()}><Upload />{i18nText("auto.5fe936fce9c6", {}, "asset-library")}</DropdownMenuItem>} />
+        <footer className="asset-workspace-footer">
+          <span className="asset-loaded-summary"><span>{query.isFetchingNextPage ? i18nText("workspace.loadingMore", {}, "asset-library") : i18nText("workspace.loadedCount", { count: assets.length, total }, "asset-library")}</span>{selectedIds.size ? <span className="asset-selected-summary">{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</span> : null}</span>
+          <div className="asset-size-control">
+            <Button variant="ghost" size="icon-sm" aria-label={i18nText("workspace.smallerCards", {}, "asset-library")} title={i18nText("workspace.smallerCards", {}, "asset-library")} disabled={workspaceQuery.cardSize <= 96} onClick={() => updateWorkspaceQuery({ cardSize: workspaceQuery.cardSize - 16 })}><Minus /></Button>
+            <Slider min={96} max={480} step={4} value={workspaceQuery.cardSize} aria-label={i18nText("workspace.cardSize", {}, "asset-library")} onValueChange={(cardSize) => updateWorkspaceQuery({ cardSize })} />
+            <Button variant="ghost" size="icon-sm" aria-label={i18nText("workspace.largerCards", {}, "asset-library")} title={i18nText("workspace.largerCards", {}, "asset-library")} disabled={workspaceQuery.cardSize >= 480} onClick={() => updateWorkspaceQuery({ cardSize: workspaceQuery.cardSize + 16 })}><Plus /></Button>
+            <output aria-live="polite">{workspaceQuery.cardSize}px</output>
+          </div>
+        </footer>
+      </div>
+      {assetId ? <AssetViewer assetId={assetId} contextAssets={assets} contextAvailable={contextAvailable} searchValue={workspaceQuery.query} hasNextPage={query.hasNextPage} loadingMore={query.isFetchingNextPage} onLoadMore={() => void query.fetchNextPage()} onClose={() => navigate({ pathname: "/assets/library", search: location.search }, { replace: true })} onNavigate={navigateViewer} onSearchSubmit={(value) => updateWorkspaceQuery({ query: value })} fullDetails={(detail) => <AssetDetailPage permissions={permissions} assetId={detail.asset.id} detailOverride={detail} embedded />} /> : null}
+      {canonicalOpen ? <CanonicalAssetDialog onClose={() => setCanonicalOpen(false)} onCreated={async (asset) => { setCanonicalOpen(false); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); openAsset(asset); }} /> : null}
+      {batchOpen ? <BatchLabelsDialog assetIds={[...selectedIds]} onClose={() => setBatchOpen(false)} onSaved={async () => { setBatchOpen(false); clearSelection(); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
+      {collectionOpen ? <AssetBatchCollectionDialog assetIds={[...selectedIds]} onClose={() => setCollectionOpen(false)} onSaved={async () => { setCollectionOpen(false); clearSelection(); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
+      {deleteTarget ? <ConfirmDialog title={i18nText("auto.a55aeedc116e", {}, "asset-library")} description={i18nText("auto.bdb6208818ea", { value0: deleteTarget.display_name }, "asset-library")} confirmLabel={i18nText("auto.a55aeedc116e", {}, "asset-library")} tone="danger" onCancel={() => setDeleteTarget(undefined)} onConfirm={async () => { await remove(deleteTarget); setDeleteTarget(undefined); }} /> : null}
     </section>
   );
 }
 
-export function AssetDetailPage({ permissions }: { permissions: AssetPermissions }) {
-  const { assetId = "" } = useParams();
+export function AssetDetailPage({ permissions, assetId: assetIdProp, detailOverride, embedded = false }: { permissions: AssetPermissions; assetId?: string; detailOverride?: AssetDetail; embedded?: boolean }) {
+  const { assetId: routeAssetId = "" } = useParams();
+  const assetId = assetIdProp || routeAssetId;
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<"delete" | null>(null);
   const [metadataOpen, setMetadataOpen] = useState(false);
-  const query = useQuery({ queryKey: queryKeys.assets.detail(assetId), queryFn: async () => unwrap(await get_asset({ asset_id: assetId })), enabled: Boolean(assetId) });
-  const detail = query.data;
+  const query = useQuery({ queryKey: queryKeys.assets.detail(assetId), queryFn: async () => unwrap(await get_asset({ asset_id: assetId })), enabled: Boolean(assetId) && !detailOverride });
+  const detail = detailOverride || query.data;
   const asset = detail?.asset;
   const relations = useQuery({ queryKey: ["assets", assetId, "relations"], queryFn: async () => unwrap(await list_asset_relations({ asset_id: assetId, page_num: 0, page_size: 100 })), enabled: Boolean(assetId) });
   const lineage = useQuery({ queryKey: ["assets", assetId, "lineage"], queryFn: async () => unwrap(await get_asset_lineage({ asset_id: assetId })), enabled: Boolean(assetId) });
@@ -226,8 +291,8 @@ export function AssetDetailPage({ permissions }: { permissions: AssetPermissions
   }
 
   return (
-    <section className="asset-library-page">
-      <PageHeader title={i18nText("auto.7733e1bc9627", {}, "asset-library")} actions={headerActions} />
+    <section className={`asset-library-page ${embedded ? "asset-full-details-embedded" : ""}`}>
+      {!embedded ? <PageHeader title={i18nText("auto.7733e1bc9627", {}, "asset-library")} actions={headerActions} /> : null}
       <ApiErrorView error={query.error} title={i18nText("auto.c0d1dddf62f4", {}, "asset-library")} />
       {asset && detail ? <div className="task-detail-layout asset-detail-layout">
         <Card className="task-detail-control"><h3>{asset.display_name}</h3><StatusBadge value={asset.status} /><AssetDetailField label="ID" value={asset.id} /><AssetDetailField label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")} value={getAssetMediaTypeLabel(asset.media_type)} /><AssetDetailField label={i18nText("auto.9a60dc99e3e6", {}, "asset-library")} value={asset.format || "-"} /><AssetDetailField label={i18nText("auto.7f9c901bdb7e", {}, "asset-library")} value={asset.current_version ? `v${asset.current_version.version_no} · ${getStatusLabel(asset.current_version.status)}` : asset.current_version_id || "-"} /><AssetDetailField label={i18nText("auto.598524b99e7d", {}, "asset-library")} value={formatDate(asset.created_at)} /><AssetDetailField label={i18nText("auto.e1f31660a02b", {}, "asset-library")} value={formatDate(asset.updated_at)} /><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" type="button"><MoreHorizontal />{i18nText("auto.731be8aead12", {}, "asset-library")}</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{permissions.canUpdate ? <DropdownMenuItem onSelect={() => setMetadataOpen(true)}>{i18nText("auto.84c7eef6bf17", {}, "asset-library")}</DropdownMenuItem> : null}<DropdownMenuSeparator />{permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu></Card>
@@ -318,14 +383,6 @@ export function RecycleBinPage({ permissions }: { permissions: AssetPermissions 
   );
 }
 
-function AssetRowActions({ asset, permissions, onArchive, onDelete }: { asset: UserAsset; permissions: AssetPermissions; onArchive: () => void; onDelete: () => void }) {
-  return (
-    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.95a15d3c60ff", {
-      value0: asset.display_name
-    }, "asset-library")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{permissions.canUpdate && asset.status === "active" ? <DropdownMenuItem onSelect={onArchive}><ArchiveRestore />{i18nText("auto.fbd3f74cc826", {}, "asset-library")}</DropdownMenuItem> : null}<DropdownMenuSeparator />{permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu>
-  );
-}
-
 function createCanonicalSchema() {
   return z.object({
     display_name: z.string().trim().min(1, i18nText("validation.nameRequired", {}, "asset-library")),
@@ -386,21 +443,6 @@ function SimpleDataTable({ title, items }: { title: string; items: unknown[] }) 
 function AssetDetailField({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
 function FormField({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) { return <div className="form-field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <span className="form-error">{error}</span> : null}</div>; }
 function selectPreviewRepresentation(items: AssetRepresentation[]) { return ["preview", "thumbnail", "playback", "original"].map((type) => items.find((item) => item.representation_type === type && item.status === "ready")).find(Boolean); }
-async function loadAssetThumbnailUrls(assets: UserAsset[]) {
-  const limit = pLimit(4);
-  const entries = await Promise.all(assets.filter((asset) => asset.thumbnail_status === "ready" && asset.current_version_id).map((asset) => limit(async () => {
-    try {
-      const representations = unwrap(await list_asset_representations({ asset_version_id: asset.current_version_id || "" }));
-      const thumbnail = representations.items.find((item) => item.representation_type === "thumbnail" && item.status === "ready");
-      if (!thumbnail) return null;
-      const access = unwrap(await get_asset_representation_access_url({ representation_id: thumbnail.id, disposition: "inline" }));
-      return [asset.id, access.access_url] as const;
-    } catch {
-      return null;
-    }
-  })));
-  return Object.fromEntries(entries.filter((entry): entry is readonly [string, string] => Boolean(entry)));
-}
 function unwrap<T>(value: T | BusinessError): T { if (value && typeof value === "object" && "code" in value) throw new Error(getLocalizedErrorMessage(value)); return value as T; }
 function parseObject(value: string) { const parsed = JSON.parse(value || "{}"); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(i18nText("auto.a95722e135aa", {}, "asset-library")); return parsed as Record<string, unknown>; }
 function splitTags(value?: string) { return [...new Set((value || "").split(",").map((item) => item.trim()).filter(Boolean))]; }
