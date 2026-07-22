@@ -1,174 +1,216 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { GitBranch, LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { Download, FileUp, GitBranch, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
-import {
-  createCanvas,
-  deleteCanvas,
-  exportCanvas,
-  importCanvas,
-  listCanvases,
-  updateCanvasMeta,
-  type CanvasExportPayload,
-  type CanvasRecord
-} from "@omnimam/shared";
-import { ApiErrorView } from "../components/ApiErrorView";
-import { PageHeader } from "../components/PageHeader";
-import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
-function downloadJSON(name: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+import { ApiErrorView } from "../components/ApiErrorView";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PageHeader } from "../components/PageHeader";
+import { useToast } from "../components/ToastViewport";
+import { Button } from "../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import {
+  ListPagination,
+  ListSearchField,
+  ListSelectFilter,
+  ListShell,
+  ListTableViewport,
+  ListToolbar,
+} from "../components/ui/list";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
+import { Textarea } from "../components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
+import {
+  create_canvas,
+  delete_canvas,
+  list_canvases,
+  type CanvasListItem,
+  type ErrorResponse,
+  type Visibility,
+} from "../shared/api/generated/workflow-canvas-client";
+import { translate as i18nText } from "@/i18n";
+
+export interface CanvasListPermissions {
+  canRead: boolean;
+  canCreate: boolean;
+  canDelete: boolean;
 }
 
-export function Canvases() {
-  const { t } = useTranslation("canvas");
+const canvasText = (key: string, values: Record<string, unknown> = {}) => i18nText(`v17.${key}`, values, "canvas");
+const createSchema = () => z.object({
+  name: z.string().trim().min(1, canvasText("nameRequired")).max(120, canvasText("nameTooLong")),
+  description: z.string().max(1000, canvasText("descriptionTooLong")),
+  visibility: z.enum(["PRIVATE", "PROJECT"]),
+});
+
+type CreateValues = z.infer<ReturnType<typeof createSchema>>;
+const pageSizes = [10, 20, 50, 100];
+
+export function Canvases({ permissions }: { permissions: CanvasListPermissions }) {
   const navigate = useNavigate();
-  const importInputRef = useRef<HTMLInputElement | null>(null);
-  const [canvases, setCanvases] = useState<CanvasRecord[]>([]);
+  const toast = useToast();
+  const [canvases, setCanvases] = useState<CanvasListItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pageNum, setPageNum] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const [keyword, setKeyword] = useState("");
+  const [visibility, setVisibility] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState("");
+  const [dialogError, setDialogError] = useState<unknown>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [deleting, setDeleting] = useState<CanvasListItem | null>(null);
+  const form = useForm<CreateValues>({
+    resolver: zodResolver(createSchema()),
+    defaultValues: { name: "", description: "", visibility: "PRIVATE" },
+  });
 
-  async function load() {
+  async function load(nextPage = pageNum) {
+    if (!permissions.canRead) return;
+    setLoading(true);
     setError(null);
     try {
-      const resp = await listCanvases();
-      setCanvases(resp.canvases || []);
-    } catch (err) {
-      setError(err);
-    }
-  }
-
-  async function create(kind: "classic" | "smart") {
-    setBusy(kind);
-    setError(null);
-    try {
-      const resp = await createCanvas({
-        kind,
-        icon: kind === "smart" ? "sparkles" : "layers",
-        title: kind === "smart" ? t("list.smartTitle") : t("list.untitled")
-      });
-      navigate(`/canvases/${resp.canvas.id}`);
-    } catch (err) {
-      setError(err);
+      const response = unwrap(await list_canvases({
+        page_num: nextPage,
+        page_size: pageSize,
+        keyword: keyword || undefined,
+        visibility: visibility ? visibility as Visibility : undefined,
+        sort_field: "updated_at",
+        sort_order: "desc",
+      }));
+      setCanvases(response.items);
+      setTotal(response.total);
+    } catch (nextError) {
+      setError(nextError);
     } finally {
-      setBusy("");
+      setLoading(false);
     }
   }
 
-  async function rename(canvas: CanvasRecord) {
-    const next = window.prompt(t("list.renamePrompt"), canvas.title || canvas.name || "");
-    if (!next || next === canvas.title) return;
-    setError(null);
+  useEffect(() => { void load(); }, [pageNum, pageSize, visibility, permissions.canRead]);
+
+  async function create(values: CreateValues) {
+    setBusy(true);
+    setDialogError(null);
     try {
-      await updateCanvasMeta(canvas.id, { title: next });
-      await load();
-    } catch (err) {
-      setError(err);
+      const canvas = unwrap(await create_canvas({
+        name: values.name,
+        description: values.description,
+        visibility: values.visibility,
+        draft_graph: { nodes: [], edges: [], flows: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } },
+      }));
+      setCreateOpen(false);
+      toast.success(canvasText("canvasCreated"), canvas.name);
+      navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`);
+    } catch (nextError) {
+      setDialogError(nextError);
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function remove(canvas: CanvasRecord) {
-    if (!window.confirm(t("list.deleteConfirm", { name: canvas.title || canvas.name || canvas.id }))) return;
-    setError(null);
+  async function remove() {
+    if (!deleting) return;
+    setBusy(true);
+    setDialogError(null);
     try {
-      await deleteCanvas(canvas.id);
-      await load();
-    } catch (err) {
-      setError(err);
+      unwrap(await delete_canvas({ canvas_id: deleting.canvas_id }));
+      toast.success(canvasText("canvasDeleted"), deleting.name);
+      setDeleting(null);
+      await load(pageNum);
+    } catch (nextError) {
+      setDialogError(nextError);
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function exportOne(canvas: CanvasRecord) {
-    setError(null);
-    try {
-      const data = await exportCanvas(canvas.id);
-      downloadJSON(`${canvas.title || canvas.id}.omnimam-canvas.json`, data.canvas);
-    } catch (err) {
-      setError(err);
-    }
-  }
-
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setError(null);
-    try {
-      const payload = JSON.parse(await file.text()) as CanvasExportPayload | { canvas?: CanvasExportPayload };
-      const canvas = (
-        typeof payload === "object" && payload !== null && "canvas" in payload && payload.canvas ? payload.canvas : payload
-      ) as CanvasExportPayload;
-      const resp = await importCanvas(canvas);
-      navigate(`/canvases/${resp.canvas.id}`);
-    } catch (err) {
-      setError(err);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  const headerActions = useMemo(() => (
-    <>
-      <button className="button" type="button" onClick={() => void load()}>
-        <RefreshCw size={16} /> {t("list.refresh")}
-      </button>
-      <button className="button" type="button" onClick={() => importInputRef.current?.click()}>
-        <FileUp size={16} /> {t("list.importJson")}
-      </button>
-      <button className="button" type="button" disabled={busy === "classic"} onClick={() => void create("classic")}>
-        <Plus size={16} /> {t("list.classic")}
-      </button>
-      <button className="button primary" type="button" disabled={busy === "smart"} onClick={() => void create("smart")}>
-        <Sparkles size={16} /> {t("list.smart")}
-      </button>
-      <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importFile} />
-    </>
-  ), [busy, t]);
-
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <section>
-      <PageHeader
-        title={t("list.title")}
-        actions={headerActions}
-      />
-      <ApiErrorView error={error} />
-      <div className="canvas-grid">
-        {canvases.map((canvas) => (
-          <article className="canvas-card canvas-list-card" key={canvas.id} onDoubleClick={() => navigate(`/canvases/${canvas.id}`)}>
-            <button className="canvas-card-main" type="button" onClick={() => navigate(`/canvases/${canvas.id}`)}>
-              {canvas.kind === "smart" ? <Sparkles size={20} /> : <GitBranch size={20} />}
-              <strong>{canvas.title || canvas.name || canvas.id}</strong>
-              <span>{t("list.summary", { kind: canvas.kind === "smart" ? t("list.smart") : t("list.classic"), count: canvas.node_count || 0 })}</span>
-              <p>{canvas.description || t("list.openHint")}</p>
-            </button>
-            <div className="canvas-card-actions">
-              <button className="icon-button" type="button" title={t("list.rename")} aria-label={t("list.rename")} onClick={() => void rename(canvas)}>
-                Aa
-              </button>
-              <button className="icon-button" type="button" title={t("list.export")} aria-label={t("list.export")} onClick={() => void exportOne(canvas)}>
-                <Download size={15} />
-              </button>
-              <button className="icon-button danger" type="button" title={t("list.delete")} aria-label={t("list.delete")} onClick={() => void remove(canvas)}>
-                <Trash2 size={15} />
-              </button>
+    <section className="canvas-management-page">
+      <PageHeader title={canvasText("canvas")} />
+      {!permissions.canRead ? <ApiErrorView error={new Error(canvasText("noReadPermission"))} title={canvasText("cannotAccess")} /> : null}
+      <ApiErrorView error={error} title={canvasText("listLoadFailed")} />
+      {permissions.canRead ? (
+        <ListShell className="canvas-list-shell">
+          <ListToolbar leading={<strong>{canvasText("canvasList")}</strong>}>
+            <ListSearchField
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") pageNum === 0 ? void load(0) : setPageNum(0); }}
+              placeholder={canvasText("searchCanvasName")}
+              aria-label={canvasText("searchCanvas")}
+            />
+            <ListSelectFilter
+              label={canvasText("visibility")}
+              value={visibility || "__all"}
+              onValueChange={(value) => { setVisibility(value === "__all" ? "" : value); setPageNum(0); }}
+              options={[["__all", canvasText("all")], ["PRIVATE", canvasText("private")], ["PROJECT", canvasText("project")]]}
+            />
+            <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" aria-label={canvasText("refreshList")} disabled={loading} onClick={() => void load()}><RefreshCw className={loading ? "spin" : ""} /></Button></TooltipTrigger><TooltipContent>{canvasText("refreshList")}</TooltipContent></Tooltip>
+            {permissions.canCreate ? <Button onClick={() => { form.reset({ name: "", description: "", visibility: "PRIVATE" }); setDialogError(null); setCreateOpen(true); }}><Plus />{canvasText("createCanvas")}</Button> : null}
+          </ListToolbar>
+          <ListTableViewport>
+            <div className="table canvas-management-table">
+              <div className="table-head canvas-management-row"><span>{canvasText("index")}</span><span>{canvasText("name")}</span><span>{canvasText("visibility")}</span><span>{canvasText("draft")}</span><span>{canvasText("latestVersion")}</span><span>{canvasText("updatedAt")}</span><span>{canvasText("actions")}</span></div>
+              {canvases.map((canvas, index) => (
+                <div className="table-row canvas-management-row clickable" key={canvas.canvas_id} role="button" tabIndex={0} onClick={() => navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`)} onKeyDown={(event) => { if (event.key === "Enter") navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`); }}>
+                  <span>{index + 1}</span>
+                  <span className="canvas-management-name"><GitBranch /><span><strong>{canvas.name}</strong><small>{canvas.description || canvas.canvas_id}</small></span></span>
+                  <span>{canvas.visibility === "PROJECT" ? canvasText("project") : canvasText("private")}</span>
+                  <span>r{canvas.draft_revision}</span>
+                  <span>{canvas.latest_version > 0 ? `v${canvas.latest_version}` : canvasText("unpublished")}</span>
+                  <span>{new Date(canvas.updated_at).toLocaleString()}</span>
+                  <span className="canvas-management-actions">{permissions.canDelete ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={canvasText("deleteCanvasAria", { name: canvas.name })} onClick={(event) => { event.stopPropagation(); setDialogError(null); setDeleting(canvas); }}><Trash2 /></Button></TooltipTrigger><TooltipContent>{canvasText("deleteCanvas")}</TooltipContent></Tooltip> : null}</span>
+                </div>
+              ))}
+              {!loading && !canvases.length ? <div className="canvas-management-empty"><GitBranch /><strong>{canvasText("empty")}</strong><span>{canvasText("emptyHint")}</span></div> : null}
             </div>
-          </article>
-        ))}
-        {!canvases.length && (
-          <article className="canvas-card ghost">
-            <GitBranch size={20} />
-            <strong>{t("list.empty")}</strong>
-            <p>{t("list.emptyHint")}</p>
-          </article>
-        )}
-      </div>
+          </ListTableViewport>
+          <ListPagination total={total} itemCount={canvases.length} pageIndex={pageNum} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizes} onPageChange={setPageNum} onPageSizeChange={(size) => { setPageSize(size); setPageNum(0); }} />
+        </ListShell>
+      ) : null}
+
+      <Dialog open={createOpen} onOpenChange={(open) => !busy && setCreateOpen(open)}>
+        <DialogContent className="workflow-dialog" aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>{canvasText("createCanvas")}</DialogTitle></DialogHeader>
+          <form className="workflow-dialog-form" onSubmit={form.handleSubmit(create)}>
+            <div className="workflow-form-grid">
+              <div><Label htmlFor="new-canvas-name">{canvasText("name")}<span className="required-mark" aria-hidden="true">*</span></Label><Input id="new-canvas-name" autoFocus {...form.register("name")} aria-invalid={Boolean(form.formState.errors.name)} />{form.formState.errors.name ? <small className="field-error">{form.formState.errors.name.message}</small> : null}</div>
+              <div><Label>{canvasText("visibility")}<span className="required-mark" aria-hidden="true">*</span></Label><Select value={form.watch("visibility")} onValueChange={(value) => form.setValue("visibility", value as CreateValues["visibility"])}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PRIVATE">{canvasText("private")}</SelectItem><SelectItem value="PROJECT">{canvasText("project")}</SelectItem></SelectContent></Select></div>
+              <div className="full"><Label htmlFor="new-canvas-description">{canvasText("description")}</Label><Textarea id="new-canvas-description" {...form.register("description")} />{form.formState.errors.description ? <small className="field-error">{form.formState.errors.description.message}</small> : null}</div>
+            </div>
+            {dialogError ? <ApiErrorView error={dialogError} title={canvasText("createFailed")} /> : null}
+            <DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={() => setCreateOpen(false)}>{canvasText("cancel")}</Button><Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" /> : <Plus />}{canvasText("create")}</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {deleting ? <ConfirmDialog title={canvasText("deleteCanvas")} description={canvasText("deleteDescription", { name: deleting.name })} confirmLabel={canvasText("deleteCanvas")} tone="danger" busy={busy} error={dialogError} onCancel={() => setDeleting(null)} onConfirm={remove} /> : null}
     </section>
   );
+}
+
+function unwrap<T>(value: T | ErrorResponse): T {
+  if (value && typeof value === "object" && "code" in value && "retryable" in value) {
+    const error = value as ErrorResponse;
+    throw new Error(error.detail || error.message);
+  }
+  return value as T;
 }

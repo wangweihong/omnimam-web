@@ -99,7 +99,7 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", icon: CalendarClock, permission: "task.schedule.manage" }
     ]
   },
-  { type: "item", path: "/canvases", labelKey: "nav.canvases", icon: PanelsTopLeft, permission: "canvas.read" },
+  { type: "item", path: "/canvases", labelKey: "nav.canvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" },
   { type: "item", path: "/providers", labelKey: "nav.modelManagement", icon: Bot, permission: "provider.manage" }
 ];
 
@@ -180,6 +180,14 @@ function AuthenticatedApp() {
     canDeleteArtifacts: hasPermission(me, "asset.artifact.delete"),
     canReadCollections: hasPermission(me, "asset.collection.read"),
     canManageCollections: hasPermission(me, "asset.collection.manage")
+  };
+  const canvasPermissions = {
+    canRead: hasPermission(me, "workflow.canvas.read"),
+    canEdit: hasPermission(me, "workflow.canvas.edit"),
+    canPublish: hasPermission(me, "workflow.canvas.publish"),
+    canRun: hasPermission(me, "workflow.run.create"),
+    canCancel: hasPermission(me, "workflow.run.cancel"),
+    canRetry: hasPermission(me, "workflow.run.retry")
   };
 
   function handleGroupClick(item: NavGroup) {
@@ -377,8 +385,8 @@ function AuthenticatedApp() {
                 </TaskCenterRouteBoundary>
               }
             />
-            <Route path="/canvases" element={<Canvases />} />
-            <Route path="/canvases/:canvasId" element={<CanvasEditor />} />
+            <Route path="/canvases" element={<Canvases permissions={{ canRead: canvasPermissions.canRead, canCreate: canvasPermissions.canEdit, canDelete: hasPermission(me, "workflow.canvas.delete") }} />} />
+            <Route path="/canvases/:canvasId" element={<CanvasEditor permissions={canvasPermissions} />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </div>

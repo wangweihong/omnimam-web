@@ -1,6 +1,15 @@
 import type { FeatureFlags, MeResponse } from "../api/types";
 
 const legacyPermissionAliases: Record<string, string[]> = {
+  // Temporary bridge while backend /me migrates to workflow-canvas v1.7 permissions.
+  "workflow.canvas.read": ["canvas.read"],
+  "workflow.canvas.edit": ["canvas.write", "canvas.classic", "canvas.smart"],
+  "workflow.canvas.publish": ["canvas.write"],
+  "workflow.canvas.delete": ["canvas.write"],
+  "workflow.run.create": ["canvas.execute"],
+  "workflow.run.read": ["canvas.read"],
+  "workflow.run.cancel": ["canvas.execute"],
+  "workflow.run.retry": ["canvas.execute"],
   // Temporary bridge while backend /me migrates to SSOT task-center permissions.
   "task.atomic.operate": ["task.run.operate", "task.create", "task.read", "task.cancel"],
   "task.group.operate": ["task.run.operate", "task.definition.manage"],

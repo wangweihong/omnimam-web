@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: e3cbfef1ee55bc9a497a128bc202b1e0b44bd28f
-tag: spec-v1.6.5
+commit: 1090a2531d07283d96475b3af8ffee8367697041
+tag: spec-v1.7.0
 domains:
   - ai-chatting
   - application-platform
@@ -9,7 +9,7 @@ domains:
   - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-21
+updated_at: 2026-07-22
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -19,3 +19,4 @@ notes:
   - spec-v1.6.3 adds AI Chat Assistant and ProviderModel relation summaries
   - spec-v1.6.4 adds Asset Library version, producer, collection, and lineage relation summaries
   - spec-v1.6.5 makes ProviderModel provider_name a required one-hop projection and documents contextual ID exemptions
+  - spec-v1.7.0 replaces the workflow-canvas contract with typed node definitions, revisioned drafts, immutable versions, scoped runs, run projections, and user-level Canvas SSE events

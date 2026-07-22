@@ -236,6 +236,73 @@ const newWorkflowValidations: any[] = [
   { id: "validation_portrait_local", workflow_id: "workflow_portrait_v1", owner_user_id: "demo-user", engine_instance_id: "engine_comfyui_demo", status: "compatible", comfyui_version: "0.3.44", node_summary: { total: 12, compatible: 12 }, dependency_summary: { required: 2, satisfied: 2 }, errors: [], warnings: [], validated_at: iso(-15), created_at: iso(-15), updated_at: iso(-15), resource_version: 1 }
 ];
 
+const workflowNodeDefinitions: any[] = [
+  {
+    node_type: "text.input", definition_version: "1.0.0", title: "文本输入", description: "为下游节点提供文本或提示词。", category: "输入", node_kind: "data",
+    ports: [{ key: "text", label: "文本", direction: "output", data_type: "string", required: true, cardinality: "single", connection_type: "data", required_for_completion: true }],
+    config_schema: { type: "object", required: ["text"], properties: { text: { type: "string", title: "文本", description: "运行时传递给下游节点的文本。", default: "电影感产品摄影，柔和轮廓光" } } },
+    execution_binding: { mode: "passive", binding_version: "1.0.0" }, renderer: { renderer_key: "generic.form", renderer_version: "1.0.0", supports_client_generated_output: false },
+    cache_allowed: true, reuse_ttl_seconds: 86400, availability_scope: "SYSTEM", project_id: null, namespace: null, deprecated: false, created_at: iso(-300)
+  },
+  {
+    node_type: "image.generate", definition_version: "1.0.0", title: "图像生成", description: "根据提示词生成图像 Artifact。", category: "生成", node_kind: "generator",
+    ports: [
+      { key: "prompt", label: "提示词", direction: "input", data_type: "string", required: true, cardinality: "single", connection_type: "data", allows_literal: true },
+      { key: "image", label: "图像", direction: "output", data_type: "image", required: true, cardinality: "multiple", connection_type: "data", required_for_completion: true, artifact_ready_timeout_seconds: 300 }
+    ],
+    config_schema: { type: "object", required: ["model", "count"], properties: { model: { type: "string", title: "模型", enum: ["gpt-image-2", "flux-2"], default: "gpt-image-2" }, count: { type: "integer", title: "数量", minimum: 1, maximum: 8, default: 2 }, aspect_ratio: { type: "string", title: "画幅", enum: ["1:1", "4:3", "16:9", "9:16"], default: "1:1" } } },
+    execution_binding: { mode: "atomic", binding_version: "1.0.0", function_ref: "media.image.generate" }, renderer: { renderer_key: "media.generator", renderer_version: "1.0.0", supports_client_generated_output: false },
+    cache_allowed: true, reuse_ttl_seconds: 86400, availability_scope: "SYSTEM", project_id: null, namespace: null, deprecated: false, created_at: iso(-260)
+  },
+  {
+    node_type: "image.upscale", definition_version: "1.0.0", title: "图像放大", description: "放大上游图像并保留 Artifact 追溯。", category: "处理", node_kind: "processor",
+    ports: [
+      { key: "image", label: "输入图像", direction: "input", data_type: "image", required: true, cardinality: "single", connection_type: "data" },
+      { key: "image", label: "放大图像", direction: "output", data_type: "image", required: true, cardinality: "single", connection_type: "data", required_for_completion: true, artifact_ready_timeout_seconds: 300 }
+    ],
+    config_schema: { type: "object", required: ["scale"], properties: { scale: { type: "integer", title: "放大倍数", enum: [2, 4], default: 2 }, sharpen: { type: "boolean", title: "锐化", default: true } } },
+    execution_binding: { mode: "atomic", binding_version: "1.0.0", function_ref: "media.image.upscale" }, renderer: { renderer_key: "generic.form", renderer_version: "1.0.0" },
+    cache_allowed: true, reuse_ttl_seconds: 86400, availability_scope: "SYSTEM", project_id: null, namespace: null, deprecated: false, created_at: iso(-220)
+  },
+  {
+    node_type: "image.viewer", definition_version: "1.0.0", title: "图像预览", description: "预览上游图像，不创建任务。", category: "输出", node_kind: "viewer",
+    ports: [{ key: "image", label: "图像", direction: "input", data_type: "image", required: true, cardinality: "multiple", connection_type: "data" }],
+    config_schema: { type: "object", properties: { fit: { type: "string", title: "适配方式", enum: ["contain", "cover"], default: "contain" } } },
+    execution_binding: { mode: "passive", binding_version: "1.0.0" }, renderer: { renderer_key: "media.image.viewer", renderer_version: "1.0.0" },
+    cache_allowed: false, reuse_ttl_seconds: null, availability_scope: "SYSTEM", project_id: null, namespace: null, deprecated: false, created_at: iso(-180)
+  }
+];
+
+const demoWorkflowGraph: any = {
+  nodes: [
+    { node_id: "prompt", node_type: "text.input", definition_version: "1.0.0", position: { x: 80, y: 160 }, config: { text: "电影感产品摄影，柔和轮廓光" }, literal_inputs: {}, ui_state: {} },
+    { node_id: "generate", node_type: "image.generate", definition_version: "1.0.0", position: { x: 470, y: 100 }, config: { model: "gpt-image-2", count: 2, aspect_ratio: "1:1" }, literal_inputs: {}, ui_state: {} },
+    { node_id: "upscale", node_type: "image.upscale", definition_version: "1.0.0", position: { x: 870, y: 80 }, config: { scale: 2, sharpen: true }, literal_inputs: {}, ui_state: {} },
+    { node_id: "preview", node_type: "image.viewer", definition_version: "1.0.0", position: { x: 1260, y: 100 }, config: { fit: "contain" }, literal_inputs: {}, ui_state: {} }
+  ],
+  edges: [
+    { edge_id: "edge-prompt-generate", source_node_id: "prompt", source_port_key: "text", target_node_id: "generate", target_port_key: "prompt", connection_type: "data", order: null, enabled: true },
+    { edge_id: "edge-generate-upscale", source_node_id: "generate", source_port_key: "image", target_node_id: "upscale", target_port_key: "image", connection_type: "data", order: 0, enabled: true },
+    { edge_id: "edge-upscale-preview", source_node_id: "upscale", source_port_key: "image", target_node_id: "preview", target_port_key: "image", connection_type: "data", order: 0, enabled: true }
+  ],
+  flows: [{ flow_id: "hero-image", name: "主图生成", entry_node_ids: ["prompt"], output_node_ids: ["preview"], run_policy: {} }],
+  groups: [], viewport: { x: 40, y: 120, zoom: 0.78 }
+};
+
+const workflowCanvases: any[] = [{
+  canvas_id: "canvas-campaign-hero", name: "夏季新品主视觉", description: "生成、放大并预览电商主视觉。", visibility: "PROJECT", draft_graph: structuredClone(demoWorkflowGraph), draft_revision: 7, latest_version: 1, latest_published_version_id: "canvas-version-hero-v1",
+  project_id: "default", namespace: "creative", created_by: "demo-user", resource_version: 7, created_at: iso(-240), updated_at: iso(-12)
+}];
+
+const workflowCanvasVersions: any[] = [{
+  canvas_version_id: "canvas-version-hero-v1", canvas_id: "canvas-campaign-hero", canvas: { canvas_id: "canvas-campaign-hero", name: "夏季新品主视觉", visibility: "PROJECT" }, version: 1,
+  graph_snapshot: structuredClone(demoWorkflowGraph), definition_snapshots: structuredClone(workflowNodeDefinitions), input_schema: {}, output_schema: {}, content_digest: "sha256:canvas-hero-v1", execution_template_digest: "sha256:execution-hero-v1",
+  workflow_definition_name: "canvas-hero", workflow_definition_version: "1", node_count: 4, edge_count: 3, published_by: "demo-user", published_at: iso(-60)
+}];
+
+const workflowCanvasRuns: any[] = [];
+const workflowCanvasNodeRuns: Record<string, any[]> = {};
+
 export function taskCenterMockPlugin(): Plugin {
   return {
     name: "omnimam-task-center-mock",
@@ -264,7 +331,14 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
       permissions: [
         "asset.read",
         "asset.create",
-        "canvas.read",
+        "workflow.canvas.read",
+        "workflow.canvas.edit",
+        "workflow.canvas.publish",
+        "workflow.canvas.delete",
+        "workflow.run.create",
+        "workflow.run.read",
+        "workflow.run.cancel",
+        "workflow.run.retry",
         "provider.manage",
         "aiapp.provider_capability.read",
         "aiapp.provider_capability.read_diagnostics",
@@ -288,6 +362,9 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     });
     return true;
   }
+
+  const handledWorkflowCanvas = await handleWorkflowCanvasV17Mock(method, url, req, res);
+  if (handledWorkflowCanvas) return true;
 
   const handledApplicationPlatform = await handleApplicationPlatformV08Mock(method, url, req, res);
   if (handledApplicationPlatform) return true;
@@ -630,6 +707,113 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     }
   }
 
+  return false;
+}
+
+async function handleWorkflowCanvasV17Mock(method: string, url: URL, req: IncomingMessage, res: ServerResponse) {
+  const path = url.pathname;
+  if (method === "GET" && path === "/api/v1/node-definitions") {
+    const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+    const items = workflowNodeDefinitions.filter((definition) => !keyword || `${definition.title} ${definition.node_type} ${definition.category}`.toLowerCase().includes(keyword)).map((definition) => ({
+      node_type: definition.node_type, definition_version: definition.definition_version, title: definition.title, description: definition.description, category: definition.category, node_kind: definition.node_kind,
+      execution_mode: definition.execution_binding.mode, renderer_key: definition.renderer?.renderer_key || null, availability_scope: definition.availability_scope, deprecated: definition.deprecated, created_at: definition.created_at
+    }));
+    sendJSON(res, { total: items.length, items }); return true;
+  }
+  const definitionMatch = path.match(/^\/api\/v1\/node-definitions\/([^/]+)\/versions\/([^/]+)$/);
+  if (method === "GET" && definitionMatch) {
+    const definition = workflowNodeDefinitions.find((item) => item.node_type === decodeURIComponent(definitionMatch[1]) && item.definition_version === decodeURIComponent(definitionMatch[2]));
+    sendJSON(res, definition || newError("ERR_CANVAS_NODE_DEFINITION_NOT_FOUND", 160101, "节点定义不存在或不可见。"), definition ? 200 : 404); return true;
+  }
+  if (path === "/api/v1/canvases") {
+    if (method === "GET") {
+      const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+      const visibility = url.searchParams.get("visibility");
+      const pageNum = Number(url.searchParams.get("page_num") || 0); const pageSize = Number(url.searchParams.get("page_size") || 20);
+      const filtered = workflowCanvases.filter((canvas) => (!keyword || `${canvas.name} ${canvas.description}`.toLowerCase().includes(keyword)) && (!visibility || canvas.visibility === visibility));
+      const items = filtered.slice(pageNum * pageSize, (pageNum + 1) * pageSize).map(({ draft_graph, resource_version, ...item }) => item);
+      sendJSON(res, { total: filtered.length, items }); return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req); const timestamp = new Date().toISOString();
+      const canvas = { canvas_id: `canvas-${Math.random().toString(36).slice(2, 9)}`, name: body.name, description: body.description || "", visibility: body.visibility, draft_graph: body.draft_graph || { nodes: [], edges: [], flows: [], groups: [], viewport: {} }, draft_revision: 1, latest_version: 0, latest_published_version_id: null, project_id: "default", namespace: "creative", created_by: "demo-user", resource_version: 1, created_at: timestamp, updated_at: timestamp };
+      workflowCanvases.unshift(canvas); sendJSON(res, canvas); return true;
+    }
+  }
+  const canvasMatch = path.match(/^\/api\/v1\/canvases\/([^/]+)(?:\/(validate|publish|versions))?$/);
+  if (canvasMatch) {
+    const canvas = workflowCanvases.find((item) => item.canvas_id === decodeURIComponent(canvasMatch[1]));
+    if (!canvas) { sendJSON(res, newError("ERR_CANVAS_NOT_FOUND", 160201, "Canvas 不存在或不可见。"), 404); return true; }
+    const action = canvasMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, canvas); return true; }
+    if (method === "PATCH" && !action) {
+      const body = await readJSON(req);
+      if (body.expected_draft_revision !== canvas.draft_revision) { sendJSON(res, { ...newError("ERR_CANVAS_DRAFT_REVISION_CONFLICT", 160203, "草稿 revision 已推进。"), data: { current_revision: canvas.draft_revision } }, 409); return true; }
+      if (body.draft_graph) canvas.draft_graph = body.draft_graph;
+      if (body.name !== undefined) canvas.name = body.name;
+      if (body.description !== undefined) canvas.description = body.description;
+      if (body.visibility !== undefined) canvas.visibility = body.visibility;
+      canvas.draft_revision += 1; canvas.resource_version += 1; canvas.updated_at = new Date().toISOString(); sendJSON(res, canvas); return true;
+    }
+    if (method === "DELETE" && !action) { workflowCanvases.splice(workflowCanvases.indexOf(canvas), 1); sendJSON(res, { success: true }); return true; }
+    if (method === "POST" && action === "validate") {
+      const body = await readJSON(req); const issues = body.expected_draft_revision === canvas.draft_revision ? [] : [{ code: "CANVAS_DRAFT_REVISION_CONFLICT", severity: "error", message: "草稿 revision 已推进。" }];
+      sendJSON(res, { valid: issues.length === 0, issues, node_count: canvas.draft_graph.nodes.length, edge_count: canvas.draft_graph.edges.length, content_digest: `sha256:draft-${canvas.draft_revision}` }); return true;
+    }
+    if (method === "POST" && action === "publish") {
+      const body = await readJSON(req);
+      if (body.expected_draft_revision !== canvas.draft_revision) { sendJSON(res, newError("ERR_CANVAS_DRAFT_REVISION_CONFLICT", 160203, "草稿 revision 已推进。"), 409); return true; }
+      const versionNo = canvas.latest_version + 1; const publishedAt = new Date().toISOString();
+      const version = { canvas_version_id: `canvas-version-${canvas.canvas_id}-${versionNo}`, canvas_id: canvas.canvas_id, canvas: { canvas_id: canvas.canvas_id, name: canvas.name, visibility: canvas.visibility }, version: versionNo, graph_snapshot: structuredClone(canvas.draft_graph), definition_snapshots: structuredClone(workflowNodeDefinitions), input_schema: {}, output_schema: {}, content_digest: `sha256:${canvas.canvas_id}-${versionNo}`, execution_template_digest: `sha256:execution-${canvas.canvas_id}-${versionNo}`, workflow_definition_name: `canvas-${canvas.canvas_id}`, workflow_definition_version: String(versionNo), node_count: canvas.draft_graph.nodes.length, edge_count: canvas.draft_graph.edges.length, published_by: "demo-user", published_at: publishedAt };
+      workflowCanvasVersions.unshift(version); canvas.latest_version = versionNo; canvas.latest_published_version_id = version.canvas_version_id; canvas.updated_at = publishedAt; sendJSON(res, version); return true;
+    }
+    if (method === "GET" && action === "versions") {
+      const items = workflowCanvasVersions.filter((version) => version.canvas_id === canvas.canvas_id).map(({ graph_snapshot, definition_snapshots, input_schema, output_schema, workflow_definition_name, workflow_definition_version, ...item }) => item);
+      sendJSON(res, { total: items.length, items }); return true;
+    }
+  }
+  const versionMatch = path.match(/^\/api\/v1\/canvas-versions\/([^/]+)(?:\/(validate-run))?$/);
+  if (versionMatch) {
+    const version = workflowCanvasVersions.find((item) => item.canvas_version_id === decodeURIComponent(versionMatch[1]));
+    if (!version) { sendJSON(res, newError("ERR_CANVAS_VERSION_NOT_FOUND", 160301, "CanvasVersion 不存在或不可见。"), 404); return true; }
+    if (method === "GET" && !versionMatch[2]) { sendJSON(res, version); return true; }
+    if (method === "POST" && versionMatch[2] === "validate-run") {
+      const body = await readJSON(req); const selected = body.scope?.mode === "all" ? version.node_count : Math.max(1, (body.scope?.node_ids || body.scope?.flow_ids || []).length);
+      sendJSON(res, { valid: true, issues: [], node_count: version.node_count, edge_count: version.edge_count, selected_node_count: selected, executable_task_count: Math.max(1, selected - 1), reused_node_count: 0, flow_count: body.scope?.mode === "flows" ? body.scope.flow_ids.length : version.graph_snapshot.flows.length, execution_plan_digest: `sha256:plan-${Date.now()}` }); return true;
+    }
+  }
+  if (path === "/api/v1/canvas-runs") {
+    if (method === "GET") {
+      const canvasId = url.searchParams.get("canvas_id"); const items = workflowCanvasRuns.filter((run) => !canvasId || run.canvas_id === canvasId);
+      sendJSON(res, { total: items.length, items }); return true;
+    }
+    if (method === "POST") {
+      const body = await readJSON(req); const version = workflowCanvasVersions.find((item) => item.canvas_version_id === body.canvas_version_id);
+      if (!version) { sendJSON(res, newError("ERR_CANVAS_VERSION_NOT_FOUND", 160301, "CanvasVersion 不存在或不可见。"), 404); return true; }
+      const timestamp = new Date().toISOString(); const runId = `canvas-run-${Math.random().toString(36).slice(2, 9)}`;
+      const selectedFlows = body.scope.mode === "flows" ? version.graph_snapshot.flows.filter((flow: any) => body.scope.flow_ids.includes(flow.flow_id)) : version.graph_snapshot.flows;
+      const flowRuns = selectedFlows.map((flow: any) => ({ canvas_flow_run_id: `${runId}-${flow.flow_id}`, canvas_run_id: runId, flow_id: flow.flow_id, name: flow.name, execution_keys: version.graph_snapshot.nodes.map((node: any) => node.node_id), status: "RUNNING", progress: .18, summary: { progress: .18, total: version.node_count, completed: 1, success: 1, failed: 0, canceled: 0, skipped: 0, running: 1, warnings: 0 }, result_summary: {}, warnings: [], aggregate_version: 2, created_at: timestamp, updated_at: timestamp, finished_at: null }));
+      const run = { canvas_run_id: runId, canvas_id: version.canvas_id, canvas: version.canvas, canvas_version_id: version.canvas_version_id, canvas_version: { canvas_version_id: version.canvas_version_id, canvas_id: version.canvas_id, version: version.version, content_digest: version.content_digest, published_at: version.published_at }, idempotency_key: body.idempotency_key, request_digest: `sha256:${body.idempotency_key}`, input_snapshot: body.runtime_inputs, scope: body.scope, run_policy: body.run_policy, execution_plan_digest: `sha256:plan-${runId}`, dag_task_group_id: `dag-${runId}`, dag_task_group: { dag_task_group_id: `dag-${runId}`, name: version.canvas.name, status: "RUNNING", progress: .18 }, task_creation_status: "CREATED", task_creation_attempts: 1, status: "RUNNING", progress: .18, summary: { progress: .18, total: version.node_count, completed: 1, success: 1, failed: 0, canceled: 0, skipped: 0, running: 1, warnings: 0 }, result_summary: {}, warnings: [], last_error: null, flow_runs: flowRuns, retry_of_canvas_run_id: null, retry_of_canvas_run: null, retry_intent: null, aggregate_version: 2, project_id: "default", namespace: "creative", created_by: "demo-user", created_at: timestamp, updated_at: timestamp, started_at: timestamp, finished_at: null };
+      const runNodes = version.graph_snapshot.nodes.map((node: any, index: number) => ({ canvas_node_run_id: `${runId}-${node.node_id}`, canvas_run_id: runId, node_id: node.node_id, execution_key: node.node_id, node_type: node.node_type, definition_version: node.definition_version, flow_ids: selectedFlows.map((flow: any) => flow.flow_id), execution_fingerprint: `sha256:${runId}-${node.node_id}`, result_mode: index === 0 || node.node_type.includes("viewer") ? "passive" : "executed", status: index === 0 ? "SUCCESS" : index === 1 ? "RUNNING" : "BLOCKED", status_reason: index > 1 ? "waiting_dependencies" : null, progress: index === 0 ? 1 : index === 1 ? .42 : 0, output_count: index === 0 ? 1 : 0, task_count: index === 0 || node.node_type.includes("viewer") ? 0 : 1, warnings: [], last_error: null, reuse_source: null, aggregate_version: index === 0 ? 2 : 1, created_at: timestamp, updated_at: timestamp, started_at: index < 2 ? timestamp : null, finished_at: index === 0 ? timestamp : null }));
+      workflowCanvasRuns.unshift(run); workflowCanvasNodeRuns[runId] = runNodes; sendJSON(res, run); return true;
+    }
+  }
+  const runMatch = path.match(/^\/api\/v1\/canvas-runs\/([^/]+)(?:\/(flows|nodes|cancel|retry))?$/);
+  if (runMatch) {
+    const run = workflowCanvasRuns.find((item) => item.canvas_run_id === decodeURIComponent(runMatch[1]));
+    if (!run) { sendJSON(res, newError("ERR_CANVAS_RUN_NOT_FOUND", 160401, "CanvasRun 不存在或不可见。"), 404); return true; }
+    const action = runMatch[2];
+    if (method === "GET" && !action) { sendJSON(res, run); return true; }
+    if (method === "GET" && action === "flows") { sendJSON(res, { total: run.flow_runs.length, items: run.flow_runs }); return true; }
+    if (method === "GET" && action === "nodes") { const items = workflowCanvasNodeRuns[run.canvas_run_id] || []; sendJSON(res, { total: items.length, items }); return true; }
+    if (method === "POST" && action === "cancel") { run.status = "CANCELED"; run.dag_task_group.status = "CANCELED"; run.updated_at = new Date().toISOString(); run.finished_at = run.updated_at; run.aggregate_version += 1; (workflowCanvasNodeRuns[run.canvas_run_id] || []).forEach((node) => { if (!["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"].includes(node.status)) node.status = "CANCELED"; }); sendJSON(res, run); return true; }
+  }
+  const nodeRunMatch = path.match(/^\/api\/v1\/canvas-node-runs\/([^/]+)$/);
+  if (method === "GET" && nodeRunMatch) {
+    const nodeRun = Object.values(workflowCanvasNodeRuns).flat().find((item) => item.canvas_node_run_id === decodeURIComponent(nodeRunMatch[1]));
+    if (!nodeRun) { sendJSON(res, newError("ERR_CANVAS_NODE_RUN_NOT_FOUND", 160501, "CanvasNodeRun 不存在或不可见。"), 404); return true; }
+    sendJSON(res, { ...nodeRun, task_bindings: nodeRun.task_count ? [{ binding_id: `binding-${nodeRun.canvas_node_run_id}`, dag_task_group_id: `dag-${nodeRun.canvas_run_id}`, atomic_task_id: `task-${nodeRun.canvas_node_run_id}`, atomic_task: { atomic_task_id: `task-${nodeRun.canvas_node_run_id}`, name: nodeRun.node_type, status: nodeRun.status, progress: nodeRun.progress, function_ref: `mock.${nodeRun.node_type}`, resource_version: 1 }, task_child_key: nodeRun.execution_key, binding_role: "primary", shard_key: null, shard_index: null, task_resource_version: 1 }] : [], output_bindings: [] }); return true;
+  }
   return false;
 }
 

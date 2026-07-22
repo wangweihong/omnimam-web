@@ -5,7 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { taskCenterMockPlugin } from "./scripts/task-center-mock";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), taskCenterMockPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.OMNIMAM_DISABLE_DEV_MOCK === "1" ? [] : [taskCenterMockPlugin()]),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

@@ -262,6 +262,13 @@ function routeEvent(queryClient: QueryClient, event: UserEventEnvelope) {
   } else if (event.event_type.startsWith("asset_version.")) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.assetVersions.root });
     void queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
+  } else if (event.event_type.startsWith("canvas.run.")) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.root });
+    if (event.canvas_run_id) void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.run(event.canvas_run_id) });
+  } else if (event.event_type.startsWith("canvas.node.")) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.root });
+    if (event.canvas_run_id) void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.run(event.canvas_run_id) });
+    if (event.canvas_node_run_id) void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.nodeRun(event.canvas_node_run_id) });
   }
   if (event.application_run_id) void queryClient.invalidateQueries({ queryKey: queryKeys.applicationRuns.detail(event.application_run_id) });
 }

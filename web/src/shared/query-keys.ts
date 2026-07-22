@@ -38,5 +38,14 @@ export const queryKeys = {
     root: ["asset-versions"] as const,
     detail: (id: string) => ["asset-versions", id] as const,
     representations: (id: string) => ["asset-versions", id, "representations"] as const
+  },
+  canvases: {
+    root: ["canvases"] as const,
+    lists: ["canvases", "list"] as const,
+    detail: (id: string) => ["canvases", id] as const,
+    versions: (id: string) => ["canvases", id, "versions"] as const,
+    runs: (id: string) => ["canvases", id, "runs"] as const,
+    run: (id: string) => ["canvas-runs", id] as const,
+    nodeRun: (id: string) => ["canvas-node-runs", id] as const
   }
 };

@@ -21,7 +21,7 @@ function toFormData(value: object): FormData {
   return form;
 }
 
-export const UserEventTypeValues = ["atomic_task.created","atomic_task.blocked","atomic_task.ready","atomic_task.started","atomic_task.progressed","atomic_task.retrying","atomic_task.cancel_requested","atomic_task.succeeded","atomic_task.failed","atomic_task.canceled","atomic_task.timed_out","atomic_task.skipped","task_attempt.created","task_attempt.started","task_attempt.succeeded","task_attempt.failed","task_attempt.canceled","task_attempt.timed_out","task_group.created","task_group.started","task_group.progressed","task_group.succeeded","task_group.failed","task_group.canceled","dag_task_group.created","dag_task_group.started","dag_task_group.progressed","dag_task_group.succeeded","dag_task_group.failed","dag_task_group.canceled","artifact.created","artifact.transferring","artifact.processing","artifact.preview_ready","artifact.ready","artifact.processing_failed","artifact.registration_succeeded","artifact.registration_failed","artifact.deleted","asset_version.processing_started","asset_version.processing_progressed","asset_version.ready","asset_version.ready_with_warnings","asset_version.processing_failed"] as const;
+export const UserEventTypeValues = ["atomic_task.created","atomic_task.blocked","atomic_task.ready","atomic_task.started","atomic_task.progressed","atomic_task.retrying","atomic_task.cancel_requested","atomic_task.succeeded","atomic_task.failed","atomic_task.canceled","atomic_task.timed_out","atomic_task.skipped","task_attempt.created","task_attempt.started","task_attempt.succeeded","task_attempt.failed","task_attempt.canceled","task_attempt.timed_out","task_group.created","task_group.started","task_group.progressed","task_group.succeeded","task_group.failed","task_group.canceled","dag_task_group.created","dag_task_group.started","dag_task_group.progressed","dag_task_group.succeeded","dag_task_group.failed","dag_task_group.canceled","artifact.created","artifact.transferring","artifact.processing","artifact.preview_ready","artifact.ready","artifact.processing_failed","artifact.registration_succeeded","artifact.registration_failed","artifact.deleted","asset_version.processing_started","asset_version.processing_progressed","asset_version.ready","asset_version.ready_with_warnings","asset_version.processing_failed","canvas.run.created","canvas.run.started","canvas.run.progressed","canvas.run.succeeded","canvas.run.failed","canvas.run.cancelled","canvas.node.ready","canvas.node.queued","canvas.node.started","canvas.node.progressed","canvas.node.output_available","canvas.node.succeeded","canvas.node.failed","canvas.node.skipped","canvas.node.cancelled"] as const;
 export type UserEventType = typeof UserEventTypeValues[number];
 
 export interface UserEventEnvelope {
@@ -42,7 +42,9 @@ export interface UserEventEnvelope {
   artifact_id?: string | null;
   asset_id?: string | null;
   asset_version_id?: string | null;
-  payload: AtomicTaskEventPayload | TaskAttemptEventPayload | TaskGroupEventPayload | ArtifactEventPayload | AssetVersionEventPayload;
+  canvas_run_id?: string | null;
+  canvas_node_run_id?: string | null;
+  payload: AtomicTaskEventPayload | TaskAttemptEventPayload | TaskGroupEventPayload | ArtifactEventPayload | AssetVersionEventPayload | CanvasRunEventPayload | CanvasNodeEventPayload;
 }
 
 export interface AtomicTaskEventPayload {
@@ -113,6 +115,40 @@ export interface AssetVersionEventPayload {
   failed_count: number;
   task_group_id?: string | null;
   atomic_task_id?: string | null;
+  error_code?: string | null;
+}
+
+export interface CanvasRunEventPayload {
+  canvas_run_id: string;
+  canvas_id?: string | null;
+  canvas_version_id?: string | null;
+  from_status?: string | null;
+  status: "PENDING" | "RUNNING" | "SUCCESS" | "PARTIAL_SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT";
+  progress: number;
+  task_creation_status?: "PENDING" | "CREATED" | "RETRYABLE_FAILED" | null;
+  summary?: Record<string, unknown>;
+  changed_flow_summaries?: Record<string, unknown>[];
+  warnings?: Record<string, unknown>[];
+  error_code?: string | null;
+}
+
+export interface CanvasNodeEventPayload {
+  canvas_run_id: string;
+  canvas_node_run_id: string;
+  node_id: string;
+  execution_key: string;
+  from_status?: string | null;
+  status?: "PENDING" | "BLOCKED" | "READY" | "RUNNING" | "RETRYING" | "SUCCESS" | "PARTIAL_SUCCESS" | "FAILED" | "CANCELED" | "TIMEOUT" | "SKIPPED" | "REUSED" | null;
+  status_reason?: string | null;
+  result_mode?: "executed" | "reused" | "passive" | "client_generated" | null;
+  progress?: number | null;
+  port_key?: string | null;
+  shard_key?: string | null;
+  shard_index?: number | null;
+  atomic_task_id?: string | null;
+  artifact_id?: string | null;
+  artifact_summary?: Record<string, unknown> | null;
+  warnings?: Record<string, unknown>[];
   error_code?: string | null;
 }
 
