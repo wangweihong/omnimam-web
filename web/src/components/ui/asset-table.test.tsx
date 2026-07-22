@@ -30,4 +30,32 @@ describe("AssetTable", () => {
     fireEvent.click(screen.getByText(asset.display_name));
     expect(onOpen).toHaveBeenCalledWith(asset);
   });
+
+  it("renders a ready thumbnail in grid mode", () => {
+    const { container } = render(<AssetTable assets={[asset]} mode="small" thumbnailUrls={{ [asset.id]: "/thumbnail.png" }} onOpen={vi.fn()} />);
+
+    expect(container.querySelector(".asset-grid-preview img")).toHaveAttribute("src", "/thumbnail.png");
+  });
+
+  it("renders a ready thumbnail in list mode", () => {
+    const { container } = render(<AssetTable assets={[asset]} thumbnailUrls={{ [asset.id]: "/thumbnail.png" }} onOpen={vi.fn()} />);
+
+    expect(container.querySelector(".asset-library-thumbnail img")).toHaveAttribute("src", "/thumbnail.png");
+  });
+
+  it("falls back to the media icon when the thumbnail fails", () => {
+    const { container } = render(<AssetTable assets={[asset]} mode="large" thumbnailUrls={{ [asset.id]: "/broken.png" }} onOpen={vi.fn()} />);
+
+    fireEvent.error(container.querySelector(".asset-grid-preview img") as HTMLImageElement);
+    expect(container.querySelector(".asset-grid-preview img")).not.toBeInTheDocument();
+    expect(container.querySelector(".asset-grid-preview svg")).toBeInTheDocument();
+  });
+
+  it("keeps the media icon while a thumbnail is not ready", () => {
+    const pendingAsset = { ...asset, thumbnail_status: "pending" as const };
+    const { container } = render(<AssetTable assets={[pendingAsset]} mode="small" thumbnailUrls={{ [pendingAsset.id]: "/thumbnail.png" }} onOpen={vi.fn()} />);
+
+    expect(container.querySelector(".asset-grid-preview img")).not.toBeInTheDocument();
+    expect(container.querySelector(".asset-grid-preview svg")).toBeInTheDocument();
+  });
 });

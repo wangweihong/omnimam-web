@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArchiveRestore, Download, Grid2X2, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
+import pLimit from "p-limit";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -41,6 +42,7 @@ import {
   get_collection,
   list_artifacts,
   list_asset_references,
+  list_asset_representations,
   list_asset_relations,
   list_asset_usages,
   list_assets,
@@ -136,6 +138,11 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
   const assets = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
+  const thumbnailQuery = useQuery({
+    queryKey: ["asset-thumbnails", assets.map((asset) => [asset.id, asset.current_version_id, asset.resource_version, asset.thumbnail_status])],
+    queryFn: () => loadAssetThumbnailUrls(assets),
+    enabled: assets.some((asset) => asset.thumbnail_status === "ready" && asset.current_version_id)
+  });
 
   async function archive(asset: UserAsset) {
     await unwrap(await update_asset({ asset_id: asset.id }, { status: "archived", resource_version: asset.resource_version }));
@@ -165,7 +172,7 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
           {permissions.canUpload ? <AssetUploadQueue onComplete={() => queryClient.invalidateQueries({ queryKey: queryKeys.assets.root })} /> : null}
         </ListToolbar>
         <div className="asset-advanced-filters"><Input value={filters.selector} onChange={(event) => setFilters((current) => ({ ...current, selector: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") setFilters((current) => ({ ...current, pageNum: 0 })); }} placeholder="Selector" aria-label={i18nText("auto.115a548eb0cb", {}, "asset-library")} /><Input value={filters.naturalLanguage} onChange={(event) => setFilters((current) => ({ ...current, naturalLanguage: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") setFilters((current) => ({ ...current, pageNum: 0 })); }} placeholder={i18nText("auto.b54a05b794a1", {}, "asset-library")} aria-label={i18nText("auto.b54a05b794a1", {}, "asset-library")} /><ListSelectFilter label={i18nText("auto.5bc36cb29f27", {}, "asset-library")} value={`${filters.sortField}:${filters.sortOrder}`} onValueChange={(value) => { const [sortField, sortOrder] = value.split(":") as [AssetListFilters["sortField"], AssetListFilters["sortOrder"]]; setFilters((current) => ({ ...current, sortField, sortOrder, pageNum: 0 })); }} options={[["updated_at:desc", i18nText("auto.7b6e4fb4ffc5", {}, "asset-library")], ["created_at:desc", i18nText("auto.72d104a07cc4", {}, "asset-library")], ["display_name:asc", i18nText("auto.0bc225abff16", {}, "asset-library")], ["size_bytes:desc", i18nText("auto.018a235595e1", {}, "asset-library")]]} /></div>
-        <AssetTable assets={assets} mode={viewMode} selectedIds={selectedIds} onSelectionChange={setSelectedIds} onOpen={(asset) => navigate(`/assets/library/${encodeURIComponent(asset.id)}`)} actions={(asset) => <AssetRowActions asset={asset} permissions={permissions} onArchive={() => void archive(asset)} onDelete={() => void remove(asset)} />} />
+        <AssetTable assets={assets} mode={viewMode} selectedIds={selectedIds} onSelectionChange={setSelectedIds} onOpen={(asset) => navigate(`/assets/library/${encodeURIComponent(asset.id)}`)} actions={(asset) => <AssetRowActions asset={asset} permissions={permissions} onArchive={() => void archive(asset)} onDelete={() => void remove(asset)} />} thumbnailUrls={thumbnailQuery.data} />
         <ListPagination total={total} itemCount={assets.length} pageIndex={Math.min(filters.pageNum, pageCount - 1)} pageSize={filters.pageSize} pageCount={pageCount} loading={query.isFetching} pageSizeOptions={pageSizes} onPageChange={(pageNum) => setFilters((current) => ({ ...current, pageNum }))} onPageSizeChange={(pageSize) => setFilters((current) => ({ ...current, pageSize, pageNum: 0 }))} />
       </ListShell>
       {canonicalOpen ? <CanonicalAssetDialog onClose={() => setCanonicalOpen(false)} onCreated={async (asset) => { setCanonicalOpen(false); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); navigate(`/assets/library/${encodeURIComponent(asset.id)}`); }} /> : null}
@@ -379,6 +386,21 @@ function SimpleDataTable({ title, items }: { title: string; items: unknown[] }) 
 function AssetDetailField({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
 function FormField({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) { return <div className="form-field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <span className="form-error">{error}</span> : null}</div>; }
 function selectPreviewRepresentation(items: AssetRepresentation[]) { return ["preview", "thumbnail", "playback", "original"].map((type) => items.find((item) => item.representation_type === type && item.status === "ready")).find(Boolean); }
+async function loadAssetThumbnailUrls(assets: UserAsset[]) {
+  const limit = pLimit(4);
+  const entries = await Promise.all(assets.filter((asset) => asset.thumbnail_status === "ready" && asset.current_version_id).map((asset) => limit(async () => {
+    try {
+      const representations = unwrap(await list_asset_representations({ asset_version_id: asset.current_version_id || "" }));
+      const thumbnail = representations.items.find((item) => item.representation_type === "thumbnail" && item.status === "ready");
+      if (!thumbnail) return null;
+      const access = unwrap(await get_asset_representation_access_url({ representation_id: thumbnail.id, disposition: "inline" }));
+      return [asset.id, access.access_url] as const;
+    } catch {
+      return null;
+    }
+  })));
+  return Object.fromEntries(entries.filter((entry): entry is readonly [string, string] => Boolean(entry)));
+}
 function unwrap<T>(value: T | BusinessError): T { if (value && typeof value === "object" && "code" in value) throw new Error(getLocalizedErrorMessage(value)); return value as T; }
 function parseObject(value: string) { const parsed = JSON.parse(value || "{}"); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(i18nText("auto.a95722e135aa", {}, "asset-library")); return parsed as Record<string, unknown>; }
 function splitTags(value?: string) { return [...new Set((value || "").split(",").map((item) => item.trim()).filter(Boolean))]; }

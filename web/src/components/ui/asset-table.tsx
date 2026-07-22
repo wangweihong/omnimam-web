@@ -1,5 +1,5 @@
 import { File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { UserAsset } from "../../shared/api/generated/asset-library-client";
 import { StatusBadge } from "../StatusBadge";
 import { Checkbox } from "./checkbox";
@@ -16,9 +16,10 @@ interface AssetTableProps {
   onSelectionChange?: (ids: Set<string>) => void;
   onOpen: (asset: UserAsset) => void;
   actions?: (asset: UserAsset) => ReactNode;
+  thumbnailUrls?: Readonly<Record<string, string>>;
 }
 
-export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onSelectionChange, onOpen, actions }: AssetTableProps) {
+export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onSelectionChange, onOpen, actions, thumbnailUrls = {} }: AssetTableProps) {
   const selectable = Boolean(onSelectionChange);
   const rowClassName = `asset-library-row ${selectable ? "asset-library-row-selectable" : "asset-library-row-plain"} ${actions ? "asset-library-row-actions" : "asset-library-row-readonly"}`;
   const toggle = (id: string, checked: boolean) => {
@@ -30,7 +31,7 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
     return (
       <div className={`asset-grid asset-grid-${mode}`}>{assets.length ? assets.map((asset) => (
         <article className="asset-grid-item" key={asset.id} role="button" tabIndex={0} onClick={() => onOpen(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(asset); } }}>
-          <div className="asset-grid-preview">{mediaIcon(asset.media_type)}</div>
+          <AssetThumbnail asset={asset} url={thumbnailUrls[asset.id]} className="asset-grid-preview" />
           <div className="asset-grid-copy"><strong>{asset.display_name}</strong><small>{asset.format || getAssetMediaTypeLabel(asset.media_type)} · {formatBytes(asset.size_bytes)}</small></div>
           <StatusBadge value={asset.status} />
         </article>
@@ -47,7 +48,7 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
             {selectable ? <span onClick={(event) => event.stopPropagation()}><Checkbox checked={selectedIds.has(asset.id)} onCheckedChange={(checked) => toggle(asset.id, checked === true)} aria-label={i18nText("auto.f3452b96c799", {
               value0: asset.display_name
             }, "asset-library")} /></span> : null}
-            <span className="asset-library-name">{mediaIcon(asset.media_type)}<span><strong>{asset.display_name}</strong><small>{asset.id}</small></span></span>
+            <span className="asset-library-name"><AssetThumbnail asset={asset} url={thumbnailUrls[asset.id]} className="asset-library-thumbnail" /><span><strong>{asset.display_name}</strong><small>{asset.id}</small></span></span>
             <span>{getAssetMediaTypeLabel(asset.media_type)}{asset.format ? ` / ${asset.format}` : ""}</span>
             <span><StatusBadge value={asset.status} /></span>
             <span>{asset.current_version ? `v${asset.current_version.version_no} · ${getStatusLabel(asset.current_version.status)}` : asset.current_version_id || "-"}</span>
@@ -58,6 +59,17 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
         ))}
       </div>
     </ListTableViewport>
+  );
+}
+
+function AssetThumbnail({ asset, url, className }: { asset: UserAsset; url?: string; className: string }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const canShowThumbnail = asset.thumbnail_status === "ready" && Boolean(url) && url !== failedUrl;
+
+  return (
+    <div className={className}>
+      {canShowThumbnail ? <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(url)} /> : mediaIcon(asset.media_type)}
+    </div>
   );
 }
 

@@ -3334,8 +3334,27 @@
   gap: var(--space-2);
   align-items: center;
 }
-.asset-library-name > svg{
-  flex: 0 0 28px;
+.asset-library-thumbnail{
+  display: flex;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+  color: var(--muted);
+}
+.asset-library-thumbnail img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-library-thumbnail svg{
+  width: 24px;
+  height: 24px;
 }
 .asset-library-name strong,
 .asset-library-name small,
@@ -3389,6 +3408,7 @@
 .asset-grid-preview{
   display: flex;
   aspect-ratio: 1;
+  overflow: hidden;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
@@ -3399,6 +3419,11 @@
 .asset-grid-preview svg{
   width: 32px;
   height: 32px;
+}
+.asset-grid-preview img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .asset-grid-large .asset-grid-preview svg{
   width: 48px;
