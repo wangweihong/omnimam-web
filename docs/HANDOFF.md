@@ -18,6 +18,7 @@ Consume released SSOT `spec-v1.7.0` and deliver a usable workflow canvas based o
 10. Fixed the deployed layout that previously collapsed the desktop canvas to a short horizontal strip. The canvas now fills the entire workspace.
 11. Fixed narrow-screen canvas mode to retain a 64px vertical navigation rail, occupy exactly the remaining viewport, keep drawers inside the board, and use compact accessible icon actions without clipped text.
 12. Built and deployed image `frontend:spec-v1.7.0-canvas` to `http://127.0.0.1:9990` against the real API at `127.0.0.1:8080`.
+13. Removed the empty NodeDefinition catalog as a central canvas blocker. An empty registry now leaves the infinite board unobstructed; the catalog drawer retains the actionable empty-state details.
 
 ## Files added, modified, or removed
 
@@ -55,10 +56,11 @@ Consume released SSOT `spec-v1.7.0` and deliver a usable workflow canvas based o
 - Real desktop deployment: canvas/studio measured `1360x900` in a `1440x900` viewport with no page overflow.
 - Real mobile deployment: page measured exactly `390x844`; canvas filled the remaining `326x844`; drawer measured `302px` and stayed inside the viewport; all seven toolbar actions measured `32px` with `aria-label` values.
 - Mock desktop workflow: four typed nodes, inline configuration, edges, controls, minimap, and floating tools rendered successfully.
+- Empty-catalog blocker removal: typecheck, 19 tests, i18n, production build, and deployment passed. Browser reconnection was unavailable after the final redeploy, so this last DOM change was not re-screenshoted automatically.
 
 ## Remaining work
 
-1. Register real v1.7 `NodeDefinition` records in the backend. `GET /api/v1/node-definitions` currently returns `{"total":0,"items":[]}`, so the real canvas correctly shows a blocking empty-catalog state and cannot add or execute nodes.
+1. Register real v1.7 `NodeDefinition` records in the backend. `GET /api/v1/node-definitions` currently returns `{"total":0,"items":[]}`; the board remains accessible, but users cannot add or execute nodes until the catalog is populated.
 2. Remove temporary legacy `canvas.*` permission aliases after `/api/v1/me` returns released v1.7 permission codes.
 3. Validate real NodeDefinition schemas, Artifact preview references, revision conflicts, SSE replay, and run progression after definitions are registered.
 4. Add backend-backed E2E coverage for draft, publish, run, cancel, retry, and Artifact output workflows.

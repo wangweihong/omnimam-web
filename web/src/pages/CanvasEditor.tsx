@@ -637,16 +637,12 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
           {nodes.length ? <MiniMap pannable zoomable nodeColor={(node) => runColor(String((node.data as WorkflowCanvasNode["data"]).run?.status || "PENDING"))} maskColor="color-mix(in oklab, var(--background) 72%, transparent)" /> : null}
           {connectionError ? <Panel position="bottom-center"><div className="workflow-connection-error" role="alert">{connectionError}</div></Panel> : null}
         </ReactFlow>
-        {!nodes.length ? (
+        {!nodes.length && definitions.size ? (
           <div className="workflow-canvas-empty-state">
             <CircleDot />
-            <strong>{definitions.size ? canvasText("emptyCanvasTitle") : canvasText("catalogEmptyTitle")}</strong>
-            <p>{definitions.size ? canvasText("emptyCanvasDescription") : canvasText("catalogEmptyDescription")}</p>
-            {definitions.size ? (
-              <Button onClick={() => setToolbarExpanded(true)}><Plus />{canvasText("expandTools")}</Button>
-            ) : (
-              <Button variant="outline" onClick={() => void load()}><RefreshCw />{canvasText("refreshDefinitions")}</Button>
-            )}
+            <strong>{canvasText("emptyCanvasTitle")}</strong>
+            <p>{canvasText("emptyCanvasDescription")}</p>
+            <Button onClick={() => setToolbarExpanded(true)}><Plus />{canvasText("expandTools")}</Button>
           </div>
         ) : null}
       </main>
