@@ -101,7 +101,7 @@ export interface TaskScheduleSummary {
   status: TaskScheduleStatus;
 }
 
-export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: TaskOutput; last_error?: TaskError; retry_of_task_id?: string; retry_of_task?: AtomicTaskSummary | null; root_task_id?: string; root_task?: AtomicTaskSummary | null; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; owner?: TaskOwnerSummary | null; child_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; schedule_source?: ScheduleSourceSummary; };
+export type AtomicTask = AtomicTaskTemplate & { id: string; status: AtomicTaskStatus; progress: number; resource_version: number; current_attempt?: number; output?: TaskOutput; last_error?: TaskError; retry_of_task_id?: string; retry_of_task?: AtomicTaskSummary | null; root_task_id?: string; root_task?: AtomicTaskSummary | null; owner_type?: "" | "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE"; owner_id?: string; owner?: TaskOwnerSummary | null; child_key?: string; node_key?: string; runtime_execution_id?: string; runtime_task_id?: string; project_id: string; namespace: string; created_by?: string; created_at: string; updated_at: string; started_at?: string; completed_at?: string; schedule_source?: ScheduleSourceSummary; };
 
 export interface AtomicTaskListResponse {
   total: number;
@@ -110,8 +110,30 @@ export interface AtomicTaskListResponse {
 
 export interface ArtifactRef {
   artifact_id: string;
+  artifact?: TaskArtifactSummary | null;
   output_key: string;
   sequence: number;
+}
+
+export interface TaskArtifactSummary {
+  id: string;
+  output_key: string;
+  artifact_type: string;
+  media_type: "image" | "video" | "audio" | "text" | "document" | "model_3d" | "prompt" | "prompt_template" | "pdf" | "other";
+  processing_status: "created" | "transferring" | "processing" | "ready" | "failed" | "deleted";
+  registration_status: "pending" | "registered" | "failed";
+  preview_available: boolean;
+  asset_id?: string | null;
+  asset?: TaskArtifactAssetSummary | null;
+}
+
+export interface TaskArtifactAssetSummary {
+  id: string;
+  display_name: string;
+  media_type: "image" | "video" | "audio" | "text" | "document" | "model_3d" | "prompt" | "prompt_template" | "pdf" | "other";
+  status: "active" | "archived" | "deleted";
+  thumbnail_status: "none" | "pending" | "ready" | "failed";
+  current_version_id?: string | null;
 }
 
 export interface RepresentationRef {
@@ -139,6 +161,7 @@ export interface TaskAttempt {
   error?: TaskError;
   external_job_id?: string;
   logs_ref?: string;
+  executor?: TaskExecutorSummary | null;
   started_at?: string;
   completed_at?: string;
   duration_ms?: number;
@@ -148,9 +171,29 @@ export interface TaskAttempt {
   updated_at: string;
 }
 
+export interface TaskExecutorSummary {
+  type: "WORKER" | "APPLICATION_EXECUTOR" | "SYSTEM";
+  display_name: string;
+}
+
 export interface TaskAttemptListResponse {
   total: number;
   items: TaskAttempt[];
+}
+
+export interface TaskAttemptLog {
+  sequence: number;
+  source: "LIFECYCLE" | "WORKER";
+  level: "INFO" | "WARN" | "ERROR";
+  message: string;
+  occurred_at: string;
+}
+
+export interface TaskAttemptLogListResponse {
+  total: number;
+  items: TaskAttemptLog[];
+  next_cursor?: string | null;
+  previous_cursor?: string | null;
 }
 
 export interface GroupStrategy {
@@ -163,10 +206,14 @@ export interface TaskSummary {
   total?: number;
   pending?: number;
   blocked?: number;
+  ready?: number;
   running?: number;
+  retrying?: number;
+  cancel_requested?: number;
   success?: number;
   failed?: number;
   canceled?: number;
+  timeout?: number;
   skipped?: number;
 }
 
@@ -218,6 +265,78 @@ export interface DAGTaskGroupCreateRequest {
 }
 
 export type DAGTaskGroup = DAGTaskGroupCreateRequest & { id: string; status: GroupStatus; progress: number; summary: TaskSummary; result?: Record<string, unknown>; retry_of_id?: string; retry_of?: TaskOwnerSummary | null; runtime_execution_id?: string; runtime_definition_name: string; runtime_definition_version: number; runtime_definition_hash?: string; schedule_source?: ScheduleSourceSummary; resource_version: number; created_at: string; updated_at: string; };
+
+export interface DAGTriggerSummary {
+  type: "API" | "SCHEDULE" | "CANVAS" | "DOMAIN_EVENT" | "RETRY";
+  source_id?: string | null;
+  source_name?: string | null;
+  triggered_at: string;
+}
+
+export interface DAGNodeExecutionSummary {
+  node_key: string;
+  dynamic: boolean;
+  status: AtomicTaskStatus;
+  progress: number;
+  task_summary: TaskSummary;
+  primary_atomic_task_id?: string | null;
+  primary_atomic_task?: AtomicTaskSummary | null;
+  attempt_count: number;
+  retry_count: number;
+  started_at?: string | null;
+  completed_at?: string | null;
+  duration_ms?: number;
+  latest_error?: TaskError | null;
+  artifact_count: number;
+  representation_count: number;
+}
+
+export type DAGTaskGroupDetail = DAGTaskGroup & { started_at?: string | null; completed_at?: string | null; trigger_summary: DAGTriggerSummary; execution_nodes: DAGNodeExecutionSummary[]; };
+
+export const DAGExecutionEventTypeValues = ["NODE_CREATED","NODE_BLOCKED","NODE_READY","ATTEMPT_SCHEDULED","ATTEMPT_STARTED","PROGRESS_UPDATED","RETRY_SCHEDULED","OUTPUT_AVAILABLE","NODE_SUCCEEDED","NODE_FAILED","NODE_CANCELED","NODE_TIMED_OUT","NODE_SKIPPED"] as const;
+export type DAGExecutionEventType = typeof DAGExecutionEventTypeValues[number];
+
+export interface DAGExecutionEvent {
+  id: string;
+  event_type: DAGExecutionEventType;
+  node_key: string;
+  atomic_task_id?: string | null;
+  task_attempt_id?: string | null;
+  attempt_no?: number | null;
+  status?: AtomicTaskStatus | null;
+  progress?: number | null;
+  error?: TaskError | null;
+  output_count?: number | null;
+  message?: string | null;
+  occurred_at: string;
+}
+
+export interface DAGExecutionEventListResponse {
+  total: number;
+  items: DAGExecutionEvent[];
+}
+
+export interface DAGTimelineSegment {
+  phase: "DEPENDENCY_WAIT" | "QUEUE_WAIT" | "RUNNING" | "RETRY_WAIT";
+  attempt_no?: number | null;
+  started_at: string;
+  completed_at?: string | null;
+  complete: boolean;
+}
+
+export interface DAGTimelineRow {
+  node_key: string;
+  atomic_task_id: string;
+  atomic_task_name: string;
+  status: AtomicTaskStatus;
+  complete: boolean;
+  segments: DAGTimelineSegment[];
+}
+
+export interface DAGTimelineListResponse {
+  total: number;
+  items: DAGTimelineRow[];
+}
 
 export interface DAGTaskGroupListResponse {
   total: number;
@@ -412,6 +531,28 @@ export interface ListAtomicTaskAttemptsParams {
   page_size?: number;
 }
 
+export interface ListTaskAttemptLogsParams {
+  atomic_task_id: string;
+  task_attempt_id: string;
+  page_num?: number;
+  page_size?: number;
+  keyword?: string;
+  levels?: string;
+  sources?: string;
+  cursor?: string;
+  direction?: "forward" | "backward";
+  sort_order?: "asc" | "desc";
+}
+
+export interface DownloadTaskAttemptLogsParams {
+  atomic_task_id: string;
+  task_attempt_id: string;
+  keyword?: string;
+  levels?: string;
+  sources?: string;
+  sort_order?: "asc" | "desc";
+}
+
 export interface CancelAtomicTaskParams {
   atomic_task_id: string;
 }
@@ -464,6 +605,28 @@ export interface ListDagTaskGroupTasksParams {
   page_num?: number;
   page_size?: number;
   status?: AtomicTaskStatus;
+  node_key?: string;
+}
+
+export interface ListDagTaskGroupEventsParams {
+  dag_task_group_id: string;
+  page_num?: number;
+  page_size?: number;
+  node_key?: string;
+  atomic_task_id?: string;
+  task_attempt_id?: string;
+  attempt_no?: number;
+  event_types?: string;
+  occurred_after?: string;
+  occurred_before?: string;
+  sort_order?: "asc" | "desc";
+}
+
+export interface ListDagTaskGroupTimelineParams {
+  dag_task_group_id: string;
+  page_num?: number;
+  page_size?: number;
+  node_key?: string;
 }
 
 export interface CancelDagTaskGroupParams {
@@ -531,6 +694,14 @@ export async function list_atomic_task_attempts(params: ListAtomicTaskAttemptsPa
   return apiClient.get<TaskAttemptListResponse>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/attempts", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }
 
+export async function list_task_attempt_logs(params: ListTaskAttemptLogsParams, options: RequestOptions = {}): Promise<TaskAttemptLogListResponse> {
+  return apiClient.get<TaskAttemptLogListResponse>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/attempts/" + encodeURIComponent(params.task_attempt_id) + "/logs", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","levels","sources","cursor","direction","sort_order"]) });
+}
+
+export async function download_task_attempt_logs(params: DownloadTaskAttemptLogsParams, options: RequestOptions = {}): Promise<string> {
+  return apiClient.requestText("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/attempts/" + encodeURIComponent(params.task_attempt_id) + "/logs/download", { ...{ ...options, query: pickQuery(params, ["keyword","levels","sources","sort_order"]) }, method: "GET" });
+}
+
 export async function cancel_atomic_task(params: CancelAtomicTaskParams, body: ActionReason, options: RequestOptions = {}): Promise<AtomicTask> {
   return apiClient.post<AtomicTask>("/atomic-tasks/" + encodeURIComponent(params.atomic_task_id) + "/cancel", body, { ...options });
 }
@@ -571,12 +742,20 @@ export async function create_dag_task_group(body: DAGTaskGroupCreateRequest, opt
   return apiClient.post<DAGTaskGroup>("/dag-task-groups", body, { ...options });
 }
 
-export async function get_dag_task_group(params: GetDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroup> {
-  return apiClient.get<DAGTaskGroup>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id), { ...options });
+export async function get_dag_task_group(params: GetDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroupDetail> {
+  return apiClient.get<DAGTaskGroupDetail>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id), { ...options });
 }
 
 export async function list_dag_task_group_tasks(params: ListDagTaskGroupTasksParams, options: RequestOptions = {}): Promise<AtomicTaskListResponse> {
-  return apiClient.get<AtomicTaskListResponse>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/tasks", { ...options, query: pickQuery(params, ["page_num","page_size","status"]) });
+  return apiClient.get<AtomicTaskListResponse>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/tasks", { ...options, query: pickQuery(params, ["page_num","page_size","status","node_key"]) });
+}
+
+export async function list_dag_task_group_events(params: ListDagTaskGroupEventsParams, options: RequestOptions = {}): Promise<DAGExecutionEventListResponse> {
+  return apiClient.get<DAGExecutionEventListResponse>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/events", { ...options, query: pickQuery(params, ["page_num","page_size","node_key","atomic_task_id","task_attempt_id","attempt_no","event_types","occurred_after","occurred_before","sort_order"]) });
+}
+
+export async function list_dag_task_group_timeline(params: ListDagTaskGroupTimelineParams, options: RequestOptions = {}): Promise<DAGTimelineListResponse> {
+  return apiClient.get<DAGTimelineListResponse>("/dag-task-groups/" + encodeURIComponent(params.dag_task_group_id) + "/timeline", { ...options, query: pickQuery(params, ["page_num","page_size","node_key"]) });
 }
 
 export async function cancel_dag_task_group(params: CancelDagTaskGroupParams, options: RequestOptions = {}): Promise<DAGTaskGroup> {

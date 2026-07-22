@@ -33,6 +33,7 @@ import {
   type AtomicTaskSummary,
   type AtomicTaskStatus,
   type DAGTaskGroup,
+  type DAGTaskGroupDetail,
   type GroupStatus,
   type TaskOutput,
   type ScheduleExecution,
@@ -52,6 +53,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
+import { DAGRunWorkbench } from "../components/ui/dag-run-workbench";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import {
   DropdownMenu,
@@ -89,6 +91,7 @@ interface TaskPermissions {
   canOperateGroups: boolean;
   canManageSchedules: boolean;
   canAdministerSystemSchedules: boolean;
+  dagWorkbenchEnabled?: boolean;
 }
 
 interface ConfirmState {
@@ -275,6 +278,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const [editingSchedule, setEditingSchedule] = useState<TaskSchedule | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<unknown>(null);
+  const useDAGWorkbench = view === "dags" && props.dagWorkbenchEnabled !== false;
 
   const resourceQuery = useQuery({
     queryKey: taskDetailQueryKey(view, resourceId),
@@ -285,14 +289,20 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const relatedQuery = useQuery({
     queryKey: taskRelatedQueryKey(view, resourceId, relatedParams),
     queryFn: () => fetchTaskRelated(view, resourceId, relatedParams),
-    enabled: Boolean(resourceId),
+    enabled: Boolean(resourceId) && !useDAGWorkbench,
+    placeholderData: (previous) => previous
+  });
+  const dagTasksQuery = useQuery({
+    queryKey: [...queryKeys.tasks.dagTasks(resourceId, { scope: "workbench" })],
+    queryFn: () => fetchAllDAGTasks(resourceId),
+    enabled: Boolean(resourceId) && useDAGWorkbench,
     placeholderData: (previous) => previous
   });
   const resource = resourceQuery.data ?? null;
   const related = relatedQuery.data?.items ?? [];
   const relatedTotal = relatedQuery.data?.total ?? 0;
-  const loading = resourceQuery.isFetching || relatedQuery.isFetching;
-  const error = resourceQuery.error ?? relatedQuery.error;
+  const loading = resourceQuery.isFetching || (!useDAGWorkbench && relatedQuery.isFetching);
+  const error = resourceQuery.error ?? (useDAGWorkbench ? null : relatedQuery.error);
   const reconcileStateQuery = useQuery({
     queryKey: queryKeys.tasks.scheduleReconcileState(resourceId),
     queryFn: () => get_task_schedule_reconcile_state({ task_schedule_id: resourceId }),
@@ -354,14 +364,28 @@ export function TaskResourceDetail(props: TaskPermissions) {
 
   return (
     <section className="task-center-page">
-      <PageHeader title={i18nText("auto.25e6348fde82", {
+      <PageHeader title={useDAGWorkbench && resource ? i18nText("dagWorkbench.pageTitle", { name: resourceName(resource) }, "task-center") : i18nText("auto.25e6348fde82", {
         value0: viewLabel(view)
       }, "task-center")} actions={headerActions} />
       <ApiErrorView error={error} title={i18nText("auto.02800ac9daf8", {
         value0: viewLabel(view)
       }, "task-center")} />
       {loading && !resource ? <div className="task-detail-loading"><LoaderCircle className="animate-spin" />{i18nText("auto.ca09512c9586", {}, "task-center")}</div> : null}
-      {resource ? (
+      {resource && useDAGWorkbench ? (
+        <div className="task-dag-detail-page">
+          {hasInvalidDAGStructure(view, resource) ? (
+            <div className="task-structure-warning" role="alert">
+              <strong>{i18nText("auto.565b6e87aeaa", {}, "task-center")}</strong>
+              <span>{i18nText("auto.2e4dffdc91dd", {}, "task-center")}{resource.id}</span>
+            </div>
+          ) : (
+            <>
+              <ApiErrorView error={dagTasksQuery.error} title={i18nText("dagWorkbench.tasksLoadError", {}, "task-center")} />
+              <DAGRunWorkbench dag={resource as DAGTaskGroupDetail} tasks={dagTasksQuery.data ?? []} loading={dagTasksQuery.isFetching} />
+            </>
+          )}
+        </div>
+      ) : resource ? (
         <div className="task-detail-layout">
           <Card className="task-detail-control">
             <h3>{resourceName(resource)}</h3>
@@ -386,7 +410,6 @@ export function TaskResourceDetail(props: TaskPermissions) {
             {view === "schedules" && (resource as TaskSchedule).execution_mode === "RECONCILE" ? (
               <ScheduleReconcileStateSection state={reconcileStateQuery.data ?? null} loading={reconcileStateQuery.isFetching} error={reconcileStateQuery.error} />
             ) : null}
-            {view === "dags" ? <DAGExecutionGraph dag={resource as DAGTaskGroup} tasks={related.filter((item): item is AtomicTask => "function_ref" in item)} /> : null}
             <Card className="task-detail-section">
               <h3>{relatedTitle(view)}</h3>
               <ListTableViewport>
@@ -406,11 +429,6 @@ export function TaskResourceDetail(props: TaskPermissions) {
       {editingSchedule ? <ReconcileScheduleEditDialog schedule={editingSchedule} busy={editBusy} error={editError} onCancel={() => { if (!editBusy) { setEditError(null); setEditingSchedule(null); } }} onSubmit={saveReconcileSchedule} /> : null}
     </section>
   );
-}
-
-function DAGExecutionGraph({ dag, tasks }: { dag: DAGTaskGroup; tasks: AtomicTask[] }) {
-  const statusByKey = new Map(tasks.map((task) => [task.child_key, task.status]));
-  return <Card className="task-detail-section"><h3>{i18nText("auto.0e24b6295022", {}, "task-center")}</h3><div className="task-dag-graph">{dag.nodes.map((node) => <div className="task-dag-node" key={node.key}><strong>{node.task.name || node.key}</strong><small>{node.task.function_ref}</small><StatusBadge value={statusByKey.get(node.key) || "PENDING"} /><div>{dag.edges.filter((edge) => edge.from_node === node.key).map((edge) => <span key={`${edge.from_node}-${edge.to_node}`}>→ {edge.to_node}</span>)}</div></div>)}</div></Card>;
 }
 
 interface TaskListState {
@@ -478,6 +496,14 @@ async function fetchTaskRelated(view: TaskView, id: string, state: RelatedListSt
   if (view === "groups") return list_task_group_tasks({ task_group_id: id, ...page });
   if (view === "dags") return list_dag_task_group_tasks({ dag_task_group_id: id, ...page });
   return list_task_schedule_executions({ task_schedule_id: id, ...page });
+}
+
+async function fetchAllDAGTasks(id: string) {
+  const first = await list_dag_task_group_tasks({ dag_task_group_id: id, page_num: 0, page_size: 200 });
+  const pageCount = Math.ceil(first.total / 200);
+  if (pageCount <= 1) return first.items;
+  const rest = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => list_dag_task_group_tasks({ dag_task_group_id: id, page_num: index + 1, page_size: 200 })));
+  return [first, ...rest].flatMap((page) => page.items);
 }
 
 function TaskOutputSection({ output }: { output?: TaskOutput }) {

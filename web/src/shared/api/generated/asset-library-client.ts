@@ -156,6 +156,36 @@ export interface Artifact {
   updated_at: string;
 }
 
+export interface ArtifactReadableSummary {
+  id: string;
+  output_key: string;
+  artifact_type: string;
+  media_type: MediaType;
+  processing_status: "created" | "transferring" | "processing" | "ready" | "failed" | "deleted";
+  registration_status: "pending" | "registered" | "failed";
+  preview_available: boolean;
+  asset_id?: string | null;
+  asset?: UserAssetSummary | null;
+}
+
+export interface BatchArtifactSummaryItem {
+  id: string;
+}
+
+export interface BatchArtifactSummaryRequest {
+  items: BatchArtifactSummaryItem[];
+}
+
+export interface BatchArtifactSummaryResult {
+  id: string;
+  artifact?: ArtifactReadableSummary | null;
+}
+
+export interface BatchArtifactSummaryResponse {
+  total: number;
+  items: BatchArtifactSummaryResult[];
+}
+
 export interface ArtifactListResponse {
   total: number;
   items: Artifact[];
@@ -907,6 +937,10 @@ export async function list_artifacts(params: ListArtifactsParams = {}, options: 
 
 export async function create_artifact(body: CreateArtifactRequest, options: RequestOptions = {}): Promise<Artifact | BusinessError> {
   return apiClient.post<Artifact | BusinessError>("/artifacts", body, { ...options });
+}
+
+export async function batch_resolve_artifact_summaries(body: BatchArtifactSummaryRequest, options: RequestOptions = {}): Promise<BatchArtifactSummaryResponse> {
+  return apiClient.post<BatchArtifactSummaryResponse>("/artifacts/batch-summaries", body, { ...options });
 }
 
 export async function get_artifact(params: GetArtifactParams, options: RequestOptions = {}): Promise<Artifact | BusinessError> {

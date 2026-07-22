@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 1090a2531d07283d96475b3af8ffee8367697041
-tag: spec-v1.7.0
+commit: 7607cb2bd93f34a2cce8be8fddf8564529acff8a
+tag: spec-v1.7.2
 domains:
   - ai-chatting
   - application-platform
@@ -20,3 +20,5 @@ notes:
   - spec-v1.6.4 adds Asset Library version, producer, collection, and lineage relation summaries
   - spec-v1.6.5 makes ProviderModel provider_name a required one-hop projection and documents contextual ID exemptions
   - spec-v1.7.0 replaces the workflow-canvas contract with typed node definitions, revisioned drafts, immutable versions, scoped runs, run projections, and user-level Canvas SSE events
+  - spec-v1.7.1 adds permission-checked TaskAttempt execution log access through Task Center
+  - spec-v1.7.2 adds DAG execution summaries, node filtering, normalized events and timeline, log filtering/download, executor trimming, and bounded Artifact summaries

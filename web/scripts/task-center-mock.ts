@@ -5,7 +5,9 @@ const now = Date.now();
 const atomicTasks: any[] = [
   { id: "atomic_1001", key: "thumbnail", name: "生成素材缩略图", function_ref: "thumbnail.generate", arguments: { asset_id: "asset_101", profile_version: "v2" }, retry_policy: { max_attempts: 3, backoff_type: "EXPONENTIAL" }, status: "RUNNING", progress: 0.62, resource_version: 4, current_attempt: 1, output: { processed: true }, project_id: "default", namespace: "asset", created_by: "demo-user", created_at: iso(-45), updated_at: iso(-1), started_at: iso(-42) },
   { id: "atomic_1002", key: "comfy-poll", name: "轮询 ComfyUI 作业", function_ref: "comfyui.poll", arguments: { application_run_id: "apprun_1002" }, retry_policy: { max_attempts: 3 }, status: "FAILED", progress: 0.48, resource_version: 8, current_attempt: 2, last_error: { code: "ERR_WORKFLOW_RUNTIME_REJECTED", message: "工作流运行时拒绝请求。", retryable: true, occurred_at: iso(-20) }, project_id: "default", namespace: "application", created_by: "demo-user", created_at: iso(-90), updated_at: iso(-20), started_at: iso(-88), completed_at: iso(-20) },
-  { id: "atomic_1003", key: "canvas-output", name: "下载画布制品", function_ref: "comfyui.download_artifact", arguments: { canvas_run_id: "canvasrun_1003" }, status: "SUCCESS", progress: 1, resource_version: 3, current_attempt: 1, output: { asset_ids: ["asset_101", "asset_102"] }, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1001", child_key: "download", project_id: "default", namespace: "canvas", created_by: "demo-user", created_at: iso(-180), updated_at: iso(-8), started_at: iso(-176), completed_at: iso(-8) },
+  { id: "atomic_1003", key: "canvas-output", name: "下载画布制品", function_ref: "comfyui.download_artifact", arguments: { canvas_run_id: "canvasrun_1003" }, status: "SUCCESS", progress: 1, resource_version: 3, current_attempt: 1, output: { artifact_refs: [{ artifact_id: "artifact_1003", output_key: "image", sequence: 0, artifact: { id: "artifact_1003", output_key: "image", artifact_type: "image", media_type: "image", processing_status: "ready", registration_status: "registered", preview_available: true, asset_id: "asset_102", asset: { id: "asset_102", display_name: "画布输出图像", media_type: "image", status: "active", thumbnail_status: "ready" } } }] }, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1001", child_key: "download", node_key: "download", project_id: "default", namespace: "canvas", created_by: "demo-user", created_at: iso(-180), updated_at: iso(-8), started_at: iso(-176), completed_at: iso(-8) },
+  { id: "atomic_1005", key: "submit", name: "提交 ComfyUI 作业", function_ref: "comfyui.submit", arguments: { canvas_run_id: "canvasrun_1003" }, status: "SUCCESS", progress: 1, resource_version: 2, current_attempt: 1, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1001", child_key: "submit", node_key: "submit", project_id: "default", namespace: "canvas", created_by: "demo-user", created_at: iso(-180), updated_at: iso(-170), started_at: iso(-179), completed_at: iso(-170) },
+  { id: "atomic_1006", key: "poll", name: "轮询 ComfyUI 作业", function_ref: "comfyui.poll", arguments: { canvas_run_id: "canvasrun_1003" }, status: "SUCCESS", progress: 1, resource_version: 5, current_attempt: 2, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1001", child_key: "poll", node_key: "poll", project_id: "default", namespace: "canvas", created_by: "demo-user", created_at: iso(-170), updated_at: iso(-12), started_at: iso(-168), completed_at: iso(-12) },
   { id: "atomic_1004", key: "health-engine", name: "检测 EngineInstance", function_ref: "application.engine.health_check", arguments: { engine_instance_id: "engine_modelark_demo" }, status: "BLOCKED", progress: 0, resource_version: 1, current_attempt: 0, owner_type: "DAG_TASK_GROUP", owner_id: "dag_1002", child_key: "engine_modelark_demo", project_id: "default", namespace: "system", created_by: "task-center", created_at: iso(-8), updated_at: iso(-8) }
 ];
 
@@ -15,8 +17,17 @@ const atomicAttempts: Record<string, any[]> = {
     { id: "attempt_1002_1", atomic_task_id: "atomic_1002", attempt_no: 1, runtime_task_id: "runtime_task_2a", status: "FAILED", external_job_id: "prompt_2201", logs_ref: "logs/atomic/1002/1", started_at: iso(-88), completed_at: iso(-64), duration_ms: 1440000, created_at: iso(-89) },
     { id: "attempt_1002_2", atomic_task_id: "atomic_1002", attempt_no: 2, runtime_task_id: "runtime_task_2b", status: "FAILED", external_job_id: "prompt_2201", logs_ref: "logs/atomic/1002/2", started_at: iso(-42), completed_at: iso(-20), duration_ms: 1320000, error: atomicTasks[1].last_error, created_at: iso(-43) }
   ],
-  atomic_1003: [{ id: "attempt_1003_1", atomic_task_id: "atomic_1003", attempt_no: 1, runtime_task_id: "runtime_task_3", status: "SUCCESS", started_at: iso(-176), completed_at: iso(-8), duration_ms: 10080000, created_at: iso(-177) }],
+  atomic_1003: [{ id: "attempt_1003_1", atomic_task_id: "atomic_1003", attempt_no: 1, runtime_task_id: "runtime_task_3", status: "SUCCESS", logs_ref: "task-attempt-log:attempt_1003_1", executor: { type: "WORKER", display_name: "Canvas worker" }, started_at: iso(-176), completed_at: iso(-8), duration_ms: 10080000, retryable: false, resource_version: 2, created_at: iso(-177), updated_at: iso(-8) }],
+  atomic_1005: [{ id: "attempt_1005_1", atomic_task_id: "atomic_1005", attempt_no: 1, runtime_task_id: "runtime_task_5", status: "SUCCESS", logs_ref: "task-attempt-log:attempt_1005_1", executor: { type: "WORKER", display_name: "Canvas worker" }, started_at: iso(-179), completed_at: iso(-170), duration_ms: 540000, retryable: false, resource_version: 2, created_at: iso(-180), updated_at: iso(-170) }],
+  atomic_1006: [{ id: "attempt_1006_1", atomic_task_id: "atomic_1006", attempt_no: 1, runtime_task_id: "runtime_task_6a", status: "FAILED", logs_ref: "task-attempt-log:attempt_1006_1", executor: { type: "WORKER", display_name: "Comfy poll worker" }, started_at: iso(-168), completed_at: iso(-120), duration_ms: 2880000, retryable: true, resource_version: 2, created_at: iso(-169), updated_at: iso(-120) }, { id: "attempt_1006_2", atomic_task_id: "atomic_1006", attempt_no: 2, runtime_task_id: "runtime_task_6b", status: "SUCCESS", logs_ref: "task-attempt-log:attempt_1006_2", executor: { type: "WORKER", display_name: "Comfy poll worker" }, started_at: iso(-116), completed_at: iso(-12), duration_ms: 6240000, retryable: false, resource_version: 3, created_at: iso(-118), updated_at: iso(-12) }],
   atomic_1004: []
+};
+
+const attemptLogs: Record<string, any[]> = {
+  attempt_1003_1: [{ sequence: 1, source: "LIFECYCLE", level: "INFO", message: "Attempt started", occurred_at: iso(-176) }, { sequence: 2, source: "WORKER", level: "INFO", message: "Artifact content downloaded and registered", occurred_at: iso(-8) }],
+  attempt_1005_1: [{ sequence: 1, source: "LIFECYCLE", level: "INFO", message: "Attempt started", occurred_at: iso(-179) }, { sequence: 2, source: "WORKER", level: "INFO", message: "ComfyUI prompt submitted", occurred_at: iso(-170) }],
+  attempt_1006_1: [{ sequence: 1, source: "LIFECYCLE", level: "INFO", message: "Attempt started", occurred_at: iso(-168) }, { sequence: 2, source: "WORKER", level: "WARN", message: "Remote job is still pending", occurred_at: iso(-120) }],
+  attempt_1006_2: [{ sequence: 1, source: "LIFECYCLE", level: "INFO", message: "Retry attempt started", occurred_at: iso(-116) }, { sequence: 2, source: "WORKER", level: "INFO", message: "Remote job completed successfully", occurred_at: iso(-12) }],
 };
 
 const taskGroups: any[] = [
@@ -25,8 +36,27 @@ const taskGroups: any[] = [
 ];
 
 const dagTaskGroups: any[] = [
-  { id: "dag_1001", name: "画布图像生成", description: "提交、轮询与制品下载", nodes: [{ key: "submit", task: { key: "submit", function_ref: "comfyui.submit" } }, { key: "poll", task: { key: "poll", function_ref: "comfyui.poll" } }, { key: "download", task: { key: "download", function_ref: "comfyui.download_artifact" } }], edges: [{ from_node: "submit", to_node: "poll" }, { from_node: "poll", to_node: "download" }], input: { prompt: "cinematic portrait" }, output_mapping: { asset: "download.asset_id" }, canvas_version_id: "canvas_version_12", project_id: "default", namespace: "canvas", status: "SUCCESS", progress: 1, summary: { total: 3, pending: 0, blocked: 0, running: 0, success: 3, failed: 0, canceled: 0, skipped: 0 }, result: { asset_id: "asset_102" }, runtime_definition_name: "canvas-12-d34db33f", runtime_definition_version: 1, runtime_definition_hash: "d34db33f", resource_version: 9, created_at: iso(-180), updated_at: iso(-8) }
+  { id: "dag_1001", name: "画布图像生成", description: "提交、轮询与制品下载", nodes: [{ key: "submit", task: { key: "submit", name: "提交作业", function_ref: "comfyui.submit" } }, { key: "poll", task: { key: "poll", name: "轮询结果", function_ref: "comfyui.poll" } }, { key: "download", task: { key: "download", name: "下载制品", function_ref: "comfyui.download_artifact" } }], edges: [{ from_node: "submit", to_node: "poll" }, { from_node: "poll", to_node: "download" }], input: { prompt: "cinematic portrait" }, output_mapping: { asset: "download.asset_id" }, canvas_version_id: "canvas_version_12", project_id: "default", namespace: "canvas", status: "SUCCESS", progress: 1, summary: { total: 3, pending: 0, blocked: 0, running: 0, success: 3, failed: 0, canceled: 0, skipped: 0 }, result: { asset_id: "asset_102" }, started_at: iso(-179), completed_at: iso(-8), trigger_summary: { type: "CANVAS", source_id: "canvas_version_12", source_name: "夏季新品主视觉", triggered_at: iso(-180) }, execution_nodes: [{ node_key: "submit", dynamic: false, status: "SUCCESS", progress: 1, task_summary: { total: 1, success: 1 }, primary_atomic_task_id: "atomic_1005", attempt_count: 1, retry_count: 0, started_at: iso(-179), completed_at: iso(-170), duration_ms: 540000, artifact_count: 0, representation_count: 0 }, { node_key: "poll", dynamic: false, status: "SUCCESS", progress: 1, task_summary: { total: 1, success: 1 }, primary_atomic_task_id: "atomic_1006", attempt_count: 2, retry_count: 1, started_at: iso(-168), completed_at: iso(-12), duration_ms: 9360000, artifact_count: 0, representation_count: 0 }, { node_key: "download", dynamic: false, status: "SUCCESS", progress: 1, task_summary: { total: 1, success: 1 }, primary_atomic_task_id: "atomic_1003", attempt_count: 1, retry_count: 0, started_at: iso(-176), completed_at: iso(-8), duration_ms: 10080000, artifact_count: 1, representation_count: 0 }], runtime_definition_name: "canvas-12-d34db33f", runtime_definition_version: 1, runtime_definition_hash: "d34db33f", resource_version: 9, created_at: iso(-180), updated_at: iso(-8) }
 ];
+
+const dagEvents: Record<string, any[]> = {
+  dag_1001: [
+    { id: "event_1001", event_type: "NODE_CREATED", node_key: "submit", atomic_task_id: "atomic_1005", occurred_at: iso(-180) },
+    { id: "event_1002", event_type: "ATTEMPT_STARTED", node_key: "submit", atomic_task_id: "atomic_1005", task_attempt_id: "attempt_1005_1", attempt_no: 1, status: "RUNNING", occurred_at: iso(-179) },
+    { id: "event_1003", event_type: "NODE_SUCCEEDED", node_key: "submit", atomic_task_id: "atomic_1005", status: "SUCCESS", progress: 1, occurred_at: iso(-170) },
+    { id: "event_1004", event_type: "RETRY_SCHEDULED", node_key: "poll", atomic_task_id: "atomic_1006", task_attempt_id: "attempt_1006_1", attempt_no: 1, message: "远端作业暂未完成，等待下一次轮询", occurred_at: iso(-118) },
+    { id: "event_1005", event_type: "NODE_SUCCEEDED", node_key: "poll", atomic_task_id: "atomic_1006", status: "SUCCESS", progress: 1, occurred_at: iso(-12) },
+    { id: "event_1006", event_type: "OUTPUT_AVAILABLE", node_key: "download", atomic_task_id: "atomic_1003", output_count: 1, occurred_at: iso(-8) },
+  ],
+};
+
+const dagTimelines: Record<string, any[]> = {
+  dag_1001: [
+    { node_key: "submit", atomic_task_id: "atomic_1005", atomic_task_name: "提交 ComfyUI 作业", status: "SUCCESS", complete: true, segments: [{ phase: "QUEUE_WAIT", started_at: iso(-180), completed_at: iso(-179), complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: iso(-179), completed_at: iso(-170), complete: true }] },
+    { node_key: "poll", atomic_task_id: "atomic_1006", atomic_task_name: "轮询 ComfyUI 作业", status: "SUCCESS", complete: true, segments: [{ phase: "DEPENDENCY_WAIT", started_at: iso(-180), completed_at: iso(-170), complete: true }, { phase: "QUEUE_WAIT", started_at: iso(-170), completed_at: iso(-168), complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: iso(-168), completed_at: iso(-120), complete: true }, { phase: "RETRY_WAIT", started_at: iso(-120), completed_at: iso(-116), complete: true }, { phase: "RUNNING", attempt_no: 2, started_at: iso(-116), completed_at: iso(-12), complete: true }] },
+    { node_key: "download", atomic_task_id: "atomic_1003", atomic_task_name: "下载画布制品", status: "SUCCESS", complete: true, segments: [{ phase: "DEPENDENCY_WAIT", started_at: iso(-180), completed_at: iso(-12), complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: iso(-12), completed_at: iso(-8), complete: true }] },
+  ],
+};
 
 const taskSchedules: any[] = [
   { id: "schedule_1001", name: "Engine 健康检测", description: "检测到期且启用的 EngineInstance", trigger_type: "CRON", cron_expression: "0/30 * * * * *", time_zone: "Asia/Shanghai", target: { type: "DAG_TASK_GROUP", template: { planner: "application.engine.health_planner", max_parallelism: 16 } }, project_id: "default", namespace: "system", status: "ACTIVE", summary: { total_triggered: 128, running: 1, success: 123, failed: 2, canceled: 0, skipped_overlap: 2 }, next_trigger_at: iso(0.5), resource_version: 12, created_at: iso(-600), updated_at: iso(-1) },
@@ -358,7 +388,7 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "task.schedule.manage",
         "task.operation.admin"
       ],
-      feature_flags: { ai_chat_system: true }
+      feature_flags: { ai_chat_system: true, task_dag_workbench: true }
     });
     return true;
   }
@@ -376,6 +406,18 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
       const task = { ...body, id: `atomic_${Math.random().toString(36).slice(2, 8)}`, status: "PENDING", progress: 0, current_attempt: 0, resource_version: 1, created_by: "demo-user", created_at: timestamp, updated_at: timestamp };
       atomicTasks.unshift(task); atomicAttempts[task.id] = []; sendJSON(res, task); return true;
     }
+  }
+
+  const attemptLogsMatch = path.match(/^\/api\/v1\/atomic-tasks\/([^/]+)\/attempts\/([^/]+)\/logs(?:\/(download))?$/);
+  if (method === "GET" && attemptLogsMatch) {
+    const taskID = decodeURIComponent(attemptLogsMatch[1]);
+    const attemptID = decodeURIComponent(attemptLogsMatch[2]);
+    const attempt = (atomicAttempts[taskID] || []).find((item) => item.id === attemptID);
+    if (!attempt) { sendJSON(res, taskError("ERR_TASK_ATTEMPT_NOT_FOUND", 140407, "TaskAttempt 不存在或不属于当前 AtomicTask。")); return true; }
+    const logs = filterAttemptLogs(attemptLogs[attemptID] || [], url);
+    if (attemptLogsMatch[3] === "download") { sendText(res, logs.map((item) => `${item.occurred_at} ${item.level} ${item.source} ${item.message}`).join("\n")); return true; }
+    sendJSON(res, { total: logs.length, items: logs, next_cursor: null, previous_cursor: null });
+    return true;
   }
 
   const atomicMatch = path.match(/^\/api\/v1\/atomic-tasks\/([^/]+)(?:\/([^/]+))?$/);
@@ -415,6 +457,8 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     const action = dagMatch[2];
     if (method === "GET" && !action) { sendJSON(res, dag); return true; }
     if (method === "GET" && action === "tasks") { sendJSON(res, taskList(groupChildren(dag), url)); return true; }
+    if (method === "GET" && action === "events") { sendJSON(res, taskList(filterDAGEvents(dagEvents[dag.id] || [], url), url)); return true; }
+    if (method === "GET" && action === "timeline") { sendJSON(res, taskList(filterDAGTimeline(dagTimelines[dag.id] || [], url), url)); return true; }
     if (method === "POST" && action === "cancel") { dag.status = "CANCEL_REQUESTED"; dag.updated_at = new Date().toISOString(); sendJSON(res, dag); return true; }
     if (method === "POST" && action === "retry") { const retried = retryResource(dag, "dag"); dagTaskGroups.unshift(retried); sendJSON(res, retried); return true; }
   }
@@ -1376,10 +1420,11 @@ function createApplicationRun(application: any, runMode: "test" | "normal", body
 
 function taskList(items: any[], url: URL) {
   const status = url.searchParams.get("status");
+  const nodeKey = url.searchParams.get("node_key");
   const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
   const pageNum = Math.max(0, Number(url.searchParams.get("page_num")) || 0);
   const pageSize = Math.max(1, Number(url.searchParams.get("page_size")) || 20);
-  const filtered = items.filter((item) => (!status || item.status === status) && (!keyword || `${item.id} ${item.name || ""} ${item.function_ref || ""}`.toLowerCase().includes(keyword)));
+  const filtered = items.filter((item) => (!status || item.status === status) && (!nodeKey || item.node_key === nodeKey || item.child_key === nodeKey) && (!keyword || `${item.id} ${item.name || ""} ${item.function_ref || ""}`.toLowerCase().includes(keyword)));
   return { total: filtered.length, items: filtered.slice(pageNum * pageSize, (pageNum + 1) * pageSize) };
 }
 
@@ -1407,7 +1452,7 @@ function retryResource(resource: any, type: "atomic" | "group" | "dag") {
 function createGroupResource(body: any, type: "group" | "dag") {
   const timestamp = new Date().toISOString();
   const total = type === "group" ? body.tasks?.length || 0 : body.nodes?.length || 0;
-  return {
+  const resource = {
     ...body,
     id: `${type}_${Math.random().toString(36).slice(2, 8)}`,
     status: "PENDING",
@@ -1419,9 +1464,13 @@ function createGroupResource(body: any, type: "group" | "dag") {
     created_at: timestamp,
     updated_at: timestamp
   };
+  if (type === "dag") Object.assign(resource, { started_at: null, completed_at: null, trigger_summary: { type: "API", triggered_at: timestamp }, execution_nodes: [] });
+  return resource;
 }
 
 function groupChildren(group: any) {
+  const projected = atomicTasks.filter((task) => task.owner_id === group.id);
+  if (projected.length) return projected;
   const templates = group.tasks || group.nodes?.map((node: any) => ({ ...node.task, key: node.key })) || [];
   return templates.map((template: any, index: number) => ({
     ...template,
@@ -1433,6 +1482,7 @@ function groupChildren(group: any) {
     owner_type: group.id.startsWith("dag_") ? "DAG_TASK_GROUP" : "TASK_GROUP",
     owner_id: group.id,
     child_key: template.key,
+    node_key: group.id.startsWith("dag_") ? template.key : undefined,
     project_id: group.project_id,
     namespace: group.namespace,
     resource_version: 1,
@@ -1443,6 +1493,28 @@ function groupChildren(group: any) {
   }));
 }
 
+function filterAttemptLogs(items: any[], url: URL) {
+  const keyword = (url.searchParams.get("keyword") || "").toLowerCase();
+  const levels = new Set((url.searchParams.get("levels") || "").split(",").filter(Boolean));
+  const sources = new Set((url.searchParams.get("sources") || "").split(",").filter(Boolean));
+  const order = url.searchParams.get("sort_order") === "desc" ? -1 : 1;
+  return items.filter((item) => (!keyword || item.message.toLowerCase().includes(keyword)) && (!levels.size || levels.has(item.level)) && (!sources.size || sources.has(item.source))).sort((left, right) => order * (left.sequence - right.sequence));
+}
+
+function filterDAGEvents(items: any[], url: URL) {
+  const nodeKey = url.searchParams.get("node_key");
+  const taskID = url.searchParams.get("atomic_task_id");
+  const attemptID = url.searchParams.get("task_attempt_id");
+  const eventTypes = new Set((url.searchParams.get("event_types") || "").split(",").filter(Boolean));
+  const order = url.searchParams.get("sort_order") === "desc" ? -1 : 1;
+  return items.filter((item) => (!nodeKey || item.node_key === nodeKey) && (!taskID || item.atomic_task_id === taskID) && (!attemptID || item.task_attempt_id === attemptID) && (!eventTypes.size || eventTypes.has(item.event_type))).sort((left, right) => order * left.occurred_at.localeCompare(right.occurred_at));
+}
+
+function filterDAGTimeline(items: any[], url: URL) {
+  const nodeKey = url.searchParams.get("node_key");
+  return items.filter((item) => !nodeKey || item.node_key === nodeKey);
+}
+
 function taskError(code: string, value: number, message: string) {
   return { code: value, message, detail: message, data: { business_code: code } };
 }
@@ -1451,6 +1523,13 @@ function sendJSON(res: ServerResponse, body: unknown, status = 200) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(body));
+}
+
+function sendText(res: ServerResponse, body: string, status = 200) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Content-Disposition", "attachment; filename=task-attempt.log");
+  res.end(body);
 }
 
 function readJSON(req: IncomingMessage): Promise<Record<string, any>> {

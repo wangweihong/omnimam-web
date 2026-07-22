@@ -248,6 +248,10 @@ function routeEvent(queryClient: QueryClient, event: UserEventEnvelope) {
   if (event.event_type.startsWith("atomic_task.")) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.atomicLists });
     if (event.atomic_task_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.atomic(event.atomic_task_id) });
+    if (event.dag_task_group_id) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.dag(event.dag_task_group_id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.dagTasksRoot(event.dag_task_group_id) });
+    }
   } else if (event.event_type.startsWith("task_attempt.")) {
     if (event.atomic_task_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.attempts(event.atomic_task_id) });
   } else if (event.event_type.startsWith("task_group.")) {
@@ -259,6 +263,8 @@ function routeEvent(queryClient: QueryClient, event: UserEventEnvelope) {
   } else if (event.event_type.startsWith("artifact.")) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.artifacts.root });
     if (event.artifact_id) void queryClient.invalidateQueries({ queryKey: queryKeys.artifacts.detail(event.artifact_id) });
+    if (event.atomic_task_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.atomic(event.atomic_task_id) });
+    if (event.dag_task_group_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.dagTasksRoot(event.dag_task_group_id) });
   } else if (event.event_type.startsWith("asset_version.")) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.assetVersions.root });
     void queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });

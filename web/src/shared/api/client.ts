@@ -100,6 +100,26 @@ export class ApiClient {
     return response.blob();
   }
 
+  async requestText(path: string, options: RequestOptions = {}): Promise<string> {
+    const url = this.buildURL(path, options.query);
+    const headers = new Headers(options.headers);
+    const { body, query, ...requestOptions } = options;
+    void query;
+    const init: RequestInit = { ...requestOptions, headers };
+    if (body !== undefined) {
+      headers.set("Content-Type", "text/plain;charset=UTF-8");
+      init.body = String(body);
+    }
+    const response = await fetch(url, init);
+    await throwForResponseError(response);
+    if (response.headers.get("content-type")?.includes("application/json")) {
+      const data = await response.json();
+      if (isBusinessErrorResponse(data)) throw new ApiError(response.status, data);
+      throw new Error("Expected text response but received JSON");
+    }
+    return response.text();
+  }
+
   private buildURL(path: string, query?: RequestOptions["query"]): string {
     const url = new URL(`${this.baseURL}${path}`, window.location.origin);
     Object.entries(query || {}).forEach(([key, value]) => {

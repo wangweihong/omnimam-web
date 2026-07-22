@@ -367,6 +367,7 @@ function AuthenticatedApp() {
                       canOperateGroups={hasPermission(me, "task.group.operate")}
                       canManageSchedules={hasPermission(me, "task.schedule.manage")}
                       canAdministerSystemSchedules={hasPermission(me, "task.schedule.manage") && isSystemAdmin(me)}
+                      dagWorkbenchEnabled={me?.feature_flags.task_dag_workbench !== false}
                     />
                   </TaskCenterRouteBoundary>
                 }
@@ -381,6 +382,7 @@ function AuthenticatedApp() {
                     canOperateGroups={hasPermission(me, "task.group.operate")}
                     canManageSchedules={hasPermission(me, "task.schedule.manage")}
                     canAdministerSystemSchedules={hasPermission(me, "task.schedule.manage") && isSystemAdmin(me)}
+                    dagWorkbenchEnabled={me?.feature_flags.task_dag_workbench !== false}
                   />
                 </TaskCenterRouteBoundary>
               }

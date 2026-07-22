@@ -73,6 +73,8 @@ export async function generateOpenAPIClient({
     const requestType = operation.requestBody ? schemaType(operation.requestBody) : null;
     const responseType = operation.responseMediaType === "application/octet-stream"
       ? "Blob"
+      : operation.responseMediaType === "text/plain"
+        ? "string"
       : schemaType(operation.responseSchema, "unknown");
     const args = [];
     if (paramsType) {
@@ -100,6 +102,9 @@ export async function generateOpenAPIClient({
 
     if (operation.responseMediaType === "application/octet-stream") {
       return `export async function ${operation.operationId}(${args.join(", ")}): Promise<Blob> {\n  return apiClient.requestBlob(${route}, { ...${mergedOptions}, method: ${JSON.stringify(operation.method.toUpperCase())}${body ? `, body: ${body}` : ""} });\n}\n`;
+    }
+    if (operation.responseMediaType === "text/plain") {
+      return `export async function ${operation.operationId}(${args.join(", ")}): Promise<string> {\n  return apiClient.requestText(${route}, { ...${mergedOptions}, method: ${JSON.stringify(operation.method.toUpperCase())}${body ? `, body: ${body}` : ""} });\n}\n`;
     }
     const bodyArg = body ? `${body}, ` : ["post", "patch", "put"].includes(method) ? "undefined, " : "";
     return `export async function ${operation.operationId}(${args.join(", ")}): Promise<${responseType}> {\n  return apiClient.${method}<${responseType}>(${route}, ${bodyArg}${mergedOptions});\n}\n`;
@@ -150,7 +155,7 @@ function preferredRequestMediaType(content) {
 }
 
 function preferredResponseMediaType(content) {
-  for (const type of ["application/octet-stream", "application/json", "text/event-stream"]) {
+  for (const type of ["application/octet-stream", "application/json", "text/plain", "text/event-stream"]) {
     if (content[type]) return type;
   }
   return Object.keys(content)[0];

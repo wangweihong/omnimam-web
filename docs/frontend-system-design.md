@@ -70,3 +70,9 @@ Web 支持 `zh-CN` 与 `en-US`，使用 `i18next`、`react-i18next` 和 `i18next
 系统任务名只对稳定标识做精确映射，优先级为 `system_key -> reconcile_ref -> function_ref -> name`。只有 SYSTEM 调度、应用运行投影或其他明确系统来源可以替换主显示名；用户名称、历史摘要和未知标识保持原样。用户输入、聊天内容、文件名、Prompt、日志、JSON、品牌名和代码标识不翻译。
 
 `npm run check:i18n` 是必需质量门禁，负责检查 catalog parity、插值 parity、非空值、英文目录残留中文/迁移器异常文本，以及生产 TS/TSX 中遗漏的硬编码中文。新增或修改可见文案必须同步更新两种语言资源并通过该命令。
+
+## Task Center DAG 运行工作台
+
+DAG 运行详情属于高密度、强交互的运行工作台，不使用固定 20/80 详情页比例。页面以只读 DAG 图谱为主体，通过可调整节点检查器下钻 AtomicTask、Attempt、持久事件、脱敏日志、输入输出和制品引用；精确时间线直接消费 Task Center 规范化区段。
+
+正式设计、SSOT 边界、组件组织和验收要求见 [`task-center-dag-run-detail-frontend-redesign.md`](./task-center-dag-run-detail-frontend-redesign.md)。
