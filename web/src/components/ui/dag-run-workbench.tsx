@@ -38,7 +38,7 @@ import {
   TableProperties,
   XCircle,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useSearchParams } from "react-router-dom";
 
@@ -239,8 +239,8 @@ export function DAGRunWorkbench({ dag, tasks, loading = false }: { dag: DAGTaskG
           <TabsTrigger value="data"><LayoutList />{i18nText("dagWorkbench.runData", {}, "task-center")}</TabsTrigger>
         </TabsList>
         <TabsContent value="graph">
-          <Group orientation="horizontal" className="dag-workbench-split" defaultLayout={{ graph: 72, inspector: 28 }}>
-            <Panel id="graph" minSize="480px" className="dag-workbench-graph-panel">
+          <Group orientation="horizontal" className={`dag-workbench-split${selectedNode ? " has-inspector" : ""}`} defaultLayout={{ graph: 72, inspector: 28 }}>
+            <Panel id="graph" minSize="0px" className="dag-workbench-graph-panel">
               <DAGExecutionGraph
                 dagId={dag.id}
                 model={model}
@@ -302,6 +302,7 @@ function DAGExecutionGraph({ dagId, model, selectedNodeKey, keyword, statusFilte
   onLayoutChange: (value: DAGLayoutDirection) => void;
 }) {
   const [flow, setFlow] = useState<ReactFlowInstance | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const visibleKeys = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase();
     const exceptionPath = exceptionOnly ? collectExceptionPath(model) : null;
@@ -352,6 +353,20 @@ function DAGExecutionGraph({ dagId, model, selectedNodeKey, keyword, statusFilte
     return () => cancelAnimationFrame(frame);
   }, [flow, layout, nodes.length, statusFilter, exceptionOnly]);
 
+  useEffect(() => {
+    if (!flow || !nodes.length || !canvasRef.current || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => void flow.fitView({ padding: 0.18 }));
+    });
+    observer.observe(canvasRef.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [flow, nodes.length]);
+
   return (
     <section className="dag-graph-workspace">
       <div className="dag-graph-toolbar">
@@ -364,7 +379,7 @@ function DAGExecutionGraph({ dagId, model, selectedNodeKey, keyword, statusFilte
         <ToolbarButton label={i18nText("dagWorkbench.fitView", {}, "task-center")} onClick={() => void flow?.fitView({ padding: 0.18, duration: 240 })}><Maximize2 /></ToolbarButton>
         <ToolbarButton label={i18nText("dagWorkbench.toggleLayout", {}, "task-center")} onClick={() => onLayoutChange(layout === "RIGHT" ? "DOWN" : "RIGHT")}><GitBranch /></ToolbarButton>
       </div>
-      <div className="dag-graph-canvas">
+      <div ref={canvasRef} className="dag-graph-canvas">
         {loading ? <div className="dag-workbench-loading"><LoaderCircle className="animate-spin" />{i18nText("dagWorkbench.loadingTasks", {}, "task-center")}</div> : !nodes.length ? <div className="dag-workbench-empty"><Search />{i18nText("dagWorkbench.noMatchingNodes", {}, "task-center")}</div> : (
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onInit={setFlow} onNodeClick={(_, node) => onSelect(node.id)} fitView minZoom={0.2} maxZoom={1.8} nodesConnectable={false} nodesDraggable={false} elementsSelectable>
             <Background color="var(--border)" gap={24} size={1} />
@@ -394,9 +409,9 @@ function DAGNodeCard({ data }: NodeProps<Node<DAGFlowNodeData, "dagRun">>) {
   const targetPosition = direction === "RIGHT" ? Position.Left : Position.Top;
   const sourcePosition = direction === "RIGHT" ? Position.Right : Position.Bottom;
   return (
-    <HoverCard open={hoverOpen} onOpenChange={setHoverOpen}>
+    <HoverCard open={selected ? false : hoverOpen} onOpenChange={(open) => setHoverOpen(selected ? false : open)}>
       <HoverCardTrigger asChild>
-        <button type="button" className={`dag-run-node is-${model.status.toLocaleLowerCase()}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`} onClick={() => onSelect(model.definition.key)} aria-label={`${model.definition.task.name || model.definition.key}, ${getStatusLabel(model.status)}`}>
+        <button type="button" className={`dag-run-node is-${model.status.toLocaleLowerCase()}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`} onClick={() => { setHoverOpen(false); onSelect(model.definition.key); }} aria-label={`${model.definition.task.name || model.definition.key}, ${getStatusLabel(model.status)}`}>
           <Handle type="target" position={targetPosition} />
           <span className="dag-run-node-status">{statusIcon(model.status)}<strong>{model.definition.task.name || model.definition.key}</strong><StatusBadge value={model.status} /></span>
           <span className="dag-run-node-function">{model.definition.task.function_ref}</span>

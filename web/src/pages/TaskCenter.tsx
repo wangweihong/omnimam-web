@@ -363,7 +363,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
   ) : null, [canOperate, location.search, navigate, props.canAdministerSystemSchedules, resource, view]);
 
   return (
-    <section className="task-center-page">
+    <section className={`task-center-page${useDAGWorkbench ? " is-dag-workbench" : ""}`}>
       <PageHeader title={useDAGWorkbench && resource ? i18nText("dagWorkbench.pageTitle", { name: resourceName(resource) }, "task-center") : i18nText("auto.25e6348fde82", {
         value0: viewLabel(view)
       }, "task-center")} actions={headerActions} />
