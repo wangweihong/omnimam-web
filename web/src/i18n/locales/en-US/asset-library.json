@@ -10,7 +10,8 @@
     "viewer": "Asset viewer", "closeViewer": "Close asset viewer", "loadingViewer": "Loading asset viewer", "toggleInfo": "Show or hide information panel", "previousAsset": "Previous asset", "nextAsset": "Next asset", "noBrowseContext": "Open from the asset library to navigate within the current results",
     "searchCurrentContext": "Search the current asset results", "tagsAndCollections": "Tags and collections", "sourceAndUsage": "Source and usage", "basicInfo": "Basic information", "fullDetails": "Full details", "backToViewer": "Back to viewer",
     "zoomIn": "Zoom in", "zoomOut": "Zoom out", "fitWindow": "Fit to window", "originalSize": "Original size", "modelPosterOnly": "Only the model poster and basic information are available",
-    "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets"
+    "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets",
+    "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters"
   },
   "mediaTypes": {
     "image": "Image", "video": "Video", "audio": "Audio", "text": "Text", "document": "Document", "model_3d": "3D model",

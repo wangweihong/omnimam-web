@@ -10,7 +10,8 @@
     "viewer": "素材查看器", "closeViewer": "关闭素材查看器", "loadingViewer": "正在加载素材查看器", "toggleInfo": "显示或隐藏信息面板", "previousAsset": "上一个素材", "nextAsset": "下一个素材", "noBrowseContext": "从素材库打开后可在当前结果中切换",
     "searchCurrentContext": "搜索当前素材结果", "tagsAndCollections": "标签和集合", "sourceAndUsage": "来源和使用关系", "basicInfo": "基本信息", "fullDetails": "完整详情", "backToViewer": "返回素材查看",
     "zoomIn": "放大", "zoomOut": "缩小", "fitWindow": "适应窗口", "originalSize": "原始尺寸", "modelPosterOnly": "当前仅提供模型海报与基础信息",
-    "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项"
+    "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项",
+    "renameAsset": "重命名", "assetName": "素材名称", "renameSuccess": "素材重命名成功", "renameFailed": "素材重命名失败", "nameTooLong": "素材名称不能超过 255 个字符"
   },
   "mediaTypes": {
     "image": "图片", "video": "视频", "audio": "音频", "text": "文本", "document": "文档", "model_3d": "3D 模型",

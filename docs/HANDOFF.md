@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task assessed the requested Blob and Storage Backend tabs in full asset details and identified a released-contract blocker.
+Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task corrected the main Asset Library list-load failure feedback and made the prohibition on yellow inline error blocks an explicit Web implementation rule.
 
 ## Completed in this session
 
@@ -29,6 +29,8 @@ Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT 
 21. Verified the reported missing Representation list in the running UI. It already exists under the S1-defined Processing Records tab and renders `detail.representations`; the tested JPEG shows original and thumbnail rows. The issue is discoverability/information architecture rather than missing data or rendering.
 22. Did not add a separate Representation tab because released S1 does not define one. If Blob, Storage Backend, and Representation must be peer tabs, update and release the S1 detail-tab taxonomy first.
 23. Simplified the video fallback thumbnail in the asset browser and hover preview: retained the `FileVideo` icon, whose file glyph already contains a play mark, and removed the redundant standalone `Play` glyph below it.
+24. Replaced the main Asset Library initial list-query `ApiErrorView` with a `toast.error` effect. A failed list request now shows the existing global error toast titled “无法加载素材” and no longer inserts the yellow error block below the filters. Load-more failures retain their existing local retry path.
+25. Added a mandatory Web rule prohibiting yellow `error-box`, `ApiErrorView`, or equivalent inline Alert blocks for ordinary request and operation failures. Such failures must use the global error toast; genuinely blocking failures must use a dedicated full-page error/empty state rather than a yellow strip.
 
 ## Files added, modified, or removed
 
@@ -40,6 +42,7 @@ Added:
 
 Modified:
 
+- `web/AGENTS.md`
 - `web/src/components/ui/asset-browser.tsx`
 - `web/src/pages/Assets.tsx`
 - `web/src/App.tsx`
@@ -61,6 +64,7 @@ Removed: none.
 - Dynamic extraction starts only when both `asset.representation.read` and `asset.content.read` are present.
 - Closing the card aborts in-flight work. Completed frame data is cached briefly and with a fixed item bound to control memory.
 - Legacy media algorithms were migrated, but legacy fixed coordinates and ad hoc colors were not restored; existing components and theme variables are used.
+- Main Asset Library list-load failures are transient operation feedback and use the shared global error toast. The page no longer changes layout by inserting a temporary error block for this failure.
 
 ## API, schema, dependency, and configuration changes
 
