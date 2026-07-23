@@ -7,7 +7,7 @@ import { get_asset_representation_access_url, list_asset_representations } from 
 import { formatDateTime, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "./checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "./context-menu";
 import { AssetHoverPreview, useHoverCapableDevice, useHoverPreviewDimensions } from "./asset-hover-preview";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
@@ -36,7 +36,7 @@ interface AssetBrowserProps {
   onFocusedAssetChange: (id?: string) => void;
   onScrollTopChange: (scrollTop: number) => void;
   onSortChange: (field: AssetSortField) => void;
-  itemMenu?: (asset: UserAsset) => ReactNode;
+  itemMenu?: (asset: UserAsset, runAfterClose: (action: () => void) => void) => ReactNode;
   batchMenu?: ReactNode;
   blankMenu?: ReactNode;
 }
@@ -73,6 +73,7 @@ export function AssetBrowser({
   const restoredKey = useRef<string>();
   const [containerWidth, setContainerWidth] = useState(0);
   const [menu, setMenu] = useState<{ asset?: UserAsset; batch: boolean; blank?: boolean; x: number; y: number }>();
+  const deferredMenuAction = useRef<() => void>();
   const [marquee, setMarquee] = useState<{ startX: number; startY: number; x: number; y: number }>();
   const marqueeBaseSelection = useRef<Set<string>>(new Set());
   const preferredCardWidth = mode === "small" ? Math.min(480, Math.max(280, cardSize * 1.8)) : cardSize;
@@ -110,6 +111,10 @@ export function AssetBrowser({
 
   useEffect(() => virtualizer.measure(), [cardSize, columns, mode, virtualizer]);
 
+  const runAfterMenuClose = useCallback((action: () => void) => {
+    deferredMenuAction.current = action;
+  }, []);
+
   const visibleIndexes = useMemo(() => new Set(virtualRows.flatMap((row) => Array.from({ length: columns }, (_, offset) => row.index * columns + offset))), [columns, virtualRows]);
 
   function selectAsset(asset: UserAsset, event: MouseEvent | KeyboardEvent) {
@@ -145,7 +150,6 @@ export function AssetBrowser({
   }
 
   function handleContextMenu(asset: UserAsset, event: MouseEvent) {
-    event.preventDefault();
     onFocusedAssetChange(asset.id);
     if (selectedIds.size > 1) {
       setMenu({ batch: true, x: event.clientX, y: event.clientY });
@@ -158,7 +162,6 @@ export function AssetBrowser({
   function handleBrowserContextMenu(event: MouseEvent<HTMLDivElement>) {
     const target = event.target as Element;
     if (target.closest(".asset-list-header, [data-asset-id], button")) return;
-    event.preventDefault();
     setMenu({ batch: false, blank: true, x: event.clientX, y: event.clientY });
   }
 
@@ -222,7 +225,8 @@ export function AssetBrowser({
   }
 
   return (
-    <div
+    <ContextMenu modal={false}>
+      <ContextMenuTrigger asChild><div
       ref={scrollRef}
       className={cn("asset-browser-virtual", `asset-browser-${mode}`)}
       onScroll={(event) => onScrollTopChange(event.currentTarget.scrollTop)}
@@ -277,11 +281,15 @@ export function AssetBrowser({
       ) : null}
       {nextPageError || loadingMore ? <div className="asset-browser-footer">{nextPageError ? <button type="button" className="asset-load-retry" onClick={onRetryLoadMore}>{i18nText("workspace.retryMore", {}, "asset-library")}</button> : <span>{i18nText("workspace.loadingMore", {}, "asset-library")}</span>}</div> : null}
       {marquee ? <span className="asset-selection-marquee" style={{ left: Math.min(marquee.startX, marquee.x), top: Math.min(marquee.startY, marquee.y), width: Math.abs(marquee.x - marquee.startX), height: Math.abs(marquee.y - marquee.startY) }} aria-hidden="true" /> : null}
-      <DropdownMenu open={Boolean(menu)} onOpenChange={(open) => { if (!open) setMenu(undefined); }}>
-        <DropdownMenuTrigger asChild><button type="button" className="asset-context-menu-anchor" style={{ left: menu?.x || 0, top: menu?.y || 0 }} aria-hidden="true" tabIndex={-1} /></DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={2}>{menu?.blank ? blankMenu : menu?.batch ? batchMenu : menu?.asset ? itemMenu?.(menu.asset) : null}</DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    </div></ContextMenuTrigger>
+      <ContextMenuContent onCloseAutoFocus={(event) => {
+        if (!deferredMenuAction.current) return;
+        event.preventDefault();
+        const action = deferredMenuAction.current;
+        deferredMenuAction.current = undefined;
+        window.setTimeout(action, 0);
+      }}>{menu?.blank ? blankMenu : menu?.batch ? batchMenu : menu?.asset ? itemMenu?.(menu.asset, runAfterMenuClose) : null}</ContextMenuContent>
+    </ContextMenu>
   );
 }
 

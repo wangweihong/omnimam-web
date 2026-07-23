@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task corrected the main Asset Library list-load failure feedback and made the prohibition on yellow inline error blocks an explicit Web implementation rule.
+Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task replaced the synthetic DropdownMenu-based right-click surface with a native Radix ContextMenu and restored reliable pointer activation for the asset rename dialog.
 
 ## Completed in this session
 
@@ -31,6 +31,15 @@ Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT 
 23. Simplified the video fallback thumbnail in the asset browser and hover preview: retained the `FileVideo` icon, whose file glyph already contains a play mark, and removed the redundant standalone `Play` glyph below it.
 24. Replaced the main Asset Library initial list-query `ApiErrorView` with a `toast.error` effect. A failed list request now shows the existing global error toast titled “无法加载素材” and no longer inserts the yellow error block below the filters. Load-more failures retain their existing local retry path.
 25. Added a mandatory Web rule prohibiting yellow `error-box`, `ApiErrorView`, or equivalent inline Alert blocks for ordinary request and operation failures. Such failures must use the global error toast; genuinely blocking failures must use a dedicated full-page error/empty state rather than a yellow strip.
+26. Added a single-asset “Rename” context-menu action and a name-only dialog backed by `update_asset`; it pre-fills the current name, validates the released 1–255 character constraint, submits `resource_version`, and refreshes the asset list after success.
+27. Fixed the rename dialog appearing to be missing in local development: the shared mock `/api/v1/me` omitted `asset.update`, so the permission-gated menu item was never rendered. Added the released permission to the demo system-admin projection without weakening the frontend permission gate.
+28. Replaced the legacy DropdownMenu-based right-click surface with the repository's non-modal Radix `ContextMenu` primitive. Removed the conflicting controlled `open` state and reusable delayed-action/input-device queues: Radix owns the menu lifecycle, while React state only records which asset supplies the menu. Rename uses standard `onSelect` and schedules its Dialog state one event-loop turn after Radix closes.
+29. Fixed the shared cause affecting every asset context-menu action: the coordinate-anchored `DropdownMenu` was incorrectly using Radix's default modal mode, whose focus/pointer guards competed with page dialogs and action handlers. The controlled context menu is now non-modal; actions still close it explicitly before opening a modal.
+30. Generalized `runAfterClose` to every actionable asset context-menu surface: single-asset rename/archive/delete, batch labels/collection, and blank-area upload. Direct page-state updates from Radix `onSelect` were reproducibly lost (including the delete confirmation), so no actionable context-menu item now mutates page state before the menu has closed.
+31. Confirmed the coordinate-anchored Radix menu does not reliably invoke `onSelect` for real pointer clicks. Added shared `contextMenuActionProps`: mouse-down and Enter/Space enqueue the action, while `onSelect` only prevents the competing default close. All enabled context-menu actions now use the same reliable activation bridge.
+32. Removed the synthetic hidden-button `DropdownMenu` entirely and replaced it with a proper Radix `ContextMenu` trigger/content implementation under `src/components/ui`. Asset, batch, and blank-area menus now use matching ContextMenu items and the native right-click lifecycle.
+33. The installed Radix ContextMenu did not emit `onSelect` reliably in this controlled non-modal configuration. Enabled actions now enqueue from the standard item `onClick`, which is produced for pointer and keyboard activation; disabled placeholder items remain inert.
+34. Removed the temporary rename pointer debug marker. Real acceptance showed this in-app pointer path emits neither reliable `onSelect`, `onCloseAutoFocus`, nor React `pointerdown` for the ContextMenu item, but does emit `mousedown`. Rename therefore opens directly from item mouse-down; the Dialog mounts after that event, so the later mouse-up cannot be misclassified as an outside-pointer dismissal. `onSelect` remains as the keyboard activation fallback.
 
 ## Files added, modified, or removed
 
@@ -39,11 +48,15 @@ Added:
 - `web/src/components/ui/asset-hover-preview.tsx`
 - `web/src/components/ui/asset-hover-preview.test.tsx`
 - `web/src/components/ui/asset-browser.component.test.tsx`
+- `web/src/components/ui/context-menu.tsx`
 
 Modified:
 
 - `web/AGENTS.md`
+- `web/scripts/task-center-mock.ts`
 - `web/src/components/ui/asset-browser.tsx`
+- `web/src/i18n/locales/en-US/asset-library.json`
+- `web/src/i18n/locales/zh-CN/asset-library.json`
 - `web/src/pages/Assets.tsx`
 - `web/src/App.tsx`
 - `web/src/styles/components.css`
@@ -65,6 +78,10 @@ Removed: none.
 - Closing the card aborts in-flight work. Completed frame data is cached briefly and with a fixed item bound to control memory.
 - Legacy media algorithms were migrated, but legacy fixed coordinates and ad hoc colors were not restored; existing components and theme variables are used.
 - Main Asset Library list-load failures are transient operation feedback and use the shared global error toast. The page no longer changes layout by inserting a temporary error block for this failure.
+- Context-menu rename submits only `display_name` and the current `resource_version`, matching `US-USER-ASSET-14` and `BR-USER-ASSET-24`.
+- The local demo identity now advertises `asset.update`; production visibility remains driven exclusively by the backend `/api/v1/me` permission response.
+- Asset right-click uses an uncontrolled, non-modal Radix `ContextMenu`; the browser state only stores the current target asset/batch/blank context. Rename uses mouse-down for the verified pointer path and `onSelect` for keyboard activation.
+- The coordinate-anchored asset context menu uses `modal={false}`; it is an auxiliary right-click surface and must not install a page-wide modal pointer/focus guard.
 
 ## API, schema, dependency, and configuration changes
 
@@ -86,6 +103,7 @@ Removed: none.
 - Radix surfaces remained inside the viewport after the list-placement correction and caused no page-level horizontal overflow.
 - `390x844` narrow viewport had no page overflow. Coarse-pointer suppression is covered by the component test because the in-app viewport override does not emulate pointer hardware.
 - Final browser error log was empty.
+- Rename regression verification passed at `http://127.0.0.1:9990/assets/library` using the real mouse path: right-click the asset, click “重命名”, then the Dialog appears with the original name pre-filled. Latest typecheck and i18n checks passed; the focused asset-browser component suite passed all 4 tests.
 
 ## Outstanding tasks
 

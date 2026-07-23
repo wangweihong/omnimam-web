@@ -361,6 +361,7 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
       permissions: [
         "asset.read",
         "asset.create",
+        "asset.update",
         "workflow.canvas.read",
         "workflow.canvas.edit",
         "workflow.canvas.publish",
