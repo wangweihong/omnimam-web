@@ -4,7 +4,7 @@ import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, File
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
-import { formatDateTime, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
+import { formatDateTime, getActiveLocale, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "./checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "./context-menu";
@@ -19,6 +19,7 @@ interface AssetBrowserProps {
   sortField: AssetSortField;
   sortOrder: AssetSortOrder;
   sortExplicit: boolean;
+  selectedMediaType?: UserAsset["media_type"] | "";
   selectedIds: ReadonlySet<string>;
   focusedAssetId?: string;
   selectionAnchorId?: string;
@@ -48,6 +49,7 @@ export function AssetBrowser({
   sortField,
   sortOrder,
   sortExplicit,
+  selectedMediaType,
   selectedIds,
   focusedAssetId,
   selectionAnchorId,
@@ -89,6 +91,7 @@ export function AssetBrowser({
     overscan: 3
   });
   const virtualRows = virtualizer.getVirtualItems();
+  const listMediaType = mode === "list" && (selectedMediaType === "image" || selectedMediaType === "video") ? selectedMediaType : undefined;
 
   useLayoutEffect(() => {
     const node = scrollRef.current;
@@ -237,7 +240,7 @@ export function AssetBrowser({
       onContextMenu={handleBrowserContextMenu}
       aria-busy={loading || loadingMore}
     >
-      <AssetListHeader selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
+      <AssetListHeader selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} mediaType={listMediaType} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
       {loading && !assets.length ? <div className="asset-browser-state">{i18nText("workspace.loading", {}, "asset-library")}</div> : null}
       {!loading && !assets.length ? <div className="asset-browser-state">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
       {assets.length ? (
@@ -262,6 +265,7 @@ export function AssetBrowser({
                     focused={focusedAssetId === asset.id}
                     visible={visibleIndexes.has(virtualRow.index * columns + offset)}
                     rowHeight={getAssetListRowHeight(cardSize)}
+                    listMediaType={listMediaType}
                     allowControlledPreview={allowControlledPreview}
                     onClick={handleClick}
                     onDoubleClick={handleDoubleClick}
@@ -293,12 +297,13 @@ export function AssetBrowser({
   );
 }
 
-function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplicit, onSortChange, onSelectionChange }: {
+function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplicit, mediaType, onSortChange, onSelectionChange }: {
   selectedIds: ReadonlySet<string>;
   assets: UserAsset[];
   sortField: AssetSortField;
   sortOrder: AssetSortOrder;
   sortExplicit: boolean;
+  mediaType?: "image" | "video";
   onSortChange: (field: AssetSortField) => void;
   onSelectionChange: (ids: Set<string>, anchorId?: string) => void;
 }) {
@@ -306,13 +311,16 @@ function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplic
   const someSelected = assets.some((asset) => selectedIds.has(asset.id));
   const selection = <Checkbox checked={someSelected && !allSelected ? "indeterminate" : allSelected} onCheckedChange={(checked) => onSelectionChange(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("workspace.selectLoaded", {}, "asset-library")} />;
   return (
-    <div className="asset-list-header asset-list-columns" role="row">
+    <div className={cn("asset-list-header asset-list-columns", mediaType && "asset-list-columns-with-media-metadata")} role="row">
       <span role="columnheader">{selection}</span>
       <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>
       <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
       <SortableAssetHeader field="media_type" label={i18nText("workspace.mediaTypeColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
       <span role="columnheader">{i18nText("workspace.mediaFormatColumn", {}, "asset-library")}</span>
       <SortableAssetHeader field="size_bytes" label={i18nText("workspace.capacityColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+      {mediaType ? <span role="columnheader">{i18nText("workspace.dimensionsColumn", {}, "asset-library")}</span> : null}
+      {mediaType === "image" ? <span role="columnheader">{i18nText("workspace.pixelCountColumn", {}, "asset-library")}</span> : null}
+      {mediaType === "video" ? <span role="columnheader">{i18nText("workspace.durationColumn", {}, "asset-library")}</span> : null}
       <span role="columnheader">{i18nText("auto.d45cb0d88922", {}, "asset-library")}</span>
       <SortableAssetHeader field="updated_at" label={i18nText("auto.e1f31660a02b", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
     </div>
@@ -336,7 +344,7 @@ function SortableAssetHeader({ field, label, sortField, sortOrder, sortExplicit,
   );
 }
 
-function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, allowControlledPreview, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
+function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, listMediaType, allowControlledPreview, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
   asset: UserAsset;
   index: number;
   mode: AssetViewMode;
@@ -344,6 +352,7 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
   focused: boolean;
   visible: boolean;
   rowHeight: number;
+  listMediaType?: "image" | "video";
   allowControlledPreview: boolean;
   onClick: (asset: UserAsset, event: MouseEvent) => void;
   onDoubleClick: (asset: UserAsset, event: MouseEvent) => void;
@@ -398,13 +407,16 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
   let item: ReactNode;
   if (mode === "list") {
     item = (
-      <article {...itemProps} className={cn(itemProps.className, "asset-list-columns")} style={{ minHeight: rowHeight }}>
+      <article {...itemProps} className={cn(itemProps.className, "asset-list-columns", listMediaType && "asset-list-columns-with-media-metadata")} style={{ minHeight: rowHeight }}>
         <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
         <span className="table-sequence-cell">{index + 1}</span>
         <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>
         <span>{getAssetMediaTypeLabel(asset.media_type)}</span>
         <span>{asset.format || "-"}</span>
         <span>{formatBytes(asset.size_bytes)}</span>
+        {listMediaType ? <span>{formatDimensions(asset)}</span> : null}
+        {listMediaType === "image" ? <span>{formatPixelCount(asset)}</span> : null}
+        {listMediaType === "video" ? <span>{asset.duration_seconds === undefined ? "-" : formatDuration(asset.duration_seconds)}</span> : null}
         <span>{getAssetSourceTypeLabel(asset.source_type)}</span>
         <span>{formatDateTime(asset.updated_at)}</span>
       </article>
@@ -496,9 +508,19 @@ function mediaIcon(mediaType: UserAsset["media_type"]) {
 }
 
 function formatSmallAssetMediaMetadata(asset: UserAsset) {
-  const dimensions = asset.width && asset.height ? `${asset.width} × ${asset.height}` : "-";
+  const dimensions = formatDimensions(asset);
   if (asset.media_type === "video") return `${dimensions} · ${asset.duration_seconds === undefined ? "-" : formatDuration(asset.duration_seconds)}`;
   return dimensions;
+}
+
+function formatDimensions(asset: UserAsset) {
+  return asset.width && asset.height ? `${asset.width} × ${asset.height}` : "-";
+}
+
+function formatPixelCount(asset: UserAsset) {
+  if (!asset.width || !asset.height) return "-";
+  const value = new Intl.NumberFormat(getActiveLocale(), { maximumFractionDigits: 0 }).format(asset.width * asset.height / 1_000_000);
+  return i18nText("workspace.pixelCountValue", { value }, "asset-library");
 }
 
 function formatDuration(seconds: number) {

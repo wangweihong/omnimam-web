@@ -52,17 +52,18 @@ function videoAsset(): UserAsset {
   };
 }
 
-function renderBrowser(items = [asset()]) {
+function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | "" } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <AssetBrowser
         assets={items}
-        mode="small"
+        mode={options.mode ?? "small"}
         cardSize={160}
         sortField="updated_at"
         sortOrder="desc"
         sortExplicit={false}
+        selectedMediaType={options.selectedMediaType}
         selectedIds={new Set()}
         queryKey="query"
         allowControlledPreview={false}
@@ -168,5 +169,43 @@ describe("AssetBrowser small view metadata", () => {
     const view = renderBrowser([video]);
 
     expect(view.getByText("- · -")).toBeInTheDocument();
+  });
+});
+
+describe("AssetBrowser conditional list columns", () => {
+  beforeEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+  });
+
+  afterEach(cleanup);
+
+  it("shows dimensions and whole megapixels for the image filter", () => {
+    const image = { ...asset(), width: 2048, height: 1365 };
+    const view = renderBrowser([image], { mode: "list", selectedMediaType: "image" });
+
+    expect(view.getByRole("columnheader", { name: /宽高|Dimensions/ })).toBeInTheDocument();
+    expect(view.getByRole("columnheader", { name: /像素|Pixels/ })).toBeInTheDocument();
+    expect(view.getByText("2048 × 1365")).toBeInTheDocument();
+    expect(view.getByText(/3 (?:百万像素|mp)/)).toBeInTheDocument();
+  });
+
+  it("shows dimensions and duration for the video filter", () => {
+    const view = renderBrowser([videoAsset()], { mode: "list", selectedMediaType: "video" });
+
+    expect(view.getByRole("columnheader", { name: /宽高|Dimensions/ })).toBeInTheDocument();
+    expect(view.getByRole("columnheader", { name: /时长|Duration/ })).toBeInTheDocument();
+    expect(view.getByText("1920 × 1080")).toBeInTheDocument();
+    expect(view.getByText("01:02:03")).toBeInTheDocument();
+  });
+
+  it("keeps conditional columns hidden without a single image or video filter", () => {
+    const view = renderBrowser([asset()], { mode: "list" });
+
+    expect(view.queryByRole("columnheader", { name: /宽高|Dimensions/ })).not.toBeInTheDocument();
+    expect(view.queryByRole("columnheader", { name: /像素|Pixels/ })).not.toBeInTheDocument();
+    expect(view.queryByRole("columnheader", { name: /时长|Duration/ })).not.toBeInTheDocument();
   });
 });

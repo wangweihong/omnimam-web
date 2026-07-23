@@ -3531,6 +3531,10 @@
   align-items: center;
   min-width: 980px;
 }
+.asset-list-columns.asset-list-columns-with-media-metadata{
+  grid-template-columns: 40px 48px minmax(220px, 1.6fr) minmax(95px, .7fr) minmax(80px, .6fr) minmax(95px, .7fr) minmax(110px, .75fr) minmax(100px, .7fr) minmax(115px, .8fr) minmax(155px, 1fr);
+  min-width: 1160px;
+}
 .asset-list-columns > span{ min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-list-columns > span:nth-child(1),
 .asset-list-columns > span:nth-child(2){ display: flex; align-items: center; justify-content: center; padding-inline: 0; }

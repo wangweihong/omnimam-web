@@ -3,7 +3,7 @@
   "terminology": { "representation": "表现形式", "profile": "配置档案" },
   "workspace": {
     "searchMode": "搜索模式", "keywordSearch": "关键词搜索", "semanticSearch": "语义搜索", "searchPlaceholder": "搜索文件名、标签或媒体内容……", "moreFilters": "更多筛选",
-    "resultCount": "{{count}} 项", "selectedCount": "已选择 {{count}} 项", "cardSize": "调整素材显示尺寸", "smallerCards": "减小素材尺寸", "largerCards": "增大素材尺寸", "dimensionsOrDuration": "尺寸 / 时长", "mediaTypeColumn": "媒体类型", "mediaFormatColumn": "媒体格式", "capacityColumn": "容量", "backup": "备份", "selectLoaded": "选择已加载的全部素材",
+    "resultCount": "{{count}} 项", "selectedCount": "已选择 {{count}} 项", "cardSize": "调整素材显示尺寸", "smallerCards": "减小素材尺寸", "largerCards": "增大素材尺寸", "dimensionsOrDuration": "尺寸 / 时长", "dimensionsColumn": "宽高", "pixelCountColumn": "像素", "pixelCountValue": "{{value}} 百万像素", "durationColumn": "时长", "mediaTypeColumn": "媒体类型", "mediaFormatColumn": "媒体格式", "capacityColumn": "容量", "backup": "备份", "selectLoaded": "选择已加载的全部素材",
     "cycleViewMode": "当前{{current}}，切换到{{next}}", "nameColumn": "名称", "sortDescending": "按{{field}}降序排列", "sortAscending": "按{{field}}升序排列", "restoreDefaultSort": "恢复默认排序",
     "loading": "正在加载素材", "loadingMore": "正在加载更多素材", "retryMore": "重新加载更多素材", "loadedCount": "已加载 {{count}} / {{total}} 项", "previewUnavailable": "预览不可用",
     "versionAndReferences": "{{version}} 个版本 · {{references}} 个使用位置", "serverCapabilityPending": "等待服务端正式能力", "uploadPermissionRequired": "需要素材上传权限", "addToCollection": "加入集合", "favorite": "收藏素材", "download": "下载素材",
