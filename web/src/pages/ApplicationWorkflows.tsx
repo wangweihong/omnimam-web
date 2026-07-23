@@ -170,7 +170,6 @@ export function ApplicationWorkflows({
   const [error, setError] = useState<unknown>(null);
   const [showImport, setShowImport] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [dialogError, setDialogError] = useState<unknown>(null);
 
   async function load(nextPage = pageNum) {
     if (!permissions.canRead) return;
@@ -205,7 +204,6 @@ export function ApplicationWorkflows({
 
   async function submitImport(values: ImportValues) {
     setBusy(true);
-    setDialogError(null);
     try {
       const result = unwrap(await import_comfyui_workflow(values));
       setShowImport(false);
@@ -220,7 +218,6 @@ export function ApplicationWorkflows({
       setPageNum(0);
       await load(0);
     } catch (nextError) {
-      setDialogError(nextError);
       toast.error(i18nText("auto.de50bfb381c2", {}, "application-platform"), nextError);
     } finally {
       setBusy(false);
@@ -280,10 +277,7 @@ export function ApplicationWorkflows({
             </Tooltip>
             {permissions.canManage ? (
               <Button
-                onClick={() => {
-                  setDialogError(null);
-                  setShowImport(true);
-                }}
+                onClick={() => setShowImport(true)}
               >
                 <Plus />{i18nText("auto.84b32aa35a9f", {}, "application-platform")}</Button>
             ) : null}
@@ -353,7 +347,6 @@ export function ApplicationWorkflows({
       {showImport ? (
         <ImportDialog
           busy={busy}
-          error={dialogError}
           onCancel={() => setShowImport(false)}
           onSubmit={submitImport}
         />
@@ -617,12 +610,10 @@ export function ApplicationWorkflowDetail({
 
 function ImportDialog({
   busy,
-  error,
   onCancel,
   onSubmit,
 }: {
   busy: boolean;
-  error: unknown;
   onCancel: () => void;
   onSubmit: (values: ImportValues) => void;
 }) {
@@ -684,7 +675,6 @@ function ImportDialog({
             className={`workflow-import-body${showPreview ? " has-preview" : ""}`}
           >
             <div className="workflow-import-form">
-              <ApiErrorView error={error} title={i18nText("auto.3f2f08e8ef34", {}, "application-platform")} />
               <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
                 <FormGrid>
                   <FormGridItem fullWidth>
