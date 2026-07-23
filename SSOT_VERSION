@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 7607cb2bd93f34a2cce8be8fddf8564529acff8a
-tag: spec-v1.7.2
+commit: 7fb6edf8ef69886eabe7e206379a7fe1858500ee
+tag: spec-v1.7.4
 domains:
   - ai-chatting
   - application-platform
@@ -9,7 +9,7 @@ domains:
   - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-22
+updated_at: 2026-07-23
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -22,3 +22,5 @@ notes:
   - spec-v1.7.0 replaces the workflow-canvas contract with typed node definitions, revisioned drafts, immutable versions, scoped runs, run projections, and user-level Canvas SSE events
   - spec-v1.7.1 adds permission-checked TaskAttempt execution log access through Task Center
   - spec-v1.7.2 adds DAG execution summaries, node filtering, normalized events and timeline, log filtering/download, executor trimming, and bounded Artifact summaries
+  - spec-v1.7.3 adds server-projected multilingual names for system Task Center resources and one-hop summaries while preserving user-defined names
+  - spec-v1.7.4 adds administrator-only Blob and StorageBackend inspection and management contracts

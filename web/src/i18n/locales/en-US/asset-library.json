@@ -21,6 +21,13 @@
   "versionSourceTypes": { "upload": "Upload", "artifact": "Task artifact", "asset_edit": "Asset edit", "asset_conversion": "Asset conversion", "external_import": "External import" },
   "producerTypes": { "application_run": "Application run", "canvas_run": "Canvas run", "atomic_task": "Atomic task" },
   "representationTypes": { "original": "Original", "canonical": "Canonical", "thumbnail": "Thumbnail", "preview": "Preview", "playback": "Playback", "package": "Package", "manifest": "Manifest" },
+  "storage": {
+    "expand": "Expand technical and storage details", "collapse": "Collapse technical and storage details", "representation": "Representation details", "backend": "Storage backend",
+    "versionId": "Asset version ID", "blobId": "Blob ID", "backendId": "Storage backend ID", "required": "Required", "metadata": "Metadata", "errorDetail": "Error details",
+    "name": "Name", "status": "Status", "objectKey": "Object key", "size": "Size", "type": "Type", "enabled": "Enabled", "readonly": "Read only",
+    "root": "Root", "quota": "Quota", "config": "Configuration", "extend": "Extended data", "createdAt": "Created", "updatedAt": "Updated",
+    "unlimited": "Unlimited", "noBlob": "This representation has no Blob", "loading": "Loading details...", "retry": "Retry", "yes": "Yes", "no": "No"
+  },
   "auto": {
     "40aafc8628a1": "No assets",
     "1aea96c3ba24": "Sequence",

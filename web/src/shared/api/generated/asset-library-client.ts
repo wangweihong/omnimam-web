@@ -21,6 +21,67 @@ function toFormData(value: object): FormData {
   return form;
 }
 
+export const StorageBackendTypeValues = ["local","s3","minio","oss","cos","azure_blob"] as const;
+export type StorageBackendType = typeof StorageBackendTypeValues[number];
+
+export interface AssetBlobDetail {
+  id: string;
+  name: string;
+  description: string;
+  extend: Record<string, unknown>;
+  storage_backend_id: string;
+  object_key: string;
+  sha256: string;
+  size_bytes: number;
+  mime_type: string;
+  status: "pending" | "available" | "corrupted" | "missing" | "deleting" | "deleted";
+  resource_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageBackend {
+  id: string;
+  name: string;
+  description: string;
+  extend: Record<string, unknown>;
+  type: StorageBackendType;
+  root: string;
+  config: Record<string, unknown>;
+  enabled: boolean;
+  readonly: boolean;
+  quota: number;
+  resource_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageBackendListResponse {
+  total: number;
+  items: StorageBackend[];
+  backends: StorageBackend[];
+}
+
+export interface CreateStorageBackendRequest {
+  name: string;
+  type: StorageBackendType;
+  root?: string;
+  config?: Record<string, unknown>;
+  enabled?: boolean;
+  readonly?: boolean;
+  quota?: number;
+}
+
+export interface UpdateStorageBackendRequest {
+  name?: string;
+  type?: StorageBackendType;
+  root?: string;
+  config?: Record<string, unknown>;
+  enabled?: boolean;
+  readonly?: boolean;
+  quota?: number;
+}
+
 export const MediaTypeValues = ["image","video","audio","text","document","model_3d","prompt","prompt_template","pdf","other"] as const;
 export type MediaType = typeof MediaTypeValues[number];
 
@@ -687,6 +748,25 @@ export interface CancelAssetUploadParams {
   upload_id: string;
 }
 
+export interface GetAssetBlobParams {
+  blob_id: string;
+}
+
+export interface ListStorageBackendsParams {
+  page_num?: number;
+  page_size?: number;
+  type?: StorageBackendType;
+  enabled?: boolean;
+}
+
+export interface GetStorageBackendParams {
+  backend_id: string;
+}
+
+export interface UpdateStorageBackendParams {
+  backend_id: string;
+}
+
 export interface ListCollectionsParams {
   page_num?: number;
   page_size?: number;
@@ -881,6 +961,26 @@ export async function complete_asset_upload(params: CompleteAssetUploadParams, b
 
 export async function cancel_asset_upload(params: CancelAssetUploadParams, options: RequestOptions = {}): Promise<AssetUploadSession | BusinessError> {
   return apiClient.delete<AssetUploadSession | BusinessError>("/asset-uploads/" + encodeURIComponent(params.upload_id), { ...options });
+}
+
+export async function get_asset_blob(params: GetAssetBlobParams, options: RequestOptions = {}): Promise<AssetBlobDetail | BusinessError> {
+  return apiClient.get<AssetBlobDetail | BusinessError>("/blobs/" + encodeURIComponent(params.blob_id), { ...options });
+}
+
+export async function list_storage_backends(params: ListStorageBackendsParams = {}, options: RequestOptions = {}): Promise<StorageBackendListResponse | BusinessError> {
+  return apiClient.get<StorageBackendListResponse | BusinessError>("/storage-backends", { ...options, query: pickQuery(params, ["page_num","page_size","type","enabled"]) });
+}
+
+export async function create_storage_backend(body: CreateStorageBackendRequest, options: RequestOptions = {}): Promise<StorageBackend | BusinessError> {
+  return apiClient.post<StorageBackend | BusinessError>("/storage-backends", body, { ...options });
+}
+
+export async function get_storage_backend(params: GetStorageBackendParams, options: RequestOptions = {}): Promise<StorageBackend | BusinessError> {
+  return apiClient.get<StorageBackend | BusinessError>("/storage-backends/" + encodeURIComponent(params.backend_id), { ...options });
+}
+
+export async function update_storage_backend(params: UpdateStorageBackendParams, body: UpdateStorageBackendRequest, options: RequestOptions = {}): Promise<StorageBackend | BusinessError> {
+  return apiClient.patch<StorageBackend | BusinessError>("/storage-backends/" + encodeURIComponent(params.backend_id), body, { ...options });
 }
 
 export async function list_collections(params: ListCollectionsParams = {}, options: RequestOptions = {}): Promise<CollectionListResponse | BusinessError> {

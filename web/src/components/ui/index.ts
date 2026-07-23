@@ -2,6 +2,7 @@ export * from "./button";
 export * from "./application-run-artifact-table";
 export * from "./asset-table";
 export * from "./asset-browser";
+export * from "./asset-storage-details";
 export * from "./asset-viewer";
 export { assetWorkspaceQueryKey, calculateAssetColumnCount, clampAssetCardSize, getAssetListRowHeight, getNextAssetSort, getNextAssetViewMode, parseAssetWorkspaceQuery, serializeAssetWorkspaceQuery, useAssetWorkspaceStore } from "./asset-workspace-state";
 export type { AssetSearchMode, AssetStatusFilter, AssetWorkspaceQuery } from "./asset-workspace-state";

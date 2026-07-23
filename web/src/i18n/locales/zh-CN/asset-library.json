@@ -21,6 +21,13 @@
   "versionSourceTypes": { "upload": "上传", "artifact": "任务制品", "asset_edit": "素材编辑", "asset_conversion": "素材转换", "external_import": "外部导入" },
   "producerTypes": { "application_run": "应用运行", "canvas_run": "画布运行", "atomic_task": "原子任务" },
   "representationTypes": { "original": "原始内容", "canonical": "标准内容", "thumbnail": "缩略图", "preview": "预览", "playback": "播放文件", "package": "资源包", "manifest": "清单" },
+  "storage": {
+    "expand": "展开技术与存储详情", "collapse": "收起技术与存储详情", "representation": "表现形式详情", "backend": "存储后端",
+    "versionId": "素材版本 ID", "blobId": "Blob ID", "backendId": "存储后端 ID", "required": "必需", "metadata": "元数据", "errorDetail": "错误详情",
+    "name": "名称", "status": "状态", "objectKey": "对象键", "size": "大小", "type": "类型", "enabled": "启用", "readonly": "只读",
+    "root": "根位置", "quota": "配额", "config": "配置", "extend": "扩展信息", "createdAt": "创建时间", "updatedAt": "更新时间",
+    "unlimited": "不限制", "noBlob": "此表现形式未关联 Blob", "loading": "正在加载详情……", "retry": "重试", "yes": "是", "no": "否"
+  },
   "auto": {
     "40aafc8628a1": "暂无素材",
     "1aea96c3ba24": "序号",

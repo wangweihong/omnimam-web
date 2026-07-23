@@ -2,94 +2,69 @@
 
 ## Current project goal
 
-Keep the OmniMAM Web frontend aligned with released SSOT. The latest task fixes live chunked asset uploads under the current released contract by preserving underscore-named upload headers through the frontend Nginx proxy; the existing Task Center localization work remains uncommitted in the same worktree.
+Keep the OmniMAM Web frontend aligned with released SSOT. This session implements the `spec-v1.7.4` Asset Library storage inspection contract in the asset complete-details view while preserving existing uncommitted Task Center and upload-proxy work.
 
 ## Completed in this session
 
-1. Read the required SSOT product workflow and Web implementation rules.
-2. Confirmed `spec-v1.7.3` is released and is a valid implementation basis for the `task-center` domain.
-3. Confirmed the `ssot` submodule HEAD, `SSOT_VERSION.commit`, and tag all resolve to `4949983e76c5f15448e1b94d9260c93fb2a55ad5` / `spec-v1.7.3`.
-4. Compared `spec-v1.7.2` with `spec-v1.7.3` and audited every new Web-facing name projection: resource bodies, retry/root summaries, owners, schedule targets, schedule sources, DAG node templates, primary AtomicTask summaries, and timeline rows.
-5. Confirmed the generated Task Center client includes `LocalizedName`, `name_i18n`, `atomic_task_name_i18n`, and `schedule_name_i18n` at the response locations defined by the released OpenAPI contract.
-6. Confirmed `getTaskDisplayName()` selects the exact current UI locale from server-projected `name_i18n`, falls back to the original `name`, and no longer guesses translations from function refs, system keys, creators, or name text.
-7. Confirmed Task Center lists, details, confirmation/toast copy, retry/owner links, materialized schedule targets, schedule-source links, DAG graph/task/inspector surfaces, log filenames, and exact timeline use the shared display-name resolver.
-8. Confirmed cross-domain Application Platform summaries keep their original names because its released response contract does not expose Task Center `name_i18n`.
-9. Confirmed focused tests cover locale selection, fallback behavior, preservation of user-defined names, resource and summary rendering, DAG node names, and timeline names.
-10. Ran all frontend quality gates successfully: TypeScript, 15 test files / 57 tests, i18n parity for 7 namespaces and 2 locales, and the production build.
-11. Reproduced the upload failure from server logs: the generated client sent `part_sha256` and `content_range`, but the frontend Nginx proxy discarded both under its default header policy.
-12. Added `underscores_in_headers on` to the frontend Nginx server configuration so the proxy honors the header names required by released Asset Library OpenAPI v0.6.0.
-13. Validated the configuration with Nginx 1.27 and reloaded it into the local frontend container. A proxy request then reached the API with both `Part_sha256` and `Content_range` visible in the API request log.
+1. Read the required SSOT workflow, Web rules, and OmniMAM design-system guidance.
+2. Updated the `ssot` submodule and `SSOT_VERSION` to `spec-v1.7.4` (`7fb6edf8ef69886eabe7e206379a7fe1858500ee`).
+3. Regenerated the Asset Library client with administrator-only Blob and StorageBackend operations.
+4. Added a permission-driven representation row expansion in the asset detail Processing tab. It loads representation detail, then Blob detail, then StorageBackend detail on demand.
+5. Kept physical fields (`object_key`, `root`, and `config`) behind `asset.storage.read`; users without representation/storage permissions receive no inspection action and no sensitive fields.
+6. Added bilingual storage-chain labels, responsive detail styling, and component tests for hidden inspection, non-admin representation-only access, and the full administrator chain.
+7. Exported the new UI component through `src/components/ui/index.ts` and wired `asset.storage.read` from `/api/v1/me` permissions in `App.tsx`.
 
-## Files added, modified, or removed
-
-Modified in this audit session:
-
-- `docs/HANDOFF.md`
-- `web/nginx.conf`
-
-Existing uncommitted `spec-v1.7.3` implementation inspected but not authored or changed by this audit:
+## Files added or modified for this task
 
 - `SSOT_VERSION`
 - `ssot` submodule pointer
-- `docs/frontend-system-design.md`
-- `docs/task-center-dag-run-detail-frontend-redesign.md`
-- `web/scripts/task-center-mock.ts`
-- `web/src/i18n/index.ts`
-- `web/src/i18n/index.test.ts`
-- `web/src/i18n/locales/en-US/common.json`
-- `web/src/i18n/locales/zh-CN/common.json`
-- `web/src/pages/TaskCenter.tsx`
-- `web/src/pages/TaskCenter.test.tsx`
-- `web/src/pages/ApplicationPlatform.tsx`
-- `web/src/components/ui/dag-run-workbench.tsx`
-- `web/src/components/ui/dag-run-workbench.test.tsx`
-- `web/src/components/ui/dag-run-observability.tsx`
-- `web/src/components/ui/dag-run-observability.test.tsx`
-- `web/src/shared/api/generated/task-center-client.ts`
-- `web/tsconfig.tsbuildinfo`
+- `web/src/shared/api/generated/asset-library-client.ts`
+- `web/src/pages/Assets.tsx`
+- `web/src/App.tsx`
+- `web/src/components/ui/asset-storage-details.tsx`
+- `web/src/components/ui/asset-storage-details.test.tsx`
+- `web/src/components/ui/index.ts`
+- `web/src/styles/components.css`
+- `web/src/i18n/locales/zh-CN/asset-library.json`
+- `web/src/i18n/locales/en-US/asset-library.json`
 
-Added or removed in this audit session: none.
+Other modified files in the worktree belong to the earlier Task Center localization, upload proxy, and related frontend work; they were preserved and not reverted.
 
 ## Key architectural and design decisions
 
-- The Server owns the system-name catalog and parameter rendering. Web only selects from `name_i18n` using the active locale.
-- Missing, blank, or unsupported localized values fall back to the original `name`; user-defined and historical names are never inferred or translated by Web.
-- Cross-domain summaries only localize when their released domain contract explicitly carries `name_i18n`.
-- `LocalizedName` is forward-compatible with additional BCP 47 keys while Web currently supports `zh-CN` and `en-US`.
-- Until SSOT releases proxy-safe hyphenated upload headers, the frontend proxy explicitly accepts underscore-named headers. The API contract and generated client remain unchanged.
+- Storage inspection is local and on demand: expanding a representation row avoids loading every Blob/backend for the page and keeps slow or restricted storage calls from blocking the asset detail view.
+- The chain follows the released contract: `AssetRepresentation` → `Blob` → `StorageBackend`. The representation endpoint is refreshed before the Blob request when the caller has representation permission.
+- Sensitive physical location and backend configuration are never rendered for non-admin users. No new API fields, permissions, error codes, or business states were invented.
+- The UI uses the existing table, icon-button tooltip, status badge, spacing tokens, and responsive detail conventions.
 
-## API, schema, dependency, and configuration changes
+## API, schema, and configuration changes
 
-- The worktree is pinned to Task Center OpenAPI `1.4.0` from `spec-v1.7.3`.
-- The generated client now models the released localized-name response fields.
-- Nginx now enables `underscores_in_headers` for the frontend server. No API, schema, dependency, generated client, or application runtime configuration changed.
+- SSOT is pinned to released `spec-v1.7.4` for `asset-library`.
+- Generated client now includes `get_asset_blob`, `list_storage_backends`, `get_storage_backend`, and the related Blob/StorageBackend types.
+- No server schema, runtime configuration, or dependency changes were made.
 
 ## Verification results
 
 - `npm run typecheck`: passed.
-- `npm test`: passed, 15 files and 57 tests.
+- `npm test`: passed, 16 files and 60 tests.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- `npm run build`: passed.
-- The production build still reports the pre-existing large-chunk warning for the main bundle and DAG layout worker.
-- `nginx -t` passed against `nginx:1.27-alpine` with the updated configuration.
-- Live proxy verification passed: the API log received `Part_sha256` and `Content_range` after Nginx reload. The request intentionally used an invalid token and stopped at authentication, so it did not mutate upload state.
+- `npm run build`: passed. Existing Vite large-chunk warnings remain.
 
 ## Outstanding tasks
 
-1. Review and commit the existing `spec-v1.7.3` frontend implementation and SSOT pin when ready.
-2. Optionally add browser-level acceptance for switching languages on live Task Center list, detail, and DAG timeline responses.
-3. After SSOT releases hyphenated upload headers, update the submodule, regenerate the Asset Library client, update server/Web together, and remove the Nginx underscore compatibility setting.
+1. Review and commit the combined worktree changes, separating this storage-detail work from the pre-existing Task Center/upload changes as appropriate.
+2. Add browser-level acceptance coverage against an authenticated admin response if the backend environment exposes Blob and StorageBackend fixtures.
+3. Consider a dedicated admin storage inspection page only if a future product request requires listing or managing backends outside asset details; this session intentionally implements the requested complete-detail chain only.
 
 ## Known issues and risks
 
-- The implementation is currently uncommitted, so completion is present in the working tree rather than in repository history.
-- The custom generated TypeScript interfaces include OpenAPI `readOnly` localized fields on shared request/response schemas. Current Web code does not send those fields, and the Server remains authoritative, but future create-form work should continue to construct request bodies explicitly.
-- Production output contains existing chunks larger than Vite's default 500 kB warning threshold; this is unrelated to `spec-v1.7.3`.
-- `underscores_in_headers on` is a compatibility measure for the current released contract. Hyphenated headers remain the preferred long-term contract because intermediary support for underscore names is not universal.
+- The implementation is uncommitted and shares a dirty worktree with earlier changes.
+- Storage detail requests depend on backend support for the released `asset.storage.read` permission and the v1.7.4 response shapes; without those, the inline retry state is shown.
+- Production output still contains pre-existing chunks larger than Vite's warning threshold.
 
 ## Recommended next task
 
-Rebuild the frontend image with the updated Nginx configuration and run one authenticated multi-part upload through `http://localhost:9990`; then proceed with the upstream hyphenated-header SSOT release.
+Run the authenticated admin asset-detail browser flow against the v1.7.4 backend, verify the representation → Blob → StorageBackend chain and permission hiding, then stage/commit the scoped changes.
 
 Next Prompt:
 

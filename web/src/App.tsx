@@ -181,7 +181,8 @@ function AuthenticatedApp() {
     canReadCollections: hasPermission(me, "asset.collection.read"),
     canManageCollections: hasPermission(me, "asset.collection.manage"),
     canReadRepresentations: hasPermission(me, "asset.representation.read"),
-    canReadContent: hasPermission(me, "asset.content.read")
+    canReadContent: hasPermission(me, "asset.content.read"),
+    canReadStorage: hasPermission(me, "asset.storage.read")
   };
   const canvasPermissions = {
     canRead: hasPermission(me, "workflow.canvas.read"),
