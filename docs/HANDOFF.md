@@ -16,6 +16,11 @@ Keep the ComfyUI workflow test-run flow concise and traceable from its detail di
 8. Updated the development mock to preserve `output_snapshot` and omit it in lightweight list projections.
 9. Added Chinese and English text for input/output parameter selection.
 10. Added a test-run detail link to its Task Center DAG group and removed the engine instance UUID and region from the visible summary.
+11. Differentiated test-run graph selections: blue identifies input overrides and green identifies collected outputs across checkboxes, row accents, hover, and selected backgrounds.
+12. Added external parameter-to-node click linkage: clicking an input row highlights its workflow node in blue, while clicking an output card highlights its node in green without moving the canvas.
+13. Kept click linkage outside React Flow render state; the graph applies and switches highlight classes through an imperative component handle without rebuilding nodes.
+14. Strengthened the clicked-node treatment for fit-to-view canvases: non-target nodes dim, while the target gains a thick semantic border, larger halo, slight scale, raised stacking, and a solid blue/green title bar.
+15. Made external parameter activation toggleable: the first click highlights its node, a second click on the same parameter clears it, and clicking another parameter switches the highlight.
 
 ## Files added or modified
 
@@ -38,6 +43,8 @@ Keep the ComfyUI workflow test-run flow concise and traceable from its detail di
 - Node layout uses the same input/output row counts for Dagre dimensions and React Flow top-left positioning.
 - Test runs remain temporary-preview workflows and never create Artifact/Asset records.
 - Test-run details use the released nullable `dag_task_group_id` to navigate to `/task-center/dags/:id`; no client-only relationship is inferred.
+- Input/output selection colors are presentation-only: blue is reserved for input overrides and green for output collection, without changing selection state or API payloads.
+- External parameter clicks pass only a transient node ID and input/output kind through the graph handle; they do not alter React Flow node data, selection, layout, or request state.
 
 ## API, schema, and configuration changes
 
@@ -52,6 +59,10 @@ Keep the ComfyUI workflow test-run flow concise and traceable from its detail di
 - `npm run typecheck`, `npm run check:i18n`, production build, and `git diff --check` passed.
 - Browser verification on the real workflow confirmed independent output toggling, selected-count updates, and 14 nodes with zero overlaps.
 - Browser verification confirmed the test-run summary has three non-overlapping cells, omits engine UUID/region, and navigates to the matching Task Center DAG detail URL.
+- Browser verification confirmed selected input checkboxes render blue (`rgb(37, 99, 235)`) and selected output checkboxes render green (`rgb(4, 120, 87)`), with matching row accents and independent selection behavior.
+- Mounted component coverage verifies the graph handle adds and removes the matching React Flow highlight class without changing node count. Browser clicks confirmed output cards switch green highlight from node 16 to node 189 while all 14 workflow nodes remain visible.
+- Browser style verification confirmed the selected output node uses full opacity, a 3px green border, green title bar, and `1.05` scale while other nodes dim to `0.22`; all 14 nodes remain rendered.
+- Browser toggle verification confirmed the first click highlights node 16 and the second click clears all highlight classes, restores every node to opacity `1`, and preserves all 14 nodes.
 - The existing local API container still serves the pre-change backend, so browser verification did not submit a real test run.
 - The production build retains the existing large-chunk warning.
 

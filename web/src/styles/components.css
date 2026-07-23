@@ -34,19 +34,22 @@
   --workflow-node-text: #111827;
   --workflow-node-muted: #526173;
   --workflow-edge: color-mix(in oklab, var(--ui-primary) 76%, #38bdf8);
+  --workflow-input-selection: #2563eb;
+  --workflow-output-selection: #047857;
   width: 100%; height: 100%; min-height: 480px; background: var(--workflow-canvas-bg);
 }
 .workflow-detail-canvas{ height: min(68vh, 720px); }
 .workflow-canvas-toolbar{ display: flex; gap: var(--space-2); align-items: center; padding-bottom: 12px; }
 .workflow-canvas-action{ margin-left: auto; }
 .workflow-run-parameters{ display: grid; gap: 6px; margin-top: 12px; }
-.workflow-run-parameter{ display: grid; grid-template-columns: minmax(180px, .7fr) minmax(220px, 1.3fr); gap: var(--space-3); align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.workflow-run-parameter{ display: grid; grid-template-columns: minmax(180px, .7fr) minmax(220px, 1.3fr); gap: var(--space-3); align-items: center; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.workflow-run-parameter:focus-visible, .workflow-run-output-selections > div:focus-visible{ outline: 2px solid var(--ring); outline-offset: 2px; }
 .workflow-run-parameter-label{ display: grid; gap: 3px; min-width: 0; }
 .workflow-run-parameter-label strong{ overflow-wrap: anywhere; font-size: var(--text-sm); }
 .workflow-run-parameter-label span{ color: var(--muted); font-size: var(--text-xs); }
 .workflow-run-parameter-error{ grid-column: 2; }
 .workflow-run-output-selections{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.workflow-run-output-selections > div{ display: grid; gap: 3px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-soft); }
+.workflow-run-output-selections > div{ display: grid; gap: 3px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-soft); cursor: pointer; }
 .workflow-run-output-selections strong, .workflow-run-output-selections span, .workflow-run-output-selections small{ overflow-wrap: anywhere; }
 .workflow-run-output-selections span, .workflow-run-output-selections small{ color: var(--muted); font-size: var(--text-xs); }
 .workflow-run-invalid-parameter{ display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid color-mix(in oklab, var(--bad) 35%, var(--border)); border-radius: var(--radius); background: color-mix(in oklab, var(--bad) 6%, var(--panel)); }
@@ -105,21 +108,32 @@
 .comfy-workflow-node{ width: 280px; overflow: hidden; border: 1px solid var(--workflow-node-border); border-radius: var(--radius); background: var(--workflow-node-bg); color: var(--workflow-node-text); box-shadow: 0 12px 28px rgba(0, 0, 0, .28); transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .comfy-workflow-node:hover{ border-color: var(--workflow-edge); box-shadow: 0 16px 34px rgba(0, 0, 0, .36); }
 .comfy-workflow-node.is-configured{ border-color: var(--workflow-edge); box-shadow: 0 0 0 2px color-mix(in oklab, var(--workflow-edge) 32%, transparent), 0 16px 34px rgba(0, 0, 0, .32); }
+.comfy-workflow-graph .react-flow__node{ transition: opacity .18s ease; }
+.comfy-workflow-graph.has-highlighted-node .react-flow__node{ opacity: .22; }
+.comfy-workflow-graph.has-highlighted-node .react-flow__node.is-highlighted-input, .comfy-workflow-graph.has-highlighted-node .react-flow__node.is-highlighted-output{ z-index: 10 !important; opacity: 1; }
+.react-flow__node.is-highlighted-input .comfy-workflow-node, .react-flow__node.is-highlighted-output .comfy-workflow-node{ border-width: 3px; transform: scale(1.05); }
+.react-flow__node.is-highlighted-input .comfy-workflow-node{ border-color: var(--workflow-input-selection); box-shadow: 0 0 0 10px color-mix(in oklab, var(--workflow-input-selection) 68%, transparent), 0 20px 46px rgba(0, 0, 0, .46); }
+.react-flow__node.is-highlighted-output .comfy-workflow-node{ border-color: var(--workflow-output-selection); box-shadow: 0 0 0 10px color-mix(in oklab, var(--workflow-output-selection) 68%, transparent), 0 20px 46px rgba(0, 0, 0, .46); }
 .comfy-workflow-node header{ display: grid; gap: 3px; padding: 10px 12px; border-bottom: 1px solid color-mix(in oklab, var(--workflow-node-border) 55%, #dbe5f0); background: var(--workflow-node-head); }
+.react-flow__node.is-highlighted-input .comfy-workflow-node header{ border-bottom-color: var(--workflow-input-selection); background: var(--workflow-input-selection); color: #fff; }
+.react-flow__node.is-highlighted-output .comfy-workflow-node header{ border-bottom-color: var(--workflow-output-selection); background: var(--workflow-output-selection); color: #fff; }
+.react-flow__node.is-highlighted-input .comfy-workflow-node header span, .react-flow__node.is-highlighted-output .comfy-workflow-node header span{ color: #fff; }
 .comfy-workflow-node header strong{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); }
 .comfy-workflow-node header span{ overflow: hidden; color: var(--workflow-node-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .comfy-workflow-node-body{ padding: 6px 0; }
 .comfy-workflow-parameter, .comfy-workflow-output{ position: relative; display: grid; grid-template-columns: auto minmax(72px, .7fr) minmax(0, 1.3fr); gap: var(--space-2); align-items: center; min-height: 30px; padding: var(--space-1) 12px; font-size: var(--text-xs); }
 .comfy-workflow-parameter{ border-left: 3px solid transparent; }
 .comfy-workflow-parameter.is-selectable{ cursor: pointer; }
-.comfy-workflow-parameter.is-selectable:hover{ background: color-mix(in oklab, var(--workflow-edge) 10%, var(--workflow-node-bg)); }
-.comfy-workflow-parameter.is-selected{ border-left-color: var(--workflow-edge); background: color-mix(in oklab, var(--workflow-edge) 15%, var(--workflow-node-bg)); }
+.comfy-workflow-parameter.is-selectable:hover{ background: color-mix(in oklab, var(--workflow-input-selection) 10%, var(--workflow-node-bg)); }
+.comfy-workflow-parameter.is-selected{ border-left-color: var(--workflow-input-selection); background: color-mix(in oklab, var(--workflow-input-selection) 14%, var(--workflow-node-bg)); }
 .comfy-workflow-parameter code{ overflow: hidden; color: var(--workflow-node-muted); font-family: ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
 .comfy-workflow-output{ display: flex; justify-content: flex-end; color: var(--workflow-node-muted); }
 .comfy-workflow-output.is-selectable{ display: grid; grid-template-columns: auto minmax(0, 1fr); border-left: 3px solid transparent; cursor: pointer; }
-.comfy-workflow-output.is-selectable:hover{ background: color-mix(in oklab, var(--workflow-edge) 10%, var(--workflow-node-bg)); }
-.comfy-workflow-output.is-selected{ border-left-color: var(--workflow-edge); background: color-mix(in oklab, var(--workflow-edge) 15%, var(--workflow-node-bg)); color: var(--workflow-node-text); }
+.comfy-workflow-output.is-selectable:hover{ background: color-mix(in oklab, var(--workflow-output-selection) 10%, var(--workflow-node-bg)); }
+.comfy-workflow-output.is-selected{ border-left-color: var(--workflow-output-selection); background: color-mix(in oklab, var(--workflow-output-selection) 14%, var(--workflow-node-bg)); color: var(--workflow-node-text); }
 .comfy-workflow-output.is-selectable > span{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comfy-workflow-graph .workflow-input-checkbox[data-state="checked"]{ border-color: var(--workflow-input-selection); background: var(--workflow-input-selection); color: #fff; }
+.comfy-workflow-graph .workflow-output-checkbox[data-state="checked"]{ border-color: var(--workflow-output-selection); background: var(--workflow-output-selection); color: #fff; }
 .comfy-workflow-graph .react-flow__edge-path{ stroke: var(--workflow-edge); stroke-width: 2; }
 .comfy-workflow-graph .react-flow__handle{ width: 9px; height: 9px; border: 2px solid var(--workflow-node-bg); background: var(--workflow-edge); }
 .comfy-workflow-graph .react-flow__controls{ overflow: hidden; border: 1px solid color-mix(in oklab, var(--workflow-edge) 35%, #334155); border-radius: var(--radius); box-shadow: 0 8px 20px rgba(0, 0, 0, .28); }

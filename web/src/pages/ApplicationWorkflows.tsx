@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ChevronLeft,
@@ -54,6 +54,7 @@ import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-s
 import {
   ComfyWorkflowGraph,
   detectComfyWorkflow,
+  type ComfyWorkflowGraphHandle,
   type ComfyWorkflowKind,
 } from "../components/ui/comfy-workflow-graph";
 import {
@@ -999,6 +1000,7 @@ function WorkflowTestRunDialog({
   const [selectedOutputs, setSelectedOutputs] = useState<Set<string>>(
     () => new Set((preset?.output_snapshot || []).map(outputID)),
   );
+  const graphRef = useRef<ComfyWorkflowGraphHandle>(null);
   const [values, setValues] = useState<Record<string, unknown>>(() =>
     Object.fromEntries((preset?.parameter_snapshot || []).map((item) => [inputID(item), item.value])),
   );
@@ -1154,6 +1156,7 @@ function WorkflowTestRunDialog({
                 <div className="empty-state">{i18nText("auto.0cd924ff1ccf", {}, "application-platform")}</div>
               ) : (
                 <ComfyWorkflowGraph
+                  ref={graphRef}
                   value={api}
                   kind="api_workflow"
                   className="workflow-test-canvas"
@@ -1186,7 +1189,17 @@ function WorkflowTestRunDialog({
               {selectedOutputCandidates.length ? (
                 <div className="workflow-run-output-selections">
                   {selectedOutputCandidates.map((item) => (
-                    <div key={outputID(item)}>
+                    <div
+                      key={outputID(item)}
+                      tabIndex={0}
+                      onClick={() => graphRef.current?.toggleHighlightedNode({ id: item.node_id, kind: "output", key: outputID(item) })}
+                      onKeyDown={(event) => {
+                        if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
+                          event.preventDefault();
+                          graphRef.current?.toggleHighlightedNode({ id: item.node_id, kind: "output", key: outputID(item) });
+                        }
+                      }}
+                    >
                       <strong>{outputCandidateLabel(item)}</strong>
                       <span>{i18nText("workflowTest.outputLocation", {
                         nodeId: item.node_id,
@@ -1220,7 +1233,18 @@ function WorkflowTestRunDialog({
                   {selectedParameters.map((item) => {
                     const id = inputID(item);
                     return (
-                      <div className="workflow-run-parameter" key={id}>
+                      <div
+                        className="workflow-run-parameter"
+                        key={id}
+                        tabIndex={0}
+                        onClick={() => graphRef.current?.toggleHighlightedNode({ id: item.node_id, kind: "input", key: id })}
+                        onKeyDown={(event) => {
+                          if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
+                            event.preventDefault();
+                            graphRef.current?.toggleHighlightedNode({ id: item.node_id, kind: "input", key: id });
+                          }
+                        }}
+                      >
                         <div className="workflow-run-parameter-label">
                           <strong>{item.input_name}</strong>
                           <span>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{item.node_id}</span>

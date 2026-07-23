@@ -1,4 +1,5 @@
 import dagre from "@dagrejs/dagre";
+import { forwardRef, useImperativeHandle, useRef } from "react";
 import {
   Background,
   Controls,
@@ -50,6 +51,12 @@ type GraphConfiguration = {
   onToggleOutput?: (nodeID: string, outputIndex: number) => void;
 };
 
+export type NodeHighlight = { id: string; kind: "input" | "output"; key?: string } | null;
+export type ComfyWorkflowGraphHandle = {
+  setHighlightedNode: (highlightedNode: NodeHighlight) => void;
+  toggleHighlightedNode: (highlightedNode: Exclude<NodeHighlight, null>) => void;
+};
+
 export type ComfyWorkflowKind = "visual_workflow" | "api_workflow";
 
 export function detectComfyWorkflow(value: unknown): ComfyWorkflowKind {
@@ -70,24 +77,39 @@ export function detectComfyWorkflow(value: unknown): ComfyWorkflowKind {
   throw new Error(i18nText("auto.c5f57634f3d1", {}, "common"));
 }
 
-export function ComfyWorkflowGraph({
-  value,
-  kind,
-  className = "",
-  configuration,
-}: {
+export const ComfyWorkflowGraph = forwardRef<ComfyWorkflowGraphHandle, {
   value: Record<string, unknown>;
   kind?: ComfyWorkflowKind;
   className?: string;
   configuration?: GraphConfiguration;
-}) {
+}>(function ComfyWorkflowGraph({
+  value,
+  kind,
+  className = "",
+  configuration,
+}, ref) {
+  const graphRef = useRef<HTMLDivElement>(null);
+  const highlightedNodeRef = useRef<NodeHighlight>(null);
   const graph = buildGraph(
     value,
     kind ?? detectComfyWorkflow(value),
     configuration,
   );
+  useImperativeHandle(ref, () => {
+    const setHighlightedNode = (highlightedNode: NodeHighlight) => {
+      highlightedNodeRef.current = highlightedNode;
+      applyNodeHighlight(graphRef.current, highlightedNode);
+    };
+    return {
+      setHighlightedNode,
+      toggleHighlightedNode: (highlightedNode) => {
+        const current = highlightedNodeRef.current;
+        setHighlightedNode(current?.id === highlightedNode.id && current.kind === highlightedNode.kind && current.key === highlightedNode.key ? null : highlightedNode);
+      },
+    };
+  }, []);
   return (
-    <div className={`comfy-workflow-graph ${className}`}>
+    <div ref={graphRef} className={`comfy-workflow-graph ${className}`}>
       <ReactFlow
         nodes={graph.nodes}
         edges={graph.edges}
@@ -110,7 +132,7 @@ export function ComfyWorkflowGraph({
       </ReactFlow>
     </div>
   );
-}
+});
 
 function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
   const hasSelectedParameter = data.parameters.some(
@@ -139,7 +161,7 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
             ) : null}
             {parameter.selectable ? (
               <Checkbox
-                className="nodrag nopan"
+                className="workflow-input-checkbox nodrag nopan"
                 checked={parameter.selected}
                 aria-label={i18nText("auto.a0a3bd653d61", {
                   value0: parameter.name
@@ -159,7 +181,7 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
           >
             {output.selectable ? (
               <Checkbox
-                className="nodrag nopan"
+                className="workflow-output-checkbox nodrag nopan"
                 checked={output.selected}
                 aria-label={i18nText("workflowGraph.selectOutput", {
                   name: output.name,
@@ -327,6 +349,26 @@ export function apiGraph(
     } satisfies Node<GraphData>;
   });
   return { nodes, edges };
+}
+
+export function nodeHighlightClass(nodeID: string, highlightedNode: NodeHighlight) {
+  return highlightedNode?.id === nodeID
+    ? `is-highlighted-${highlightedNode.kind}`
+    : null;
+}
+
+function applyNodeHighlight(root: HTMLDivElement | null, highlightedNode: NodeHighlight) {
+  const nodeElements = root?.querySelectorAll<HTMLElement>(".react-flow__node") ?? [];
+  let matched = false;
+  nodeElements.forEach((element) => {
+    element.classList.remove("is-highlighted-input", "is-highlighted-output");
+    const highlightClass = nodeHighlightClass(element.dataset.id || "", highlightedNode);
+    if (highlightClass) {
+      element.classList.add(highlightClass);
+      matched = true;
+    }
+  });
+  root?.classList.toggle("has-highlighted-node", matched);
 }
 
 export function apiNodeHeight(inputCount: number, outputCount = 1) {
