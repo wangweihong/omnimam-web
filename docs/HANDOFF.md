@@ -2,63 +2,56 @@
 
 ## Current project goal
 
-Keep asset-library browsing metadata-dense and easy to scan across small-icon and list views, using the released media metadata fields without extending the API contract.
+Keep ComfyUI API workflow nodes separated in the workflow and trial-run canvases so selectable parameters remain visible and interactive.
 
 ## Completed in this session
 
-1. Preserved small-icon metadata: images show dimensions and videos show dimensions plus `HH:MM:SS` duration.
-2. Added conditional, non-sortable list columns when a single media type is selected:
-   - Image: `Dimensions` and localized whole megapixels (`width × height / 1,000,000`, rounded to the nearest integer), shown as `百万像素` in Chinese and `mp` in English.
-   - Video: `Dimensions` and `Duration` in `HH:MM:SS`.
-3. Kept the original list columns for all-assets and other media-type filters.
-4. Added Chinese and English labels and responsive horizontal table width for the expanded column set.
-5. Added component coverage for image columns, video columns, values, and conditional-column absence.
-6. Verified both image and video list layouts in the local browser with representative asset records.
+1. Reproduced the issue on workflow `8c64e493-b37a-4e26-a0e5-c8ed05a9e80d` and measured two overlapping node pairs in the trial-run canvas.
+2. Replaced the fixed node Y offset with positioning derived from each node's calculated height.
+3. Aligned Dagre's node height model with the rendered header, output row, and 30px parameter rows.
+4. Added React Flow `nodrag` and `nopan` interaction isolation to selectable parameter checkboxes.
+5. Added regression coverage for node height calculation and mixed-height node separation.
+6. Verified the fix against real local API data: 14 rendered nodes, zero overlaps, and a parameter checkbox successfully exposing its input control.
 
 ## Files added or modified
 
 - `docs/HANDOFF.md`
-- `web/src/components/ui/asset-browser.tsx`
-- `web/src/components/ui/asset-browser.component.test.tsx`
-- `web/src/i18n/locales/en-US/asset-library.json`
-- `web/src/i18n/locales/zh-CN/asset-library.json`
-- `web/src/pages/Assets.tsx`
-- `web/src/styles/components.css`
-- `web/tsconfig.tsbuildinfo` may be refreshed by TypeScript verification.
+- `web/src/components/ui/comfy-workflow-graph.tsx`
+- `web/src/components/ui/comfy-workflow-graph.test.ts`
+- `web/tsconfig.tsbuildinfo` refreshed by TypeScript verification.
 
 ## Key architectural and design decisions
 
-- `Assets` passes the active media-type filter into the shared `AssetBrowser`; the browser does not infer filter state from returned rows.
-- Conditional metadata columns only appear in list mode for explicit `image` or `video` filters, keeping the general table compact.
-- Megapixels are calculated for display from released `width` and `height` fields, rounded to the nearest integer, and presented as `百万像素` / `mp`.
-- Duration display floors fractional seconds and preserves hours beyond two digits. Missing metadata displays `-`.
-- The new metadata headers are intentionally static and non-sortable because the released list API does not support these sort fields.
+- Dagre remains the layout engine; the fix corrects the dimensions and coordinate conversion rather than introducing a second layout path.
+- API node width remains 280px. Layout height is 103px of fixed node chrome plus 30px per input parameter.
+- React Flow node positions are converted from Dagre center coordinates to top-left coordinates using the same computed dimensions supplied to Dagre.
+- Checkbox state and parameter form behavior remain unchanged; only gesture isolation was added around the existing shadcn checkbox.
 
 ## API, schema, and configuration changes
 
 - No API, schema, permission, error code, business state, dependency, or runtime configuration changes.
-- The implementation consumes existing optional `UserAsset.width`, `height`, and `duration_seconds` fields.
 
 ## Verification results
 
-- Targeted AssetBrowser Vitest run: passed, 1 file and 10 tests.
+- Full Vitest suite: passed, 17 files and 68 tests.
 - `npm run typecheck`: passed.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- Browser verification passed for image and video conditional columns with real local records.
-- `git diff --check`: passed before the handoff update.
+- `npm run build`: passed; the existing large-chunk warning remains.
+- `git diff --check`: passed after the handoff update.
+- Browser verification passed at `http://127.0.0.1:5174` with development mocks disabled and the real local API proxied through Vite.
 
 ## Outstanding tasks
 
-1. Add server-side sorting only after the asset-library SSOT defines and releases the required sort fields and missing-value semantics.
+1. Rebuild or restart the frontend container serving port `9990` so it uses the new production bundle; that port currently serves the previous static image.
 
 ## Known issues and risks
 
-- Older or incompletely processed records without dimensions or duration intentionally display `-`.
-- Pixel count is a frontend display calculation, not a new persisted or API field.
+- The production build still reports the pre-existing warning for chunks larger than 500kB.
+- Node layout constants must stay aligned with the `.comfy-workflow-node` row sizing if that CSS is changed later; regression tests protect the current layout model.
 
 ## Recommended next task
 
-If metadata sorting is still required, define pixel/dimension and duration sorting semantics in the asset-library SSOT, release the contract, then update the backend and generated Web client before adding sortable headers.
+Refresh the frontend deployment on port `9990`, then repeat the workflow trial-run smoke test against the deployed bundle.
 
 Next Prompt:
 

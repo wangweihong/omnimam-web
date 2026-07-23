@@ -17,6 +17,10 @@ import { Checkbox } from "./checkbox";
 import { translate as i18nText } from "@/i18n";
 
 type JsonRecord = Record<string, unknown>;
+const API_NODE_WIDTH = 280;
+const API_NODE_BASE_HEIGHT = 103;
+const API_NODE_PARAMETER_HEIGHT = 30;
+
 type GraphData = {
   title: string;
   nodeType: string;
@@ -124,6 +128,7 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
             ) : null}
             {parameter.selectable ? (
               <Checkbox
+                className="nodrag nopan"
                 checked={parameter.selected}
                 aria-label={i18nText("auto.a0a3bd653d61", {
                   value0: parameter.name
@@ -207,7 +212,7 @@ function visualGraph(value: JsonRecord) {
   return { nodes, edges };
 }
 
-function apiGraph(
+export function apiGraph(
   value: JsonRecord,
   configuration?: {
     editableKeys: Set<string>;
@@ -221,12 +226,15 @@ function apiGraph(
     (entry): entry is [string, JsonRecord] => record(entry[1]),
   );
   const edges: Edge[] = [];
-  for (const [id, node] of entries)
+  for (const [id, node] of entries) {
+    const inputCount = Object.keys(
+      record(node.inputs) ? node.inputs : {},
+    ).length;
     layout.setNode(id, {
-      width: 280,
-      height:
-        90 + Object.keys(record(node.inputs) ? node.inputs : {}).length * 30,
+      width: API_NODE_WIDTH,
+      height: apiNodeHeight(inputCount),
     });
+  }
   for (const [target, node] of entries)
     for (const [name, input] of Object.entries(
       record(node.inputs) ? node.inputs : {},
@@ -250,10 +258,14 @@ function apiGraph(
   const nodes = entries.map(([id, node]) => {
     const point = layout.node(id);
     const inputs = record(node.inputs) ? node.inputs : {};
+    const height = apiNodeHeight(Object.keys(inputs).length);
     return {
       id,
       type: "comfyWorkflow",
-      position: { x: point.x - 140, y: point.y - 70 },
+      position: {
+        x: point.x - API_NODE_WIDTH / 2,
+        y: point.y - height / 2,
+      },
       data: {
         title:
           record(node._meta) && typeof node._meta.title === "string"
@@ -282,6 +294,10 @@ function apiGraph(
     } satisfies Node<GraphData>;
   });
   return { nodes, edges };
+}
+
+export function apiNodeHeight(inputCount: number) {
+  return API_NODE_BASE_HEIGHT + inputCount * API_NODE_PARAMETER_HEIGHT;
 }
 
 function inputName(nodes: JsonRecord[], nodeID: unknown, index: unknown) {
