@@ -152,15 +152,6 @@
     "httpCode": "HTTP {{status}} / code {{code}}",
     "formInvalid": "Form validation failed"
   },
-  "taskNames": {
-    "application.execute": "Run application",
-    "application-platform.engine-health": "Engine health check",
-    "application-platform.comfyui-object-info-refresh": "Refresh ComfyUI node catalog",
-    "asset-library.representation-backfill": "Backfill asset representations",
-    "asset-library.representation.generate": "Generate asset representation",
-    "asset-library.artifact.process": "Process task artifact",
-    "comfyui.collect_preview": "Collect ComfyUI preview"
-  },
   "formats": {
     "never": "Never"
   },

@@ -21,6 +21,12 @@ function toFormData(value: object): FormData {
   return form;
 }
 
+export interface LocalizedName {
+  "zh-CN": string;
+  "en-US": string;
+  [key: string]: unknown;
+}
+
 export interface SuccessResponse {
   success: boolean;
 }
@@ -62,6 +68,7 @@ export interface TimeoutPolicy {
 export interface AtomicTaskTemplate {
   key: string;
   name?: string;
+  name_i18n?: LocalizedName;
   function_ref: string;
   arguments?: Record<string, unknown>;
   required_capabilities?: string;
@@ -82,6 +89,7 @@ export interface TaskError {
 export interface AtomicTaskSummary {
   id: string;
   name: string;
+  name_i18n?: LocalizedName;
   status: AtomicTaskStatus;
   progress: number;
   function_ref?: string;
@@ -91,6 +99,7 @@ export interface TaskOwnerSummary {
   type: "TASK_GROUP" | "DAG_TASK_GROUP" | "TASK_SCHEDULE";
   id: string;
   name: string;
+  name_i18n?: LocalizedName;
   status: string;
   progress?: number;
 }
@@ -98,6 +107,7 @@ export interface TaskOwnerSummary {
 export interface TaskScheduleSummary {
   id: string;
   name: string;
+  name_i18n?: LocalizedName;
   status: TaskScheduleStatus;
 }
 
@@ -219,6 +229,7 @@ export interface TaskSummary {
 
 export interface TaskGroupCreateRequest {
   name: string;
+  name_i18n?: LocalizedName;
   description?: string;
   mode: "SERIAL" | "PARALLEL";
   tasks: AtomicTaskTemplate[];
@@ -252,6 +263,7 @@ export interface DAGEdge {
 
 export interface DAGTaskGroupCreateRequest {
   name: string;
+  name_i18n?: LocalizedName;
   description?: string;
   nodes: DAGNode[];
   edges: DAGEdge[];
@@ -328,6 +340,7 @@ export interface DAGTimelineRow {
   node_key: string;
   atomic_task_id: string;
   atomic_task_name: string;
+  atomic_task_name_i18n?: LocalizedName;
   status: AtomicTaskStatus;
   complete: boolean;
   segments: DAGTimelineSegment[];
@@ -352,6 +365,7 @@ export interface TaskTargetSummary {
   type: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
   id?: string;
   name: string;
+  name_i18n?: LocalizedName;
   status?: string;
   progress?: number;
   function_ref?: string;
@@ -364,6 +378,7 @@ export interface TaskTargetSummary {
 export interface ScheduleSourceSummary {
   schedule_id: string;
   schedule_name: string;
+  schedule_name_i18n?: LocalizedName;
   schedule_execution_id: string;
   scheduled_at: string;
 }
@@ -429,6 +444,7 @@ export interface ScheduleSummary {
 export interface TaskSchedule {
   id: string;
   name: string;
+  name_i18n?: LocalizedName;
   description?: string;
   execution_mode: TaskScheduleExecutionMode;
   management_mode: TaskScheduleManagementMode;

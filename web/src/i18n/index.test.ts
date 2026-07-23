@@ -73,11 +73,16 @@ describe("i18n runtime", () => {
     expect(getLocalizedErrorMessage({ code: "E_TEST" })).toBe("E_TEST");
   });
 
-  it("translates only exact known system task identifiers", async () => {
-    expect(getTaskDisplayName({ name: "Application execute", functionRef: "application.execute", systemGenerated: true })).toBe("Run application");
-    expect(getTaskDisplayName({ name: "Custom task", functionRef: "application.execute", systemGenerated: false })).toBe("Custom task");
-    expect(getTaskDisplayName({ name: "Historical task", functionRef: "unknown.function", systemGenerated: true })).toBe("Historical task");
+  it("uses server-projected task names without guessing from system identifiers", async () => {
+    const nameI18n = { "zh-CN": "执行应用", "en-US": "Run application" };
+    expect(getTaskDisplayName({ name: "Application execute", nameI18n })).toBe("Run application");
+    expect(getTaskDisplayName({ name: "Custom task" })).toBe("Custom task");
+    expect(getTaskDisplayName({ name: "Historical task" })).toBe("Historical task");
+    expect(getTaskDisplayName({ name: "Known identifier without projection" })).toBe("Known identifier without projection");
+    expect(getTaskDisplayName({ name: "Fallback task", nameI18n: { "en-US": " " } })).toBe("Fallback task");
+    expect(getTaskDisplayName({ name: "", nameI18n: { "zh-CN": "仅中文" } })).toBe("-");
     await setLanguagePreference("zh-CN");
-    expect(getTaskDisplayName({ name: "Engine health", systemKey: "application-platform.engine-health", systemGenerated: true })).toBe("引擎健康巡检");
+    expect(getTaskDisplayName({ name: "Application execute", nameI18n })).toBe("执行应用");
+    expect(getTaskDisplayName({ name: "Custom task" })).toBe("Custom task");
   });
 });

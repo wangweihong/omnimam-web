@@ -153,25 +153,10 @@ export function getLocalizedErrorMessage(error: unknown, fallbackKey = "errors.r
 
 interface TaskDisplayIdentity {
   name?: string | null;
-  functionRef?: string | null;
-  systemKey?: string | null;
-  reconcileRef?: string | null;
-  systemGenerated?: boolean;
+  nameI18n?: Record<string, unknown> | null;
 }
 
-const taskNameKeys = new Set([
-  "application-platform.engine-health",
-  "application-platform.comfyui-object-info-refresh",
-  "asset-library.representation-backfill",
-  "application.execute",
-  "asset-library.representation.generate",
-  "asset-library.artifact.process",
-  "comfyui.collect_preview"
-]);
-
 export function getTaskDisplayName(identity: TaskDisplayIdentity) {
-  const candidates = [identity.systemKey, identity.reconcileRef, identity.functionRef].filter((value): value is string => Boolean(value));
-  const key = candidates.find((value) => taskNameKeys.has(value));
-  if (key && identity.systemGenerated) return translate(`taskNames.${key}`);
-  return identity.name || "-";
+  const localized = identity.nameI18n?.[getActiveLocale()];
+  return typeof localized === "string" && localized.trim() ? localized : identity.name || "-";
 }

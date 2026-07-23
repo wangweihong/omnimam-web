@@ -99,7 +99,7 @@ import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 
-import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 
 export type ApplicationPlatformViewMode = "applications" | "templates";
 
@@ -285,7 +285,7 @@ export function ApplicationRunDetail() {
               <h3>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</h3>
               <div className="task-detail-grid">
                 <Detail label={i18nText("auto.cb7ec3573cd5", {}, "application-platform")} value={<StatusBadge value={run.task_creation_status} />} />
-                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task ? `${getTaskDisplayName({ name: run.atomic_task.name, functionRef: run.atomic_task.function_ref, systemGenerated: true })} · ${run.atomic_task.status}` : run.atomic_task_id}</Button> : "-"} />
+                <Detail label="AtomicTask" value={run.atomic_task_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(run.atomic_task_id || "")}`)}>{run.atomic_task ? `${run.atomic_task.name || run.atomic_task.id} · ${run.atomic_task.status}` : run.atomic_task_id}</Button> : "-"} />
                 <Detail label={i18nText("auto.3e244fea0a88", {}, "application-platform")} value={run.task_status_projection || "-"} />
                 <Detail label={i18nText("auto.5448d8e831c3", {}, "application-platform")} value={run.task_resource_version} />
                 <Detail label={i18nText("auto.b20a3f294228", {}, "application-platform")} value={run.resource_version} />

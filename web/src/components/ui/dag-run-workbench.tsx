@@ -54,7 +54,7 @@ import {
   type TaskAttempt,
 } from "@/shared/api/generated/task-center-client";
 import { queryKeys } from "@/shared/query-keys";
-import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, translate as i18nText } from "@/i18n";
+import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { DAGAttemptLogsPanel, DAGExactTimeline, DAGNodeEventsPanel, DAGNodeHoverEvents } from "./dag-run-observability";
@@ -310,7 +310,7 @@ function DAGExecutionGraph({ dagId, model, selectedNodeKey, keyword, statusFilte
       if (statusFilter !== "ALL" && node.status !== statusFilter) return false;
       if (exceptionPath && !exceptionPath.has(node.definition.key)) return false;
       if (!normalized) return true;
-      return [node.definition.key, node.definition.task.name, node.definition.task.function_ref].some((value) => value?.toLocaleLowerCase().includes(normalized));
+      return [node.definition.key, node.definition.task.name, taskTemplateDisplayName(node.definition), node.definition.task.function_ref].some((value) => value?.toLocaleLowerCase().includes(normalized));
     }).map((node) => node.definition.key));
   }, [exceptionOnly, keyword, model, statusFilter]);
   const visibleEdges = useMemo(() => model.edges.filter((edge) => visibleKeys.has(edge.from_node) && visibleKeys.has(edge.to_node)), [model.edges, visibleKeys]);
@@ -408,12 +408,13 @@ function DAGNodeCard({ data }: NodeProps<Node<DAGFlowNodeData, "dagRun">>) {
   const [hoverOpen, setHoverOpen] = useState(false);
   const targetPosition = direction === "RIGHT" ? Position.Left : Position.Top;
   const sourcePosition = direction === "RIGHT" ? Position.Right : Position.Bottom;
+  const displayName = taskTemplateDisplayName(model.definition);
   return (
     <HoverCard open={selected ? false : hoverOpen} onOpenChange={(open) => setHoverOpen(selected ? false : open)}>
       <HoverCardTrigger asChild>
-        <button type="button" className={`dag-run-node is-${model.status.toLocaleLowerCase()}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`} onClick={() => { setHoverOpen(false); onSelect(model.definition.key); }} aria-label={`${model.definition.task.name || model.definition.key}, ${getStatusLabel(model.status)}`}>
+        <button type="button" className={`dag-run-node is-${model.status.toLocaleLowerCase()}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`} onClick={() => { setHoverOpen(false); onSelect(model.definition.key); }} aria-label={`${displayName}, ${getStatusLabel(model.status)}`}>
           <Handle type="target" position={targetPosition} />
-          <span className="dag-run-node-status">{statusIcon(model.status)}<strong>{model.definition.task.name || model.definition.key}</strong><StatusBadge value={model.status} /></span>
+          <span className="dag-run-node-status">{statusIcon(model.status)}<strong>{displayName}</strong><StatusBadge value={model.status} /></span>
           <span className="dag-run-node-function">{model.definition.task.function_ref}</span>
           <span className="dag-run-node-progress"><i style={{ width: formatPercent(model.progress) }} /></span>
           <span className="dag-run-node-meta"><span>{formatMilliseconds(model.durationMs)}</span><span>{i18nText("dagWorkbench.attemptShort", { count: model.attemptCount }, "task-center")}</span><span>{i18nText("dagWorkbench.outputShort", { count: model.artifactCount + model.representationCount }, "task-center")}</span></span>
@@ -421,7 +422,7 @@ function DAGNodeCard({ data }: NodeProps<Node<DAGFlowNodeData, "dagRun">>) {
         </button>
       </HoverCardTrigger>
       <HoverCardContent side="top" className="dag-node-hover-card">
-        <div className="dag-node-hover-head"><div><strong>{model.definition.task.name || model.definition.key}</strong><span>{model.definition.task.function_ref}</span></div><StatusBadge value={model.status} /></div>
+        <div className="dag-node-hover-head"><div><strong>{displayName}</strong><span>{model.definition.task.function_ref}</span></div><StatusBadge value={model.status} /></div>
         <dl><div><dt>{i18nText("dagWorkbench.progress", {}, "task-center")}</dt><dd>{formatPercent(model.progress)}</dd></div><div><dt>{i18nText("dagWorkbench.duration", {}, "task-center")}</dt><dd>{formatMilliseconds(model.durationMs)}</dd></div><div><dt>{i18nText("dagWorkbench.attempts", {}, "task-center")}</dt><dd>{model.attemptCount}</dd></div><div><dt>{i18nText("dagWorkbench.outputs", {}, "task-center")}</dt><dd>{model.artifactCount + model.representationCount}</dd></div></dl>
         {model.latestError ? <div className="dag-node-hover-error"><AlertCircle />{model.latestError.message || model.latestError.code}</div> : null}
         <DAGNodeHoverEvents dagId={dagId} nodeKey={model.definition.key} enabled={hoverOpen} />
@@ -448,8 +449,8 @@ function DAGNodeInspector({ dagId, node, task, attempts, attemptsLoading, select
   const output = task?.output;
   return (
     <aside className="dag-node-inspector">
-      <header className="dag-inspector-head"><div><strong>{node.definition.task.name || node.definition.key}</strong><span>{node.definition.task.function_ref}</span></div><ToolbarButton label={i18nText("dagWorkbench.closeInspector", {}, "task-center")} onClick={onClose}><ChevronRight /></ToolbarButton></header>
-      {node.tasks.length > 1 ? <div className="dag-inspector-task-select"><Select value={task?.id} onValueChange={onTaskChange}><SelectTrigger aria-label={i18nText("dagWorkbench.selectAtomicTask", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent>{node.tasks.map((item) => <SelectItem key={item.id} value={item.id}>{item.name || item.id} · {getStatusLabel(item.status)}</SelectItem>)}</SelectContent></Select></div> : null}
+      <header className="dag-inspector-head"><div><strong>{taskTemplateDisplayName(node.definition)}</strong><span>{node.definition.task.function_ref}</span></div><ToolbarButton label={i18nText("dagWorkbench.closeInspector", {}, "task-center")} onClick={onClose}><ChevronRight /></ToolbarButton></header>
+      {node.tasks.length > 1 ? <div className="dag-inspector-task-select"><Select value={task?.id} onValueChange={onTaskChange}><SelectTrigger aria-label={i18nText("dagWorkbench.selectAtomicTask", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent>{node.tasks.map((item) => <SelectItem key={item.id} value={item.id}>{atomicTaskDisplayName(item)} · {getStatusLabel(item.status)}</SelectItem>)}</SelectContent></Select></div> : null}
       <Tabs value={tab} onValueChange={(value) => onTabChange(value as DAGInspectorTab)} className="dag-inspector-tabs">
         <TabsList variant="line">
           <TabsTrigger value="overview">{i18nText("dagWorkbench.overview", {}, "task-center")}</TabsTrigger>
@@ -478,7 +479,7 @@ function InspectorOverview({ node, task }: { node: DAGExecutionNodeModel; task: 
   return <div className="dag-inspector-overview">
     <div className="dag-inspector-primary"><StatusBadge value={node.status} /><strong>{formatPercent(node.progress)}</strong></div>
     <InspectorField label={i18nText("dagWorkbench.nodeKey", {}, "task-center")} value={node.definition.key} />
-    <InspectorField label={i18nText("dagWorkbench.atomicTask", {}, "task-center")} value={task?.name || task?.id || "-"} />
+    <InspectorField label={i18nText("dagWorkbench.atomicTask", {}, "task-center")} value={atomicTaskDisplayName(task)} />
     <InspectorField label={i18nText("dagWorkbench.startedAt", {}, "task-center")} value={formatDateTime(task?.started_at)} />
     <InspectorField label={i18nText("dagWorkbench.completedAt", {}, "task-center")} value={formatDateTime(task?.completed_at)} />
     <InspectorField label={i18nText("dagWorkbench.duration", {}, "task-center")} value={formatMilliseconds(task ? taskDurationMs(task) : node.durationMs)} />
@@ -508,7 +509,7 @@ function DAGTaskTable({ model, page, onPageChange, onSelect }: { model: DAGWorkb
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = rows.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
-  return <section className="dag-task-list-view"><ListTableViewport><div className="table dag-task-table"><div className="table-head dag-task-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.node", {}, "task-center")}</span><span>{i18nText("dagWorkbench.status", {}, "task-center")}</span><span>{i18nText("dagWorkbench.dependencies", {}, "task-center")}</span><span>{i18nText("dagWorkbench.progress", {}, "task-center")}</span><span>{i18nText("dagWorkbench.attempts", {}, "task-center")}</span><span>{i18nText("dagWorkbench.duration", {}, "task-center")}</span><span>{i18nText("dagWorkbench.outputs", {}, "task-center")}</span></div>{visible.map(({ node, task }, index) => <button className="table-row dag-task-table-row" type="button" key={task?.id || node.definition.key} onClick={() => onSelect(node.definition.key, task?.id)}><span>{index + 1}</span><span><strong>{node.definition.task.name || node.definition.key}</strong><small>{node.definition.task.function_ref}</small></span><span><StatusBadge value={task?.status || node.status} /></span><span>{(model.incoming.get(node.definition.key) ?? []).join(", ") || "-"}</span><span>{formatPercent(task?.progress ?? node.progress)}</span><span>{task?.current_attempt ?? node.attemptCount}</span><span>{formatMilliseconds(task ? taskDurationMs(task) : node.durationMs)}</span><span>{(task?.output?.artifact_refs?.length ?? node.artifactCount) + (task?.output?.representation_refs?.length ?? node.representationCount)}</span></button>)}</div></ListTableViewport><ListPagination total={rows.length} itemCount={visible.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={false} pageSizeOptions={[pageSize]} onPageChange={onPageChange} onPageSizeChange={() => undefined} /></section>;
+  return <section className="dag-task-list-view"><ListTableViewport><div className="table dag-task-table"><div className="table-head dag-task-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.node", {}, "task-center")}</span><span>{i18nText("dagWorkbench.status", {}, "task-center")}</span><span>{i18nText("dagWorkbench.dependencies", {}, "task-center")}</span><span>{i18nText("dagWorkbench.progress", {}, "task-center")}</span><span>{i18nText("dagWorkbench.attempts", {}, "task-center")}</span><span>{i18nText("dagWorkbench.duration", {}, "task-center")}</span><span>{i18nText("dagWorkbench.outputs", {}, "task-center")}</span></div>{visible.map(({ node, task }, index) => <button className="table-row dag-task-table-row" type="button" key={task?.id || node.definition.key} onClick={() => onSelect(node.definition.key, task?.id)}><span>{index + 1}</span><span><strong>{taskTemplateDisplayName(node.definition)}</strong><small>{node.definition.task.function_ref}</small></span><span><StatusBadge value={task?.status || node.status} /></span><span>{(model.incoming.get(node.definition.key) ?? []).join(", ") || "-"}</span><span>{formatPercent(task?.progress ?? node.progress)}</span><span>{task?.current_attempt ?? node.attemptCount}</span><span>{formatMilliseconds(task ? taskDurationMs(task) : node.durationMs)}</span><span>{(task?.output?.artifact_refs?.length ?? node.artifactCount) + (task?.output?.representation_refs?.length ?? node.representationCount)}</span></button>)}</div></ListTableViewport><ListPagination total={rows.length} itemCount={visible.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={false} pageSizeOptions={[pageSize]} onPageChange={onPageChange} onPageSizeChange={() => undefined} /></section>;
 }
 
 function DAGRunData({ dag }: { dag: DAGTaskGroupDetail }) {
@@ -527,6 +528,8 @@ function RunInformationMenu({ dag, tasks }: { dag: DAGTaskGroupDetail; tasks: At
 function RunMetric({ label, value, tone }: { label: string; value: ReactNode; tone?: "bad" }) { return <div className={`dag-run-metric${tone ? ` is-${tone}` : ""}`}><span>{label}</span><strong>{value}</strong></div>; }
 function InspectorField({ label, value }: { label: string; value: ReactNode }) { return <div className="dag-inspector-field"><span>{label}</span><strong>{value}</strong></div>; }
 function ToolbarButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) { return <Tooltip><TooltipTrigger asChild><Button variant={active ? "secondary" : "ghost"} size="icon-sm" type="button" aria-label={label} onClick={onClick}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>; }
+function taskTemplateDisplayName(node: DAGNode) { return getTaskDisplayName({ name: node.task.name || node.key, nameI18n: node.task.name_i18n }); }
+function atomicTaskDisplayName(task: AtomicTask | null | undefined) { return task ? getTaskDisplayName({ name: task.name || task.id, nameI18n: task.name_i18n }) : "-"; }
 
 function useDAGLayout(keys: string[], edges: DAGEdge[], direction: DAGLayoutDirection) {
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});

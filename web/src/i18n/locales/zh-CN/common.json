@@ -152,15 +152,6 @@
     "httpCode": "HTTP {{status}} / code {{code}}",
     "formInvalid": "表单校验失败"
   },
-  "taskNames": {
-    "application.execute": "执行应用",
-    "application-platform.engine-health": "引擎健康巡检",
-    "application-platform.comfyui-object-info-refresh": "刷新 ComfyUI 节点目录",
-    "asset-library.representation-backfill": "素材派生补全巡检",
-    "asset-library.representation.generate": "生成素材派生",
-    "asset-library.artifact.process": "处理任务制品",
-    "comfyui.collect_preview": "收集 ComfyUI 预览"
-  },
   "formats": {
     "never": "从未"
   },

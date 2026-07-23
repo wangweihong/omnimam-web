@@ -3,7 +3,7 @@
 ## 1. 文档信息
 
 - 适用页面：`/task-center/dags/:resourceId`
-- SSOT 基线：`spec-v1.7.2`，commit `7607cb2bd93f34a2cce8be8fddf8564529acff8a`
+- SSOT 基线：`spec-v1.7.3`，commit `4949983e76c5f15448e1b94d9260c93fb2a55ad5`
 - 产品依据：Task Center S1、OpenAPI、errors、permissions 和领域架构
 - UI 依据：`web/AGENTS.md` 与 OmniMAM Design System
 - 文档状态：已实施
@@ -24,7 +24,7 @@
 
 ## 3. 当前契约边界
 
-`spec-v1.7.2` 已支持：
+`spec-v1.7.3` 已支持：
 
 - DAG 节点、边、总体状态、进度和任务计数。
 - DAG 子 AtomicTask 分页查询与 `node_key` 过滤。
@@ -35,8 +35,11 @@
 - Artifact 与 AssetRepresentation 小型引用及 Artifact 一跳可读摘要。
 - DAG 取消和整体重跑。
 - 用户级 SSE 状态变化通知。
+- AtomicTask、TaskGroup、DAGTaskGroup、TaskSchedule 及 retry、owner、target、schedule source、timeline 一跳摘要的服务端 `name_i18n`。
 
 Web 只使用上述已发布能力，不读取 Conductor payload、Worker 内部标识、Asset Library 私有表或永久内容 URL。DAG OpenAPI 与权限文件已统一使用 `task.group.operate`。
+
+系统名称按当前 UI locale 从 `name_i18n` 选择；映射缺失时回退原 `name`。Web 不根据 functionRef、systemKey、创建者或名称文本推断翻译，用户自定义名称和旧数据保持原样。
 
 ## 4. 页面结构
 
@@ -130,7 +133,7 @@ TanStack Query 管理 DAG、全部子任务、选中任务的 Attempt、事件�
 2. 实现全宽工作台、图谱、检查器、任务列表、精确时间线和运行数据。
 3. 补充中英文文案、纯函数测试和组件测试。
 4. 执行 typecheck、Vitest、i18n 校验和生产构建。
-5. Pin `spec-v1.7.2` 并生成客户端，接入事件、日志、精确时间线、executor 和 Artifact 摘要。
+5. Pin `spec-v1.7.3` 并生成客户端，接入事件、日志、精确时间线、executor、Artifact 摘要和服务端系统名称映射。
 
 本次不执行 Playwright、浏览器 E2E、截图自动化或超大 DAG 性能夹具。
 
@@ -144,6 +147,7 @@ TanStack Query 管理 DAG、全部子任务、选中任务的 Attempt、事件�
 | 2026-07-22 | 事件、日志和时间线只使用 `spec-v1.7.2` 正式接口 | Web 不手写临时契约，也不以 SSE 替代持久历史。 |
 | 2026-07-22 | 不做 Playwright 和超大 DAG 验证 | 本次范围聚焦实际运行详情交互和现有契约。 |
 | 2026-07-22 | 不提供失败节点原地重试 | 现有手动重试语义会创建新资源，不改写原 DAG。 |
+| 2026-07-23 | 系统任务名称只使用 `name_i18n` | `spec-v1.7.3` 将名称目录和参数解析收归 Server；Web 不再维护标识白名单或猜测用户名称。 |
 
 ## 12. 变更记录
 
@@ -151,3 +155,4 @@ TanStack Query 管理 DAG、全部子任务、选中任务的 Attempt、事件�
 | --- | --- | --- |
 | 2026-07-22 | 0.1 | 建立前端改造基线，记录已发布契约边界和实施方案。 |
 | 2026-07-22 | 0.2 | 更新到 `spec-v1.7.2`，记录事件、日志、精确时间线、executor 与 Artifact 摘要实现。 |
+| 2026-07-23 | 0.3 | 更新到 `spec-v1.7.3`，统一资源、节点、摘要和时间线的服务端多语言名称展示。 |

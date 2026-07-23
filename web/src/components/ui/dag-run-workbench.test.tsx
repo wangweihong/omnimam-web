@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setLanguagePreference } from "@/i18n";
 import type { AtomicTask, AtomicTaskStatus, DAGTaskGroup, DAGTaskGroupDetail } from "@/shared/api/generated/task-center-client";
 import { aggregateNodeStatus, buildDAGWorkbenchModel, collectExceptionPath, DAGRunWorkbench, taskDurationMs } from "./dag-run-workbench";
 import { TooltipProvider } from "./tooltip";
@@ -18,7 +19,7 @@ const dag: DAGTaskGroup = {
   name: "Build representations",
   nodes: [
     { key: "inspect", task: { key: "inspect", name: "Inspect", function_ref: "asset.inspect" } },
-    { key: "generate", task: { key: "generate", name: "Generate", function_ref: "asset.generate" } },
+    { key: "generate", task: { key: "generate", name: "Generate", name_i18n: { "zh-CN": "生成素材", "en-US": "Generate" }, function_ref: "asset.generate" } },
     { key: "finalize", task: { key: "finalize", name: "Finalize", function_ref: "asset.finalize" } },
   ],
   edges: [
@@ -45,6 +46,7 @@ const dagDetail: DAGTaskGroupDetail = {
 
 describe("DAG run workbench model", () => {
   beforeEach(() => listAttemptsMock.mockResolvedValue({ total: 0, items: [] }));
+  afterEach(async () => setLanguagePreference("en-US"));
   it("maps child tasks to definitions and aggregates output facts", () => {
     const model = buildDAGWorkbenchModel(dag, [
       task("inspect", "SUCCESS", { current_attempt: 1 }),
@@ -97,6 +99,7 @@ describe("DAG run workbench model", () => {
 
 describe("DAG run workbench task view", () => {
   beforeEach(() => listAttemptsMock.mockResolvedValue({ total: 0, items: [] }));
+  afterEach(async () => setLanguagePreference("en-US"));
   it("renders the structured task table without requiring raw JSON", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -133,6 +136,23 @@ describe("DAG run workbench task view", () => {
     );
     await waitFor(() => expect(screen.getByTestId("location-search")).toHaveTextContent("node=generate"));
     expect(screen.getByTestId("location-search")).toHaveTextContent("tab=logs");
+  });
+
+  it("uses the API localized name in the DAG task table", async () => {
+    await setLanguagePreference("zh-CN");
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <MemoryRouter initialEntries={["/task-center/dags/dag-1?view=tasks"]}>
+            <DAGRunWorkbench dag={dagDetail} tasks={[task("generate", "RUNNING", { name: "Generate", name_i18n: { "zh-CN": "生成素材", "en-US": "Generate" } })]} />
+          </MemoryRouter>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: /生成素材/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Generate/ })).not.toBeInTheDocument();
   });
 });
 

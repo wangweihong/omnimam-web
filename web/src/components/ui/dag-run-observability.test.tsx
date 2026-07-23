@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setLanguagePreference } from "@/i18n";
 import type { AtomicTask, TaskAttempt } from "@/shared/api/generated/task-center-client";
 import { DAGAttemptLogsPanel, DAGExactTimeline, DAGNodeEventsPanel } from "./dag-run-observability";
 import { TooltipProvider } from "./tooltip";
@@ -28,6 +29,7 @@ describe("DAG observability panels", () => {
     mocks.logs.mockReset();
     mocks.download.mockReset();
   });
+  afterEach(async () => setLanguagePreference("en-US"));
 
   it("renders normalized node events without runtime payloads", async () => {
     mocks.events.mockResolvedValue({ total: 1, items: [{ id: "event-1", event_type: "NODE_FAILED", node_key: "generate", status: "FAILED", message: "Provider rejected the request", occurred_at: "2026-07-22T08:00:03Z" }] });
@@ -44,10 +46,12 @@ describe("DAG observability panels", () => {
     expect(screen.getByRole("button", { name: /download filtered logs|下载筛选后的日志/i })).toBeInTheDocument();
   });
 
-  it("renders server-normalized timeline phases and partial history", async () => {
-    mocks.timeline.mockResolvedValue({ total: 1, items: [{ node_key: "generate", atomic_task_id: "task-1", atomic_task_name: "Generate", status: "RUNNING", complete: false, segments: [{ phase: "QUEUE_WAIT", started_at: "2026-07-22T08:00:00Z", completed_at: "2026-07-22T08:00:01Z", complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: "2026-07-22T08:00:01Z", complete: false }] }] });
+  it("renders localized server-normalized timeline phases and partial history", async () => {
+    await setLanguagePreference("zh-CN");
+    mocks.timeline.mockResolvedValue({ total: 1, items: [{ node_key: "generate", atomic_task_id: "task-1", atomic_task_name: "Generate", atomic_task_name_i18n: { "zh-CN": "生成素材", "en-US": "Generate" }, status: "RUNNING", complete: false, segments: [{ phase: "QUEUE_WAIT", started_at: "2026-07-22T08:00:00Z", completed_at: "2026-07-22T08:00:01Z", complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: "2026-07-22T08:00:01Z", complete: false }] }] });
     renderPanel(<DAGExactTimeline dagId="dag-1" active onSelect={() => undefined} />);
-    expect(await screen.findByRole("button", { name: /Generate/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /生成素材/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Generate/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Partial history|历史不完整/i)).toBeInTheDocument();
   });
 });

@@ -605,22 +605,7 @@ function normalizePageSize(value: number) { return pageSizeOptions.includes(valu
 function viewLabel(view: TaskView) { return ({ atomic: i18nText("auto.6ecd3456335b", {}, "task-center"), groups: i18nText("auto.24771b1d375d", {}, "task-center"), dags: i18nText("auto.cb31818904e7", {}, "task-center"), schedules: i18nText("auto.158c2975cb88", {}, "task-center") } as const)[view]; }
 function relatedTitle(view: TaskView) { return view === "atomic" ? i18nText("auto.8c3ba1ab5b78", {}, "task-center") : view === "schedules" ? i18nText("auto.a194afa0cf10", {}, "task-center") : i18nText("auto.0fb7ed734b70", {}, "task-center"); }
 function resourceName(item: TaskResource) {
-  if ("execution_mode" in item) {
-    return getTaskDisplayName({
-      name: item.name || item.id,
-      systemKey: item.system_key,
-      reconcileRef: item.reconcile_spec?.reconcile_ref,
-      systemGenerated: item.management_mode === "SYSTEM"
-    });
-  }
-  if ("function_ref" in item) {
-    return getTaskDisplayName({
-      name: item.name || item.id,
-      functionRef: item.function_ref,
-      systemGenerated: false
-    });
-  }
-  return item.name || item.id;
+  return getTaskDisplayName({ name: item.name || item.id, nameI18n: item.name_i18n });
 }
 function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? i18nText("auto.ba0c8099eeba", {}, "task-center") : view === "groups" ? i18nText("auto.90b10d6b98bd", {}, "task-center") : view === "dags" ? i18nText("auto.d6b8d4155b50", {}, "task-center") : i18nText("auto.217105781ac7", {}, "task-center"); }
 function secondaryColumnValue(view: TaskView, item: TaskResource) {
@@ -632,8 +617,8 @@ function secondaryColumnValue(view: TaskView, item: TaskResource) {
   }
   const schedule = item as TaskSchedule;
   return schedule.execution_mode === "RECONCILE"
-    ? getTaskDisplayName({ name: schedule.reconcile_spec?.display_name, systemKey: schedule.system_key, reconcileRef: schedule.reconcile_spec?.reconcile_ref, systemGenerated: schedule.management_mode === "SYSTEM" })
-    : schedule.target_summary?.name || schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
+    ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "-"
+    : schedule.target_summary ? getTaskDisplayName({ name: schedule.target_summary.name, nameI18n: schedule.target_summary.name_i18n }) : schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
 }
 
 function detailFields(view: TaskView, item: TaskResource): Array<[string, ReactNode]> {
@@ -657,7 +642,7 @@ function detailFields(view: TaskView, item: TaskResource): Array<[string, ReactN
       value0: spec.overall_timeout_seconds
     }, "task-center") : "-"], [i18nText("auto.57c1f6341880", {}, "task-center"), schedule.history_retention.success_count], [i18nText("auto.bd8a94e412fe", {}, "task-center"), schedule.history_retention.failure_count], [i18nText("auto.f55021036dc7", {}, "task-center"), formatDuration(schedule.history_retention.failure_duration_seconds)], [i18nText("auto.6156d4ab72dc", {}, "task-center"), schedule.history_retention.skipped_count], [i18nText("auto.4fbf509e8fa6", {}, "task-center"), formatDuration(schedule.history_retention.runtime_retention_seconds)]];
   }
-  return [...common, [i18nText("auto.a8bcd37e72ae", {}, "task-center"), schedule.target_summary?.type || schedule.target?.type || "-"], [i18nText("auto.a08af04d3e0f", {}, "task-center"), schedule.target_summary?.name || "-"], [i18nText("auto.ba0c8099eeba", {}, "task-center"), schedule.target_summary?.function_ref || "-"], [i18nText("auto.cde46700e21a", {}, "task-center"), schedule.target_summary?.task_count ?? "-"]];
+  return [...common, [i18nText("auto.a8bcd37e72ae", {}, "task-center"), schedule.target_summary?.type || schedule.target?.type || "-"], [i18nText("auto.a08af04d3e0f", {}, "task-center"), schedule.target_summary ? getTaskDisplayName({ name: schedule.target_summary.name, nameI18n: schedule.target_summary.name_i18n }) : "-"], [i18nText("auto.ba0c8099eeba", {}, "task-center"), schedule.target_summary?.function_ref || "-"], [i18nText("auto.cde46700e21a", {}, "task-center"), schedule.target_summary?.task_count ?? "-"]];
 }
 
 type DAGStructure =
@@ -685,7 +670,7 @@ function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, un
     : [[i18nText("auto.7d01654170ff", {}, "task-center"), schedule.target?.template], [i18nText("auto.cc5328ab36a7", {}, "task-center"), schedule.last_execution]];
 }
 
-function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? i18nText("auto.7adc363c3df3", {}, "task-center") : item.target_summary?.name || item.target_id || i18nText("auto.bf8522c63556", {}, "task-center") : item.name || item.id; }
+function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? i18nText("auto.7adc363c3df3", {}, "task-center") : item.target_summary ? getTaskDisplayName({ name: item.target_summary.name, nameI18n: item.target_summary.name_i18n }) : item.target_id || i18nText("auto.bf8522c63556", {}, "task-center") : getTaskDisplayName({ name: item.name || item.id, nameI18n: item.name_i18n }); }
 function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? `${item.external_job_id || `Attempt ${item.attempt_no}`} · v${item.resource_version}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || i18nText("auto.bf8522c63556", {}, "task-center"), item.reason].filter(Boolean).join(" · ") : item.function_ref; }
 function relatedStartTime(item: RelatedResource) { return formatTime("scheduled_at" in item ? item.scheduled_at : item.started_at || item.created_at); }
 
@@ -722,18 +707,18 @@ function Detail({ label, value }: { label: string; value: ReactNode }) { return 
 function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
 
 function ScheduleSourceLink({ source, navigate }: { source: ScheduleSourceSummary; navigate: ReturnType<typeof useNavigate> }) {
-  return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>{i18nText("auto.7ef169401e24", {}, "task-center")}{source.schedule_name}</Button>;
+  return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>{i18nText("auto.7ef169401e24", {}, "task-center")}{getTaskDisplayName({ name: source.schedule_name, nameI18n: source.schedule_name_i18n })}</Button>;
 }
 
 function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackID?: string) {
   if (!summary) return fallbackID || "-";
-  return <Button asChild variant="link" size="xs"><Link to={`/task-center/atomic/${encodeURIComponent(summary.id)}`}>{summary.name || summary.id} · {summary.status}</Link></Button>;
+  return <Button asChild variant="link" size="xs"><Link to={`/task-center/atomic/${encodeURIComponent(summary.id)}`}>{getTaskDisplayName({ name: summary.name || summary.id, nameI18n: summary.name_i18n })} · {summary.status}</Link></Button>;
 }
 
 function taskOwnerLink(summary: TaskOwnerSummary | null | undefined, fallbackID?: string) {
   if (!summary) return fallbackID || i18nText("auto.fd7aec5cbc5b", {}, "task-center");
   const view = summary.type === "TASK_GROUP" ? "groups" : summary.type === "DAG_TASK_GROUP" ? "dags" : "schedules";
-  return <Button asChild variant="link" size="xs"><Link to={`/task-center/${view}/${encodeURIComponent(summary.id)}`}>{summary.name || summary.id} · {summary.status}</Link></Button>;
+  return <Button asChild variant="link" size="xs"><Link to={`/task-center/${view}/${encodeURIComponent(summary.id)}`}>{getTaskDisplayName({ name: summary.name || summary.id, nameI18n: summary.name_i18n })} · {summary.status}</Link></Button>;
 }
 
 function RelatedRow({ item, index, selected, navigate }: { item: RelatedResource; index: number; selected: boolean; navigate: ReturnType<typeof useNavigate> }) {
@@ -751,8 +736,8 @@ function scheduleTargetPath(execution: ScheduleExecution) {
 
 function ScheduleModeAndTarget({ schedule }: { schedule: TaskSchedule }) {
   const subject = schedule.execution_mode === "RECONCILE"
-    ? getTaskDisplayName({ name: schedule.reconcile_spec?.display_name, systemKey: schedule.system_key, reconcileRef: schedule.reconcile_spec?.reconcile_ref, systemGenerated: schedule.management_mode === "SYSTEM" })
-    : schedule.target_summary?.name || schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
+    ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "-"
+    : schedule.target_summary ? getTaskDisplayName({ name: schedule.target_summary.name, nameI18n: schedule.target_summary.name_i18n }) : schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
   return <><strong>{scheduleExecutionModeLabel(schedule.execution_mode)} · {scheduleManagementModeLabel(schedule.management_mode)}</strong><small>{subject}</small></>;
 }
 
