@@ -49,7 +49,7 @@ Modified:
 
 Removed: none.
 
-`web/tsconfig.tsbuildinfo` was already dirty before this task and remains a generated local change.
+`web/tsconfig.tsbuildinfo` was refreshed by TypeScript 5.9.3 during verification and committed at the user's request.
 
 ## Key architectural and design decisions
 
