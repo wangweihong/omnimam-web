@@ -2,129 +2,94 @@
 
 ## Current project goal
 
-Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task replaced the synthetic DropdownMenu-based right-click surface with a native Radix ContextMenu and restored reliable pointer activation for the asset rename dialog.
+Keep the OmniMAM Web frontend aligned with released SSOT. The latest task fixes live chunked asset uploads under the current released contract by preserving underscore-named upload headers through the frontend Nginx proxy; the existing Task Center localization work remains uncommitted in the same worktree.
 
 ## Completed in this session
 
-1. Read the required SSOT workflow, Web implementation rules, released Asset Library S1/S2, architecture reference, OmniMAM design system, and legacy commit `3ae4160`.
-2. Replaced the current inline playback-on-hover behavior with a shared Radix `HoverCard` media surface in list, small, and large modes.
-3. Added `200ms` open and `120ms` close delays, keyboard focus support, immediate close on click/double-click/right-click, and cleanup on asset switch or virtual-row unmount.
-4. Disabled hover cards when `(hover: hover) and (pointer: fine)` is false; no long-press behavior was added.
-5. Added controlled Representation selection: image `preview -> thumbnail -> original`, GIF `original -> preview -> thumbnail`, video `playback -> original`, and visual thumbnail/preview fallback for other media types.
-6. Added six-frame Canvas extraction for video and GIF, JPEG quality `0.78`, maximum output width `520px`, initial black-frame filtering, `600ms` frame cycling, and thumbnail/type-poster preparation states.
-7. Added AbortController cleanup for Representation reads, access-URL requests, content fetches, video seek listeners, and timers; added a bounded 45-second, 12-item frame cache.
-8. Extended `AssetPermissions` with Representation/content read facts and passed their conjunction into `AssetBrowser` as the controlled-preview gate.
-9. Updated the asset browser presentation specification with media-only hover behavior, permissions, touch policy, extraction rules, and acceptance criteria.
-10. Added focused helper and component coverage for priorities, GIF detection, video sample points, GIF indexes, black-frame detection, frame looping, thumbnail handoff, permission denial, placeholder fallback, request abort, focus delay, immediate close, virtual unmount, and coarse-pointer suppression.
-11. During real browser acceptance, corrected list-mode positioning from horizontal to vertical Radix placement because a full-width list row left no horizontal collision space.
-12. Narrowed the pointer trigger from the whole asset row/card to the actual thumbnail region. List columns, names, checkboxes, icons, and compact-card text no longer open the preview; keyboard focus on the asset remains supported.
-13. Diagnosed empty asset dimensions against the released Asset Library S1/S2, generated web client, live API responses, and the adjacent backend implementation.
-14. Confirmed the web reads the correct contract fields (`UserAsset.width` and `UserAsset.height`) in list, viewer, and detail presentations; there is no frontend field mapping loss.
-15. Confirmed all seven live assets return zero-valued dimensions, including ready JPEG, PNG, GIF, and MP4 assets; the MP4 duration is also zero.
-16. Located the backend gap: upload completion stores only `mime_type` and `size_bytes` in AssetVersion metadata; representation inspection does not extract media metadata; thumbnail generation stores derived thumbnail dimensions only on the thumbnail Representation and never updates the canonical UserAsset width, height, or duration.
-17. Assessed adding Blob and Storage Backend tabs to full asset details. Released S1 currently defines only Overview, Versions, Source Relations, Usages, Technical Information, and Processing Records tabs.
-18. Confirmed released S2 exposes `blob_id` on AssetRepresentation but has no Blob detail/list endpoint, no Blob read permission, and no asset-scoped Storage Backend projection.
-19. Verified the running backend has a global legacy `GET /api/v1/storage-backends` management endpoint, but it returns backend configuration including the local root path and cannot establish which backend owns a Representation Blob because Blob detail is not exposed. `GET /api/v1/blobs/{id}` returns 404.
-20. Did not add placeholder or contract-bypassing tabs. The required S1/S2 changes must be released before Web implementation.
-21. Verified the reported missing Representation list in the running UI. It already exists under the S1-defined Processing Records tab and renders `detail.representations`; the tested JPEG shows original and thumbnail rows. The issue is discoverability/information architecture rather than missing data or rendering.
-22. Did not add a separate Representation tab because released S1 does not define one. If Blob, Storage Backend, and Representation must be peer tabs, update and release the S1 detail-tab taxonomy first.
-23. Simplified the video fallback thumbnail in the asset browser and hover preview: retained the `FileVideo` icon, whose file glyph already contains a play mark, and removed the redundant standalone `Play` glyph below it.
-24. Replaced the main Asset Library initial list-query `ApiErrorView` with a `toast.error` effect. A failed list request now shows the existing global error toast titled “无法加载素材” and no longer inserts the yellow error block below the filters. Load-more failures retain their existing local retry path.
-25. Added a mandatory Web rule prohibiting yellow `error-box`, `ApiErrorView`, or equivalent inline Alert blocks for ordinary request and operation failures. Such failures must use the global error toast; genuinely blocking failures must use a dedicated full-page error/empty state rather than a yellow strip.
-26. Added a single-asset “Rename” context-menu action and a name-only dialog backed by `update_asset`; it pre-fills the current name, validates the released 1–255 character constraint, submits `resource_version`, and refreshes the asset list after success.
-27. Fixed the rename dialog appearing to be missing in local development: the shared mock `/api/v1/me` omitted `asset.update`, so the permission-gated menu item was never rendered. Added the released permission to the demo system-admin projection without weakening the frontend permission gate.
-28. Replaced the legacy DropdownMenu-based right-click surface with the repository's non-modal Radix `ContextMenu` primitive. Removed the conflicting controlled `open` state and reusable delayed-action/input-device queues: Radix owns the menu lifecycle, while React state only records which asset supplies the menu. Rename uses standard `onSelect` and schedules its Dialog state one event-loop turn after Radix closes.
-29. Fixed the shared cause affecting every asset context-menu action: the coordinate-anchored `DropdownMenu` was incorrectly using Radix's default modal mode, whose focus/pointer guards competed with page dialogs and action handlers. The controlled context menu is now non-modal; actions still close it explicitly before opening a modal.
-30. Generalized `runAfterClose` to every actionable asset context-menu surface: single-asset rename/archive/delete, batch labels/collection, and blank-area upload. Direct page-state updates from Radix `onSelect` were reproducibly lost (including the delete confirmation), so no actionable context-menu item now mutates page state before the menu has closed.
-31. Confirmed the coordinate-anchored Radix menu does not reliably invoke `onSelect` for real pointer clicks. Added shared `contextMenuActionProps`: mouse-down and Enter/Space enqueue the action, while `onSelect` only prevents the competing default close. All enabled context-menu actions now use the same reliable activation bridge.
-32. Removed the synthetic hidden-button `DropdownMenu` entirely and replaced it with a proper Radix `ContextMenu` trigger/content implementation under `src/components/ui`. Asset, batch, and blank-area menus now use matching ContextMenu items and the native right-click lifecycle.
-33. The installed Radix ContextMenu did not emit `onSelect` reliably in this controlled non-modal configuration. Enabled actions now enqueue from the standard item `onClick`, which is produced for pointer and keyboard activation; disabled placeholder items remain inert.
-34. Removed the temporary rename pointer debug marker. Real acceptance showed this in-app pointer path emits neither reliable `onSelect`, `onCloseAutoFocus`, nor React `pointerdown` for the ContextMenu item, but does emit `mousedown`. Rename therefore opens directly from item mouse-down; the Dialog mounts after that event, so the later mouse-up cannot be misclassified as an outside-pointer dismissal. `onSelect` remains as the keyboard activation fallback.
+1. Read the required SSOT product workflow and Web implementation rules.
+2. Confirmed `spec-v1.7.3` is released and is a valid implementation basis for the `task-center` domain.
+3. Confirmed the `ssot` submodule HEAD, `SSOT_VERSION.commit`, and tag all resolve to `4949983e76c5f15448e1b94d9260c93fb2a55ad5` / `spec-v1.7.3`.
+4. Compared `spec-v1.7.2` with `spec-v1.7.3` and audited every new Web-facing name projection: resource bodies, retry/root summaries, owners, schedule targets, schedule sources, DAG node templates, primary AtomicTask summaries, and timeline rows.
+5. Confirmed the generated Task Center client includes `LocalizedName`, `name_i18n`, `atomic_task_name_i18n`, and `schedule_name_i18n` at the response locations defined by the released OpenAPI contract.
+6. Confirmed `getTaskDisplayName()` selects the exact current UI locale from server-projected `name_i18n`, falls back to the original `name`, and no longer guesses translations from function refs, system keys, creators, or name text.
+7. Confirmed Task Center lists, details, confirmation/toast copy, retry/owner links, materialized schedule targets, schedule-source links, DAG graph/task/inspector surfaces, log filenames, and exact timeline use the shared display-name resolver.
+8. Confirmed cross-domain Application Platform summaries keep their original names because its released response contract does not expose Task Center `name_i18n`.
+9. Confirmed focused tests cover locale selection, fallback behavior, preservation of user-defined names, resource and summary rendering, DAG node names, and timeline names.
+10. Ran all frontend quality gates successfully: TypeScript, 15 test files / 57 tests, i18n parity for 7 namespaces and 2 locales, and the production build.
+11. Reproduced the upload failure from server logs: the generated client sent `part_sha256` and `content_range`, but the frontend Nginx proxy discarded both under its default header policy.
+12. Added `underscores_in_headers on` to the frontend Nginx server configuration so the proxy honors the header names required by released Asset Library OpenAPI v0.6.0.
+13. Validated the configuration with Nginx 1.27 and reloaded it into the local frontend container. A proxy request then reached the API with both `Part_sha256` and `Content_range` visible in the API request log.
 
 ## Files added, modified, or removed
 
-Added:
+Modified in this audit session:
 
-- `web/src/components/ui/asset-hover-preview.tsx`
-- `web/src/components/ui/asset-hover-preview.test.tsx`
-- `web/src/components/ui/asset-browser.component.test.tsx`
-- `web/src/components/ui/context-menu.tsx`
-
-Modified:
-
-- `web/AGENTS.md`
-- `web/scripts/task-center-mock.ts`
-- `web/src/components/ui/asset-browser.tsx`
-- `web/src/i18n/locales/en-US/asset-library.json`
-- `web/src/i18n/locales/zh-CN/asset-library.json`
-- `web/src/pages/Assets.tsx`
-- `web/src/App.tsx`
-- `web/src/styles/components.css`
-- `docs/asset-browser-presentation-spec.md`
 - `docs/HANDOFF.md`
+- `web/nginx.conf`
 
-Removed: none.
+Existing uncommitted `spec-v1.7.3` implementation inspected but not authored or changed by this audit:
 
-`web/tsconfig.tsbuildinfo` was refreshed by TypeScript 5.9.3 during verification and committed at the user's request.
+- `SSOT_VERSION`
+- `ssot` submodule pointer
+- `docs/frontend-system-design.md`
+- `docs/task-center-dag-run-detail-frontend-redesign.md`
+- `web/scripts/task-center-mock.ts`
+- `web/src/i18n/index.ts`
+- `web/src/i18n/index.test.ts`
+- `web/src/i18n/locales/en-US/common.json`
+- `web/src/i18n/locales/zh-CN/common.json`
+- `web/src/pages/TaskCenter.tsx`
+- `web/src/pages/TaskCenter.test.tsx`
+- `web/src/pages/ApplicationPlatform.tsx`
+- `web/src/components/ui/dag-run-workbench.tsx`
+- `web/src/components/ui/dag-run-workbench.test.tsx`
+- `web/src/components/ui/dag-run-observability.tsx`
+- `web/src/components/ui/dag-run-observability.test.tsx`
+- `web/src/shared/api/generated/task-center-client.ts`
+- `web/tsconfig.tsbuildinfo`
+
+Added or removed in this audit session: none.
 
 ## Key architectural and design decisions
 
-- The static grid/list thumbnail remains a server `thumbnail`; original video is loaded only after the hover surface opens.
-- The floating surface contains media or a media-type poster only—no name, metadata, body text, summary, or actions.
-- Video fallback posters use only the `FileVideo` glyph; no second standalone play triangle is rendered.
-- Pointer activation belongs to the thumbnail element, while keyboard focus remains attached to the complete asset item for accessibility.
-- Radix owns viewport collision positioning. List rows use top/bottom placement; compact and large cards use left/right placement.
-- Dynamic extraction starts only when both `asset.representation.read` and `asset.content.read` are present.
-- Closing the card aborts in-flight work. Completed frame data is cached briefly and with a fixed item bound to control memory.
-- Legacy media algorithms were migrated, but legacy fixed coordinates and ad hoc colors were not restored; existing components and theme variables are used.
-- Main Asset Library list-load failures are transient operation feedback and use the shared global error toast. The page no longer changes layout by inserting a temporary error block for this failure.
-- Context-menu rename submits only `display_name` and the current `resource_version`, matching `US-USER-ASSET-14` and `BR-USER-ASSET-24`.
-- The local demo identity now advertises `asset.update`; production visibility remains driven exclusively by the backend `/api/v1/me` permission response.
-- Asset right-click uses an uncontrolled, non-modal Radix `ContextMenu`; the browser state only stores the current target asset/batch/blank context. Rename uses mouse-down for the verified pointer path and `onSelect` for keyboard activation.
-- The coordinate-anchored asset context menu uses `modal={false}`; it is an auxiliary right-click surface and must not install a page-wide modal pointer/focus guard.
+- The Server owns the system-name catalog and parameter rendering. Web only selects from `name_i18n` using the active locale.
+- Missing, blank, or unsupported localized values fall back to the original `name`; user-defined and historical names are never inferred or translated by Web.
+- Cross-domain summaries only localize when their released domain contract explicitly carries `name_i18n`.
+- `LocalizedName` is forward-compatible with additional BCP 47 keys while Web currently supports `zh-CN` and `en-US`.
+- Until SSOT releases proxy-safe hyphenated upload headers, the frontend proxy explicitly accepts underscore-named headers. The API contract and generated client remain unchanged.
 
 ## API, schema, dependency, and configuration changes
 
-- No backend API, route, query parameter, Representation type, schema field, error code, permission code, or business state was added or changed.
-- No dependency or configuration change was required; existing `gifuct-js`, Radix, React Query, and generated Asset Library clients are reused.
-- Frontend-only permission projection now records `asset.representation.read` and `asset.content.read` in `AssetPermissions`.
-- The dimension diagnosis introduced no API, schema, configuration, or source-code change. The released contract already exposes optional `width`, `height`, and `duration_seconds`; the backend currently returns their database zero defaults.
+- The worktree is pinned to Task Center OpenAPI `1.4.0` from `spec-v1.7.3`.
+- The generated client now models the released localized-name response fields.
+- Nginx now enables `underscores_in_headers` for the frontend server. No API, schema, dependency, generated client, or application runtime configuration changed.
 
 ## Verification results
 
 - `npm run typecheck`: passed.
-- `npm test`: 14 files, 53 tests passed.
+- `npm test`: passed, 15 files and 57 tests.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- `npm run build`: passed; existing large-chunk warnings remain.
-- Real local Asset Library acceptance passed with five assets and released permissions on the current source at `1280x720`.
-- Video preview produced six unique JPEG frames and returned to the first frame on the seventh sample; observed switching cadence was `600ms`.
-- Image enlargement, media-only content, thumbnail/type-poster handoff, selection and route isolation, click-close behavior, and list/small/large view integration passed.
-- Component coverage confirms that pointer entry over compact-card metadata does not open the surface, while pointer entry over its thumbnail does.
-- Radix surfaces remained inside the viewport after the list-placement correction and caused no page-level horizontal overflow.
-- `390x844` narrow viewport had no page overflow. Coarse-pointer suppression is covered by the component test because the in-app viewport override does not emulate pointer hardware.
-- Final browser error log was empty.
-- Rename regression verification passed at `http://127.0.0.1:9990/assets/library` using the real mouse path: right-click the asset, click “重命名”, then the Dialog appears with the original name pre-filled. Latest typecheck and i18n checks passed; the focused asset-browser component suite passed all 4 tests.
+- `npm run build`: passed.
+- The production build still reports the pre-existing large-chunk warning for the main bundle and DAG layout worker.
+- `nginx -t` passed against `nginx:1.27-alpine` with the updated configuration.
+- Live proxy verification passed: the API log received `Part_sha256` and `Content_range` after Nginx reload. The request intentionally used an invalid token and stopped at authentication, so it did not mutate upload state.
 
 ## Outstanding tasks
 
-1. Backend repository: add video thumbnail generation to the Representation policy/plan and trigger the released backfill path for existing videos with no thumbnail.
-2. Optional follow-up: add browser-level GIF acceptance when a real GIF asset is available in the local dataset.
-3. Backend repository: implement original-media metadata extraction during AssetVersion processing and atomically persist image/video width and height plus video/audio duration to the canonical UserAsset (and appropriate version/original metadata), then backfill existing zero-valued records.
-4. SSOT/backend: define and release Blob and Storage Backend detail presentation for asset details, including asset-scoped response fields, safe redaction, read permissions, errors, and endpoints; then regenerate the Web client and add permission-gated tabs.
-5. SSOT/product: decide whether Representation remains the content of Processing Records or becomes a separate peer tab. If separated, define what Processing Records displays so the two tabs do not duplicate the same status facts.
+1. Review and commit the existing `spec-v1.7.3` frontend implementation and SSOT pin when ready.
+2. Optionally add browser-level acceptance for switching languages on live Task Center list, detail, and DAG timeline responses.
+3. After SSOT releases hyphenated upload headers, update the submodule, regenerate the Asset Library client, update server/Web together, and remove the Nginx underscore compatibility setting.
 
 ## Known issues and risks
 
-- Existing video asset `98f7a3d6-bff8-4007-8511-d52af0493524` still has no server thumbnail; the hover preview now safely extracts from its ready original, but list tiles continue to show the video poster until the backend task is completed.
-- Browser Canvas decoding depends on the browser supporting the selected playback/original codec; failures intentionally retain the thumbnail or type poster.
-- The production main bundle and DAG worker still exceed Vite's default chunk warning threshold; this predates the hover change.
-- Asset dimensions and video duration remain empty in the Web UI because the backend persists and returns zero values. Inferring them in the browser would only mask the backend data-quality gap and would not repair filtering or other API consumers.
-- Blob and Storage Backend tabs cannot be implemented correctly from the released contract. Using the global legacy storage-management endpoint would expose unrelated backend configuration and still would not resolve Blob ownership.
-- Representation rows are currently discoverable only after opening Processing Records. Adding a separate tab without redefining Processing Records would create overlapping or duplicate detail content.
+- The implementation is currently uncommitted, so completion is present in the working tree rather than in repository history.
+- The custom generated TypeScript interfaces include OpenAPI `readOnly` localized fields on shared request/response schemas. Current Web code does not send those fields, and the Server remains authoritative, but future create-form work should continue to construct request bodies explicitly.
+- Production output contains existing chunks larger than Vite's default 500 kB warning threshold; this is unrelated to `spec-v1.7.3`.
+- `underscores_in_headers on` is a compatibility measure for the current released contract. Hyphenated headers remain the preferred long-term contract because intermediary support for underscore names is not universal.
 
 ## Recommended next task
 
-Update and release Asset Library S1/S2 for safe Blob/Storage Backend detail reads, implement the backend projection, regenerate the Web client, and then add the two permission-gated full-detail tabs. Keep media metadata extraction/backfill as the next independent backend fix.
+Rebuild the frontend image with the updated Nginx configuration and run one authenticated multi-part upload through `http://localhost:9990`; then proceed with the upstream hyphenated-header SSOT release.
 
 Next Prompt:
 
