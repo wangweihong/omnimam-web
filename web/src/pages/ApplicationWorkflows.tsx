@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ExternalLink,
@@ -37,6 +38,7 @@ import {
   type ComfyUIWorkflowConvertRequest,
   type ComfyUIWorkflowDetail,
   type ComfyUIWorkflowInputCandidate,
+  type ComfyUIWorkflowTestOutput,
   type ComfyUIWorkflowTestRunDetail,
   type ComfyUIWorkflowOutputCandidate,
   type ComfyUIWorkflowTemplateContract,
@@ -44,6 +46,10 @@ import {
   type EngineInstanceSummary,
   type ErrorResponse,
 } from "../shared/api/generated/application-platform-client";
+import {
+  get_dag_task_group,
+  list_dag_task_group_tasks,
+} from "../shared/api/generated/task-center-client";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
@@ -57,6 +63,7 @@ import {
   type ComfyWorkflowGraphHandle,
   type ComfyWorkflowKind,
 } from "../components/ui/comfy-workflow-graph";
+import { DAGExecutionStepList } from "../components/ui/dag-run-workbench";
 import {
   Dialog,
   DialogContent,
@@ -96,6 +103,7 @@ import {
 } from "../components/ui/tooltip";
 
 import { formatDateTime, getAssetMediaTypeLabel, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
+import { queryKeys } from "@/shared/query-keys";
 
 const pageSizes = [10, 20, 50, 100];
 const conversionTypes = [
@@ -1323,15 +1331,24 @@ function WorkflowTestRunDetailDialog({
   onReuse: (run: ComfyUIWorkflowTestRunDetail) => void;
 }) {
   const navigate = useNavigate();
-  const [run, setRun] = useState(initialRun);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    get_comfyui_workflow_test_run({ test_run_id: initialRun.id })
-      .then((response) => setRun(unwrap(response)))
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [initialRun.id]);
+  const [previewOutput, setPreviewOutput] = useState<ComfyUIWorkflowTestOutput | null>(null);
+  const runQuery = useQuery({
+    queryKey: queryKeys.workflowTestRuns.detail(initialRun.id),
+    queryFn: async () => unwrap(await get_comfyui_workflow_test_run({ test_run_id: initialRun.id })),
+    placeholderData: initialRun,
+  });
+  const run = runQuery.data ?? initialRun;
+  const dagID = run.dag_task_group_id || "";
+  const dagQuery = useQuery({
+    queryKey: queryKeys.tasks.dag(dagID),
+    queryFn: () => get_dag_task_group({ dag_task_group_id: dagID }),
+    enabled: Boolean(dagID),
+  });
+  const dagTasksQuery = useQuery({
+    queryKey: queryKeys.tasks.dagTasks(dagID, { scope: "workflow-test-detail" }),
+    queryFn: async () => (await list_dag_task_group_tasks({ dag_task_group_id: dagID, page_num: 0, page_size: 200 })).items,
+    enabled: Boolean(dagID),
+  });
   const parameters = run.parameter_snapshot || [];
   const outputSelections = run.output_snapshot || [];
   const steps = run.steps || [];
@@ -1340,13 +1357,27 @@ function WorkflowTestRunDetailDialog({
     output.kind === "image" ? Boolean(output.content_url) : Boolean(output.text?.trim()),
   );
   const hasPreview = renderableOutputs.length > 0;
+  const dag = dagQuery.data;
+  const dagTasks = dagTasksQuery.data ?? [];
+  const activeNode = dag?.execution_nodes.find((node) => ["RUNNING", "RETRYING", "CANCEL_REQUESTED", "READY"].includes(node.status));
+  const displayStatus = dag?.status || run.status;
+  const displayProgress = dag?.progress ?? run.progress;
+  const displayStep = activeNode?.primary_atomic_task?.name || run.current_step || getStatusLabel(displayStatus);
+  const canonicalFailure = dag?.execution_nodes.find((node) => node.latest_error)?.latest_error;
+  const failureSummary = canonicalFailure?.message || canonicalFailure?.detail || run.failure_summary;
+  const previewOutputLabel = previewOutput ? i18nText(
+    previewOutput.kind === "image" ? "workflowTest.imagePreview" : "workflowTest.textPreview",
+    { nodeId: previewOutput.node_id },
+    "application-platform",
+  ) : "";
   return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className={`workflow-run-detail-dialog${hasPreview ? " has-preview" : ""}`}>
+    <>
+      <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="workflow-run-detail-dialog">
         <DialogHeader><DialogTitle>{i18nText("auto.e3c59bf531b7", {}, "application-platform")}</DialogTitle></DialogHeader>
         <div className="workflow-run-detail-body">
           <div className="workflow-run-detail-main">
-            <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || i18nText("auto.f28af5ca4bf5", {}, "application-platform")}</strong><span>{formatRunProgress(run.progress)}</span></div>
+            <div className="workflow-run-detail-summary"><StatusBadge value={displayStatus} /><strong>{displayStep}</strong><span>{formatRunProgress(displayProgress)}</span></div>
             <div className="workflow-run-snapshot-grid">
               <div><span>{i18nText("auto.4ce847c9d699", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.name}</strong></div>
               <div><span>{i18nText("auto.0ae74bb07f79", {}, "application-platform")}</span><strong>{run.parameter_override_count > 0 ? i18nText("auto.09eb49da3092", {
@@ -1366,23 +1397,41 @@ function WorkflowTestRunDetailDialog({
                 {outputSelections.map((output) => <div key={outputID(output)}><strong>{i18nText("workflowTest.outputIndex", { index: output.output_index }, "application-platform")}</strong><span>{i18nText("workflowTest.node", { nodeId: output.node_id }, "application-platform")}</span></div>)}
               </div> : <div className="empty-state compact">{i18nText("workflowTest.legacyOutputs", {}, "application-platform")}</div>}
             </section>
-            {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
-            <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div><div className="workflow-run-steps">
-              {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : i18nText("auto.45dcfc737ab2", {
-                value0: step.queue_position
-              }, "application-platform")}</small><small>{step.error || step.provider_state || ""}</small></div>)}
-            </div></section>
-            {loading ? <div className="empty-state compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</div> : null}
-            {error ? <ApiErrorView error={error} title={i18nText("auto.ac89fc61d58e", {}, "application-platform")} /> : null}
+            {hasPreview ? <section className="workflow-run-detail-section">
+              <div className="workflow-test-section-title"><strong>{i18nText("auto.adc73e72eda8", {}, "application-platform")}</strong><span>{renderableOutputs.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
+              <div className="workflow-run-preview-actions">
+                {renderableOutputs.map((output) => <Button key={output.id} type="button" variant="outline" onClick={() => setPreviewOutput(output)}><Eye />{i18nText(
+                  output.kind === "image" ? "workflowTest.imagePreview" : "workflowTest.textPreview",
+                  { nodeId: output.node_id },
+                  "application-platform",
+                )}</Button>)}
+              </div>
+            </section> : null}
+            {failureSummary ? <div className="field-error">{failureSummary}</div> : null}
+            <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{dag?.execution_nodes.length ?? steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
+              {dag ? <DAGExecutionStepList dag={dag} tasks={dagTasks} /> : dagQuery.isFetching ? <div className="empty-state compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</div> : <div className="workflow-run-steps">
+                {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : i18nText("auto.45dcfc737ab2", {
+                  value0: step.queue_position
+                }, "application-platform")}</small><small>{step.error || step.provider_state || ""}</small></div>)}
+              </div>}
+            </section>
+            {runQuery.isFetching ? <div className="empty-state compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</div> : null}
+            {runQuery.error ? <ApiErrorView error={runQuery.error} title={i18nText("auto.ac89fc61d58e", {}, "application-platform")} /> : null}
           </div>
-          {hasPreview ? <aside className="workflow-run-preview-panel" aria-label={i18nText("auto.adc73e72eda8", {}, "application-platform")}>
-            <div className="workflow-test-section-title"><strong>{i18nText("auto.adc73e72eda8", {}, "application-platform")}</strong><span>{renderableOutputs.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
-            <div className="workflow-run-outputs">{renderableOutputs.map((output) => output.kind === "image" ? <img key={output.id} src={output.content_url || undefined} alt={output.filename || i18nText("auto.1c61fd78d7c5", {}, "application-platform")} /> : <pre key={output.id}>{output.text}</pre>)}</div>
-          </aside> : null}
         </div>
-        <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button><Button type="button" disabled={loading || Boolean(error)} onClick={() => onReuse(run)}><RotateCcw />{i18nText("auto.e75b3c5a6a11", {}, "application-platform")}</Button></DialogFooter>
+        <DialogFooter><Button type="button" variant="outline" onClick={onCancel}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button><Button type="button" disabled={runQuery.isFetching || Boolean(runQuery.error)} onClick={() => onReuse(run)}><RotateCcw />{i18nText("auto.e75b3c5a6a11", {}, "application-platform")}</Button></DialogFooter>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+      <Dialog open={Boolean(previewOutput)} onOpenChange={(open) => !open && setPreviewOutput(null)}>
+        <DialogContent className="workflow-output-preview-dialog">
+          <DialogHeader><DialogTitle>{previewOutputLabel}</DialogTitle></DialogHeader>
+          {previewOutput ? <div className="workflow-run-outputs">
+            {previewOutput.kind === "image" ? <img src={previewOutput.content_url || undefined} alt={previewOutput.filename || previewOutputLabel} /> : <pre>{previewOutput.text}</pre>}
+          </div> : null}
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setPreviewOutput(null)}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

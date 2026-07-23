@@ -6,6 +6,8 @@
   "summary": { "checkpointAdvanced": " · 已推进", "cycleCompleted": " · 周期完成" },
   "terminology": { "artifact": "制品", "representation": "表现形式", "profile": "配置档案" },
   "dagWorkbench": {
+    "noExecutionNodes": "暂无执行节点",
+    "loading": "正在加载执行节点",
     "pageTitle": "任务中心 / DAG 运行 / {{name}}",
     "tasksLoadError": "无法加载 DAG 节点任务",
     "canvasSource": "画布运行",

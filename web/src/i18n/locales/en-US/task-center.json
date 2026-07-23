@@ -6,6 +6,8 @@
   "summary": { "checkpointAdvanced": " · checkpoint advanced", "cycleCompleted": " · cycle completed" },
   "terminology": { "artifact": "Artifact", "representation": "Representation", "profile": "Profile" },
   "dagWorkbench": {
+    "noExecutionNodes": "No execution nodes",
+    "loading": "Loading execution nodes",
     "pageTitle": "Task Center / DAG Run / {{name}}",
     "tasksLoadError": "Unable to load DAG node tasks",
     "canvasSource": "Canvas run",

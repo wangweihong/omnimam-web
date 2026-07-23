@@ -134,6 +134,38 @@ export function buildDAGWorkbenchModel(dag: DAGTaskGroup | DAGTaskGroupDetail, t
   return { nodes, edges: dag.edges, taskByID: new Map(tasks.map((task) => [task.id, task])), incoming, outgoing };
 }
 
+export function DAGExecutionStepList({ dag, tasks, loading = false }: { dag: DAGTaskGroupDetail; tasks: AtomicTask[]; loading?: boolean }) {
+  const model = useMemo(() => buildDAGWorkbenchModel(dag, tasks), [dag, tasks]);
+  if (loading) return <div className="empty-state compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</div>;
+  if (!model.nodes.length) return <div className="empty-state compact">{i18nText("dagWorkbench.noExecutionNodes", {}, "task-center")}</div>;
+  return <div className="dag-execution-step-list">
+    <div className="dag-execution-step-head">
+      <span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.node", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.status", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.progress", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.attempts", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.retries", {}, "task-center")}</span>
+      <span>{i18nText("dagWorkbench.duration", {}, "task-center")}</span>
+    </div>
+    {model.nodes.map((node, index) => {
+      const detail = node.latestError?.message || node.latestError?.detail;
+      return <div className="dag-execution-step-row" key={node.definition.key}>
+        <span>{index + 1}</span>
+        <span><strong>{taskTemplateDisplayName(node.definition)}</strong><small>{node.definition.task.function_ref}</small></span>
+        <span><StatusBadge value={node.status} /></span>
+        <span>{formatPercent(node.progress)}</span>
+        <span>{node.attemptCount}</span>
+        <span>{node.retryCount}</span>
+        <span>{formatMilliseconds(node.durationMs)}</span>
+        {detail ? <small className="dag-execution-step-detail">
+          {detail ? <span>{detail}</span> : null}
+        </small> : null}
+      </div>;
+    })}
+  </div>;
+}
+
 export function aggregateNodeStatus(tasks: AtomicTask[]): AtomicTaskStatus {
   if (!tasks.length) return "PENDING";
   const statuses = new Set(tasks.map((task) => task.status));

@@ -24,6 +24,8 @@
     "outputLocation": "Node {{nodeId}} / output {{outputIndex}}",
     "outputIndex": "Output {{index}}",
     "node": "Node {{nodeId}}",
+    "imagePreview": "Node {{nodeId}} · Image preview",
+    "textPreview": "Node {{nodeId}} · Text preview",
     "outputUnavailable": "This historical output parameter is unavailable on the current instance",
     "legacyOutputs": "This historical run did not save an output parameter snapshot"
   },

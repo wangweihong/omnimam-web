@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
 import type { AtomicTask, AtomicTaskStatus, DAGTaskGroup, DAGTaskGroupDetail } from "@/shared/api/generated/task-center-client";
-import { aggregateNodeStatus, buildDAGWorkbenchModel, collectExceptionPath, DAGRunWorkbench, taskDurationMs } from "./dag-run-workbench";
+import { aggregateNodeStatus, buildDAGWorkbenchModel, collectExceptionPath, DAGExecutionStepList, DAGRunWorkbench, taskDurationMs } from "./dag-run-workbench";
 import { TooltipProvider } from "./tooltip";
 
 const { listAttemptsMock } = vi.hoisted(() => ({ listAttemptsMock: vi.fn() }));
@@ -153,6 +153,41 @@ describe("DAG run workbench task view", () => {
 
     expect(screen.getByRole("button", { name: /生成素材/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Generate/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("DAG execution step list", () => {
+  afterEach(async () => setLanguagePreference("en-US"));
+
+  it("renders canonical execution summaries instead of local task aggregation", () => {
+    const detail: DAGTaskGroupDetail = {
+      ...dagDetail,
+      nodes: [dag.nodes[1]],
+      edges: [],
+      execution_nodes: [{
+        node_key: "generate",
+        dynamic: false,
+        status: "FAILED",
+        progress: 0.75,
+        task_summary: { total: 1, failed: 1 },
+        attempt_count: 3,
+        retry_count: 2,
+        duration_ms: 4200,
+        latest_error: { message: "provider rejected prompt" },
+        artifact_count: 0,
+        representation_count: 0,
+      }],
+    };
+
+    const { container } = render(<DAGExecutionStepList dag={detail} tasks={[task("generate", "RUNNING", { progress: 0.25 })]} />);
+    const list = container.querySelector(".dag-execution-step-list");
+
+    expect(list).toHaveTextContent("Failed");
+    expect(list).toHaveTextContent("75%");
+    expect(list).toHaveTextContent("4.2 s");
+    expect(list).toHaveTextContent("provider rejected prompt");
+    expect(list).toHaveTextContent("3");
+    expect(list).toHaveTextContent("2");
   });
 });
 

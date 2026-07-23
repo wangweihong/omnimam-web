@@ -71,11 +71,10 @@
 .workflow-test-section-title > span{ color: var(--muted); font-size: var(--text-xs); }
 .workflow-test-canvas{ height: min(58vh, 620px); min-height: 440px; overflow: hidden; border: 1px solid var(--workflow-node-border); border-radius: var(--radius); }
 .workflow-run-detail-dialog{ width: min(960px, calc(100vw - 32px)); max-width: 960px; max-height: 85vh; overflow: hidden; }
-.workflow-run-detail-dialog.has-preview{ width: calc(100vw - 32px); max-width: none; }
 .workflow-run-detail-body{ display: grid; min-height: 0; overflow: hidden; }
-.workflow-run-detail-dialog.has-preview .workflow-run-detail-body{ grid-template-columns: calc(960px - 48px) minmax(440px, 1fr); gap: var(--space-4); }
 .workflow-run-detail-main{ display: grid; gap: 14px; min-width: 0; overflow-y: auto; padding-right: 4px; }
-.workflow-run-preview-panel{ display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-2); min-width: 0; overflow: hidden; padding-left: 16px; border-left: 1px solid var(--border); }
+.workflow-run-preview-actions{ display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.workflow-output-preview-dialog{ width: min(960px, calc(100vw - 32px)); max-width: 960px; max-height: 90vh; overflow: hidden; }
 .workflow-run-detail-summary{ display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
 .workflow-run-detail-summary > span:last-child{ margin-left: auto; }
 .workflow-run-snapshot-grid{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -98,6 +97,7 @@
 .workflow-run-steps small{ color: var(--muted); }
 .workflow-run-outputs{ display: grid; gap: var(--space-3); overflow-y: auto; }
 .workflow-run-outputs img{ width: 100%; max-height: 68vh; object-fit: contain; border-radius: var(--radius); background: var(--panel-soft); }
+.workflow-run-outputs pre{ max-height: 68vh; margin: 0; overflow: auto; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .workflow-run-outputs pre{ overflow: auto; padding: var(--space-3); border-radius: var(--radius); background: var(--panel-soft); }
 .empty-state.compact{ min-height: 0; padding: var(--space-5); }
 .task-dag-graph{ display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-3); }
@@ -157,12 +157,6 @@
 .workflow-candidate-row:last-child{ border-bottom: 0; }
 .required-mark, .field-error{ color: var(--color-danger); }
 .field-error{ display: block; margin-top: 4px; }
-@media (max-width: 1400px){
-  .workflow-run-detail-dialog.has-preview .workflow-run-detail-body { grid-template-columns: 1fr; overflow-y: auto; }
-  .workflow-run-detail-dialog.has-preview .workflow-run-detail-main { overflow: visible; padding-right: 0; }
-  .workflow-run-preview-panel { overflow: visible; padding-top: 16px; padding-left: 0; border-top: 1px solid var(--border); border-left: 0; }
-  .workflow-run-outputs { overflow: visible; }
-}
 @media (max-width: 900px){
   .shell-workflow:has(.asset-workspace){
     height: 100dvh;
@@ -5657,6 +5651,47 @@ button.dag-task-table-row:hover{ background: var(--panel-soft); }
 .dag-task-table-row strong,
 .dag-task-table-row small{ display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-task-table-row small{ margin-top: 3px; color: var(--muted); }
+.dag-execution-step-list{
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.dag-execution-step-head,
+.dag-execution-step-row{
+  min-width: 760px;
+  display: grid;
+  grid-template-columns: 44px minmax(180px, 1.5fr) 110px 78px 72px 66px 92px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+}
+.dag-execution-step-head{
+  min-height: 36px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.dag-execution-step-row{
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.dag-execution-step-row > span{ min-width: 0; }
+.dag-execution-step-row > span:first-child,
+.dag-execution-step-head > span:first-child{ text-align: center; }
+.dag-execution-step-row strong,
+.dag-execution-step-row small{ display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-execution-step-row small{ margin-top: 3px; color: var(--muted); }
+.dag-execution-step-detail{
+  grid-column: 2 / -1;
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  overflow: visible !important;
+  white-space: normal !important;
+}
 .dag-timeline-view{ overflow: auto; }
 .dag-timeline-view > header,
 .dag-timeline-row{

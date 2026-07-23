@@ -24,6 +24,8 @@
     "outputLocation": "节点 {{nodeId}} / 输出 {{outputIndex}}",
     "outputIndex": "输出 {{index}}",
     "node": "节点 {{nodeId}}",
+    "imagePreview": "节点 {{nodeId}} · 图片预览",
+    "textPreview": "节点 {{nodeId}} · 文本预览",
     "outputUnavailable": "该历史输出参数在当前实例中不可用",
     "legacyOutputs": "历史运行未保存输出参数快照"
   },
