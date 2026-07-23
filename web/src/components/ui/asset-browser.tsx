@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo, Play } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
@@ -480,7 +480,7 @@ function unwrap<T>(value: T | BusinessError): T {
 
 function mediaIcon(mediaType: UserAsset["media_type"]) {
   if (mediaType === "image") return <FileImage aria-hidden="true" />;
-  if (mediaType === "video") return <><FileVideo aria-hidden="true" /><Play className="asset-media-play" aria-hidden="true" /></>;
+  if (mediaType === "video") return <FileVideo aria-hidden="true" />;
   if (mediaType === "audio") return <FileAudio aria-hidden="true" />;
   if (["text", "prompt", "prompt_template", "document", "pdf"].includes(mediaType)) return <FileText aria-hidden="true" />;
   return <File aria-hidden="true" />;

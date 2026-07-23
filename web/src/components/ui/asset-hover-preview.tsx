@@ -1,5 +1,5 @@
 import { decompressFrames, parseGIF, type ParsedFrame } from "gifuct-js";
-import { File, FileAudio, FileImage, FileText, FileVideo, Play } from "lucide-react";
+import { File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
@@ -398,7 +398,7 @@ function unwrap<T>(value: T | BusinessError): T {
 
 function mediaIcon(mediaType: UserAsset["media_type"]) {
   if (mediaType === "image") return <FileImage aria-hidden="true" />;
-  if (mediaType === "video") return <><FileVideo aria-hidden="true" /><Play className="asset-media-play" aria-hidden="true" /></>;
+  if (mediaType === "video") return <FileVideo aria-hidden="true" />;
   if (mediaType === "audio") return <FileAudio aria-hidden="true" />;
   if (["text", "prompt", "prompt_template", "document", "pdf"].includes(mediaType)) return <FileText aria-hidden="true" />;
   return <File aria-hidden="true" />;

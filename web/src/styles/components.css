@@ -3655,7 +3655,6 @@
 .asset-browser-item:hover .asset-tile-preview > img{ transform: scale(1.025); }
 .asset-media-fallback{ display: grid; place-items: center; color: var(--muted); }
 .asset-media-fallback svg{ width: 32px; height: 32px; }
-.asset-media-play{ width: 16px !important; height: 16px !important; }
 .asset-media-hover-card{
   box-sizing: border-box;
   max-width: calc(100vw - 24px);
@@ -3685,7 +3684,6 @@
 }
 .asset-hover-placeholder > *{ grid-area: 1 / 1; }
 .asset-hover-placeholder svg{ width: 72px; height: 72px; }
-.asset-hover-placeholder .asset-media-play{ width: 28px !important; height: 28px !important; }
 .asset-tile-select,
 .asset-tile-warning,
 .asset-tile-format,

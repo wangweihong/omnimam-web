@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The current task restored desktop hover/focus media previews and constrained pointer activation to thumbnail regions without adding backend contracts.
+Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT while preserving the unified list/small/large workspace. The latest task assessed the requested Blob and Storage Backend tabs in full asset details and identified a released-contract blocker.
 
 ## Completed in this session
 
@@ -18,6 +18,17 @@ Keep the OmniMAM virtual asset browser aligned with released Asset Library SSOT 
 10. Added focused helper and component coverage for priorities, GIF detection, video sample points, GIF indexes, black-frame detection, frame looping, thumbnail handoff, permission denial, placeholder fallback, request abort, focus delay, immediate close, virtual unmount, and coarse-pointer suppression.
 11. During real browser acceptance, corrected list-mode positioning from horizontal to vertical Radix placement because a full-width list row left no horizontal collision space.
 12. Narrowed the pointer trigger from the whole asset row/card to the actual thumbnail region. List columns, names, checkboxes, icons, and compact-card text no longer open the preview; keyboard focus on the asset remains supported.
+13. Diagnosed empty asset dimensions against the released Asset Library S1/S2, generated web client, live API responses, and the adjacent backend implementation.
+14. Confirmed the web reads the correct contract fields (`UserAsset.width` and `UserAsset.height`) in list, viewer, and detail presentations; there is no frontend field mapping loss.
+15. Confirmed all seven live assets return zero-valued dimensions, including ready JPEG, PNG, GIF, and MP4 assets; the MP4 duration is also zero.
+16. Located the backend gap: upload completion stores only `mime_type` and `size_bytes` in AssetVersion metadata; representation inspection does not extract media metadata; thumbnail generation stores derived thumbnail dimensions only on the thumbnail Representation and never updates the canonical UserAsset width, height, or duration.
+17. Assessed adding Blob and Storage Backend tabs to full asset details. Released S1 currently defines only Overview, Versions, Source Relations, Usages, Technical Information, and Processing Records tabs.
+18. Confirmed released S2 exposes `blob_id` on AssetRepresentation but has no Blob detail/list endpoint, no Blob read permission, and no asset-scoped Storage Backend projection.
+19. Verified the running backend has a global legacy `GET /api/v1/storage-backends` management endpoint, but it returns backend configuration including the local root path and cannot establish which backend owns a Representation Blob because Blob detail is not exposed. `GET /api/v1/blobs/{id}` returns 404.
+20. Did not add placeholder or contract-bypassing tabs. The required S1/S2 changes must be released before Web implementation.
+21. Verified the reported missing Representation list in the running UI. It already exists under the S1-defined Processing Records tab and renders `detail.representations`; the tested JPEG shows original and thumbnail rows. The issue is discoverability/information architecture rather than missing data or rendering.
+22. Did not add a separate Representation tab because released S1 does not define one. If Blob, Storage Backend, and Representation must be peer tabs, update and release the S1 detail-tab taxonomy first.
+23. Simplified the video fallback thumbnail in the asset browser and hover preview: retained the `FileVideo` icon, whose file glyph already contains a play mark, and removed the redundant standalone `Play` glyph below it.
 
 ## Files added, modified, or removed
 
@@ -44,6 +55,7 @@ Removed: none.
 
 - The static grid/list thumbnail remains a server `thumbnail`; original video is loaded only after the hover surface opens.
 - The floating surface contains media or a media-type poster only—no name, metadata, body text, summary, or actions.
+- Video fallback posters use only the `FileVideo` glyph; no second standalone play triangle is rendered.
 - Pointer activation belongs to the thumbnail element, while keyboard focus remains attached to the complete asset item for accessibility.
 - Radix owns viewport collision positioning. List rows use top/bottom placement; compact and large cards use left/right placement.
 - Dynamic extraction starts only when both `asset.representation.read` and `asset.content.read` are present.
@@ -55,6 +67,7 @@ Removed: none.
 - No backend API, route, query parameter, Representation type, schema field, error code, permission code, or business state was added or changed.
 - No dependency or configuration change was required; existing `gifuct-js`, Radix, React Query, and generated Asset Library clients are reused.
 - Frontend-only permission projection now records `asset.representation.read` and `asset.content.read` in `AssetPermissions`.
+- The dimension diagnosis introduced no API, schema, configuration, or source-code change. The released contract already exposes optional `width`, `height`, and `duration_seconds`; the backend currently returns their database zero defaults.
 
 ## Verification results
 
@@ -74,16 +87,22 @@ Removed: none.
 
 1. Backend repository: add video thumbnail generation to the Representation policy/plan and trigger the released backfill path for existing videos with no thumbnail.
 2. Optional follow-up: add browser-level GIF acceptance when a real GIF asset is available in the local dataset.
+3. Backend repository: implement original-media metadata extraction during AssetVersion processing and atomically persist image/video width and height plus video/audio duration to the canonical UserAsset (and appropriate version/original metadata), then backfill existing zero-valued records.
+4. SSOT/backend: define and release Blob and Storage Backend detail presentation for asset details, including asset-scoped response fields, safe redaction, read permissions, errors, and endpoints; then regenerate the Web client and add permission-gated tabs.
+5. SSOT/product: decide whether Representation remains the content of Processing Records or becomes a separate peer tab. If separated, define what Processing Records displays so the two tabs do not duplicate the same status facts.
 
 ## Known issues and risks
 
 - Existing video asset `98f7a3d6-bff8-4007-8511-d52af0493524` still has no server thumbnail; the hover preview now safely extracts from its ready original, but list tiles continue to show the video poster until the backend task is completed.
 - Browser Canvas decoding depends on the browser supporting the selected playback/original codec; failures intentionally retain the thumbnail or type poster.
 - The production main bundle and DAG worker still exceed Vite's default chunk warning threshold; this predates the hover change.
+- Asset dimensions and video duration remain empty in the Web UI because the backend persists and returns zero values. Inferring them in the browser would only mask the backend data-quality gap and would not repair filtering or other API consumers.
+- Blob and Storage Backend tabs cannot be implemented correctly from the released contract. Using the global legacy storage-management endpoint would expose unrelated backend configuration and still would not resolve Blob ownership.
+- Representation rows are currently discoverable only after opening Processing Records. Adding a separate tab without redefining Processing Records would create overlapping or duplicate detail content.
 
 ## Recommended next task
 
-Implement and backfill backend video thumbnail Representations, then verify the same real video renders a static list thumbnail before hover without changing the web selection rules.
+Update and release Asset Library S1/S2 for safe Blob/Storage Backend detail reads, implement the backend projection, regenerate the Web client, and then add the two permission-gated full-detail tabs. Keep media metadata extraction/backfill as the next independent backend fix.
 
 Next Prompt:
 
