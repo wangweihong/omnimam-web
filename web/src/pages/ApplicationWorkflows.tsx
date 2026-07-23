@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ChevronLeft,
+  ExternalLink,
   FileUp,
   Eye,
   Pencil,
@@ -1297,6 +1298,7 @@ function WorkflowTestRunDetailDialog({
   onCancel: () => void;
   onReuse: (run: ComfyUIWorkflowTestRunDetail) => void;
 }) {
+  const navigate = useNavigate();
   const [run, setRun] = useState(initialRun);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -1323,11 +1325,10 @@ function WorkflowTestRunDetailDialog({
             <div className="workflow-run-detail-summary"><StatusBadge value={run.status} /><strong>{run.current_step || i18nText("auto.f28af5ca4bf5", {}, "application-platform")}</strong><span>{formatRunProgress(run.progress)}</span></div>
             <div className="workflow-run-snapshot-grid">
               <div><span>{i18nText("auto.4ce847c9d699", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.name}</strong></div>
-              <div><span>{i18nText("auto.5b7901c3110c", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.id}</strong></div>
-              <div><span>{i18nText("auto.64a54473170a", {}, "application-platform")}</span><strong>{run.engine_instance_snapshot.region || "-"}</strong></div>
               <div><span>{i18nText("auto.0ae74bb07f79", {}, "application-platform")}</span><strong>{run.parameter_override_count > 0 ? i18nText("auto.09eb49da3092", {
                 value0: run.parameter_override_count
               }, "application-platform") : i18nText("auto.6246ba6014c6", {}, "application-platform")}</strong></div>
+              <div><span>{i18nText("workflowTest.dagGroup", {}, "application-platform")}</span>{run.dag_task_group_id ? <Button variant="link" size="xs" type="button" onClick={() => navigate(`/task-center/dags/${encodeURIComponent(run.dag_task_group_id || "")}`)}><ExternalLink />{i18nText("workflowTest.viewDagGroup", {}, "application-platform")}</Button> : <strong>-</strong>}</div>
             </div>
             <section className="workflow-run-detail-section">
               <div className="workflow-test-section-title"><strong>{i18nText("auto.d6cb669f91aa", {}, "application-platform")}</strong><span>{parameters.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>

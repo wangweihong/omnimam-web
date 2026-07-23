@@ -16,6 +16,8 @@
   "actions": { "pause": "Pause", "enable": "Enable" },
   "terminology": { "artifact": "Artifact" },
   "workflowTest": {
+    "dagGroup": "DAG group",
+    "viewDagGroup": "View DAG group details",
     "inputParameters": "Input parameters",
     "outputParameters": "Output parameters",
     "outputRequired": "Select at least one output parameter",

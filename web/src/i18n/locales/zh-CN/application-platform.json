@@ -16,6 +16,8 @@
   "actions": { "pause": "暂停", "enable": "启用" },
   "terminology": { "artifact": "制品" },
   "workflowTest": {
+    "dagGroup": "DAG 组",
+    "viewDagGroup": "查看 DAG 组详情",
     "inputParameters": "输入参数",
     "outputParameters": "输出参数",
     "outputRequired": "至少选择一个输出参数",

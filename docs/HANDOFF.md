@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Support ComfyUI workflow test-run input overrides and selected output parameters while keeping results as temporary previews and collecting only selected output nodes.
+Keep the ComfyUI workflow test-run flow concise and traceable from its detail dialog into the Task Center DAG group.
 
 ## Completed in this session
 
@@ -15,6 +15,7 @@ Support ComfyUI workflow test-run input overrides and selected output parameters
 7. Updated Dagre node height calculation for variable output row counts so the new controls do not reintroduce overlap.
 8. Updated the development mock to preserve `output_snapshot` and omit it in lightweight list projections.
 9. Added Chinese and English text for input/output parameter selection.
+10. Added a test-run detail link to its Task Center DAG group and removed the engine instance UUID and region from the visible summary.
 
 ## Files added or modified
 
@@ -36,18 +37,21 @@ Support ComfyUI workflow test-run input overrides and selected output parameters
 - Output choices are rendered on the corresponding graph output rows and summarized below the canvas; at least one valid output is required.
 - Node layout uses the same input/output row counts for Dagre dimensions and React Flow top-left positioning.
 - Test runs remain temporary-preview workflows and never create Artifact/Asset records.
+- Test-run details use the released nullable `dag_task_group_id` to navigate to `/task-center/dags/:id`; no client-only relationship is inferred.
 
 ## API, schema, and configuration changes
 
 - `ComfyUIWorkflowTestRunCreateRequest.outputs` is required with at least one selection.
 - `ComfyUIWorkflowTestRunDetail.output_snapshot` is available for details and history reuse.
 - No new endpoint, permission, event, error-code number, dependency, or Web runtime configuration.
+- The DAG detail link uses the existing `ComfyUIWorkflowTestRun.dag_task_group_id`; the API contract is unchanged.
 
 ## Verification results
 
 - Full Vitest suite passed: 17 files, 69 tests.
 - `npm run typecheck`, `npm run check:i18n`, production build, and `git diff --check` passed.
 - Browser verification on the real workflow confirmed independent output toggling, selected-count updates, and 14 nodes with zero overlaps.
+- Browser verification confirmed the test-run summary has three non-overlapping cells, omits engine UUID/region, and navigates to the matching Task Center DAG detail URL.
 - The existing local API container still serves the pre-change backend, so browser verification did not submit a real test run.
 - The production build retains the existing large-chunk warning.
 
@@ -65,7 +69,7 @@ Support ComfyUI workflow test-run input overrides and selected output parameters
 
 ## Recommended next task
 
-Deploy the updated Server and Web images, then execute the selected-output end-to-end smoke test against the provided workflow.
+Verify the DAG navigation and selected-output behavior against freshly deployed Server and Web images, then execute the selected-output end-to-end smoke test.
 
 Next Prompt:
 
