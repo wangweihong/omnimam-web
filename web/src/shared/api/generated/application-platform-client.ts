@@ -518,6 +518,11 @@ export interface ComfyUIWorkflowTestParameter {
   value: RuntimeValue;
 }
 
+export interface ComfyUIWorkflowTestOutputSelection {
+  node_id: string;
+  output_index: number;
+}
+
 export interface ComfyUIWorkflowTestEngineSnapshot {
   id: string;
   name: string;
@@ -527,6 +532,7 @@ export interface ComfyUIWorkflowTestEngineSnapshot {
 export interface ComfyUIWorkflowTestRunCreateRequest {
   engine_instance_id: string;
   parameters: ComfyUIWorkflowTestParameter[];
+  outputs: ComfyUIWorkflowTestOutputSelection[];
   idempotency_key: string;
 }
 
@@ -571,7 +577,7 @@ export interface ComfyUIWorkflowTestRun {
   resource_version: number;
 }
 
-export type ComfyUIWorkflowTestRunDetail = ComfyUIWorkflowTestRun & { status: string; progress: number; current_step?: string | null; failure_summary?: string | null; parameter_snapshot: ComfyUIWorkflowTestParameter[] | null; steps: ComfyUIWorkflowTestStep[] | null; outputs: ComfyUIWorkflowTestOutput[] | null; };
+export type ComfyUIWorkflowTestRunDetail = ComfyUIWorkflowTestRun & { status: string; progress: number; current_step?: string | null; failure_summary?: string | null; parameter_snapshot: ComfyUIWorkflowTestParameter[] | null; output_snapshot: ComfyUIWorkflowTestOutputSelection[] | null; steps: ComfyUIWorkflowTestStep[] | null; outputs: ComfyUIWorkflowTestOutput[] | null; };
 
 export interface ComfyUIWorkflowTestRunListResponse {
   total: number;

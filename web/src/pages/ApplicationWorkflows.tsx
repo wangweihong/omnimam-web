@@ -991,8 +991,12 @@ function WorkflowTestRunDialog({
   onCreated: () => Promise<void>;
 }) {
   const [inputs, setInputs] = useState<ComfyUIWorkflowInputCandidate[]>([]);
+  const [outputs, setOutputs] = useState<ComfyUIWorkflowOutputCandidate[]>([]);
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set((preset?.parameter_snapshot || []).map(inputID)),
+  );
+  const [selectedOutputs, setSelectedOutputs] = useState<Set<string>>(
+    () => new Set((preset?.output_snapshot || []).map(outputID)),
   );
   const [values, setValues] = useState<Record<string, unknown>>(() =>
     Object.fromEntries((preset?.parameter_snapshot || []).map((item) => [inputID(item), item.value])),
@@ -1020,13 +1024,24 @@ function WorkflowTestRunDialog({
     setError(null);
     if (!engineID) {
       setInputs([]);
+      setOutputs([]);
       setLoading(false);
       return () => { active = false; };
     }
     setLoading(true);
-    list_comfyui_workflow_input_candidates({ workflow_id: workflow.id, engine_instance_id: engineID })
-      .then((response) => {
-        if (active) setInputs(unwrap(response).items || []);
+    Promise.all([
+      list_comfyui_workflow_input_candidates({ workflow_id: workflow.id, engine_instance_id: engineID }),
+      list_comfyui_workflow_output_candidates({ workflow_id: workflow.id, engine_instance_id: engineID }),
+    ])
+      .then(([inputResponse, outputResponse]) => {
+        if (!active) return;
+        setInputs(unwrap(inputResponse).items || []);
+        const nextOutputs = (unwrap(outputResponse).items || []).filter(
+          (item) => item.extractable && (item.media_type === "image" || item.media_type === "text"),
+        );
+        setOutputs(nextOutputs);
+        const presetOutputs = new Set((preset?.output_snapshot || []).map(outputID));
+        setSelectedOutputs(presetOutputs.size ? presetOutputs : new Set(nextOutputs.map(outputID)));
       })
       .catch((nextError) => {
         if (active) setError(nextError);
@@ -1060,6 +1075,16 @@ function WorkflowTestRunDialog({
   const missingPresetParameters = (preset?.parameter_snapshot || []).filter(
     (item) => selected.has(inputID(item)) && !editableKeys.has(inputID(item)),
   );
+  const outputOptions = useMemo(
+    () => new Map(outputs.map((item) => [outputID(item), outputCandidateLabel(item)])),
+    [outputs],
+  );
+  const selectedOutputCandidates = outputs.filter((item) =>
+    selectedOutputs.has(outputID(item)),
+  );
+  const missingPresetOutputs = (preset?.output_snapshot || []).filter(
+    (item) => selectedOutputs.has(outputID(item)) && !outputOptions.has(outputID(item)),
+  );
   const invalidParameterMessages = new Map<string, string>();
   for (const candidate of selectedParameters) {
     try {
@@ -1068,7 +1093,11 @@ function WorkflowTestRunDialog({
       invalidParameterMessages.set(inputID(candidate), nextError instanceof Error ? nextError.message : i18nText("auto.c01f55fd4b74", {}, "application-platform"));
     }
   }
-  const hasInvalidPreset = missingPresetParameters.length > 0 || invalidParameterMessages.size > 0;
+  const hasInvalidPreset =
+    missingPresetParameters.length > 0 ||
+    missingPresetOutputs.length > 0 ||
+    invalidParameterMessages.size > 0 ||
+    selectedOutputCandidates.length === 0;
   const presetEngineAvailable = !preset || engineID !== preset.engine_instance_snapshot.id || engines.some(
     (engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine),
   );
@@ -1090,6 +1119,10 @@ function WorkflowTestRunDialog({
         {
           engine_instance_id: valuesFromForm.engineID,
           parameters,
+          outputs: selectedOutputCandidates.map((candidate) => ({
+            node_id: candidate.node_id,
+            output_index: candidate.output_index,
+          })),
           idempotency_key: crypto.randomUUID(),
         },
       );
@@ -1132,13 +1165,53 @@ function WorkflowTestRunDialog({
                         setSelected,
                         `${nodeID}:${inputName}`,
                       ),
+                    outputOptions,
+                    selectedOutputKeys: selectedOutputs,
+                    onToggleOutput: (nodeID, outputIndex) =>
+                      toggleSet(
+                        selectedOutputs,
+                        setSelectedOutputs,
+                        `${nodeID}:${outputIndex}`,
+                      ),
                   }}
                 />
               )}
             </section>
             <section className="workflow-test-config-section">
               <div className="workflow-test-section-title">
-                <strong>{i18nText("auto.e9985ecabc0f", {}, "application-platform")}</strong>
+                <strong>{i18nText("workflowTest.outputParameters", {}, "application-platform")}</strong>
+                <span>{selectedOutputCandidates.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span>
+              </div>
+              {selectedOutputCandidates.length ? (
+                <div className="workflow-run-output-selections">
+                  {selectedOutputCandidates.map((item) => (
+                    <div key={outputID(item)}>
+                      <strong>{outputCandidateLabel(item)}</strong>
+                      <span>{i18nText("workflowTest.outputLocation", {
+                        nodeId: item.node_id,
+                        outputIndex: item.output_index,
+                      }, "application-platform")}</span>
+                      <small>{item.data_type}{item.media_type ? ` · ${item.media_type}` : ""}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="field-error">{i18nText("workflowTest.outputRequired", {}, "application-platform")}</div>
+              )}
+              {missingPresetOutputs.map((item) => (
+                <div className="workflow-run-invalid-parameter" key={outputID(item)}>
+                  <div>
+                    <strong>{i18nText("workflowTest.outputIndex", { index: item.output_index }, "application-platform")}</strong>
+                    <span>{i18nText("workflowTest.node", { nodeId: item.node_id }, "application-platform")}</span>
+                    <small>{i18nText("workflowTest.outputUnavailable", {}, "application-platform")}</small>
+                  </div>
+                  <Button type="button" variant="outline" onClick={() => toggleSet(selectedOutputs, setSelectedOutputs, outputID(item))}>{i18nText("auto.ec3103311e6b", {}, "application-platform")}</Button>
+                </div>
+              ))}
+            </section>
+            <section className="workflow-test-config-section">
+              <div className="workflow-test-section-title">
+                <strong>{i18nText("workflowTest.inputParameters", {}, "application-platform")}</strong>
                 <span>{selectedParameters.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span>
               </div>
               {selectedParameters.length ? (
@@ -1234,6 +1307,7 @@ function WorkflowTestRunDetailDialog({
       .finally(() => setLoading(false));
   }, [initialRun.id]);
   const parameters = run.parameter_snapshot || [];
+  const outputSelections = run.output_snapshot || [];
   const steps = run.steps || [];
   const outputs = run.outputs || [];
   const renderableOutputs = outputs.filter((output) =>
@@ -1260,6 +1334,12 @@ function WorkflowTestRunDetailDialog({
               {parameters.length ? <><p className="workflow-run-default-note">{i18nText("auto.9e51ec86751b", {}, "application-platform")}</p><div className="workflow-run-parameter-snapshot">
                 {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
               </div></> : <div className="empty-state compact">{i18nText("auto.1070642fdb5c", {}, "application-platform")}</div>}
+            </section>
+            <section className="workflow-run-detail-section">
+              <div className="workflow-test-section-title"><strong>{i18nText("workflowTest.outputParameters", {}, "application-platform")}</strong><span>{outputSelections.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
+              {outputSelections.length ? <div className="workflow-run-output-selections">
+                {outputSelections.map((output) => <div key={outputID(output)}><strong>{i18nText("workflowTest.outputIndex", { index: output.output_index }, "application-platform")}</strong><span>{i18nText("workflowTest.node", { nodeId: output.node_id }, "application-platform")}</span></div>)}
+              </div> : <div className="empty-state compact">{i18nText("workflowTest.legacyOutputs", {}, "application-platform")}</div>}
             </section>
             {run.failure_summary ? <div className="field-error">{run.failure_summary}</div> : null}
             <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div><div className="workflow-run-steps">
@@ -1934,8 +2014,11 @@ function formatSnapshotValue(value: unknown) {
     return String(value);
   }
 }
-function outputID(item: ComfyUIWorkflowOutputCandidate) {
+function outputID(item: { node_id: string; output_index: number }) {
   return `${item.node_id}:${item.output_index}`;
+}
+function outputCandidateLabel(item: ComfyUIWorkflowOutputCandidate) {
+  return item.output_name || i18nText("workflowTest.outputIndex", { index: item.output_index }, "application-platform");
 }
 function candidateKey(item: ComfyUIWorkflowInputCandidate) {
   return `${item.node_id}_${item.input_name}`.replace(/[^a-zA-Z0-9_]/g, "_");

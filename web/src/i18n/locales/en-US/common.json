@@ -11,6 +11,9 @@
     "dark": "Dark",
     "system": "System"
   },
+  "workflowGraph": {
+    "selectOutput": "Select run output {{name}}"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "assets": "Asset Library",

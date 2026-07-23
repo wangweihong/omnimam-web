@@ -15,6 +15,16 @@
   },
   "actions": { "pause": "Pause", "enable": "Enable" },
   "terminology": { "artifact": "Artifact" },
+  "workflowTest": {
+    "inputParameters": "Input parameters",
+    "outputParameters": "Output parameters",
+    "outputRequired": "Select at least one output parameter",
+    "outputLocation": "Node {{nodeId}} / output {{outputIndex}}",
+    "outputIndex": "Output {{index}}",
+    "node": "Node {{nodeId}}",
+    "outputUnavailable": "This historical output parameter is unavailable on the current instance",
+    "legacyOutputs": "This historical run did not save an output parameter snapshot"
+  },
   "capabilities": {
     "textToVideo": "Text to video", "imageToVideo": "Image to video", "videoEdit": "Multimodal reference generation",
     "textToImage": "Text to image", "imageEdit": "Image editing", "imageUpscale": "Image upscaling", "chatCompletion": "Chat completion"
@@ -230,7 +240,7 @@
     "a463a5728684": "No test run records yet",
     "1dadb879c981": "Trial operation",
     "0a204d71672f": "Operation parameters",
-    "944ee6ab9428": "Check the parameters that need to be overwritten this time in the node",
+    "944ee6ab9428": "Select input overrides and outputs to collect from the nodes",
     "0cd924ff1ccf": "Loading configurable parameters...",
     "e9985ecabc0f": "Selected Parameters",
     "b358dab41b28": "Item",

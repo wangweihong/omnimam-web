@@ -15,6 +15,16 @@
   },
   "actions": { "pause": "暂停", "enable": "启用" },
   "terminology": { "artifact": "制品" },
+  "workflowTest": {
+    "inputParameters": "输入参数",
+    "outputParameters": "输出参数",
+    "outputRequired": "至少选择一个输出参数",
+    "outputLocation": "节点 {{nodeId}} / 输出 {{outputIndex}}",
+    "outputIndex": "输出 {{index}}",
+    "node": "节点 {{nodeId}}",
+    "outputUnavailable": "该历史输出参数在当前实例中不可用",
+    "legacyOutputs": "历史运行未保存输出参数快照"
+  },
   "capabilities": {
     "textToVideo": "文生视频", "imageToVideo": "图生视频", "videoEdit": "多模态参考生成",
     "textToImage": "文生图", "imageEdit": "图像编辑", "imageUpscale": "图像放大", "chatCompletion": "对话补全"
@@ -230,7 +240,7 @@
     "a463a5728684": "暂无试运行记录",
     "1dadb879c981": "试运行 /",
     "0a204d71672f": "运行参数",
-    "944ee6ab9428": "在节点中勾选本次需要覆盖的参数",
+    "944ee6ab9428": "勾选需要覆盖的输入参数和需要采集的输出参数",
     "0cd924ff1ccf": "正在加载可配置参数...",
     "e9985ecabc0f": "已选参数",
     "b358dab41b28": "项",

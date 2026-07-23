@@ -963,7 +963,7 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     if (action === "test-runs") {
       if (method === "GET") {
         const detail = url.searchParams.get("detail") === "true";
-        const items = newWorkflowTestRuns.filter((item) => item.workflow_id === workflow.id).map((item) => detail ? item : { ...item, parameter_snapshot: null, steps: null, outputs: null });
+        const items = newWorkflowTestRuns.filter((item) => item.workflow_id === workflow.id).map((item) => detail ? item : { ...item, parameter_snapshot: null, output_snapshot: null, steps: null, outputs: null });
         sendJSON(res, newList(items)); return true;
       }
       if (method === "POST") {
@@ -977,6 +977,7 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
           engine_instance_id: body.engine_instance_id, workflow_validation_id: "validation_portrait_local",
           engine_instance_snapshot: { id: body.engine_instance_id, name: engine?.name || body.engine_instance_id, region: engine?.region || null },
           parameter_override_count: body.parameters.length, parameter_snapshot: body.parameters,
+          output_snapshot: body.outputs,
           dag_task_group_id: `dag_${Math.random().toString(36).slice(2, 8)}`, external_job_id: null,
           idempotency_key: body.idempotency_key, task_creation_status: "created", task_creation_failure: null,
           status: "PENDING", progress: 0, current_step: "submit", failure_summary: null,

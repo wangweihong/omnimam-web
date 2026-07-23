@@ -11,6 +11,9 @@
     "dark": "深色",
     "system": "跟随系统"
   },
+  "workflowGraph": {
+    "selectOutput": "选择运行输出 {{name}}"
+  },
   "nav": {
     "dashboard": "工作台",
     "assets": "素材库",

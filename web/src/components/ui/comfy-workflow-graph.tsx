@@ -32,8 +32,23 @@ type GraphData = {
     selected?: boolean;
     onToggle?: () => void;
   }>;
-  outputs: string[];
+  outputs: Array<{
+    index: number;
+    name: string;
+    selectable?: boolean;
+    selected?: boolean;
+    onToggle?: () => void;
+  }>;
 } & Record<string, unknown>;
+
+type GraphConfiguration = {
+  editableKeys: Set<string>;
+  selectedKeys: Set<string>;
+  onToggle: (nodeID: string, inputName: string) => void;
+  outputOptions?: Map<string, string>;
+  selectedOutputKeys?: Set<string>;
+  onToggleOutput?: (nodeID: string, outputIndex: number) => void;
+};
 
 export type ComfyWorkflowKind = "visual_workflow" | "api_workflow";
 
@@ -64,11 +79,7 @@ export function ComfyWorkflowGraph({
   value: Record<string, unknown>;
   kind?: ComfyWorkflowKind;
   className?: string;
-  configuration?: {
-    editableKeys: Set<string>;
-    selectedKeys: Set<string>;
-    onToggle: (nodeID: string, inputName: string) => void;
-  };
+  configuration?: GraphConfiguration;
 }) {
   const graph = buildGraph(
     value,
@@ -104,7 +115,7 @@ export function ComfyWorkflowGraph({
 function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
   const hasSelectedParameter = data.parameters.some(
     (parameter) => parameter.selectable && parameter.selected,
-  );
+  ) || data.outputs.some((output) => output.selectable && output.selected);
   return (
     <div
       className={`comfy-workflow-node${hasSelectedParameter ? " is-configured" : ""}`}
@@ -141,13 +152,27 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
             <code>{preview(parameter.value)}</code>
           </div>
         ))}
-        {data.outputs.map((output, index) => (
-          <div className="comfy-workflow-output" key={`${output}-${index}`}>
-            <span>{output}</span>
+        {data.outputs.map((output) => (
+          <div
+            className={`comfy-workflow-output${output.selectable ? " is-selectable" : ""}${output.selected ? " is-selected" : ""}`}
+            key={`${output.name}-${output.index}`}
+          >
+            {output.selectable ? (
+              <Checkbox
+                className="nodrag nopan"
+                checked={output.selected}
+                aria-label={i18nText("workflowGraph.selectOutput", {
+                  name: output.name,
+                }, "common")}
+                onCheckedChange={output.onToggle}
+                onPointerDown={(event) => event.stopPropagation()}
+              />
+            ) : null}
+            <span>{output.name}</span>
             <Handle
               type="source"
               position={Position.Right}
-              id={`output-${index}`}
+              id={`output-${output.index}`}
             />
           </div>
         ))}
@@ -161,11 +186,7 @@ const nodeTypes: NodeTypes = { comfyWorkflow: ComfyNode };
 function buildGraph(
   value: JsonRecord,
   kind: ComfyWorkflowKind,
-  configuration?: {
-    editableKeys: Set<string>;
-    selectedKeys: Set<string>;
-    onToggle: (nodeID: string, inputName: string) => void;
-  },
+  configuration?: GraphConfiguration,
 ): { nodes: Node<GraphData>[]; edges: Edge[] } {
   return kind === "visual_workflow"
     ? visualGraph(value)
@@ -196,7 +217,10 @@ function visualGraph(value: JsonRecord) {
           }, "common"),
           connection: input.link != null,
         })),
-        outputs: outputs.map((output) => String(output.name ?? i18nText("auto.e6d0947a7bf3", {}, "common"))),
+        outputs: outputs.map((output, index) => ({
+          index,
+          name: String(output.name ?? i18nText("auto.e6d0947a7bf3", {}, "common")),
+        })),
       },
     };
   });
@@ -214,11 +238,7 @@ function visualGraph(value: JsonRecord) {
 
 export function apiGraph(
   value: JsonRecord,
-  configuration?: {
-    editableKeys: Set<string>;
-    selectedKeys: Set<string>;
-    onToggle: (nodeID: string, inputName: string) => void;
-  },
+  configuration?: GraphConfiguration,
 ) {
   const layout = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
   layout.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 86 });
@@ -230,9 +250,10 @@ export function apiGraph(
     const inputCount = Object.keys(
       record(node.inputs) ? node.inputs : {},
     ).length;
+    const outputCount = configuredOutputs(id, configuration).length || 1;
     layout.setNode(id, {
       width: API_NODE_WIDTH,
-      height: apiNodeHeight(inputCount),
+      height: apiNodeHeight(inputCount, outputCount),
     });
   }
   for (const [target, node] of entries)
@@ -258,7 +279,11 @@ export function apiGraph(
   const nodes = entries.map(([id, node]) => {
     const point = layout.node(id);
     const inputs = record(node.inputs) ? node.inputs : {};
-    const height = apiNodeHeight(Object.keys(inputs).length);
+    const outputs = configuredOutputs(id, configuration);
+    const height = apiNodeHeight(
+      Object.keys(inputs).length,
+      outputs.length || 1,
+    );
     return {
       id,
       type: "comfyWorkflow",
@@ -289,15 +314,41 @@ export function apiGraph(
               : undefined,
           };
         }),
-        outputs: [i18nText("auto.e6d0947a7bf3", {}, "common")],
+        outputs: outputs.length
+          ? outputs.map(({ index, key, name }) => ({
+              index,
+              name,
+              selectable: true,
+              selected: configuration?.selectedOutputKeys?.has(key),
+              onToggle: () => configuration?.onToggleOutput?.(id, index),
+            }))
+          : [{ index: 0, name: i18nText("auto.e6d0947a7bf3", {}, "common") }],
       },
     } satisfies Node<GraphData>;
   });
   return { nodes, edges };
 }
 
-export function apiNodeHeight(inputCount: number) {
-  return API_NODE_BASE_HEIGHT + inputCount * API_NODE_PARAMETER_HEIGHT;
+export function apiNodeHeight(inputCount: number, outputCount = 1) {
+  return (
+    API_NODE_BASE_HEIGHT +
+    (inputCount + Math.max(1, outputCount) - 1) * API_NODE_PARAMETER_HEIGHT
+  );
+}
+
+function configuredOutputs(
+  nodeID: string,
+  configuration?: GraphConfiguration,
+) {
+  const prefix = `${nodeID}:`;
+  return [...(configuration?.outputOptions ?? new Map())]
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, name]) => ({
+      key,
+      name,
+      index: Number(key.slice(prefix.length)),
+    }))
+    .sort((left, right) => left.index - right.index);
 }
 
 function inputName(nodes: JsonRecord[], nodeID: unknown, index: unknown) {

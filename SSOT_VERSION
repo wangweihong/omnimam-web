@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 7fb6edf8ef69886eabe7e206379a7fe1858500ee
-tag: spec-v1.7.4
+commit: a6e36d07554459ec3ee3cf308563857212f624cb
+tag: spec-v1.7.6
 domains:
   - ai-chatting
   - application-platform
@@ -24,3 +24,5 @@ notes:
   - spec-v1.7.2 adds DAG execution summaries, node filtering, normalized events and timeline, log filtering/download, executor trimming, and bounded Artifact summaries
   - spec-v1.7.3 adds server-projected multilingual names for system Task Center resources and one-hop summaries while preserving user-defined names
   - spec-v1.7.4 adds administrator-only Blob and StorageBackend inspection and management contracts
+  - spec-v1.7.5 adds ComfyUI workflow test output selection snapshots and selected-node temporary preview collection
+  - spec-v1.7.6 restricts extractable ComfyUI outputs to object_info output nodes
