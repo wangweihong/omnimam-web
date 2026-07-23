@@ -3652,6 +3652,7 @@
 }
 .asset-small-copy strong{ color: var(--text); font-weight: 600; }
 .asset-small-copy span{ color: var(--muted); }
+.asset-small-copy .asset-small-media-metadata{ font-size: var(--text-xs); }
 .asset-browser-item:hover .asset-tile-preview > img{ transform: scale(1.025); }
 .asset-media-fallback{ display: grid; place-items: center; color: var(--muted); }
 .asset-media-fallback svg{ width: 32px; height: 32px; }

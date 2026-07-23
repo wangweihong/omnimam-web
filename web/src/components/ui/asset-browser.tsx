@@ -418,6 +418,7 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
         </div></HoverCardTrigger>
         <div className="asset-small-copy">
           <strong title={asset.display_name}>{asset.display_name}</strong>
+          {asset.media_type === "image" || asset.media_type === "video" ? <span className="asset-small-media-metadata">{formatSmallAssetMediaMetadata(asset)}</span> : null}
           <span>{formatBytes(asset.size_bytes)}</span>
           <span>{formatDateTime(asset.updated_at)}</span>
         </div>
@@ -494,16 +495,18 @@ function mediaIcon(mediaType: UserAsset["media_type"]) {
   return <File aria-hidden="true" />;
 }
 
-function formatDimensionsOrDuration(asset: UserAsset) {
-  if (asset.duration_seconds !== undefined && asset.duration_seconds > 0) return formatDuration(asset.duration_seconds);
-  if (asset.width && asset.height) return `${asset.width} × ${asset.height}`;
-  return "-";
+function formatSmallAssetMediaMetadata(asset: UserAsset) {
+  const dimensions = asset.width && asset.height ? `${asset.width} × ${asset.height}` : "-";
+  if (asset.media_type === "video") return `${dimensions} · ${asset.duration_seconds === undefined ? "-" : formatDuration(asset.duration_seconds)}`;
+  return dimensions;
 }
 
 function formatDuration(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remaining = Math.floor(seconds % 60);
-  return `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+  const totalSeconds = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remaining = totalSeconds % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
 }
 
 function formatBytes(value: number) {

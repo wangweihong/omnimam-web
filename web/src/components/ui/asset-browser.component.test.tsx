@@ -38,6 +38,20 @@ function asset(): UserAsset {
   };
 }
 
+function videoAsset(): UserAsset {
+  return {
+    ...asset(),
+    id: "asset-2",
+    display_name: "clip.mp4",
+    original_name: "clip.mp4",
+    media_type: "video",
+    format: "mp4",
+    width: 1920,
+    height: 1080,
+    duration_seconds: 3723.9,
+  };
+}
+
 function renderBrowser(items = [asset()]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -123,5 +137,36 @@ describe("AssetBrowser hover card", () => {
     expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
     view.unmount();
     expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+  });
+});
+
+describe("AssetBrowser small view metadata", () => {
+  beforeEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+  });
+
+  afterEach(cleanup);
+
+  it("shows image dimensions", () => {
+    const image = { ...asset(), width: 2048, height: 1365 };
+    const view = renderBrowser([image]);
+
+    expect(view.getByText("2048 × 1365")).toBeInTheDocument();
+  });
+
+  it("shows video dimensions and duration as hours, minutes, and seconds", () => {
+    const view = renderBrowser([videoAsset()]);
+
+    expect(view.getByText("1920 × 1080 · 01:02:03")).toBeInTheDocument();
+  });
+
+  it("keeps missing video metadata explicit", () => {
+    const video = { ...videoAsset(), width: undefined, height: undefined, duration_seconds: undefined };
+    const view = renderBrowser([video]);
+
+    expect(view.getByText("- · -")).toBeInTheDocument();
   });
 });
