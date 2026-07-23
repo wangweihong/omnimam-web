@@ -1,0 +1,127 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserAsset } from "../../shared/api/generated/asset-library-client";
+import { AssetBrowser } from "./asset-browser";
+
+vi.mock("@tanstack/react-virtual", () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ key: index, index, start: index * 84 })),
+    getTotalSize: () => count * 84,
+    measure: vi.fn(),
+    measureElement: vi.fn(),
+    scrollToIndex: vi.fn(),
+  }),
+}));
+
+function asset(): UserAsset {
+  return {
+    id: "asset-1",
+    owner_user_id: "user-1",
+    display_name: "still.png",
+    original_name: "still.png",
+    media_type: "image",
+    format: "png",
+    size_bytes: 10,
+    source_type: "upload",
+    status: "active",
+    current_version_id: "version-1",
+    thumbnail_status: "none",
+    preview_status: "none",
+    labels: {},
+    tags: [],
+    label_sources: {},
+    tag_sources: {},
+    resource_version: 1,
+    created_at: "2026-07-22T00:00:00Z",
+    updated_at: "2026-07-22T00:00:00Z",
+  };
+}
+
+function renderBrowser(items = [asset()]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AssetBrowser
+        assets={items}
+        mode="small"
+        cardSize={160}
+        sortField="updated_at"
+        sortOrder="desc"
+        sortExplicit={false}
+        selectedIds={new Set()}
+        queryKey="query"
+        allowControlledPreview={false}
+        onOpen={vi.fn()}
+        onLoadMore={vi.fn()}
+        onRetryLoadMore={vi.fn()}
+        onSelectionChange={vi.fn()}
+        onFocusedAssetChange={vi.fn()}
+        onScrollTopChange={vi.fn()}
+        onSortChange={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe("AssetBrowser hover card", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("opens after keyboard focus delay and closes immediately on click", () => {
+    const view = renderBrowser();
+    const item = view.container.querySelector<HTMLElement>(".asset-browser-item");
+    expect(item).not.toBeNull();
+    fireEvent.focus(item!);
+    act(() => vi.advanceTimersByTime(199));
+    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+    fireEvent.click(item!);
+    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+  });
+
+  it("opens from pointer hover only over the thumbnail area", () => {
+    const view = renderBrowser();
+    const copy = view.container.querySelector<HTMLElement>(".asset-small-copy")!;
+    const thumbnail = view.container.querySelector<HTMLElement>(".asset-small-preview")!;
+
+    fireEvent.pointerEnter(copy, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(250));
+    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+
+    fireEvent.pointerEnter(thumbnail, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+  });
+
+  it("does not enable the hover surface on coarse or non-hover pointers", () => {
+    vi.mocked(window.matchMedia).mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+    const view = renderBrowser();
+    const item = view.container.querySelector<HTMLElement>(".asset-browser-item");
+    fireEvent.focus(item!);
+    act(() => vi.advanceTimersByTime(250));
+    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+  });
+
+  it("removes the card when its virtual item unmounts", () => {
+    const view = renderBrowser();
+    const item = view.container.querySelector<HTMLElement>(".asset-browser-item")!;
+    fireEvent.focus(item);
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+    view.unmount();
+    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+  });
+});

@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo, Play } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
 import { formatDateTime, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "./checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu";
+import { AssetHoverPreview, useHoverCapableDevice, useHoverPreviewDimensions } from "./asset-hover-preview";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
 
 interface AssetBrowserProps {
@@ -26,6 +28,7 @@ interface AssetBrowserProps {
   loadingMore?: boolean;
   hasNextPage?: boolean;
   nextPageError?: unknown;
+  allowControlledPreview: boolean;
   onOpen: (asset: UserAsset, quick?: boolean) => void;
   onLoadMore: () => void;
   onRetryLoadMore: () => void;
@@ -54,6 +57,7 @@ export function AssetBrowser({
   loadingMore,
   hasNextPage,
   nextPageError,
+  allowControlledPreview,
   onOpen,
   onLoadMore,
   onRetryLoadMore,
@@ -254,6 +258,7 @@ export function AssetBrowser({
                     focused={focusedAssetId === asset.id}
                     visible={visibleIndexes.has(virtualRow.index * columns + offset)}
                     rowHeight={getAssetListRowHeight(cardSize)}
+                    allowControlledPreview={allowControlledPreview}
                     onClick={handleClick}
                     onDoubleClick={handleDoubleClick}
                     onContextMenu={handleContextMenu}
@@ -323,7 +328,7 @@ function SortableAssetHeader({ field, label, sortField, sortOrder, sortExplicit,
   );
 }
 
-function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
+function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, allowControlledPreview, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
   asset: UserAsset;
   index: number;
   mode: AssetViewMode;
@@ -331,25 +336,42 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
   focused: boolean;
   visible: boolean;
   rowHeight: number;
+  allowControlledPreview: boolean;
   onClick: (asset: UserAsset, event: MouseEvent) => void;
   onDoubleClick: (asset: UserAsset, event: MouseEvent) => void;
   onContextMenu: (asset: UserAsset, event: MouseEvent) => void;
   onKeyDown: (asset: UserAsset, event: KeyboardEvent<HTMLElement>) => void;
   onToggle: (asset: UserAsset, checked: boolean) => void;
 }) {
-  const [hovered, setHovered] = useState(false);
-  const [previewReady, setPreviewReady] = useState(false);
+  const hoverCapable = useHoverCapableDevice();
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [aspectRatio, setAspectRatio] = useState(asset.width && asset.height ? asset.width / asset.height : asset.media_type === "video" ? 16 / 9 : 1);
+  const focusOpenTimer = useRef<number>();
+  const focusCloseTimer = useRef<number>();
+  const dimensions = useHoverPreviewDimensions(aspectRatio, hoverOpen);
+  const thumbnail = useAssetMediaUrl(asset, "thumbnail", visible && allowControlledPreview);
+  const closeHoverNow = useCallback(() => {
+    if (focusOpenTimer.current !== undefined) window.clearTimeout(focusOpenTimer.current);
+    if (focusCloseTimer.current !== undefined) window.clearTimeout(focusCloseTimer.current);
+    focusOpenTimer.current = undefined;
+    focusCloseTimer.current = undefined;
+    setHoverOpen(false);
+  }, []);
+  const openFromFocus = useCallback(() => {
+    if (!hoverCapable) return;
+    if (focusCloseTimer.current !== undefined) window.clearTimeout(focusCloseTimer.current);
+    if (focusOpenTimer.current !== undefined) window.clearTimeout(focusOpenTimer.current);
+    focusOpenTimer.current = window.setTimeout(() => setHoverOpen(true), 200);
+  }, [hoverCapable]);
+  const closeFromFocus = useCallback(() => {
+    if (focusOpenTimer.current !== undefined) window.clearTimeout(focusOpenTimer.current);
+    if (focusCloseTimer.current !== undefined) window.clearTimeout(focusCloseTimer.current);
+    focusCloseTimer.current = window.setTimeout(() => setHoverOpen(false), 120);
+  }, []);
+  useEffect(() => closeHoverNow, [closeHoverNow]);
   useEffect(() => {
-    if (!hovered) {
-      setPreviewReady(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setPreviewReady(true), 200);
-    return () => window.clearTimeout(timer);
-  }, [hovered]);
-  const thumbnail = useAssetMediaUrl(asset, "thumbnail", visible);
-  const preview = useAssetMediaUrl(asset, asset.media_type === "video" ? "playback" : "preview", visible && previewReady && ["image", "video"].includes(asset.media_type));
-  const mediaUrl = preview.data || thumbnail.data;
+    closeHoverNow();
+  }, [allowControlledPreview, asset.id, closeHoverNow, visible]);
   const abnormal = asset.thumbnail_status === "failed" || asset.preview_status === "failed" || asset.current_version?.status === "failed" || asset.current_version?.status === "ready_with_warnings";
   const itemProps = {
     className: cn("asset-browser-item", `asset-browser-item-${mode}`, selected && "selected", focused && "focused"),
@@ -357,20 +379,21 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
     role: "button",
     tabIndex: focused || (!focused && index === 0) ? 0 : -1,
     "aria-selected": selected,
-    onClick: (event: MouseEvent<HTMLElement>) => onClick(asset, event),
-    onDoubleClick: (event: MouseEvent<HTMLElement>) => onDoubleClick(asset, event),
-    onContextMenu: (event: MouseEvent<HTMLElement>) => onContextMenu(asset, event),
-    onKeyDown: (event: KeyboardEvent<HTMLElement>) => onKeyDown(asset, event),
-    onMouseEnter: () => setHovered(true),
-    onMouseLeave: () => setHovered(false)
+    onClick: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onClick(asset, event); },
+    onDoubleClick: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onDoubleClick(asset, event); },
+    onContextMenu: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onContextMenu(asset, event); },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => { if (["Enter", " ", "Escape"].includes(event.key)) closeHoverNow(); onKeyDown(asset, event); },
+    onFocus: () => openFromFocus(),
+    onBlur: (event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) closeFromFocus(); }
   } as const;
 
+  let item: ReactNode;
   if (mode === "list") {
-    return (
+    item = (
       <article {...itemProps} className={cn(itemProps.className, "asset-list-columns")} style={{ minHeight: rowHeight }}>
-        <span onClick={(event) => event.stopPropagation()}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
+        <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
         <span className="table-sequence-cell">{index + 1}</span>
-        <span className="asset-list-identity"><AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} /><span><strong>{asset.display_name}</strong></span></span>
+        <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>
         <span>{getAssetMediaTypeLabel(asset.media_type)}</span>
         <span>{asset.format || "-"}</span>
         <span>{formatBytes(asset.size_bytes)}</span>
@@ -378,15 +401,13 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
         <span>{formatDateTime(asset.updated_at)}</span>
       </article>
     );
-  }
-
-  if (mode === "small") {
-    return (
+  } else if (mode === "small") {
+    item = (
       <article {...itemProps}>
-        <div className="asset-tile-preview asset-small-preview">
-          <AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} />
+        <HoverCardTrigger asChild><div className="asset-tile-preview asset-small-preview">
+          <AssetMedia asset={asset} url={thumbnail.data || undefined} />
           {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
-        </div>
+        </div></HoverCardTrigger>
         <div className="asset-small-copy">
           <strong title={asset.display_name}>{asset.display_name}</strong>
           <span>{formatBytes(asset.size_bytes)}</span>
@@ -394,23 +415,45 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
         </div>
       </article>
     );
+  } else {
+    item = (
+      <article {...itemProps}>
+        <HoverCardTrigger asChild><div className="asset-tile-preview">
+          <AssetMedia asset={asset} url={thumbnail.data || undefined} />
+          {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
+          <span className="asset-tile-name" title={asset.display_name}>{asset.display_name}</span>
+        </div></HoverCardTrigger>
+      </article>
+    );
   }
 
   return (
-    <article {...itemProps}>
-      <div className="asset-tile-preview">
-        <AssetMedia asset={asset} url={mediaUrl || undefined} dynamic={Boolean(preview.data)} />
-        {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
-        <span className="asset-tile-name" title={asset.display_name}>{asset.display_name}</span>
-      </div>
-    </article>
+    <HoverCard open={hoverCapable && hoverOpen} onOpenChange={(open) => setHoverOpen(hoverCapable && open)} openDelay={200} closeDelay={120}>
+      {item}
+      <HoverCardContent
+        className="asset-media-hover-card"
+        side={mode === "list" ? "top" : "right"}
+        align="center"
+        sideOffset={10}
+        collisionPadding={12}
+        avoidCollisions
+        style={{ width: dimensions.width, height: dimensions.height }}
+      >
+        <AssetHoverPreview
+          asset={asset}
+          open={hoverOpen}
+          allowControlledPreview={allowControlledPreview}
+          thumbnailUrl={thumbnail.data || undefined}
+          onAspectRatioChange={setAspectRatio}
+        />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
-function AssetMedia({ asset, url, dynamic }: { asset: UserAsset; url?: string; dynamic?: boolean }) {
+function AssetMedia({ asset, url }: { asset: UserAsset; url?: string }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   if (!url || failedUrl === url) return <span className="asset-media-fallback">{mediaIcon(asset.media_type)}</span>;
-  if (asset.media_type === "video" && dynamic) return <video src={url} muted autoPlay loop playsInline onError={() => setFailedUrl(url)} />;
   return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(url)} />;
 }
 

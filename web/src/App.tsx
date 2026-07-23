@@ -179,7 +179,9 @@ function AuthenticatedApp() {
     canRegisterArtifacts: hasPermission(me, "asset.artifact.register"),
     canDeleteArtifacts: hasPermission(me, "asset.artifact.delete"),
     canReadCollections: hasPermission(me, "asset.collection.read"),
-    canManageCollections: hasPermission(me, "asset.collection.manage")
+    canManageCollections: hasPermission(me, "asset.collection.manage"),
+    canReadRepresentations: hasPermission(me, "asset.representation.read"),
+    canReadContent: hasPermission(me, "asset.content.read")
   };
   const canvasPermissions = {
     canRead: hasPermission(me, "workflow.canvas.read"),
