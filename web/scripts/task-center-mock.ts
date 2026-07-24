@@ -180,6 +180,12 @@ const newEngineInstances: any[] = [
   { id: "engine_comfyui_demo", name: "本地 ComfyUI", description: "mock", application_engine_type_id: "comfyui", base_url: "http://127.0.0.1:8188", auth_type: "none", auth_config: {}, enabled: true, health_status: "online", last_health_check_at: iso(-4), unhealthy_reason: "", object_info_available: true, object_info_refreshed_at: iso(-60), object_info_stale: false, region: "local", max_concurrency: 2, request_timeout_seconds: 30, task_timeout_seconds: 3600, created_at: iso(-100), updated_at: iso(-4), resource_version: 1 }
 ];
 
+function getComfyEngineDisabledReasonMock(engine: any) {
+  if (engine.application_engine_type_id !== "comfyui") return "not comfyui";
+  if (!engine.enabled || engine.health_status !== "online" || !engine.object_info_available || engine.object_info_stale) return "object_info unavailable";
+  return undefined;
+}
+
 const newEngineBindings: any[] = [
   { id: "binding_seedance_demo", name: "Seedance 默认绑定", engine_instance_id: "engine_modelark_demo", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", enabled: true, effective_status: "available", restrictions: {}, created_at: iso(-80), updated_at: iso(-6), resource_version: 1 }
 ];
@@ -210,7 +216,6 @@ const newComfyUIWorkflows: any[] = [
     name: "电商人像精修工作流",
     description: "SDXL 人像生成、细节修复与高清放大",
     owner_user_id: "demo-user",
-    source_engine_instance_id: "engine_comfyui_demo",
     source_type: "visual_workflow",
     api_conversion_status: "ready",
     source_checksum: `sha256:${"a".repeat(64)}`,
@@ -225,7 +230,6 @@ const newComfyUIWorkflows: any[] = [
     name: "产品短视频实验工作流",
     description: "包含待补充的自定义节点",
     owner_user_id: "demo-user",
-    source_engine_instance_id: "engine_comfyui_demo",
     source_type: "api_workflow",
     api_conversion_status: "ready",
     source_checksum: `sha256:${"c".repeat(64)}`,
@@ -904,7 +908,7 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     }
     if (method === "POST") {
       const now = new Date().toISOString();
-      const workflow = { ...newComfyUIWorkflows[0], id: `workflow_${Math.random().toString(36).slice(2, 8)}`, name: "新导入工作流", converted: false, created_at: now, updated_at: now, resource_version: 1 };
+      const workflow = { ...newComfyUIWorkflows[0], id: `workflow_${Math.random().toString(36).slice(2, 8)}`, name: "新导入工作流", source_type: "api_workflow", api_conversion_status: "ready", converted: false, created_at: now, updated_at: now, resource_version: 1 };
       newComfyUIWorkflows.unshift(workflow);
       sendJSON(res, { workflow, duplicate_content: false, duplicate_workflow_ids: [] });
       return true;
@@ -958,6 +962,21 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
       if (action === "input-candidates") sendJSON(res, newList(newWorkflowInputs));
       if (action === "output-candidates") sendJSON(res, newList(newWorkflowOutputs));
       if (action === "dependencies") sendJSON(res, newList(newWorkflowDependencies[workflow.id] || []));
+      return true;
+    }
+    if (method === "POST" && action === "convert-to-api-workflow") {
+      const body = await readJSON(req);
+      const engine = newEngineInstances.find((item) => item.id === body.engine_instance_id);
+      if (!engine || getComfyEngineDisabledReasonMock(engine)) {
+        sendJSON(res, newError("ERR_AIAPP_COMFYUI_OBJECT_INFO_UNAVAILABLE", 131222, "指定 ComfyUI 实例不存在可用的当前 object_info，或目录已超过 48 小时。"));
+        return true;
+      }
+      workflow.api_conversion_status = "ready";
+      workflow.api_workflow = { "3": { class_type: "KSampler", inputs: { seed: 42 } } };
+      workflow.api_workflow_checksum = `sha256:${"b".repeat(64)}`;
+      workflow.updated_at = new Date().toISOString();
+      workflow.resource_version += 1;
+      sendJSON(res, workflow);
       return true;
     }
     if (action === "test-runs") {

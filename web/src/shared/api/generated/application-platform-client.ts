@@ -289,7 +289,6 @@ export interface ComfyUIWorkflow {
   name: string;
   description?: string;
   owner_user_id: string;
-  source_engine_instance_id: string;
   source_type: ComfyUIWorkflowSourceType;
   api_conversion_status: ComfyUIAPIConversionStatus;
   source_checksum: string;
@@ -308,7 +307,6 @@ export type ComfyUIWorkflowDetail = ComfyUIWorkflow & { api_workflow?: Record<st
 export interface ComfyUIWorkflowImportRequest {
   name: string;
   description?: string;
-  source_engine_instance_id: string;
   workflow_file?: Blob;
   api_workflow_file?: Blob;
   visual_workflow_file?: Blob;
@@ -327,6 +325,11 @@ export interface ComfyUIWorkflowUpdateRequest {
 }
 
 export interface ResourceVersionRequest {
+  resource_version: number;
+}
+
+export interface ComfyUIWorkflowAPIConversionRequest {
+  engine_instance_id: string;
   resource_version: number;
 }
 
@@ -978,7 +981,6 @@ export interface ListComfyuiWorkflowsParams {
   created_after?: string;
   created_before?: string;
   converted?: boolean;
-  source_engine_instance_id?: string;
   owner_user_id?: string;
 }
 
@@ -1204,7 +1206,7 @@ export async function delete_engine_capability_binding(params: DeleteEngineCapab
 }
 
 export async function list_comfyui_workflows(params: ListComfyuiWorkflowsParams = {}, options: RequestOptions = {}): Promise<ComfyUIWorkflowListResponse> {
-  return apiClient.get<ComfyUIWorkflowListResponse>("/comfyui-workflows", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","converted","source_engine_instance_id","owner_user_id"]) });
+  return apiClient.get<ComfyUIWorkflowListResponse>("/comfyui-workflows", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","converted","owner_user_id"]) });
 }
 
 export async function import_comfyui_workflow(body: ComfyUIWorkflowImportRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowImportResult | ErrorResponse> {
@@ -1251,7 +1253,7 @@ export async function convert_comfyui_workflow_to_application_template(params: C
   return apiClient.post<ComfyUIWorkflowConvertResult | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/convert-to-application-template", body, { ...options });
 }
 
-export async function convert_comfyui_workflow_to_api(params: ConvertComfyuiWorkflowToApiParams, body: ResourceVersionRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowDetail | ErrorResponse> {
+export async function convert_comfyui_workflow_to_api(params: ConvertComfyuiWorkflowToApiParams, body: ComfyUIWorkflowAPIConversionRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowDetail | ErrorResponse> {
   return apiClient.post<ComfyUIWorkflowDetail | ErrorResponse>("/comfyui-workflows/" + encodeURIComponent(params.workflow_id) + "/convert-to-api-workflow", body, { ...options });
 }
 

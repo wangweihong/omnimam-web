@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: a6e36d07554459ec3ee3cf308563857212f624cb
-tag: spec-v1.7.6
+commit: 7a78d017023538cb810a2299679b5cfb2fa3731e
+tag: spec-v1.7.7
 domains:
   - ai-chatting
   - application-platform
@@ -9,7 +9,7 @@ domains:
   - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-23
+updated_at: 2026-07-24
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -26,3 +26,4 @@ notes:
   - spec-v1.7.4 adds administrator-only Blob and StorageBackend inspection and management contracts
   - spec-v1.7.5 adds ComfyUI workflow test output selection snapshots and selected-node temporary preview collection
   - spec-v1.7.6 restricts extractable ComfyUI outputs to object_info output nodes
+  - spec-v1.7.7 removes EngineInstance/object_info dependency from workflow import and requires explicit instance selection for visual workflow conversion

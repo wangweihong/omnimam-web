@@ -131,7 +131,6 @@ interface WorkflowPermissions {
 function importSchema() { return z.object({
   name: z.string().trim().min(1, i18nText("validation.workflowNameRequired", {}, "application-platform")),
   description: z.string(),
-  source_engine_instance_id: z.string().min(1, i18nText("validation.sourceEngineRequired", {}, "application-platform")),
   workflow_file: z.custom<File>((value) => value instanceof File, {
     message: i18nText("validation.workflowFileRequired", {}, "application-platform"),
   }),
@@ -377,6 +376,7 @@ export function ApplicationWorkflowDetail({
   const [dialog, setDialog] = useState<"edit" | "convert" | null>(
     null,
   );
+  const [showApiConversion, setShowApiConversion] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<unknown>(null);
 
@@ -470,14 +470,15 @@ export function ApplicationWorkflowDetail({
     });
   }
 
-  async function convertToApiWorkflow() {
+  async function convertToApiWorkflow(engineInstanceID: string) {
     if (!workflow) return;
     await runDialogAction(i18nText("auto.79fc72ddfb24", {}, "application-platform"), async () => {
       await convert_comfyui_workflow_to_api(
         { workflow_id: workflow.id },
-        { resource_version: workflow.resource_version },
+        { engine_instance_id: engineInstanceID, resource_version: workflow.resource_version },
       );
       toast.success(i18nText("auto.126dc99d7153", {}, "application-platform"), workflow.name);
+      setShowApiConversion(false);
       await load();
     });
   }
@@ -538,10 +539,6 @@ export function ApplicationWorkflowDetail({
               value={<StatusBadge value={workflow.api_conversion_status} />}
             />
             <Detail label={i18nText("auto.33c1eb1c3de3", {}, "application-platform")} value={<StatusBadge value={workflow.converted ? "converted" : "not_converted"} />} />
-            <Detail
-              label={i18nText("auto.5d6b292e27ab", {}, "application-platform")}
-              value={engineName(engines, workflow.source_engine_instance_id)}
-            />
             <Detail label="Checksum" value={workflow.source_checksum} />
             <Detail label={i18nText("auto.044c61d5106c", {}, "application-platform")} value={formatTime(workflow.created_at)} />
             <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatTime(workflow.updated_at)} />
@@ -575,7 +572,10 @@ export function ApplicationWorkflowDetail({
               canTest={permissions.canTest}
               canConvert={permissions.canConvert}
               converting={busy}
-              onConvert={() => void convertToApiWorkflow()}
+              onConvert={() => {
+                setDialogError(null);
+                setShowApiConversion(true);
+              }}
             />
             {auxiliaryError ? <ApiErrorView error={auxiliaryError} title={i18nText("auto.d387f7fdf77e", {}, "application-platform")} /> : null}
           </main>
@@ -604,6 +604,15 @@ export function ApplicationWorkflowDetail({
           onSubmit={convert}
         />
       ) : null}
+      {showApiConversion && workflow ? (
+        <VisualWorkflowConversionDialog
+          workflow={workflow}
+          busy={busy}
+          error={dialogError}
+          onCancel={() => setShowApiConversion(false)}
+          onSubmit={(engineID) => void convertToApiWorkflow(engineID)}
+        />
+      ) : null}
     </section>
   );
 }
@@ -622,22 +631,16 @@ function ImportDialog({
     handleSubmit,
     resetField,
     setValue,
-    watch,
     formState: { errors },
   } = useForm<ImportValues>({
     resolver: zodResolver(importSchema()),
-    defaultValues: { name: "", description: "", source_engine_instance_id: "" },
+    defaultValues: { name: "", description: "" },
   });
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
   const [kind, setKind] = useState<ComfyWorkflowKind | null>(null);
   const [fileError, setFileError] = useState("");
-  const [selectedEngine, setSelectedEngine] =
-    useState<EngineInstanceSummary | null>(null);
-  const [showEngineSelector, setShowEngineSelector] = useState(false);
   const nameErrorId = useId();
-  const sourceErrorId = useId();
-  const sourceEngineID = watch("source_engine_instance_id");
-  const showPreview = Boolean(sourceEngineID && preview && kind);
+  const showPreview = Boolean(preview && kind);
   async function choose(file?: File) {
     setPreview(null);
     setKind(null);
@@ -687,38 +690,6 @@ function ImportDialog({
                       <Input {...register("name")} />
                     </Field>
                   </FormGridItem>
-                  <FormGridItem fullWidth>
-                    <Field
-                      label={i18nText("auto.2540b0a1afa8", {}, "application-platform")}
-                      required
-                      error={errors.source_engine_instance_id?.message}
-                      errorId={sourceErrorId}
-                    >
-                      <Button
-                        className="workflow-engine-selector-trigger"
-                        type="button"
-                        variant="outline"
-                        aria-invalid={Boolean(
-                          errors.source_engine_instance_id,
-                        )}
-                        aria-describedby={
-                          errors.source_engine_instance_id
-                            ? sourceErrorId
-                            : undefined
-                        }
-                        onClick={() => setShowEngineSelector(true)}
-                      >
-                        {selectedEngine ? (
-                          <>
-                            <span>{selectedEngine.name}</span>
-                            <StatusBadge value={selectedEngine.health_status} />
-                          </>
-                        ) : (
-                          <span className="workflow-engine-selector-placeholder">{i18nText("auto.d486d9858c8f", {}, "application-platform")}</span>
-                        )}
-                      </Button>
-                    </Field>
-                  </FormGridItem>
                 </FormGrid>
               </FormSection>
               <FormSection title={i18nText("auto.4d415882a82f", {}, "application-platform")}>
@@ -745,7 +716,7 @@ function ImportDialog({
                 </Field>
               </FormSection>
             </div>
-            {sourceEngineID && preview && kind ? (
+            {preview && kind ? (
               <div className="workflow-import-preview">
                 <ComfyWorkflowGraph value={preview} kind={kind} />
               </div>
@@ -764,21 +735,83 @@ function ImportDialog({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VisualWorkflowConversionDialog({
+  workflow,
+  busy,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  workflow: ComfyUIWorkflow;
+  busy: boolean;
+  error: unknown;
+  onCancel: () => void;
+  onSubmit: (engineInstanceID: string) => void;
+}) {
+  const [showEngineSelector, setShowEngineSelector] = useState(false);
+  const [selectedEngine, setSelectedEngine] = useState<EngineInstanceSummary | null>(null);
+  const [selectionError, setSelectionError] = useState("");
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{i18nText("auto.79fc72ddfb24", {}, "application-platform")} · {workflow.name}</DialogTitle>
+        </DialogHeader>
+        <div className="form-section-stack">
+          <Field label={i18nText("auto.d486d9858c8f", {}, "application-platform")} required error={selectionError}>
+            <Button
+              type="button"
+              variant="outline"
+              className="workflow-engine-selector-trigger"
+              aria-invalid={Boolean(selectionError)}
+              onClick={() => setShowEngineSelector(true)}
+            >
+              {selectedEngine ? (
+                <>
+                  <span>{selectedEngine.name}</span>
+                  <StatusBadge value={selectedEngine.health_status} />
+                </>
+              ) : (
+                <span className="workflow-engine-selector-placeholder">{i18nText("auto.d486d9858c8f", {}, "application-platform")}</span>
+              )}
+            </Button>
+          </Field>
+          <ApiErrorView error={error} title={i18nText("auto.79fc72ddfb24", {}, "application-platform")} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" type="button" onClick={onCancel} disabled={busy}>{i18nText("auto.a146a428139a", {}, "application-platform")}</Button>
+          <Button
+            type="button"
+            disabled={busy || !selectedEngine}
+            onClick={() => {
+              if (!selectedEngine) {
+                setSelectionError(i18nText("validation.runEngineRequired", {}, "application-platform"));
+                return;
+              }
+              onSubmit(selectedEngine.id);
+            }}
+          >
+            <WandSparkles />{busy ? i18nText("auto.87adafd18b62", {}, "application-platform") : i18nText("auto.148fd0515ce7", {}, "application-platform")}
+          </Button>
+        </DialogFooter>
         {showEngineSelector ? (
           <EngineInstanceSelectorDialog
             engineTypeID="comfyui"
             title={i18nText("auto.d486d9858c8f", {}, "application-platform")}
-            selectedIDs={sourceEngineID ? [sourceEngineID] : []}
+            selectedIDs={selectedEngine ? [selectedEngine.id] : []}
             getDisabledReason={getComfyEngineDisabledReason}
             onCancel={() => setShowEngineSelector(false)}
             onConfirm={(_, selectedEngines) => {
               const engine = selectedEngines[0];
               if (!engine) return;
               setSelectedEngine(engine);
-              setValue("source_engine_instance_id", engine.id, {
-                shouldDirty: true,
-                shouldValidate: true,
-              });
+              setSelectionError("");
               setShowEngineSelector(false);
             }}
           />
@@ -807,6 +840,8 @@ function WorkflowCanvasDetail({
     workflow.source_type === "visual_workflow" ? "source" : "api",
   );
   const [showRunDialog, setShowRunDialog] = useState(false);
+  const [showRunEngineSelector, setShowRunEngineSelector] = useState(false);
+  const [selectedRunEngine, setSelectedRunEngine] = useState<EngineInstanceSummary | null>(null);
   const [runPreset, setRunPreset] = useState<ComfyUIWorkflowTestRunDetail | null>(null);
   const [runs, setRuns] = useState<ComfyUIWorkflowTestRunDetail[]>([]);
   const [selectedRun, setSelectedRun] =
@@ -914,7 +949,8 @@ function WorkflowCanvasDetail({
               size="sm"
               onClick={() => {
                 setRunPreset(null);
-                setShowRunDialog(true);
+                setSelectedRunEngine(null);
+                setShowRunEngineSelector(true);
               }}
             >
               <Play />{i18nText("auto.96e8fea181ac", {}, "application-platform")}</Button>
@@ -965,7 +1001,23 @@ function WorkflowCanvasDetail({
           <ListPagination total={runTotal} itemCount={runs.length} pageIndex={runPage} pageSize={runPageSize} pageCount={runPageCount} loading={runsLoading} pageSizeOptions={pageSizes} onPageChange={setRunPage} onPageSizeChange={(size) => { setRunPageSize(size); setRunPage(0); }} />
         </ListShell>
       ) : null}
-      {showRunDialog && api ? <WorkflowTestRunDialog workflow={workflow} api={api} engines={engines} preset={runPreset} onCancel={() => setShowRunDialog(false)} onCreated={async () => { setShowRunDialog(false); setRunPreset(null); setRunPage(0); await loadRuns(); }} /> : null}
+      {showRunEngineSelector ? (
+        <EngineInstanceSelectorDialog
+          engineTypeID="comfyui"
+          title={i18nText("auto.36b9bdd1fc3d", {}, "application-platform")}
+          selectedIDs={selectedRunEngine ? [selectedRunEngine.id] : []}
+          getDisabledReason={getComfyEngineDisabledReason}
+          onCancel={() => setShowRunEngineSelector(false)}
+          onConfirm={(_, selectedEngines) => {
+            const engine = selectedEngines[0];
+            if (!engine) return;
+            setSelectedRunEngine(engine);
+            setShowRunEngineSelector(false);
+            setShowRunDialog(true);
+          }}
+        />
+      ) : null}
+      {showRunDialog && api ? <WorkflowTestRunDialog workflow={workflow} api={api} engines={engines} initialEngineID={selectedRunEngine?.id} preset={runPreset} onCancel={() => setShowRunDialog(false)} onCreated={async () => { setShowRunDialog(false); setRunPreset(null); setRunPage(0); await loadRuns(); }} /> : null}
       {selectedRun ? <WorkflowTestRunDetailDialog run={selectedRun} onCancel={() => setSelectedRun(null)} onReuse={(run) => { setSelectedRun(null); setRunPreset(run); setShowRunDialog(true); }} /> : null}
     </>
   );
@@ -979,6 +1031,7 @@ function WorkflowTestRunDialog({
   workflow,
   api,
   engines,
+  initialEngineID,
   preset,
   onCancel,
   onCreated,
@@ -986,6 +1039,7 @@ function WorkflowTestRunDialog({
   workflow: ComfyUIWorkflowDetail;
   api: Record<string, unknown>;
   engines: EngineInstanceSummary[];
+  initialEngineID?: string;
   preset: ComfyUIWorkflowTestRunDetail | null;
   onCancel: () => void;
   onCreated: () => Promise<void>;
@@ -1011,15 +1065,20 @@ function WorkflowTestRunDialog({
   const form = useForm<z.infer<ReturnType<typeof workflowTestRunSchema>>>({
     resolver: zodResolver(workflowTestRunSchema()),
     defaultValues: {
-      engineID: preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine))
+      engineID: initialEngineID || (preset && engines.some((engine) => engine.id === preset.engine_instance_snapshot.id && !getComfyEngineDisabledReason(engine))
         ? preset.engine_instance_snapshot.id
-        : engines.some((engine) => engine.id === workflow.source_engine_instance_id && !getComfyEngineDisabledReason(engine))
-          ? workflow.source_engine_instance_id
-          : "",
+        : engines.find((engine) => !getComfyEngineDisabledReason(engine))?.id || ""),
     },
   });
   const engineID = form.watch("engineID");
   const selectedEngine = selectedEngineOverride || engines.find((engine) => engine.id === engineID);
+  useEffect(() => {
+    if (engineID) return;
+    const defaultEngine = engines.find((engine) => !getComfyEngineDisabledReason(engine));
+    if (defaultEngine) {
+      form.setValue("engineID", defaultEngine.id, { shouldValidate: true });
+    }
+  }, [engines, engineID, form]);
   useEffect(() => {
     let active = true;
     setError(null);
@@ -1150,7 +1209,9 @@ function WorkflowTestRunDialog({
                 <strong>{i18nText("auto.0a204d71672f", {}, "application-platform")}</strong>
                 <span>{i18nText("auto.944ee6ab9428", {}, "application-platform")}</span>
               </div>
-              {loading ? (
+              {!engineID ? (
+                <div className="empty-state">{i18nText("auto.f38635ae792d", {}, "application-platform")}</div>
+              ) : loading ? (
                 <div className="empty-state">{i18nText("auto.0cd924ff1ccf", {}, "application-platform")}</div>
               ) : (
                 <ComfyWorkflowGraph
