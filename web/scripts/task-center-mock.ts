@@ -138,6 +138,9 @@ const newProviderCapabilities: any[] = [
     id: "seedance-official",
     name: "Seedance 官方能力",
     description: "目录加载的只读视频生成能力",
+    kind: "catalog",
+    origin: "directory",
+    binding_policy: "manual",
     application_engine_type_id: "byteplus_modelark",
     revision: "2026-07-15",
     enabled: true,
@@ -152,9 +155,33 @@ const newProviderCapabilities: any[] = [
     loaded_at: iso(-20)
   },
   {
+    schema_version: "1.0",
+    id: "comfyui-workflow-runtime",
+    name: "ComfyUI Workflow Runtime",
+    description: "ComfyUI 实例的系统内置绑定能力",
+    kind: "engine_binding",
+    origin: "builtin",
+    binding_policy: "required_immutable",
+    application_engine_type_id: "comfyui",
+    revision: "2026-07-24.1",
+    enabled: true,
+    provider: { code: "comfyui", name: "ComfyUI" },
+    sources: [{ type: "api_reference", checked_at: "2026-07-24" }],
+    models: [],
+    operations: [],
+    variants: [],
+    labels: {},
+    notes: [],
+    availability: "available",
+    loaded_at: iso(-20)
+  },
+  {
     schema_version: "0.8.0",
     id: "broken-provider",
     name: "不可用能力示例",
+    kind: "catalog",
+    origin: "directory",
+    binding_policy: "manual",
     application_engine_type_id: "byteplus_modelark",
     revision: "2026-07-14",
     enabled: true,
@@ -187,7 +214,8 @@ function getComfyEngineDisabledReasonMock(engine: any) {
 }
 
 const newEngineBindings: any[] = [
-  { id: "binding_seedance_demo", name: "Seedance 默认绑定", engine_instance_id: "engine_modelark_demo", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", enabled: true, effective_status: "available", restrictions: {}, created_at: iso(-80), updated_at: iso(-6), resource_version: 1 }
+  { id: "binding_seedance_demo", name: "Seedance 默认绑定", engine_instance_id: "engine_modelark_demo", provider_capability_id: "seedance-official", provider_capability_revision: "2026-07-15", enabled: true, effective_status: "available", restrictions: {}, system_managed: false, created_at: iso(-80), updated_at: iso(-6), resource_version: 1 },
+  { id: "binding_comfyui_system_demo", name: "ComfyUI 系统运行时", engine_instance_id: "engine_comfyui_demo", provider_capability_id: "comfyui-workflow-runtime", provider_capability_revision: "2026-07-24.1", enabled: true, effective_status: "available", restrictions: {}, system_managed: true, created_at: iso(-100), updated_at: iso(-6), resource_version: 1 }
 ];
 
 const newTemplates: any[] = [
@@ -890,6 +918,13 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     return true;
   }
 
+  const providerCapabilityMatch = path.match(/^\/api\/v1\/provider-capabilities\/([^/]+)$/);
+  if (method === "GET" && providerCapabilityMatch) {
+    const capability = newProviderCapabilities.find((item) => item.id === decodeURIComponent(providerCapabilityMatch[1]));
+    sendJSON(res, capability || newError("ERR_AIAPP_PROVIDER_CAPABILITY_NOT_FOUND", 130230, "ProviderCapability 不存在或不可见。"));
+    return true;
+  }
+
   if (method === "GET" && path === "/api/v1/application-engine-types") {
     sendJSON(res, newList(newEngineTypes));
     return true;
@@ -1048,6 +1083,22 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
       const isComfyUI = body.application_engine_type_id === "comfyui";
       const engine = { id: `engine_${Math.random().toString(36).slice(2, 8)}`, health_status: "unknown", unhealthy_reason: "", object_info_available: false, object_info_refreshed_at: null, object_info_stale: isComfyUI, created_at: now, updated_at: now, resource_version: 1, ...body };
       newEngineInstances.unshift(engine);
+      if (isComfyUI) {
+        newEngineBindings.unshift({
+          id: `binding_${Math.random().toString(36).slice(2, 8)}`,
+          name: "ComfyUI 系统运行时",
+          engine_instance_id: engine.id,
+          provider_capability_id: "comfyui-workflow-runtime",
+          provider_capability_revision: "2026-07-24.1",
+          enabled: true,
+          effective_status: "available",
+          restrictions: {},
+          system_managed: true,
+          created_at: now,
+          updated_at: now,
+          resource_version: 1
+        });
+      }
       sendJSON(res, engine);
       return true;
     }
@@ -1105,6 +1156,9 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
     }
     if (method === "DELETE" && !action) {
       newEngineInstances.splice(newEngineInstances.indexOf(engine), 1);
+      for (let index = newEngineBindings.length - 1; index >= 0; index -= 1) {
+        if (newEngineBindings[index].engine_instance_id === engine.id) newEngineBindings.splice(index, 1);
+      }
       sendJSON(res, { deleted: true });
       return true;
     }
@@ -1130,8 +1184,12 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
         sendJSON(res, newError("ERR_AIAPP_PROVIDER_CAPABILITY_UNAVAILABLE", 130229, "ProviderCapability 当前不可用，不能用于绑定。"));
         return true;
       }
+      if (capability.binding_policy === "required_immutable") {
+        sendJSON(res, newError("ERR_AIAPP_SYSTEM_ENGINE_BINDING_IMMUTABLE", 130427, "系统维护的能力绑定不能手动创建。"));
+        return true;
+      }
       const now = new Date().toISOString();
-      const binding = { id: `binding_${Math.random().toString(36).slice(2, 8)}`, provider_capability_revision: capability.revision, effective_status: body.enabled ? "available" : "disabled", created_at: now, updated_at: now, resource_version: 1, ...body };
+      const binding = { id: `binding_${Math.random().toString(36).slice(2, 8)}`, provider_capability_revision: capability.revision, effective_status: body.enabled ? "available" : "disabled", system_managed: false, created_at: now, updated_at: now, resource_version: 1, ...body };
       newEngineBindings.unshift(binding);
       sendJSON(res, binding);
       return true;
@@ -1146,12 +1204,20 @@ async function handleApplicationPlatformV08Mock(method: string, url: URL, req: I
       return true;
     }
     if (method === "PATCH") {
+      if (binding.system_managed) {
+        sendJSON(res, newError("ERR_AIAPP_SYSTEM_ENGINE_BINDING_IMMUTABLE", 130427, "系统维护的能力绑定不能修改。"));
+        return true;
+      }
       const body = await readJSON(req);
       Object.assign(binding, body, { effective_status: body.enabled === false ? "disabled" : "available", updated_at: new Date().toISOString(), resource_version: binding.resource_version + 1 });
       sendJSON(res, binding);
       return true;
     }
     if (method === "DELETE") {
+      if (binding.system_managed) {
+        sendJSON(res, newError("ERR_AIAPP_SYSTEM_ENGINE_BINDING_IMMUTABLE", 130427, "系统维护的能力绑定不能删除。"));
+        return true;
+      }
       newEngineBindings.splice(newEngineBindings.indexOf(binding), 1);
       sendJSON(res, { deleted: true });
       return true;

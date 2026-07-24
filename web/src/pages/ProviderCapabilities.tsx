@@ -143,7 +143,7 @@ export function ProviderCapabilities() {
         <ListTableViewport>
           <div className="table provider-capability-catalog-table" aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")} aria-busy={loading}>
             <div className="table-head provider-capability-catalog-row">
-              <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>Revision</span><span>{i18nText("auto.073d368bea8d", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.74643f80158b", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span>
+              <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>Revision</span><span>{i18nText("auto.073d368bea8d", {}, "application-platform")}</span><span>{i18nText("providerCapability.kind", {}, "application-platform")}</span><span>{i18nText("providerCapability.origin", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.74643f80158b", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span>
             </div>
             {loading && items.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.e62d54a8a125", {}, "application-platform")}</div> : null}
             {!loading && !error && items.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.1a123665dcb1", {}, "application-platform")}</div> : null}
@@ -165,6 +165,8 @@ export function ProviderCapabilities() {
                 <span><strong>{capability.name}</strong><small>{capability.id}</small></span>
                 <span>{capability.revision}</span>
                 <span>{capability.application_engine_type_id}</span>
+                <span><strong>{getStatusLabel(capability.kind)}</strong><small>{getStatusLabel(capability.binding_policy)}</small></span>
+                <span><StatusBadge value={capability.origin} /></span>
                 <span><StatusBadge value={capability.availability} /></span>
                 <span>{capability.models.length}</span>
                 <span>{capability.operations.length}</span>
@@ -294,6 +296,9 @@ export function ProviderCapabilityDetail() {
               <DetailField label={i18nText("auto.22e42dbdf684", {}, "application-platform")} value={displayValue(capability.provider.serving_platform)} />
               <DetailField label={i18nText("auto.5f9095b3994b", {}, "application-platform")} value={capability.id} />
               <DetailField label="Revision" value={capability.revision} />
+              <DetailField label={i18nText("providerCapability.kind", {}, "application-platform")} value={<StatusBadge value={capability.kind} />} />
+              <DetailField label={i18nText("providerCapability.origin", {}, "application-platform")} value={<StatusBadge value={capability.origin} />} />
+              <DetailField label={i18nText("providerCapability.bindingPolicy", {}, "application-platform")} value={<StatusBadge value={capability.binding_policy} />} />
               <DetailField label={i18nText("auto.39cbe62d4fe5", {}, "application-platform")} value={<StatusBadge value={capability.availability} />} />
               <DetailField label={i18nText("auto.74643f80158b", {}, "application-platform")} value={formatDateTime(capability.loaded_at)} />
               <DetailField label={i18nText("auto.999507106b6d", {}, "application-platform")} value={safeExternalURL(capability.provider.official_website) ? <a className="provider-sidebar-link" href={safeExternalURL(capability.provider.official_website)} target="_blank" rel="noreferrer">{i18nText("auto.bfd1132c4d9f", {}, "application-platform")}<ExternalLink aria-hidden="true" /></a> : "-"} />
@@ -339,7 +344,7 @@ export function ProviderCapabilityDetail() {
                 ) : null}
                 <ProviderCapabilityParameterPreview key={selectedVariant.id} variant={selectedVariant} contextLabel={`${capabilityDefinitionLabel(selectedOperation)} · ${selectedModel.display_name}`} />
               </>
-            ) : <div className="application-detail-empty">{i18nText("auto.ce6a4a5ddc53", {}, "application-platform")}</div>}
+            ) : <div className="application-detail-empty">{capability.kind === "engine_binding" ? i18nText("providerCapability.engineBindingNoCatalog", {}, "application-platform") : i18nText("auto.ce6a4a5ddc53", {}, "application-platform")}</div>}
             <ProviderCapabilityTechnicalDetails capability={capability} selectedVariant={selectedVariant} />
           </main>
         </div>

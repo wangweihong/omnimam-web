@@ -145,6 +145,13 @@
     "api_workflow": "API workflow",
     "provider_capability": "Provider capability",
     "comfyui_workflow": "ComfyUI workflow",
+    "catalog": "Capability catalog",
+    "engine_binding": "Engine binding",
+    "builtin": "Builtin",
+    "directory": "External directory",
+    "manual": "Manually managed",
+    "required_immutable": "Required and immutable",
+    "system_managed": "System managed",
     "fully_supported": "Fully supported",
     "unsupported": "Unsupported"
   },

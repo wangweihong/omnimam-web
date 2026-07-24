@@ -15,6 +15,12 @@
   },
   "actions": { "pause": "暂停", "enable": "启用" },
   "terminology": { "artifact": "制品" },
+  "providerCapability": {
+    "kind": "能力用途",
+    "origin": "加载来源",
+    "bindingPolicy": "绑定策略",
+    "engineBindingNoCatalog": "此能力只标识引擎基础运行时身份，不提供模型、Operation 或 Variant 目录。"
+  },
   "workflowTest": {
     "dagGroup": "DAG 组",
     "viewDagGroup": "查看 DAG 组详情",

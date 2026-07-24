@@ -15,6 +15,12 @@
   },
   "actions": { "pause": "Pause", "enable": "Enable" },
   "terminology": { "artifact": "Artifact" },
+  "providerCapability": {
+    "kind": "Capability kind",
+    "origin": "Load origin",
+    "bindingPolicy": "Binding policy",
+    "engineBindingNoCatalog": "This capability identifies the engine runtime only; it does not provide a model, operation, or variant catalog."
+  },
   "workflowTest": {
     "dagGroup": "DAG group",
     "viewDagGroup": "View DAG group details",

@@ -2760,12 +2760,12 @@
 }
 .provider-capability-catalog-table{
   width: 100%;
-  min-width: 1280px;
+  min-width: 1540px;
   border: 0;
   border-radius: 0;
 }
 .provider-capability-catalog-row{
-  grid-template-columns: 56px minmax(230px, 1.8fr) minmax(130px, .9fr) minmax(160px, 1fr) 112px 72px 96px 80px minmax(150px, 1fr) 72px;
+  grid-template-columns: 56px minmax(230px, 1.8fr) minmax(130px, .9fr) minmax(160px, 1fr) minmax(150px, 1fr) 120px 112px 72px 96px 80px minmax(150px, 1fr) 72px;
 }
 .provider-capability-catalog-row > span{
   min-width: 0;

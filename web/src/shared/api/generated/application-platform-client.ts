@@ -72,6 +72,9 @@ export interface ProviderCapability {
   id: string;
   name: string;
   description?: string;
+  kind: "catalog" | "engine_binding";
+  origin: "builtin" | "directory";
+  binding_policy: "manual" | "required_immutable";
   application_engine_type_id: string;
   revision: string;
   enabled: boolean;
@@ -245,6 +248,7 @@ export interface EngineCapabilityBinding {
   enabled: boolean;
   effective_status: "available" | "disabled" | "unavailable";
   restrictions: Record<string, unknown>;
+  system_managed: boolean;
   created_at: string;
   updated_at: string;
   resource_version: number;

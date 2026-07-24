@@ -98,6 +98,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
+import {
+  canMutateEngineCapabilityBinding,
+  isManualCatalogProviderCapability,
+  isManuallySelectableProviderCapability,
+} from "../shared/provider-capability-policy";
 
 import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 
@@ -1112,7 +1117,7 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
         <h2>{i18nText("auto.766075b559af", {}, "application-platform")}{engine.name}</h2>
         <div className="page-actions">
           <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} />{i18nText("auto.d3fc5f72dfd7", {}, "application-platform")}</button>
-          <button className="button primary" type="button" onClick={onCreate}><Link2 size={16} />{i18nText("auto.97f2a898bca8", {}, "application-platform")}</button>
+          {engine.application_engine_type_id !== "comfyui" ? <button className="button primary" type="button" onClick={onCreate}><Link2 size={16} />{i18nText("auto.97f2a898bca8", {}, "application-platform")}</button> : null}
         </div>
       </div>
       <div className="table application-platform-table">
@@ -1127,8 +1132,10 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
             <span><StatusBadge value={binding.effective_status} /></span>
             <span>{formatDateTime(binding.updated_at)}</span>
             <span className="task-actions">
-              <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={() => onEdit(binding)}><ServerCog size={15} /></button>
-              <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={() => onDelete(binding)}><Trash2 size={15} /></button>
+              {canMutateEngineCapabilityBinding(binding) ? <>
+                <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={() => onEdit(binding)}><ServerCog size={15} /></button>
+                <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={() => onDelete(binding)}><Trash2 size={15} /></button>
+              </> : <StatusBadge value="system_managed" />}
             </span>
           </div>
         ))}
@@ -1856,7 +1863,7 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
     setError(null);
     try {
       const resp = await list_provider_capabilities({ page_num: 0, page_size: 50, keyword: keyword || undefined, application_engine_type_id: engineTypeID || undefined, availability: availability || undefined });
-      setItems(resp.items || []);
+      setItems((resp.items || []).filter(isManualCatalogProviderCapability));
     } catch (err) {
       setError(err);
     } finally {
@@ -1886,7 +1893,7 @@ function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { 
             <span>{capability.models.length}</span>
             <span>{capability.operations.length}</span>
             <span>{capability.variants.length}</span>
-            <span className="task-actions"><button className="icon-button" type="button" title={capability.availability === "available" ? i18nText("auto.aee17dce691d", {}, "application-platform") : capability.unavailable_summary || i18nText("auto.291cd587f40c", {}, "application-platform")} aria-label={i18nText("auto.aee17dce691d", {}, "application-platform")} disabled={capability.availability !== "available"} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
+            <span className="task-actions"><button className="icon-button" type="button" title={isManuallySelectableProviderCapability(capability) ? i18nText("auto.aee17dce691d", {}, "application-platform") : capability.unavailable_summary || i18nText("auto.291cd587f40c", {}, "application-platform")} aria-label={i18nText("auto.aee17dce691d", {}, "application-platform")} disabled={!isManuallySelectableProviderCapability(capability)} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
           </div>
         ))}
         </div></ListTableViewport>
@@ -1903,6 +1910,9 @@ function ProviderCapabilitySummary({ capability, compact = false }: { capability
         [i18nText("auto.245cb3737921", {}, "application-platform"), capability.name],
         ["ID", capability.id],
         ["Revision", capability.revision],
+        [i18nText("providerCapability.kind", {}, "application-platform"), <StatusBadge value={capability.kind} />],
+        [i18nText("providerCapability.origin", {}, "application-platform"), <StatusBadge value={capability.origin} />],
+        [i18nText("providerCapability.bindingPolicy", {}, "application-platform"), <StatusBadge value={capability.binding_policy} />],
         [i18nText("auto.39cbe62d4fe5", {}, "application-platform"), capability.availability],
         [i18nText("auto.2f633c646a6f", {}, "application-platform"), String(capability.models.length)],
         ["Operation", String(capability.operations.length)],
