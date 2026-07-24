@@ -29,11 +29,11 @@ import {
   list_comfyui_workflow_test_runs,
   list_comfyui_workflow_input_candidates,
   list_comfyui_workflow_output_candidates,
-  list_comfyui_workflow_validations,
   list_comfyui_workflows,
   list_engine_instances,
   update_comfyui_workflow_metadata,
   type ComfyUITemplateParameterMapping,
+  type ApplicationEngineType,
   type ComfyUIWorkflow,
   type ComfyUIWorkflowConvertRequest,
   type ComfyUIWorkflowDetail,
@@ -42,7 +42,6 @@ import {
   type ComfyUIWorkflowTestRunDetail,
   type ComfyUIWorkflowOutputCandidate,
   type ComfyUIWorkflowTemplateContract,
-  type ComfyUIWorkflowValidation,
   type EngineInstanceSummary,
   type ErrorResponse,
 } from "../shared/api/generated/application-platform-client";
@@ -102,8 +101,9 @@ import {
   TooltipTrigger,
 } from "../components/ui/tooltip";
 
-import { formatDateTime, getAssetMediaTypeLabel, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
+import { formatDateTime, getActiveLocale, getAssetMediaTypeLabel, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
+import { getEngineCapabilityOptions } from "@/shared/application-workflow-capabilities";
 
 const pageSizes = [10, 20, 50, 100];
 const conversionTypes = [
@@ -144,7 +144,7 @@ function convertSchema() { return z.object({
   name: z.string().trim().min(1, i18nText("validation.templateNameRequired", {}, "application-platform")),
   description: z.string(),
   capability_definition_id: z.string().min(1, i18nText("validation.capabilityRequired", {}, "application-platform")),
-  workflow_validation_id: z.string().min(1, i18nText("validation.compatibleValidationRequired", {}, "application-platform")),
+  engine_instance_id: z.string().min(1, i18nText("validation.engineRequired", {}, "application-platform")),
   allowed_regions: z.string(),
 }); }
 
@@ -164,7 +164,6 @@ export function ApplicationWorkflows({
   const [pageNum, setPageNum] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [keyword, setKeyword] = useState("");
-  const [converted, setConverted] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [showImport, setShowImport] = useState(false);
@@ -179,7 +178,6 @@ export function ApplicationWorkflows({
         page_num: nextPage,
         page_size: pageSize,
         keyword: keyword || undefined,
-        converted: converted === "" ? undefined : converted === "true",
         sort_field: "created_at",
         sort_order: "desc",
       });
@@ -197,7 +195,6 @@ export function ApplicationWorkflows({
   }, [
     pageNum,
     pageSize,
-    converted,
     permissions.canRead,
   ]);
 
@@ -247,19 +244,6 @@ export function ApplicationWorkflows({
               placeholder={i18nText("auto.ac4430d7ef3e", {}, "application-platform")}
               aria-label={i18nText("auto.b5e96095a2ed", {}, "application-platform")}
             />
-            <ListSelectFilter
-              label={i18nText("auto.649535135368", {}, "application-platform")}
-              value={converted || "__all"}
-              onValueChange={(value) => {
-                setConverted(value === "__all" ? "" : value);
-                setPageNum(0);
-              }}
-              options={[
-                ["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")],
-                ["false", i18nText("auto.a2c0ee29e742", {}, "application-platform")],
-                ["true", i18nText("auto.44b11ebf44a2", {}, "application-platform")],
-              ]}
-            />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -288,7 +272,6 @@ export function ApplicationWorkflows({
                 <span>{i18nText("auto.b7bfb65958b1", {}, "application-platform")}</span>
                 <span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span>
                 <span>{i18nText("auto.2e3451dc607a", {}, "application-platform")}</span>
-                <span>{i18nText("auto.649535135368", {}, "application-platform")}</span>
                 <span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span>
               </div>
               {workflows.map((workflow, index) => (
@@ -316,9 +299,6 @@ export function ApplicationWorkflows({
                   </span>
                   <span><StatusBadge value={workflow.source_type} /></span>
                   <span><StatusBadge value={workflow.api_conversion_status} /></span>
-                  <span>
-                    <StatusBadge value={workflow.converted ? "converted" : "not_converted"} />
-                  </span>
                   <span>{formatTime(workflow.updated_at)}</span>
                 </div>
               ))}
@@ -363,13 +343,8 @@ export function ApplicationWorkflowDetail({
   const navigate = useNavigate();
   const toast = useToast();
   const [workflow, setWorkflow] = useState<ComfyUIWorkflowDetail | null>(null);
-  const [validations, setValidations] = useState<ComfyUIWorkflowValidation[]>(
-    [],
-  );
   const [engines, setEngines] = useState<EngineInstanceSummary[]>([]);
-  const [capabilityDefinitions, setCapabilityDefinitions] = useState<string[]>(
-    [],
-  );
+  const [comfyEngineType, setComfyEngineType] = useState<ApplicationEngineType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [auxiliaryError, setAuxiliaryError] = useState<unknown>(null);
@@ -398,14 +373,7 @@ export function ApplicationWorkflowDetail({
 
     setAuxiliaryError(null);
     try {
-      const [validationResponse, engineResponse, engineTypeResponse] = await Promise.all([
-        list_comfyui_workflow_validations({
-          workflow_id: workflowId,
-          page_num: 0,
-          page_size: 100,
-          sort_field: "validated_at",
-          sort_order: "desc",
-        }),
+      const [engineResponse, engineTypeResponse] = await Promise.all([
         list_engine_instances({
           page_num: 0,
           page_size: 100,
@@ -419,12 +387,8 @@ export function ApplicationWorkflowDetail({
           keyword: "comfyui",
         }),
       ]);
-      setValidations(unwrap(validationResponse).items || []);
       setEngines(engineResponse.items || []);
-      setCapabilityDefinitions(
-        engineTypeResponse.items.find((item) => item.id === "comfyui")
-          ?.capability_definition_ids || [],
-      );
+      setComfyEngineType(engineTypeResponse.items.find((item) => item.id === "comfyui") || null);
     } catch (nextError) {
       setAuxiliaryError(nextError);
     }
@@ -496,13 +460,7 @@ export function ApplicationWorkflowDetail({
     }
   }
 
-  const compatibleValidations = validations.filter(
-    (item) => item.status === "compatible",
-  );
-  const convertible =
-    workflow?.api_conversion_status === "ready" &&
-    !workflow.converted &&
-    compatibleValidations.length > 0;
+  const convertible = workflow?.api_conversion_status === "ready";
 
   return (
     <section className="application-platform-page workflow-detail-page">
@@ -538,7 +496,6 @@ export function ApplicationWorkflowDetail({
               label={i18nText("auto.2e3451dc607a", {}, "application-platform")}
               value={<StatusBadge value={workflow.api_conversion_status} />}
             />
-            <Detail label={i18nText("auto.33c1eb1c3de3", {}, "application-platform")} value={<StatusBadge value={workflow.converted ? "converted" : "not_converted"} />} />
             <Detail label="Checksum" value={workflow.source_checksum} />
             <Detail label={i18nText("auto.044c61d5106c", {}, "application-platform")} value={formatTime(workflow.created_at)} />
             <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatTime(workflow.updated_at)} />
@@ -595,9 +552,8 @@ export function ApplicationWorkflowDetail({
       {dialog === "convert" && workflow ? (
         <ConvertDialog
           workflow={workflow}
-          validations={compatibleValidations}
           engines={engines}
-          capabilityDefinitions={capabilityDefinitions}
+          engineType={comfyEngineType}
           busy={busy}
           error={dialogError}
           onCancel={() => setDialog(null)}
@@ -1556,18 +1512,16 @@ function MetadataDialog({
 
 function ConvertDialog({
   workflow,
-  validations,
   engines,
-  capabilityDefinitions,
+  engineType,
   busy,
   error,
   onCancel,
   onSubmit,
 }: {
   workflow: ComfyUIWorkflow;
-  validations: ComfyUIWorkflowValidation[];
   engines: EngineInstanceSummary[];
-  capabilityDefinitions: string[];
+  engineType: ApplicationEngineType | null;
   busy: boolean;
   error: unknown;
   onCancel: () => void;
@@ -1575,7 +1529,7 @@ function ConvertDialog({
 }) {
   const [inputs, setInputs] = useState<ComfyUIWorkflowInputCandidate[]>([]);
   const [outputs, setOutputs] = useState<ComfyUIWorkflowOutputCandidate[]>([]);
-  const [candidatesLoading, setCandidatesLoading] = useState(true);
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidatesError, setCandidatesError] = useState<unknown>(null);
   const exposable = inputs.filter(
     (item) => item.classification === "exposable",
@@ -1591,6 +1545,8 @@ function ConvertDialog({
   const [selectedOutputs, setSelectedOutputs] = useState<Set<string>>(new Set());
   const [allowedEngines, setAllowedEngines] = useState<Set<string>>(new Set());
   const [showEngineSelector, setShowEngineSelector] = useState(false);
+  const [showValidationEngineSelector, setShowValidationEngineSelector] = useState(false);
+  const [validationEngine, setValidationEngine] = useState<EngineInstanceSummary | null>(null);
   const [mappingTypes, setMappingTypes] = useState<
     Record<string, (typeof conversionTypes)[number]>
   >({});
@@ -1603,6 +1559,7 @@ function ConvertDialog({
   );
   const [contractError, setContractError] = useState("");
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
+  const capabilityOptions = useMemo(() => getEngineCapabilityOptions(engineType, getActiveLocale()), [engineType]);
   const {
     register,
     handleSubmit,
@@ -1614,15 +1571,21 @@ function ConvertDialog({
     defaultValues: {
       name: workflow.name,
       description: workflow.description || "",
-      capability_definition_id: capabilityDefinitions[0] || "",
-      workflow_validation_id: validations[0]?.id || "",
+      capability_definition_id: capabilityOptions[0]?.id || "",
+      engine_instance_id: "",
       allowed_regions: "",
     },
   });
-  const validationID = watch("workflow_validation_id");
+  const validationEngineID = watch("engine_instance_id");
+  const capabilityDefinitionID = watch("capability_definition_id");
 
   useEffect(() => {
-    const validation = validations.find((item) => item.id === validationID);
+    if (!capabilityDefinitionID && capabilityOptions[0]) {
+      setValue("capability_definition_id", capabilityOptions[0].id, { shouldValidate: true });
+    }
+  }, [capabilityDefinitionID, capabilityOptions, setValue]);
+
+  useEffect(() => {
     let active = true;
     setInputs([]);
     setOutputs([]);
@@ -1630,7 +1593,7 @@ function ConvertDialog({
     setSelectedFixed(new Set());
     setSelectedOutputs(new Set());
     setCandidatesError(null);
-    if (!validation) {
+    if (!validationEngineID) {
       setCandidatesLoading(false);
       return () => { active = false; };
     }
@@ -1638,11 +1601,11 @@ function ConvertDialog({
     Promise.all([
       list_comfyui_workflow_input_candidates({
         workflow_id: workflow.id,
-        engine_instance_id: validation.engine_instance_id,
+        engine_instance_id: validationEngineID,
       }),
       list_comfyui_workflow_output_candidates({
         workflow_id: workflow.id,
-        engine_instance_id: validation.engine_instance_id,
+        engine_instance_id: validationEngineID,
       }),
     ])
       .then(([inputResponse, outputResponse]) => {
@@ -1661,7 +1624,7 @@ function ConvertDialog({
         if (active) setCandidatesLoading(false);
       });
     return () => { active = false; };
-  }, [workflow.id, validationID, validations]);
+  }, [workflow.id, validationEngineID]);
 
   function submit(values: ConvertValues) {
     setContractError("");
@@ -1733,7 +1696,7 @@ function ConvertDialog({
         name: values.name.trim(),
         description: values.description.trim() || undefined,
         capability_definition_id: values.capability_definition_id,
-        workflow_validation_id: values.workflow_validation_id,
+        engine_instance_id: values.engine_instance_id,
         template_contract: templateContract,
         idempotency_key: idempotencyKey,
       });
@@ -1780,9 +1743,9 @@ function ConvertDialog({
                     <SelectValue placeholder={i18nText("auto.c850b9c8961b", {}, "application-platform")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {capabilityDefinitions.map((id) => (
-                      <SelectItem key={id} value={id}>
-                        {id}
+                    {capabilityOptions.map((option) => (
+                      <SelectItem key={option.id} value={option.id}>
+                        {option.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1790,30 +1753,19 @@ function ConvertDialog({
               </Field>
               <FormGridItem fullWidth>
                 <Field
-                  label={i18nText("auto.83bd126f0205", {}, "application-platform")}
+                  label={i18nText("workflow.conversionEngine", {}, "application-platform")}
                   required
-                  error={errors.workflow_validation_id?.message}
+                  error={errors.engine_instance_id?.message}
                 >
-                  <Select
-                    value={watch("workflow_validation_id")}
-                    onValueChange={(value) =>
-                      setValue("workflow_validation_id", value, {
-                        shouldValidate: true,
-                      })
-                    }
+                  <Button
+                    className="workflow-engine-selector-trigger"
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setShowValidationEngineSelector(true)}
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder={i18nText("auto.e62fcab76e63", {}, "application-platform")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {validations.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {engineName(engines, item.engine_instance_id)} /{" "}
-                          {formatTime(item.validated_at)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    {validationEngine?.name || i18nText("workflow.selectConversionEngine", {}, "application-platform")}
+                  </Button>
                 </Field>
               </FormGridItem>
             </FormGrid>
@@ -1982,6 +1934,20 @@ function ConvertDialog({
           onConfirm={(ids) => {
             setAllowedEngines(new Set(ids));
             setShowEngineSelector(false);
+          }}
+        /> : null}
+        {showValidationEngineSelector ? <EngineInstanceSelectorDialog
+          engineTypeID="comfyui"
+          title={i18nText("workflow.selectConversionEngine", {}, "application-platform")}
+          selectionMode="single"
+          selectedIDs={validationEngine ? [validationEngine.id] : []}
+          getDisabledReason={getComfyEngineDisabledReason}
+          onCancel={() => setShowValidationEngineSelector(false)}
+          onConfirm={(ids, selectedEngines) => {
+            const engine = selectedEngines[0] || engines.find((item) => item.id === ids[0]) || null;
+            setValidationEngine(engine);
+            setValue("engine_instance_id", ids[0] || "", { shouldValidate: true });
+            setShowValidationEngineSelector(false);
           }}
         /> : null}
       </DialogContent>

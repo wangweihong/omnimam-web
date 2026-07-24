@@ -10,7 +10,7 @@
     "nameRequired": "请输入名称",
     "templateNameRequired": "请输入模板名称",
     "capabilityRequired": "请选择能力定义",
-    "compatibleValidationRequired": "请选择 compatible 校验记录",
+    "engineRequired": "请选择用于转换校验的引擎实例",
     "runEngineRequired": "请选择运行实例"
   },
   "actions": { "pause": "暂停", "enable": "启用" },
@@ -34,6 +34,10 @@
     "textPreview": "节点 {{nodeId}} · 文本预览",
     "outputUnavailable": "该历史输出参数在当前实例中不可用",
     "legacyOutputs": "历史运行未保存输出参数快照"
+  },
+  "workflow": {
+    "conversionEngine": "转换校验引擎",
+    "selectConversionEngine": "选择转换校验引擎"
   },
   "capabilities": {
     "textToVideo": "文生视频", "imageToVideo": "图生视频", "videoEdit": "多模态参考生成",

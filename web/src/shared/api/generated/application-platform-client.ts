@@ -114,12 +114,18 @@ export interface ProviderCapabilityLoadResultListResponse {
   items: ProviderCapabilityLoadResult[];
 }
 
+export interface LocalizedCapabilityDefinitionNames {
+  "zh-CN": string[];
+  "en-US": string[];
+}
+
 export interface ApplicationEngineType {
   id: string;
   name: string;
   enabled: boolean;
   engine_adapter_id: string;
-  capability_definition_ids: string[];
+  operation_executors: Record<string, unknown>;
+  capability_definitions: LocalizedCapabilityDefinitionNames;
   authentication_types?: ("none" | "api_key" | "bearer_token" | "ak_sk")[];
 }
 
@@ -297,10 +303,6 @@ export interface ComfyUIWorkflow {
   api_conversion_status: ComfyUIAPIConversionStatus;
   source_checksum: string;
   api_workflow_checksum?: string | null;
-  converted: boolean;
-  converted_application_template_id?: string | null;
-  converted_template_version_id?: string | null;
-  converted_at?: string | null;
   created_at: string;
   updated_at: string;
   resource_version: number;
@@ -454,7 +456,7 @@ export interface ComfyUIWorkflowConvertRequest {
   name: string;
   description?: string;
   capability_definition_id: string;
-  workflow_validation_id: string;
+  engine_instance_id: string;
   template_contract: ComfyUIWorkflowTemplateContract;
   idempotency_key: string;
 }
@@ -633,7 +635,6 @@ export interface ApplicationTemplateVersion {
   provider_operation_id?: string | null;
   workflow_contract_revision?: string | null;
   source_comfyui_workflow_id?: string | null;
-  source_workflow_validation_id?: string | null;
   template_contract: Record<string, unknown>;
   comfyui_api_workflow?: Record<string, unknown> | null;
   published_at?: string | null;
@@ -984,7 +985,6 @@ export interface ListComfyuiWorkflowsParams {
   sort_order?: "asc" | "desc";
   created_after?: string;
   created_before?: string;
-  converted?: boolean;
   owner_user_id?: string;
 }
 
@@ -1210,7 +1210,7 @@ export async function delete_engine_capability_binding(params: DeleteEngineCapab
 }
 
 export async function list_comfyui_workflows(params: ListComfyuiWorkflowsParams = {}, options: RequestOptions = {}): Promise<ComfyUIWorkflowListResponse> {
-  return apiClient.get<ComfyUIWorkflowListResponse>("/comfyui-workflows", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","converted","owner_user_id"]) });
+  return apiClient.get<ComfyUIWorkflowListResponse>("/comfyui-workflows", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","owner_user_id"]) });
 }
 
 export async function import_comfyui_workflow(body: ComfyUIWorkflowImportRequest, options: RequestOptions = {}): Promise<ComfyUIWorkflowImportResult | ErrorResponse> {

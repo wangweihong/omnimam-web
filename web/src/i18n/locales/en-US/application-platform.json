@@ -10,7 +10,7 @@
     "nameRequired": "Enter a name",
     "templateNameRequired": "Enter a template name",
     "capabilityRequired": "Select a capability definition",
-    "compatibleValidationRequired": "Select a compatible validation record",
+    "engineRequired": "Select an engine instance for conversion validation",
     "runEngineRequired": "Select a run instance"
   },
   "actions": { "pause": "Pause", "enable": "Enable" },
@@ -34,6 +34,10 @@
     "textPreview": "Node {{nodeId}} · Text preview",
     "outputUnavailable": "This historical output parameter is unavailable on the current instance",
     "legacyOutputs": "This historical run did not save an output parameter snapshot"
+  },
+  "workflow": {
+    "conversionEngine": "Conversion validation engine",
+    "selectConversionEngine": "Select conversion validation engine"
   },
   "capabilities": {
     "textToVideo": "Text to video", "imageToVideo": "Image to video", "videoEdit": "Multimodal reference generation",

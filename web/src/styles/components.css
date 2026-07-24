@@ -2,7 +2,7 @@
 
 /* Component styles */
 .workflow-table{ font-size: var(--text-base); }
-.workflow-table .workflow-row{ grid-template-columns: 56px minmax(220px, 1.6fr) minmax(140px, 1fr) 120px 130px 170px; }
+.workflow-table .workflow-row{ grid-template-columns: 56px minmax(220px, 1.6fr) minmax(140px, 1fr) 120px 170px; }
 .workflow-row > span:first-child{ text-align: center; }
 .workflow-row strong, .workflow-row small{ display: block; }
 .workflow-row small{ margin-top: 3px; color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; }

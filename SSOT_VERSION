@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 62a3eda58bc8f8cc34449be1eaa056cde3340200
-tag: spec-v1.7.8
+commit: f4241befda82bccfe8de22846dc65ff1c00885c4
+tag: spec-v1.7.9
 domains:
   - ai-chatting
   - application-platform
@@ -28,3 +28,4 @@ notes:
   - spec-v1.7.6 restricts extractable ComfyUI outputs to object_info output nodes
   - spec-v1.7.7 removes EngineInstance/object_info dependency from workflow import and requires explicit instance selection for visual workflow conversion
   - spec-v1.7.8 adds the builtin ComfyUI runtime capability and immutable system-managed engine bindings
+  - spec-v1.7.9 enables repeated ComfyUI template conversion with direct EngineInstance validation and multilingual capability options
