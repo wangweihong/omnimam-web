@@ -13,7 +13,7 @@ import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
 import { Button, ErrorBoundary } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
-import { ArtifactsPage, Assets, CollectionsPage, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
+import { ArtifactsPage, AssetDetailPage, Assets, CollectionsPage, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
 import { Providers } from "./pages/Providers";
 import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
@@ -169,6 +169,7 @@ function AuthenticatedApp() {
 
   const layoutMode = workspaceHeader.layoutMode || "management";
   const canFullscreen = Boolean(workspaceHeader.fullscreenAvailable);
+  const assetViewerOpen = /^\/assets\/library\/[^/]+$/.test(location.pathname);
   const assetPermissions: AssetPermissions = {
     canCreate: hasPermission(me, "asset.create"),
     canUpload: hasPermission(me, "asset.upload"),
@@ -182,6 +183,7 @@ function AuthenticatedApp() {
     canManageCollections: hasPermission(me, "asset.collection.manage"),
     canReadRepresentations: hasPermission(me, "asset.representation.read"),
     canReadContent: hasPermission(me, "asset.content.read"),
+    canReadReferences: hasPermission(me, "asset.reference.read"),
     canReadStorage: hasPermission(me, "asset.storage.read")
   };
   const canvasPermissions = {
@@ -302,7 +304,7 @@ function AuthenticatedApp() {
       </aside>
       <main className="workspace">
         <RealtimeStatusBanner />
-        {!workspaceFullscreen ? (
+        {!workspaceFullscreen && !assetViewerOpen ? (
           <header className="workspace-header">
             <div className="workspace-heading">
               <h1>{workspaceHeader.title}</h1>
@@ -323,7 +325,7 @@ function AuthenticatedApp() {
               ) : null}
             </div>
           </header>
-        ) : (
+        ) : workspaceFullscreen ? (
           <button
             className="workspace-exit-fullscreen"
             type="button"
@@ -333,12 +335,13 @@ function AuthenticatedApp() {
           >
             <Minimize2 size={16} />
           </button>
-        )}
+        ) : null}
         <div className="workspace-content">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard me={me} />} />
             <Route path="/assets" element={<Navigate to="/assets/library" replace />} />
+            <Route path="/assets/library/:assetId/details" element={<AssetDetailPage permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId?" element={<Assets permissions={assetPermissions} />} />
             <Route path="/assets/artifacts" element={<ArtifactsPage permissions={assetPermissions} />} />
             <Route path="/assets/collections" element={<CollectionsPage permissions={assetPermissions} />} />
@@ -516,8 +519,8 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/assets")) {
     return {
-      title: pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : path("nav.assets", "nav.assetLibrary"),
-      layoutMode: pathname.startsWith("/assets/library") ? "workflow" : "management"
+      title: pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : pathname.endsWith("/details") ? path("nav.assets", "nav.assetLibrary", "shell.details") : path("nav.assets", "nav.assetLibrary"),
+      layoutMode: pathname.endsWith("/details") ? "management" : pathname.startsWith("/assets/library") ? "workflow" : "management"
     };
   }
   if (pathname === "/providers") {

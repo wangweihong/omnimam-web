@@ -77,4 +77,6 @@ DAG 运行详情属于高密度、强交互的运行工作台，不使用固定 
 
 素材完整详情的处理记录表按 representation 行提供局部展开。具备 `asset.representation.read` 时刷新表现形式详情；仅具备管理员 `asset.storage.read` 时才继续读取 Blob 与 StorageBackend。`object_key`、`root` 和 `config` 只在管理员展开面板中呈现，避免敏感物理定位进入普通素材摘要，并避免详情页初始加载产生全量存储链路请求。
 
+素材查看器采用独立的 AI Workspace 布局：深色预览舞台、可调整元数据侧栏、虚拟化缩略条以及预览/结构双模式。完整详情位于 `/assets/library/:assetId/details`，通过查询参数和路由 state 返回同一素材与原浏览上下文。视频播放统一交由 Apache-2.0 许可的 Video.js 管理，受控访问 URL 以 Representation MIME type 明确构造成 source，避免无扩展名签名 URL 被错误分类；Video.js 负责实时进度、拖动、暂停/播放、全屏、画中画，控制栏显示当前时间/总时长而非负数剩余时间，并把唯一的非 inline `VolumePanel` 放在进度条右侧。暂停态显示中央恢复播放标记，帧查看等占位按钮固定在视频舞台右下角，素材切换保持左右导航且视频焦点内方向键不触发素材切换。图片、视频、音频、文档和 PDF 可以进入只读编辑能力预览；视频编辑入口固定在舞台左上方，避免遮挡底部进度条，仅关闭与工具分类切换可用，所有会改变内容或保存版本的动作在正式编辑契约发布前保持禁用，不伪造处理结果。
+
 正式设计、SSOT 边界、组件组织和验收要求见 [`task-center-dag-run-detail-frontend-redesign.md`](./task-center-dag-run-detail-frontend-redesign.md)。

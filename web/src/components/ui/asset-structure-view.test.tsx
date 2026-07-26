@@ -1,0 +1,111 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
+import { AssetStructureView } from "./asset-structure-view";
+
+const api = vi.hoisted(() => ({
+  getLineage: vi.fn(),
+  listReferences: vi.fn(),
+  listUsages: vi.fn(),
+  getBlob: vi.fn(),
+  getBackend: vi.fn(),
+}));
+
+vi.mock("../../shared/api/generated/asset-library-client", () => ({
+  get_asset_lineage: api.getLineage,
+  list_asset_references: api.listReferences,
+  list_asset_usages: api.listUsages,
+  get_asset_blob: api.getBlob,
+  get_storage_backend: api.getBackend,
+}));
+
+const detail: AssetDetail = {
+  asset: {
+    id: "asset-1",
+    owner_user_id: "user-1",
+    display_name: "hero.png",
+    media_type: "image",
+    size_bytes: 4096,
+    source_type: "upload",
+    status: "active",
+    current_version_id: "version-1",
+    thumbnail_status: "ready",
+    labels: {},
+    tags: [],
+    label_sources: {},
+    tag_sources: {},
+    resource_version: 1,
+    created_at: "2026-07-26T08:00:00Z",
+    updated_at: "2026-07-26T08:00:00Z",
+  },
+  current_version: {
+    id: "version-1",
+    asset_id: "asset-1",
+    owner_user_id: "user-1",
+    version_no: 1,
+    status: "ready",
+    source_type: "upload",
+    profile_version: "default-v1",
+    expected_count: 1,
+    completed_count: 1,
+    failed_count: 0,
+    resource_version: 1,
+    created_at: "2026-07-26T08:00:00Z",
+    updated_at: "2026-07-26T08:00:00Z",
+  },
+  versions: [],
+  representations: [{
+    id: "representation-1",
+    asset_version_id: "version-1",
+    representation_type: "original",
+    profile: "source",
+    profile_version: "1",
+    blob_id: "blob-1",
+    status: "ready",
+    required: true,
+    retry_count: 0,
+    resource_version: 1,
+    created_at: "2026-07-26T08:00:00Z",
+    updated_at: "2026-07-26T08:00:00Z",
+  }],
+  collections: [],
+  reference_summary: { reference_count: 0, sources: [] },
+};
+
+function renderStructure(props: Partial<React.ComponentProps<typeof AssetStructureView>> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AssetStructureView
+        detail={detail}
+        canReadReferences={false}
+        canReadRepresentations
+        canReadStorage={false}
+        {...props}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe("AssetStructureView", () => {
+  it("does not call reference endpoints without asset.reference.read", () => {
+    renderStructure();
+    fireEvent.click(screen.getByRole("tab", { name: "Lineage" }));
+
+    expect(screen.getByText("Asset reference read permission is required")).toBeInTheDocument();
+    expect(api.getLineage).not.toHaveBeenCalled();
+    expect(api.listReferences).not.toHaveBeenCalled();
+    expect(api.listUsages).not.toHaveBeenCalled();
+  });
+
+  it("shows the storage topology without exposing administrator details", () => {
+    renderStructure();
+
+    expect(screen.getByText("Storage information is restricted")).toBeInTheDocument();
+    expect(screen.getByText("Storage backend information is restricted")).toBeInTheDocument();
+    expect(api.getBlob).not.toHaveBeenCalled();
+    expect(api.getBackend).not.toHaveBeenCalled();
+  });
+});
