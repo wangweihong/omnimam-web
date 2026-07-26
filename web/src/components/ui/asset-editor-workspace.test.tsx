@@ -35,12 +35,14 @@ const detail: AssetDetail = {
 
 describe("AssetEditorWorkspace", () => {
   it("allows tool-category navigation while keeping backend actions disabled", () => {
-    render(
+    const { container } = render(
       <TooltipProvider>
         <AssetEditorWorkspace detail={detail} url="/media/hero.png" onClose={() => undefined} />
       </TooltipProvider>,
     );
 
+    expect(container.querySelector(".asset-editor-workspace")).toHaveClass("asset-editor-workspace-floating-tools");
+    expect(screen.getByRole("navigation", { name: "Editing tools" })).toHaveAttribute("aria-orientation", "vertical");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Brightness" })).toBeDisabled();
 
@@ -54,7 +56,7 @@ describe("AssetEditorWorkspace", () => {
     ["audio", "Noise reduction", "Noise reduction level"],
     ["document", "Pages", "Delete page"],
   ] as const)("shows %s-specific navigation while keeping its actions disabled", (mediaType, category, action) => {
-    render(
+    const { container } = render(
       <TooltipProvider>
         <AssetEditorWorkspace
           detail={{ ...detail, asset: { ...detail.asset, media_type: mediaType } }}
@@ -64,6 +66,11 @@ describe("AssetEditorWorkspace", () => {
       </TooltipProvider>,
     );
 
+    if (mediaType === "video") {
+      expect(container.querySelector(".asset-editor-workspace")).toHaveClass("asset-editor-workspace-floating-tools");
+    } else {
+      expect(container.querySelector(".asset-editor-workspace")).not.toHaveClass("asset-editor-workspace-floating-tools");
+    }
     fireEvent.click(screen.getByRole("button", { name: category }));
     expect(screen.getByRole("button", { name: category })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: action })).toBeDisabled();

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssetDetail, UserAsset } from "../../shared/api/generated/asset-library-client";
@@ -34,30 +34,42 @@ function detail(mediaType: UserAsset["media_type"], name: string): AssetDetail {
   };
 }
 
-function renderViewer(assetDetail: AssetDetail, url = "/media/example") {
-  return render(<TooltipProvider><AssetMediaViewer detail={assetDetail} url={url} /></TooltipProvider>);
+function renderViewer(assetDetail: AssetDetail, url = "/media/example", onEnterEdit?: () => void) {
+  return render(<TooltipProvider><AssetMediaViewer detail={assetDetail} url={url} onEnterEdit={onEnterEdit} /></TooltipProvider>);
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("AssetMediaViewer", () => {
-  it("shows the live image zoom between the zoom-out and zoom-in controls", async () => {
-    renderViewer(detail("image", "poster.png"));
+  it("shows image zoom controls and moves the editor entry into the image toolbar", async () => {
+    const onEnterEdit = vi.fn();
+    const { container } = renderViewer(detail("image", "poster.png"), "/media/example", onEnterEdit);
 
     const zoomOut = screen.getByRole("button", { name: "Zoom out" });
     const zoomIn = screen.getByRole("button", { name: "Zoom in" });
     const scale = screen.getByRole("status", { name: "Current zoom: 100%" });
+    const enterEditMode = screen.getByRole("button", { name: "Enter edit mode" });
 
     expect(scale).toHaveTextContent("100%");
     expect(zoomOut.compareDocumentPosition(scale) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(scale.compareDocumentPosition(zoomIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit image" })).not.toBeInTheDocument();
+    expect(container.querySelector(".asset-image-tools")).toContainElement(enterEditMode);
+    expect(enterEditMode).toHaveAttribute("data-size", "icon");
+
+    fireEvent.click(enterEditMode);
+    expect(onEnterEdit).toHaveBeenCalledOnce();
 
     fireEvent.click(zoomIn);
     await waitFor(() => expect(scale).not.toHaveTextContent("100%"));
   });
 
-  it("renders real video controls while keeping advanced tools disabled", () => {
-    const { container } = renderViewer(detail("video", "preview.mp4"));
+  it("renders real video controls while keeping advanced tools disabled", async () => {
+    const onEnterEdit = vi.fn();
+    const { container } = renderViewer(detail("video", "preview.mp4"), "/media/example", onEnterEdit);
 
     expect(container.querySelector(".video-js")).toBeInTheDocument();
     const progress = container.querySelector(".vjs-progress-control");
@@ -70,11 +82,41 @@ describe("AssetMediaViewer", () => {
     expect(container.querySelector(".vjs-volume-panel-vertical")).toBeInTheDocument();
     expect(container.querySelector(".vjs-mute-control")).toBeEnabled();
     expect(progress!.compareDocumentPosition(volume!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const pictureInPicture = container.querySelector(".vjs-picture-in-picture-control");
+    const fullscreen = container.querySelector(".vjs-fullscreen-control");
+    expect(volume!.compareDocumentPosition(pictureInPicture!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pictureInPicture!.compareDocumentPosition(fullscreen!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const videoTools = screen.getByRole("button", { name: "Video tools" });
+    expect(videoTools).toHaveAttribute("aria-expanded", "false");
+    fireEvent.pointerEnter(videoTools, { pointerType: "mouse" });
+    await waitFor(() => expect(videoTools).toHaveAttribute("aria-expanded", "true"));
     expect(screen.getByRole("button", { name: "Frame viewer" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Keyframes" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Step frame" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Capture frame" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Frame viewer" })).toHaveTextContent("");
+    const enterEditMode = screen.getByRole("button", { name: "Enter edit mode" });
+    expect(enterEditMode).toHaveAttribute("data-size", "icon");
+    expect(enterEditMode).toHaveTextContent("");
+    expect(container.querySelectorAll(".asset-video-tool-button")).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "Video tools" })).toBeInTheDocument();
+    fireEvent.click(enterEditMode);
+    expect(onEnterEdit).toHaveBeenCalledOnce();
+    expect(container.querySelector(".asset-video-secondary-controls")).toBeInTheDocument();
+    expect(container.querySelector(".vjs-fullscreen-control")).toBeInTheDocument();
+    expect(container.querySelector(".vjs-skip-backward-5")).not.toBeInTheDocument();
+    expect(container.querySelector(".vjs-skip-forward-5")).not.toBeInTheDocument();
+  });
+
+  it("shows a central replay action when playback ends", () => {
+    const { container } = renderViewer(detail("video", "preview.mp4"));
+    const video = container.querySelector("video");
+    expect(video).toBeInTheDocument();
+
+    fireEvent.ended(video!);
+
+    expect(screen.getByRole("button", { name: "Replay video" })).toBeInTheDocument();
+    expect(container.querySelector(".asset-video-ended")).toBeInTheDocument();
   });
 
   it("falls back cleanly when the browser cannot generate an audio waveform", async () => {

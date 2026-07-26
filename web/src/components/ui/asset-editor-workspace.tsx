@@ -39,9 +39,13 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
   const groups = useMemo(() => getEditorGroups(detail.asset.media_type), [detail.asset.media_type]);
   const [activeGroupID, setActiveGroupID] = useState(groups[0]?.id || "");
   const activeGroup = groups.find((group) => group.id === activeGroupID) || groups[0];
+  const usesFloatingToolrail = detail.asset.media_type === "image" || detail.asset.media_type === "video";
 
   return (
-    <section className="asset-editor-workspace" aria-label={i18nText("workspace.editorMode", {}, "asset-library")}>
+    <section
+      className={`asset-editor-workspace ${usesFloatingToolrail ? "asset-editor-workspace-floating-tools" : ""}`}
+      aria-label={i18nText("workspace.editorMode", {}, "asset-library")}
+    >
       <header className="asset-editor-topbar">
         <div className="asset-editor-primary-actions">
           <DisabledEditorAction icon={<Save />} label={i18nText("workspace.editorSave", {}, "asset-library")} />
@@ -60,7 +64,7 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
         </div>
       </header>
 
-      <nav className="asset-editor-toolrail" aria-label={i18nText("workspace.editorTools", {}, "asset-library")}>
+      <nav className="asset-editor-toolrail" aria-label={i18nText("workspace.editorTools", {}, "asset-library")} aria-orientation="vertical">
         {groups.map((group) => (
           <button
             key={group.id}

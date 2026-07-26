@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   FilePenLine,
@@ -7,6 +7,7 @@ import {
   Maximize2,
   Minus,
   RotateCcw,
+  Settings,
   SkipForward,
   Volume2,
   ZoomIn,
@@ -18,15 +19,17 @@ import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
 import { translate as i18nText } from "@/i18n";
 import { Button } from "./button";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 interface AssetMediaViewerProps {
   detail: AssetDetail;
   url?: string;
   mimeType?: string;
+  onEnterEdit?: () => void;
 }
 
-export function AssetMediaViewer({ detail, url, mimeType }: AssetMediaViewerProps) {
+export function AssetMediaViewer({ detail, url, mimeType, onEnterEdit }: AssetMediaViewerProps) {
   const asset = detail.asset;
   const content = detail.current_version?.content;
 
@@ -35,11 +38,11 @@ export function AssetMediaViewer({ detail, url, mimeType }: AssetMediaViewerProp
   }
 
   if (asset.media_type === "image" && url) {
-    return <AssetImageViewer detail={detail} url={url} />;
+    return <AssetImageViewer detail={detail} url={url} onEnterEdit={onEnterEdit} />;
   }
 
   if (asset.media_type === "video" && url) {
-    return <AssetVideoViewer detail={detail} url={url} mimeType={mimeType} />;
+    return <AssetVideoViewer detail={detail} url={url} mimeType={mimeType} onEnterEdit={onEnterEdit} />;
   }
 
   if (asset.media_type === "audio" && url) {
@@ -79,7 +82,11 @@ export function AssetMediaViewer({ detail, url, mimeType }: AssetMediaViewerProp
   );
 }
 
-function AssetImageViewer({ detail, url }: { detail: AssetDetail; url: string }) {
+function AssetImageViewer({ detail, url, onEnterEdit }: {
+  detail: AssetDetail;
+  url: string;
+  onEnterEdit?: () => void;
+}) {
   const [scale, setScale] = useState(1);
   const scalePercent = Math.round(scale * 100);
 
@@ -107,7 +114,11 @@ function AssetImageViewer({ detail, url }: { detail: AssetDetail; url: string })
               <ViewerToolButton label={i18nText("workspace.zoomIn", {}, "asset-library")} onClick={() => zoomIn()}><ZoomIn /></ViewerToolButton>
               <ViewerToolButton label={i18nText("workspace.originalSize", {}, "asset-library")} onClick={() => resetTransform()}><RotateCcw /></ViewerToolButton>
               <ViewerToolButton label={i18nText("workspace.fitWindow", {}, "asset-library")} onClick={() => centerView(1)}><Maximize2 /></ViewerToolButton>
-              <DisabledMediaEditAction label={i18nText("workspace.editImage", {}, "asset-library")} />
+              {onEnterEdit ? (
+                <ViewerToolButton label={i18nText("workspace.enterEditorMode", {}, "asset-library")} onClick={onEnterEdit}>
+                  <FilePenLine />
+                </ViewerToolButton>
+              ) : null}
             </div>
           </div>
         )}
@@ -116,8 +127,28 @@ function AssetImageViewer({ detail, url }: { detail: AssetDetail; url: string })
   );
 }
 
-function AssetVideoViewer({ detail, url, mimeType }: { detail: AssetDetail; url: string; mimeType?: string }) {
+function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
+  detail: AssetDetail;
+  url: string;
+  mimeType?: string;
+  onEnterEdit?: () => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<ReturnType<typeof videojs>>();
+  const hideTimerRef = useRef<number>();
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const [videoToolsOpen, setVideoToolsOpen] = useState(false);
+
+  const revealControls = useCallback(() => {
+    window.clearTimeout(hideTimerRef.current);
+    setControlsVisible(true);
+    hideTimerRef.current = window.setTimeout(() => {
+      const container = containerRef.current;
+      if (container?.contains(document.activeElement)) return;
+      setControlsVisible(false);
+    }, 1800);
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -147,27 +178,117 @@ function AssetVideoViewer({ detail, url, mimeType }: { detail: AssetDetail; url:
           "timeDivider",
           "durationDisplay",
           "progressControl",
-          "pictureInPictureToggle",
           "volumePanel",
+          "pictureInPictureToggle",
           "fullscreenToggle",
         ],
         volumePanel: { inline: false },
       },
     });
+    playerRef.current = player;
+
+    const handlePlay = () => {
+      setEnded(false);
+      revealControls();
+    };
+    const handleEnded = () => {
+      setEnded(true);
+      revealControls();
+    };
+    const handleTimeUpdate = () => {
+      const duration = player.duration();
+      const currentTime = player.currentTime();
+      if (
+        typeof duration === "number"
+        && Number.isFinite(duration)
+        && duration > 0
+        && typeof currentTime === "number"
+        && currentTime >= duration
+      ) {
+        player.pause();
+        setEnded(true);
+      }
+    };
+    player.on("play", handlePlay);
+    player.on("ended", handleEnded);
+    player.on("timeupdate", handleTimeUpdate);
+    revealControls();
+
     return () => {
+      window.clearTimeout(hideTimerRef.current);
+      playerRef.current = undefined;
       player.dispose();
     };
-  }, [detail.asset.display_name, detail.asset.format, mimeType, url]);
+  }, [detail.asset.display_name, detail.asset.format, mimeType, revealControls, url]);
+
+  function replay() {
+    const player = playerRef.current;
+    if (!player) return;
+    player.currentTime(0);
+    setEnded(false);
+    void player.play();
+    revealControls();
+  }
 
   return (
-    <div className="asset-video-viewer">
+    <div
+      className={`asset-video-viewer ${controlsVisible ? "asset-video-controls-visible" : "asset-video-controls-hidden"} ${ended ? "asset-video-ended" : ""}`}
+      onPointerMove={revealControls}
+      onPointerDown={revealControls}
+      onFocusCapture={() => {
+        window.clearTimeout(hideTimerRef.current);
+        setControlsVisible(true);
+      }}
+      onBlurCapture={revealControls}
+    >
       <div ref={containerRef} className="asset-video-player-host" />
-      <div className="asset-video-advanced-tools">
-        <DisabledVideoTool icon={<FilePenLine />} label={i18nText("workspace.frameViewer", {}, "asset-library")} />
-        <DisabledVideoTool icon={<KeyRound />} label={i18nText("workspace.keyframes", {}, "asset-library")} />
-        <DisabledVideoTool icon={<SkipForward />} label={i18nText("workspace.frameStep", {}, "asset-library")} />
-        <DisabledVideoTool icon={<Camera />} label={i18nText("workspace.captureFrame", {}, "asset-library")} />
+      <div className="asset-video-secondary-controls" aria-hidden={!controlsVisible}>
+        {onEnterEdit ? (
+          <VideoToolButton
+            icon={<FilePenLine />}
+            label={i18nText("workspace.enterEditorMode", {}, "asset-library")}
+            onClick={onEnterEdit}
+          />
+        ) : null}
+        <HoverCard open={videoToolsOpen} onOpenChange={setVideoToolsOpen} openDelay={100} closeDelay={160}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <HoverCardTrigger asChild>
+                <Button
+                  className="asset-video-tool-button"
+                  variant="outline"
+                  size="icon"
+                  type="button"
+                  aria-label={i18nText("workspace.videoTools", {}, "asset-library")}
+                  aria-expanded={videoToolsOpen}
+                  onClick={() => setVideoToolsOpen((open) => !open)}
+                >
+                  <Settings />
+                </Button>
+              </HoverCardTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="left">{i18nText("workspace.videoTools", {}, "asset-library")}</TooltipContent>
+          </Tooltip>
+          <HoverCardContent
+            className="asset-video-tools-popover"
+            side="top"
+            align="end"
+            sideOffset={4}
+            role="group"
+            aria-label={i18nText("workspace.videoTools", {}, "asset-library")}
+          >
+            <VideoToolButton icon={<FilePenLine />} label={i18nText("workspace.frameViewer", {}, "asset-library")} disabled />
+            <VideoToolButton icon={<KeyRound />} label={i18nText("workspace.keyframes", {}, "asset-library")} disabled />
+            <VideoToolButton icon={<SkipForward />} label={i18nText("workspace.frameStep", {}, "asset-library")} disabled />
+            <VideoToolButton icon={<Camera />} label={i18nText("workspace.captureFrame", {}, "asset-library")} disabled />
+          </HoverCardContent>
+        </HoverCard>
       </div>
+      {ended ? (
+        <Button className="asset-video-replay" variant="outline" size="icon" type="button" onClick={replay} aria-label={i18nText("workspace.replayVideo", {}, "asset-library")}>
+          <RotateCcw />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -254,16 +375,44 @@ function ViewerToolButton({ label, onClick, children, dark = false }: { label: s
   );
 }
 
-function DisabledVideoTool({ icon, label }: { icon: React.ReactNode; label: string }) {
-  return (
+function VideoToolButton({
+  icon,
+  label,
+  onClick,
+  disabled = false,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  const button = (
+    <Button
+      className="asset-video-tool-button"
+      variant="outline"
+      size="icon"
+      type="button"
+      disabled={disabled}
+      aria-disabled={disabled || undefined}
+      aria-label={label}
+      onClick={onClick}
+    >
+      {icon}
+    </Button>
+  );
+
+  return disabled ? (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="asset-disabled-action" tabIndex={0}>
-          <Button className="asset-video-tool-button" variant="outline" size="icon" type="button" disabled aria-disabled="true" aria-label={label}>
-            {icon}
-          </Button>
+          {button}
         </span>
       </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  ) : (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );

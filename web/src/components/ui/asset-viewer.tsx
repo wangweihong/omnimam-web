@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   PanelRightClose,
   PanelRightOpen,
+  Play,
   RefreshCw,
   Share2,
 } from "lucide-react";
@@ -141,7 +142,7 @@ export function AssetViewer({
         else onClose();
         return;
       }
-      if (editorOpen || mode !== "preview" || asset?.media_type === "video" || isInteractiveTarget(event.target)) return;
+      if (editorOpen || mode !== "preview" || isInteractiveTarget(event.target)) return;
       if (event.key === "ArrowLeft" && previous) onNavigate(previous);
       if (event.key === "ArrowRight" && next) onNavigate(next);
     }
@@ -246,15 +247,20 @@ export function AssetViewer({
                       action={<Button variant="outline" size="sm" type="button" onClick={() => void access.refetch()}><RefreshCw />{i18nText("storage.retry", {}, "asset-library")}</Button>}
                     />
                   ) : (
-                    <AssetMediaViewer detail={detail} url={access.data?.access_url} mimeType={representation?.mime_type} />
+                    <AssetMediaViewer
+                      detail={detail}
+                      url={access.data?.access_url}
+                      mimeType={representation?.mime_type}
+                      onEnterEdit={asset.media_type === "image" || asset.media_type === "video" ? () => setEditorOpen(true) : undefined}
+                    />
                   )}
-                  {!editorOpen && isEditorMediaType(asset.media_type) ? (
+                  {!editorOpen && isEditorMediaType(asset.media_type) && (!["image", "video"].includes(asset.media_type) || !access.data?.access_url) ? (
                     <Button className={`asset-viewer-enter-editor ${asset.media_type === "video" ? "asset-viewer-enter-editor-video" : ""}`} variant="outline" size="sm" type="button" onClick={() => setEditorOpen(true)}>
                       <FilePenLine />{i18nText("workspace.enterEditorMode", {}, "asset-library")}
                     </Button>
                   ) : null}
-                  {!editorOpen ? <ViewerNavigationButton direction="previous" asset={previous} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
-                  {!editorOpen ? <ViewerNavigationButton direction="next" asset={next} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
+                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="previous" asset={previous} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
+                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="next" asset={next} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
                   {!editorOpen && viewerPanelCollapsed ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -406,11 +412,31 @@ function ViewerNavigationButton({ direction, asset, contextAvailable, onNavigate
 
 function AssetFilmstrip({ assets, currentId, disabled, onNavigate }: { assets: UserAsset[]; currentId: string; disabled: boolean; onNavigate: (asset: UserAsset) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const wheelUnlockTimerRef = useRef<number>();
+  const wheelLockedRef = useRef(false);
   const virtualizer = useVirtualizer({ count: assets.length, getScrollElement: () => ref.current, estimateSize: () => 88, horizontal: true, overscan: 4 });
   const currentIndex = Math.max(0, assets.findIndex((asset) => asset.id === currentId));
   useEffect(() => virtualizer.scrollToIndex(currentIndex, { align: "center" }), [currentIndex, virtualizer]);
+  useEffect(() => () => window.clearTimeout(wheelUnlockTimerRef.current), []);
+
+  function handleWheel(event: React.WheelEvent<HTMLDivElement>) {
+    if (disabled || wheelLockedRef.current) return;
+    const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if (Math.abs(delta) < 4) return;
+    const target = assets[currentIndex + (delta > 0 ? 1 : -1)];
+    if (!target) return;
+
+    event.preventDefault();
+    wheelLockedRef.current = true;
+    window.clearTimeout(wheelUnlockTimerRef.current);
+    wheelUnlockTimerRef.current = window.setTimeout(() => {
+      wheelLockedRef.current = false;
+    }, 180);
+    onNavigate(target);
+  }
+
   return (
-    <div ref={ref} className="asset-filmstrip" aria-disabled={disabled || undefined}>
+    <div ref={ref} className="asset-filmstrip" aria-disabled={disabled || undefined} onWheel={handleWheel}>
       <div className="asset-filmstrip-spacer" style={{ width: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => (
           <FilmstripItem
@@ -429,10 +455,11 @@ function AssetFilmstrip({ assets, currentId, disabled, onNavigate }: { assets: U
 
 function FilmstripItem({ asset, active, disabled, style, onClick }: { asset: UserAsset; active: boolean; disabled: boolean; style: React.CSSProperties; onClick: () => void }) {
   const media = useAssetMediaUrl(asset, "thumbnail", true);
+  const showsPlayBadge = asset.media_type === "audio" || asset.media_type === "video";
   return (
     <button type="button" className={`asset-filmstrip-item ${active ? "active" : ""}`} style={style} onClick={onClick} aria-label={asset.display_name} disabled={disabled}>
-      <span className={`asset-filmstrip-type-dot asset-filmstrip-type-dot-${asset.media_type}`} aria-hidden="true" />
       {media.data ? <img src={media.data} alt="" /> : <span className="asset-filmstrip-fallback">{getAssetMediaTypeLabel(asset.media_type)}</span>}
+      {showsPlayBadge ? <span className="asset-filmstrip-play-badge" aria-hidden="true"><Play /></span> : null}
       <span className="asset-filmstrip-name">{asset.display_name}</span>
     </button>
   );
@@ -463,7 +490,7 @@ function formatBytes(value: number) {
 }
 
 function isInteractiveTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest("button, input, textarea, select, a, [contenteditable='true']"));
+  return target instanceof HTMLElement && Boolean(target.closest("button, input, textarea, select, a, [role='slider'], [contenteditable='true']"));
 }
 
 function triggerDownload(url: string, name: string) {
