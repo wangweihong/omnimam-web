@@ -53,13 +53,25 @@ export function CollectionFolderBrowser({
               onDoubleClick={() => onOpen(collection)}
               onKeyDown={(event: KeyboardEvent<HTMLElement>) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(collection); } }}
             >
-              {mode === "list" && !root ? <span className="table-sequence-cell">{index + 1}</span> : null}
-              <span className="collection-folder-icon" style={{ "--collection-color": collection.color || "var(--muted-strong)" } as CSSProperties}><Folder aria-hidden="true" /></span>
-              <span className="collection-folder-copy">
-                <strong title={collection.name}>{collection.name}</strong>
-                <small>{i18nText("collections.childAndAssetCount", { children: childCount(collection.id), assets: collection.item_count }, "asset-library")}</small>
-              </span>
-              {mode === "list" && !root ? <><span>{formatDateTime(collection.updated_at)}</span><span>-</span></> : null}
+              {mode === "list" && !root ? <>
+                <span className="collection-folder-selection-spacer" aria-hidden="true" />
+                <span className="table-sequence-cell">{index + 1}</span>
+                <span className="collection-folder-list-identity">
+                  <span className="collection-folder-icon" style={{ "--collection-color": collection.color || "var(--muted-strong)" } as CSSProperties}><Folder aria-hidden="true" /></span>
+                  <span className="collection-folder-copy">
+                    <strong title={collection.name}>{collection.name}</strong>
+                    <small>{i18nText("collections.childAndAssetCount", { children: childCount(collection.id), assets: collection.item_count }, "asset-library")}</small>
+                  </span>
+                </span>
+                <span>{formatDateTime(collection.updated_at)}</span>
+                <span>-</span>
+              </> : <>
+                <span className="collection-folder-icon" style={{ "--collection-color": collection.color || "var(--muted-strong)" } as CSSProperties}><Folder aria-hidden="true" /></span>
+                <span className="collection-folder-copy">
+                  <strong title={collection.name}>{collection.name}</strong>
+                  <small>{i18nText("collections.childAndAssetCount", { children: childCount(collection.id), assets: collection.item_count }, "asset-library")}</small>
+                </span>
+              </>}
             </article>
           </ContextMenuTrigger>
           <ContextMenuContent>

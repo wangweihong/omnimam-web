@@ -103,6 +103,28 @@ describe("CollectionFolderBrowser", () => {
     fireEvent.keyDown(view.getByRole("button", { name: /root/ }), { key: "Enter" });
     expect(onOpen).toHaveBeenCalledWith(root);
   });
+
+  it("keeps the selection column empty and aligns the sequence after it in list view", () => {
+    const root = collection("root", null, 0);
+    const view = renderWithProviders(
+      <CollectionFolderBrowser
+        collections={[root]}
+        allCollections={[root]}
+        mode="list"
+        canManage
+        onOpen={vi.fn()}
+        onCreateChild={vi.fn()}
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    const row = view.getByRole("button", { name: /root/ });
+
+    expect(row.children[0]).toHaveClass("collection-folder-selection-spacer");
+    expect(row.children[1]).toHaveClass("table-sequence-cell");
+    expect(row.children[1]).toHaveTextContent("1");
+    expect(row.children[2]).toHaveClass("collection-folder-list-identity");
+  });
 });
 
 describe("AssetQuickDetailPanel", () => {

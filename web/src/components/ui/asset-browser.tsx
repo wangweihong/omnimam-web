@@ -332,8 +332,8 @@ function AssetListHeader({ compact, mode, selectedIds, assets, sortField, sortOr
   if (compact) {
     return (
       <div className={cn("asset-list-header", mode === "list" ? "collection-asset-list-columns" : "collection-grid-sort-header")} role="row">
-        {mode === "list" ? <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span> : null}
         <span role="columnheader" className="collection-grid-select-all">{selection}</span>
+        {mode === "list" ? <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span> : null}
         <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
         <SortableAssetHeader field="updated_at" label={i18nText("auto.e1f31660a02b", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
         <SortableAssetHeader field="size_bytes" label={i18nText("auto.d7b4df1af76d", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
@@ -444,8 +444,8 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
     if (compactHeader) {
       item = (
         <article {...itemProps} className={cn(itemProps.className, "collection-asset-list-columns")} style={{ minHeight: rowHeight }}>
-          <span className="table-sequence-cell">{displayIndex + 1}</span>
           <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
+          <span className="table-sequence-cell">{displayIndex + 1}</span>
           <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong><small>{asset.format || "-"}</small></span></span>
           <span>{formatDateTime(asset.updated_at)}</span>
           <span>{formatBytes(asset.size_bytes)}</span>

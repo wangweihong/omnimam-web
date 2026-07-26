@@ -52,7 +52,7 @@ function videoAsset(): UserAsset {
   };
 }
 
-function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | ""; itemIndexOffset?: number } = {}) {
+function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | ""; itemIndexOffset?: number; compactHeader?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -65,6 +65,7 @@ function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "
         sortExplicit={false}
         selectedMediaType={options.selectedMediaType}
         itemIndexOffset={options.itemIndexOffset}
+        compactHeader={options.compactHeader}
         selectedIds={new Set()}
         queryKey="query"
         allowControlledPreview={false}
@@ -214,5 +215,20 @@ describe("AssetBrowser conditional list columns", () => {
     const view = renderBrowser([asset()], { mode: "list", itemIndexOffset: 2 });
 
     expect(view.getByText("3")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["standard", false],
+    ["collection", true],
+  ])("places the checkbox before the sequence in the %s asset list", (_label, compactHeader) => {
+    const view = renderBrowser([asset()], { mode: "list", compactHeader });
+    const header = view.container.querySelector<HTMLElement>(".asset-list-header");
+    const row = view.container.querySelector<HTMLElement>("[data-asset-id='asset-1']");
+
+    expect(header?.children[0].querySelector("[role='checkbox']")).not.toBeNull();
+    expect(header?.children[1]).toHaveTextContent(/序号|Sequence/);
+    expect(row?.children[0].querySelector("[role='checkbox']")).not.toBeNull();
+    expect(row?.children[1]).toHaveClass("table-sequence-cell");
+    expect(row?.children[1]).toHaveTextContent("1");
   });
 });

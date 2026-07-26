@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Keep the Asset Library and Collection workspace deployable, visually consistent, and aligned with the released asset-library S1/S2 contracts. The latest task simplified Collection content filtering so the default state shows direct child Collections and associated Assets together, while each visible type filter can be toggled on and off.
+Keep the Asset Library and Collection workspace deployable, visually consistent, and aligned with the released asset-library S1/S2 contracts. The latest task changed Asset list-view columns so the selection checkbox appears before the sequence number in both the main Asset Library and Collection workspace.
 
 ## Completed work in this session
 
@@ -44,6 +44,10 @@ Keep the Asset Library and Collection workspace deployable, visually consistent,
 15. Reused the “All assets” media-type filter treatment for the active Collection filter: blue border, blue-tinted background, blue text, and inset underline.
 16. Added `aria-pressed` state and an accessible filter-group label.
 17. Hid the content-type filter group at the Collection root, where the API only provides top-level Collections and an Asset filter would be misleading.
+18. Moved the select-all checkbox before the sequence header in the shared Asset list header.
+19. Moved each Asset row checkbox before its sequence number in both standard and compact Collection list variants.
+20. Preserved mixed Collection-list alignment by adding an empty selection cell to child-Collection rows, then placing their sequence number in the second column and grouping the folder icon with the name cell.
+21. Swapped the first two Collection-list column widths to `44px / 56px` for selection and sequence respectively.
 
 ## Files added, modified, or removed
 
@@ -51,14 +55,15 @@ Keep the Asset Library and Collection workspace deployable, visually consistent,
 - Modified the Collection breadcrumb styles in `web/src/styles/components.css`.
 - Modified `web/src/components/ui/collection-workspace.tsx`.
 - Updated `web/src/components/ui/collection-workspace.test.tsx`.
+- Modified `web/src/components/ui/asset-browser.tsx`.
+- Updated `web/src/components/ui/asset-browser.component.test.tsx`.
 - Modified `web/src/components/ui/collection-workspace-state.ts`.
 - Updated `web/src/components/ui/collection-workspace-state.test.ts`.
 - Modified `web/src/i18n/locales/zh-CN/asset-library.json`.
 - Modified `web/src/i18n/locales/en-US/asset-library.json`.
+- Updated tracked `web/tsconfig.tsbuildinfo` during typecheck/build verification.
 - Refreshed `docs/HANDOFF.md`.
 - No files were added or removed by this task.
-
-The working tree already contained broader uncommitted and untracked Asset Library/Collection workspace work before this task. Preserve those changes and do not treat them as disposable.
 
 ## Key architectural and design decisions
 
@@ -76,6 +81,9 @@ The working tree already contained broader uncommitted and untracked Asset Libra
 - “All content” is represented by no active content-type filter and no `filter` URL parameter; it is no longer a separate visible option.
 - Collection content filters reuse the existing `asset-type-filter is-active` styling contract instead of defining a second selected-state design.
 - Content-type filtering remains local presentation/query state and introduces no API, schema, permission, error-code, or business-state changes.
+- The user explicitly requested the `checkbox / sequence / identity` order, overriding the Web guideline's default `sequence / checkbox / identity` order for Asset lists.
+- The shared `AssetBrowser` remains the single implementation for main-library and Collection Asset rows; the two views are not allowed to drift.
+- Child-Collection rows do not render a disabled checkbox; they reserve the selection column as an empty alignment cell.
 
 ## API, schema, or configuration changes
 
@@ -84,7 +92,7 @@ The working tree already contained broader uncommitted and untracked Asset Libra
 ## Verification completed
 
 - `npm run typecheck`: passed.
-- Targeted Collection tests: 2 files, 10 tests passed.
+- Latest targeted AssetBrowser and Collection tests: 2 files, 18 tests passed.
 - Full `npm test`: 24 test files and 106 tests passed; the existing `AssetMediaViewer > shows a central replay action when playback ends` JSDOM harness test remains the sole failure.
 - `npm run check:i18n`: passed.
 - `npm run build`: passed.
@@ -101,11 +109,15 @@ The working tree already contained broader uncommitted and untracked Asset Libra
   - The default view rendered two child Collections and one associated Asset together.
   - Clicking “Child collections” set `filter=collections`, hid the Asset, and exposed the blue selected treatment (`rgb(37, 99, 235)` border, `rgba(37, 99, 235, 0.12)` background, and inset blue underline).
   - Clicking “Child collections” again removed the URL filter parameter, reset `aria-pressed` to false, and restored the Asset.
+- Browser QA for the latest list-column change confirmed:
+  - The header columns render as a `44px` selection column, `56px` sequence column, then the shared name column.
+  - Asset rows render the checkbox first and sequence second.
+  - Child-Collection rows reserve an empty selection cell, render sequence second, and begin their name cell at the same horizontal position as Asset names.
 - The production build still emits the existing large-chunk warning.
 
 ## Remaining work
 
-- No remaining work for the Collection content filter, breadcrumb navigation, blue palette, or Collection double-click changes.
+- No remaining work for the Asset checkbox/sequence column order, Collection content filter, breadcrumb navigation, blue palette, or Collection double-click changes.
 - Continue broader Asset Library verification without discarding the existing working-tree changes.
 - Real content editing must remain presentation-only until SSOT releases explicit editing/version contracts.
 
