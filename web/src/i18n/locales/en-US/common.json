@@ -16,9 +16,9 @@
   },
   "nav": {
     "dashboard": "Dashboard",
-    "assets": "Asset Library",
+    "assets": "Asset Management",
     "assetLibrary": "All Assets",
-    "collections": "Collections",
+    "collections": "Asset Library",
     "artifacts": "Task Artifacts",
     "recycleBin": "Recycle Bin",
     "aiChat": "AI Chat",

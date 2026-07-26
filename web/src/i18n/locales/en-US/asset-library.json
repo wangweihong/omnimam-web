@@ -22,7 +22,21 @@
     "referencePermissionRequired": "Asset reference read permission is required", "loadingStructure": "Loading asset structure", "structureLoadFailed": "Unable to load asset structure", "noLineage": "No lineage", "noReferences": "No references or usages",
     "representationsRestricted": "Representation information is restricted", "storageRestricted": "Storage information is restricted", "storageBackendRestricted": "Storage backend information is restricted", "storageBackend": "Storage backend", "storagePermissionRequired": "Only administrators can inspect physical storage", "adminOnly": "Administrators only", "noNodeDetails": "No node details",
     "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets",
-    "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters"
+    "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters", "openAsset": "View asset"
+  },
+  "collections": {
+    "pageTitle": "Asset Management / Asset Library", "libraryRoot": "Asset Library", "breadcrumb": "Asset Library hierarchy", "quickJump": "Quick jump", "add": "Add collection",
+    "open": "Open collection", "createChild": "New child collection", "rename": "Rename collection", "delete": "Delete collection", "backToParent": "Back to parent", "backToLibrary": "Back to Asset Library",
+    "childAndAssetCount": "{{children}} child collections · {{assets}} assets", "loadedCount": "{{count}} items shown", "searchPlaceholder": "Search collections and assets…",
+    "switchView": "Switch asset view", "loading": "Loading Asset Library", "loadFailed": "Unable to load Asset Library", "detailLoadFailed": "Unable to load collection contents", "empty": "No collections", "notFound": "Collection not found or not visible",
+    "quickDetails": "Asset quick details", "closeDetails": "Close asset quick details", "treeTitle": "Collection directory", "expandAll": "Expand all", "collapseAll": "Collapse all",
+    "expandNode": "Expand collection {{name}}", "collapseNode": "Collapse collection {{name}}", "moveToRoot": "Drop here to move to root",
+    "created": "Collection created", "renamed": "Collection renamed", "deleted": "Collection deleted", "moved": "Collection hierarchy updated",
+    "invalidHierarchy": "This move would create an invalid hierarchy or exceed the maximum depth of 8", "moveFailed": "Unable to move collection", "cascadePending": "Deleting collections with children is waiting for the formal server contract",
+    "deleteDescription": "Delete “{{name}}” and its membership links? Assets will not be deleted.", "assetActionFailed": "Unable to update asset",
+    "batchDownload": "Batch download", "batchMove": "Move to another collection", "batchDelete": "Batch delete", "clearSelection": "Clear selection",
+    "contentFilter": "Filter collection content",
+    "filter": { "all": "All", "collections": "Child collections", "assets": "Assets" }
   },
   "mediaTypes": {
     "image": "Image", "video": "Video", "audio": "Audio", "text": "Text", "document": "Document", "model_3d": "3D model",

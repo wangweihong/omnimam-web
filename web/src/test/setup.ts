@@ -32,3 +32,13 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => false,
   }),
 });
+
+if (!window.CSS) {
+  Object.defineProperty(window, "CSS", { configurable: true, value: {} });
+}
+if (typeof window.CSS.supports !== "function") {
+  Object.defineProperty(window.CSS, "supports", {
+    configurable: true,
+    value: () => false,
+  });
+}

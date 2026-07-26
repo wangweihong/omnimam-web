@@ -52,7 +52,7 @@ function videoAsset(): UserAsset {
   };
 }
 
-function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | "" } = {}) {
+function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | ""; itemIndexOffset?: number } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -64,6 +64,7 @@ function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "
         sortOrder="desc"
         sortExplicit={false}
         selectedMediaType={options.selectedMediaType}
+        itemIndexOffset={options.itemIndexOffset}
         selectedIds={new Set()}
         queryKey="query"
         allowControlledPreview={false}
@@ -207,5 +208,11 @@ describe("AssetBrowser conditional list columns", () => {
     expect(view.queryByRole("columnheader", { name: /宽高|Dimensions/ })).not.toBeInTheDocument();
     expect(view.queryByRole("columnheader", { name: /像素|Pixels/ })).not.toBeInTheDocument();
     expect(view.queryByRole("columnheader", { name: /时长|Duration/ })).not.toBeInTheDocument();
+  });
+
+  it("continues list sequence numbers after collection folders", () => {
+    const view = renderBrowser([asset()], { mode: "list", itemIndexOffset: 2 });
+
+    expect(view.getByText("3")).toBeInTheDocument();
   });
 });

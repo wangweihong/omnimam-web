@@ -16,9 +16,9 @@
   },
   "nav": {
     "dashboard": "工作台",
-    "assets": "素材库",
+    "assets": "素材管理",
     "assetLibrary": "全部素材",
-    "collections": "素材集合",
+    "collections": "素材库",
     "artifacts": "任务制品",
     "recycleBin": "回收站",
     "aiChat": "AI 聊天",

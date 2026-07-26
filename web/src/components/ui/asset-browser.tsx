@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
 import { formatDateTime, getActiveLocale, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
@@ -40,6 +40,12 @@ interface AssetBrowserProps {
   itemMenu?: (asset: UserAsset, runAfterClose: (action: () => void) => void) => ReactNode;
   batchMenu?: ReactNode;
   blankMenu?: ReactNode;
+  beforeItems?: ReactNode;
+  hasNonAssetItems?: boolean;
+  compactHeader?: boolean;
+  itemIndexOffset?: number;
+  onPrimaryClick?: (asset: UserAsset) => void;
+  onAssetDragStart?: (asset: UserAsset, event: DragEvent<HTMLElement>) => void;
 }
 
 export function AssetBrowser({
@@ -69,7 +75,13 @@ export function AssetBrowser({
   onSortChange,
   itemMenu,
   batchMenu,
-  blankMenu
+  blankMenu,
+  beforeItems,
+  hasNonAssetItems = false,
+  compactHeader = false,
+  itemIndexOffset = 0,
+  onPrimaryClick,
+  onAssetDragStart
 }: AssetBrowserProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restoredKey = useRef<string>();
@@ -145,6 +157,7 @@ export function AssetBrowser({
     }
     onSelectionChange(new Set([asset.id]), asset.id);
     setMenu(undefined);
+    onPrimaryClick?.(asset);
   }
 
   function handleDoubleClick(asset: UserAsset) {
@@ -240,9 +253,10 @@ export function AssetBrowser({
       onContextMenu={handleBrowserContextMenu}
       aria-busy={loading || loadingMore}
     >
-      <AssetListHeader selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} mediaType={listMediaType} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
+      <AssetListHeader compact={compactHeader} mode={mode} selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} mediaType={listMediaType} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
       {loading && !assets.length ? <div className="asset-browser-state">{i18nText("workspace.loading", {}, "asset-library")}</div> : null}
-      {!loading && !assets.length ? <div className="asset-browser-state">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
+      {!loading && !assets.length && !hasNonAssetItems ? <div className="asset-browser-state">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
+      {beforeItems}
       {assets.length ? (
         <div className="asset-virtual-spacer" style={{ height: virtualizer.getTotalSize() }}>
           {virtualRows.map((virtualRow) => {
@@ -266,10 +280,13 @@ export function AssetBrowser({
                     visible={visibleIndexes.has(virtualRow.index * columns + offset)}
                     rowHeight={getAssetListRowHeight(cardSize)}
                     listMediaType={listMediaType}
+                    compactHeader={compactHeader}
+                    displayIndex={itemIndexOffset + virtualRow.index * columns + offset}
                     allowControlledPreview={allowControlledPreview}
                     onClick={handleClick}
                     onDoubleClick={handleDoubleClick}
                     onContextMenu={handleContextMenu}
+                    onDragStart={onAssetDragStart}
                     onKeyDown={handleKeyDown}
                     onToggle={(item, checked) => {
                       const next = new Set(selectedIds);
@@ -297,7 +314,9 @@ export function AssetBrowser({
   );
 }
 
-function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplicit, mediaType, onSortChange, onSelectionChange }: {
+function AssetListHeader({ compact, mode, selectedIds, assets, sortField, sortOrder, sortExplicit, mediaType, onSortChange, onSelectionChange }: {
+  compact: boolean;
+  mode: AssetViewMode;
   selectedIds: ReadonlySet<string>;
   assets: UserAsset[];
   sortField: AssetSortField;
@@ -310,6 +329,17 @@ function AssetListHeader({ selectedIds, assets, sortField, sortOrder, sortExplic
   const allSelected = assets.length > 0 && assets.every((asset) => selectedIds.has(asset.id));
   const someSelected = assets.some((asset) => selectedIds.has(asset.id));
   const selection = <Checkbox checked={someSelected && !allSelected ? "indeterminate" : allSelected} onCheckedChange={(checked) => onSelectionChange(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("workspace.selectLoaded", {}, "asset-library")} />;
+  if (compact) {
+    return (
+      <div className={cn("asset-list-header", mode === "list" ? "collection-asset-list-columns" : "collection-grid-sort-header")} role="row">
+        {mode === "list" ? <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span> : null}
+        <span role="columnheader" className="collection-grid-select-all">{selection}</span>
+        <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+        <SortableAssetHeader field="updated_at" label={i18nText("auto.e1f31660a02b", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+        <SortableAssetHeader field="size_bytes" label={i18nText("auto.d7b4df1af76d", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
+      </div>
+    );
+  }
   return (
     <div className={cn("asset-list-header asset-list-columns", mediaType && "asset-list-columns-with-media-metadata")} role="row">
       <span role="columnheader">{selection}</span>
@@ -344,19 +374,22 @@ function SortableAssetHeader({ field, label, sortField, sortOrder, sortExplicit,
   );
 }
 
-function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowHeight, listMediaType, allowControlledPreview, onClick, onDoubleClick, onContextMenu, onKeyDown, onToggle }: {
+function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused, visible, rowHeight, listMediaType, compactHeader, allowControlledPreview, onClick, onDoubleClick, onContextMenu, onDragStart, onKeyDown, onToggle }: {
   asset: UserAsset;
   index: number;
+  displayIndex: number;
   mode: AssetViewMode;
   selected: boolean;
   focused: boolean;
   visible: boolean;
   rowHeight: number;
   listMediaType?: "image" | "video";
+  compactHeader: boolean;
   allowControlledPreview: boolean;
   onClick: (asset: UserAsset, event: MouseEvent) => void;
   onDoubleClick: (asset: UserAsset, event: MouseEvent) => void;
   onContextMenu: (asset: UserAsset, event: MouseEvent) => void;
+  onDragStart?: (asset: UserAsset, event: DragEvent<HTMLElement>) => void;
   onKeyDown: (asset: UserAsset, event: KeyboardEvent<HTMLElement>) => void;
   onToggle: (asset: UserAsset, checked: boolean) => void;
 }) {
@@ -399,6 +432,8 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
     onClick: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onClick(asset, event); },
     onDoubleClick: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onDoubleClick(asset, event); },
     onContextMenu: (event: MouseEvent<HTMLElement>) => { closeHoverNow(); onContextMenu(asset, event); },
+    draggable: Boolean(onDragStart),
+    onDragStart: (event: DragEvent<HTMLElement>) => onDragStart?.(asset, event),
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => { if (["Enter", " ", "Escape"].includes(event.key)) closeHoverNow(); onKeyDown(asset, event); },
     onFocus: () => openFromFocus(),
     onBlur: (event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) closeFromFocus(); }
@@ -406,10 +441,21 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
 
   let item: ReactNode;
   if (mode === "list") {
+    if (compactHeader) {
+      item = (
+        <article {...itemProps} className={cn(itemProps.className, "collection-asset-list-columns")} style={{ minHeight: rowHeight }}>
+          <span className="table-sequence-cell">{displayIndex + 1}</span>
+          <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
+          <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong><small>{asset.format || "-"}</small></span></span>
+          <span>{formatDateTime(asset.updated_at)}</span>
+          <span>{formatBytes(asset.size_bytes)}</span>
+        </article>
+      );
+    } else {
     item = (
       <article {...itemProps} className={cn(itemProps.className, "asset-list-columns", listMediaType && "asset-list-columns-with-media-metadata")} style={{ minHeight: rowHeight }}>
         <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
-        <span className="table-sequence-cell">{index + 1}</span>
+        <span className="table-sequence-cell">{displayIndex + 1}</span>
         <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>
         <span>{getAssetMediaTypeLabel(asset.media_type)}</span>
         <span>{asset.format || "-"}</span>
@@ -421,6 +467,7 @@ function AssetBrowserItem({ asset, index, mode, selected, focused, visible, rowH
         <span>{formatDateTime(asset.updated_at)}</span>
       </article>
     );
+    }
   } else if (mode === "small") {
     item = (
       <article {...itemProps}>

@@ -13,7 +13,8 @@ import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
 import { Button, ErrorBoundary } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
-import { ArtifactsPage, AssetDetailPage, Assets, CollectionsPage, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
+import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
+import { AssetCollectionsPage } from "./pages/AssetCollections";
 import { Providers } from "./pages/Providers";
 import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
@@ -344,7 +345,7 @@ function AuthenticatedApp() {
             <Route path="/assets/library/:assetId/details" element={<AssetDetailPage permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId?" element={<Assets permissions={assetPermissions} />} />
             <Route path="/assets/artifacts" element={<ArtifactsPage permissions={assetPermissions} />} />
-            <Route path="/assets/collections" element={<CollectionsPage permissions={assetPermissions} />} />
+            <Route path="/assets/collections/:collectionId?" element={<AssetCollectionsPage permissions={assetPermissions} />} />
             <Route path="/assets/recycle-bin" element={<RecycleBinPage permissions={assetPermissions} />} />
             <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
             <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
@@ -520,7 +521,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   if (pathname.startsWith("/assets")) {
     return {
       title: pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : pathname.endsWith("/details") ? path("nav.assets", "nav.assetLibrary", "shell.details") : path("nav.assets", "nav.assetLibrary"),
-      layoutMode: pathname.endsWith("/details") ? "management" : pathname.startsWith("/assets/library") ? "workflow" : "management"
+      layoutMode: pathname.endsWith("/details") ? "management" : pathname.startsWith("/assets/library") || pathname.startsWith("/assets/collections") ? "workflow" : "management"
     };
   }
   if (pathname === "/providers") {

@@ -22,7 +22,21 @@
     "referencePermissionRequired": "需要素材引用读取权限", "loadingStructure": "正在加载素材结构", "structureLoadFailed": "无法加载素材结构", "noLineage": "暂无来源血统", "noReferences": "暂无引用或使用位置",
     "representationsRestricted": "表现形式信息受限", "storageRestricted": "存储信息受限", "storageBackendRestricted": "存储后端信息受限", "storageBackend": "存储后端", "storagePermissionRequired": "仅管理员可以查看物理存储信息", "adminOnly": "仅管理员", "noNodeDetails": "暂无节点详情",
     "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项",
-    "renameAsset": "重命名", "assetName": "素材名称", "renameSuccess": "素材重命名成功", "renameFailed": "素材重命名失败", "nameTooLong": "素材名称不能超过 255 个字符"
+    "renameAsset": "重命名", "assetName": "素材名称", "renameSuccess": "素材重命名成功", "renameFailed": "素材重命名失败", "nameTooLong": "素材名称不能超过 255 个字符", "openAsset": "查看素材"
+  },
+  "collections": {
+    "pageTitle": "素材管理 / 素材库", "libraryRoot": "素材库", "breadcrumb": "素材库层级导航", "quickJump": "快速跳转", "add": "添加集合",
+    "open": "打开集合", "createChild": "新建子集合", "rename": "重命名集合", "delete": "删除集合", "backToParent": "返回上级", "backToLibrary": "返回素材库",
+    "childAndAssetCount": "{{children}} 个子集合 · {{assets}} 个素材", "loadedCount": "当前显示 {{count}} 项", "searchPlaceholder": "搜索子集合和素材…",
+    "switchView": "切换素材视图", "loading": "正在加载素材库", "loadFailed": "素材库加载失败", "detailLoadFailed": "集合内容加载失败", "empty": "暂无集合", "notFound": "集合不存在或不可见",
+    "quickDetails": "素材快速详情", "closeDetails": "关闭素材快速详情", "treeTitle": "集合目录", "expandAll": "展开全部", "collapseAll": "折叠全部",
+    "expandNode": "展开集合 {{name}}", "collapseNode": "折叠集合 {{name}}", "moveToRoot": "拖放到此处移至根级",
+    "created": "集合创建成功", "renamed": "集合重命名成功", "deleted": "集合删除成功", "moved": "集合层级已调整",
+    "invalidHierarchy": "无法移动到该层级，请检查循环关系和最大 8 层限制", "moveFailed": "集合移动失败", "cascadePending": "包含子集合的级联删除等待服务端正式契约",
+    "deleteDescription": "确定删除“{{name}}”及其成员关联吗？素材本体不会被删除。", "assetActionFailed": "素材操作失败",
+    "batchDownload": "批量下载", "batchMove": "移动到其他集合", "batchDelete": "批量删除", "clearSelection": "取消全部选择",
+    "contentFilter": "筛选集合内容",
+    "filter": { "all": "全部", "collections": "子集合", "assets": "素材" }
   },
   "mediaTypes": {
     "image": "图片", "video": "视频", "audio": "音频", "text": "文本", "document": "文档", "model_3d": "3D 模型",
