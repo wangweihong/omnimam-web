@@ -2,113 +2,87 @@
 
 ## Current project goal
 
-Align the Provider Capability detail experience with `/home/wwhvw/桌面/可视化面板1/能力2.html`, and make engine capability selection a required part of Application Engine creation so a new engine is immediately bound to the selected compatible capability.
+Keep Application and Application Engine list-to-detail flows buildable and non-blank, with the Engine detail directly pairing Engine facts and its bound Provider Capability details.
 
 ## Completed work in this session
 
-1. Read the repository SSOT workflow, Web implementation rules, released application-platform S1/S2 contracts, architecture, permissions, errors, and the referenced HTML prototype.
-2. Rebuilt the Provider Capability detail page’s right-hand content as a reusable contract-driven panel:
-   - Model overview.
-   - Operation tabs.
-   - Model switching.
-   - Variant selection when a model/operation has multiple variants.
-   - Input parameter table with sequence, type, required/conditional state, defaults, constraints, and enum chips.
-   - Cross-field constraint notice.
-   - Unsupported-parameter tags.
-   - Output field table.
-   - Capability and variant notes.
-3. Removed the old interactive parameter-form preview, which did not match the requested read-only prototype.
-4. Added a shared paginated Provider Capability selector:
-   - Filters by the selected `ApplicationEngineType`.
-   - Uses single-selection checkboxes.
-   - Reuses the same selector for manual binding creation and engine creation.
-   - Manual binding mode only permits available `catalog + manual` capabilities.
-   - Engine creation also exposes available `engine_binding + required_immutable` capabilities such as the ComfyUI runtime identity.
-5. Added the required “Engine capability” field to new-engine creation:
-   - Changing engine type clears the previous capability selection.
-   - The authentication type now defaults to the first authentication mode supported by the selected engine type.
-   - A preview icon appears after selection and opens the same reusable right-hand detail panel used by the Provider Capability detail page.
-6. Changed the create action to “Create and bind”:
-   - Manual catalog capabilities create the EngineInstance, then create an enabled binding with empty restrictions.
-   - If manual binding creation fails, the newly created EngineInstance is deleted as a compensating rollback.
-   - `required_immutable` capabilities rely on the released backend contract’s atomic system-managed binding created with the EngineInstance; the frontend does not call the forbidden manual binding API.
-7. Expanded the local Seedance mock capability so browser QA exercises the real model, schema, constraint, output, and note layout.
-8. Added component coverage for the reusable detail panel and selector policy.
+1. Read the required SSOT product workflow and Web implementation rules.
+2. Reproduced `make compose`; the Docker build failed because `App.tsx` imported and routed `ApplicationEngineDetail`, but `ApplicationPlatform.tsx` did not export that component.
+3. Preserved the in-progress standalone engine-detail design and completed the missing page instead of removing its route.
+4. Added engine-detail loading and presentation for identity, health, endpoint, enabled state, timestamps, region, concurrency, and timeout settings.
+5. Moved engine capability binding management into the standalone detail page, including refresh, create, edit, delete confirmation, permission fallback, and request error handling.
+6. Connected binding-row mouse and keyboard selection to the shared `ProviderCapabilityDetailPanel`, loading the selected released Provider Capability through the generated client.
+7. Kept engine-list rows navigating to `/applications/engines/:engineId`; successful create-and-bind now also opens the created engine detail.
+8. Built and started the frontend image successfully with `make compose`, then verified the container and HTTP endpoint.
+9. Fixed the Application list detail behavior:
+   - Added `/applications/apps/:applicationId`.
+   - Changed row activation from appending an off-screen same-page panel to navigating to the standalone detail page.
+   - Added keyboard activation for Application rows.
+   - Loads the Application and its versions by route ID and keeps edit, publish-version, and run dialogs on the detail page.
+10. Diagnosed the actual blank-screen crash in browser as React error #185: unstable `PageHeader.actions` elements repeatedly updated `WorkspaceHeaderContext`. Memoized actions for Application, Application Run, and Engine detail pages to stop the update loop.
+11. Reworked the standalone Engine detail to the requested two-column layout:
+   - Left: Engine ID, type, endpoint, authentication type, enabled/health state, region, concurrency, request/task timeouts, health-check time, timestamps, and failure summary.
+   - Right: automatically loads the preferred bound Provider Capability and directly reuses `ProviderCapabilityDetailPanel`, the same component used by the right side of `/applications/provider-capabilities/:id`.
+   - Removed the intermediate binding-management table and click-to-preview step from the Engine detail.
+   - Multiple bindings use a compact selector; a single binding renders without additional selection UI.
+   - Preferred binding order is enabled + available, then enabled, then the first returned binding.
 
-## Files added, modified, or removed
+## Files modified
 
-### Added
-
-- `web/src/components/ui/provider-capability-detail-panel.tsx`
-- `web/src/components/ui/provider-capability-detail-panel.test.tsx`
-- `web/src/components/ui/provider-capability-selector-dialog.tsx`
-- `web/src/components/ui/provider-capability-selector-dialog.test.tsx`
-
-### Modified
-
-- `web/src/pages/ProviderCapabilities.tsx`
+- `web/src/App.tsx`
 - `web/src/pages/ApplicationPlatform.tsx`
-- `web/src/components/ui/index.ts`
-- `web/src/styles/components.css`
 - `web/src/i18n/locales/zh-CN/application-platform.json`
 - `web/src/i18n/locales/en-US/application-platform.json`
-- `web/scripts/task-center-mock.ts`
 - `web/tsconfig.tsbuildinfo`
 - `docs/HANDOFF.md`
 
-### Removed
-
-- `web/src/components/ui/provider-capability-preview.tsx`
-
 ## Key architectural and design decisions
 
-- The detail page and engine-create preview render the same `ProviderCapabilityDetailPanel`; model/operation/schema presentation has one implementation.
-- All displayed capability facts come from released `ProviderCapability` response fields. No Seedance-specific UI data is hard-coded in the component.
-- The input/output tables include a sequence first column to comply with the Web detail-list rules while preserving the prototype’s scan-oriented layout.
-- Provider Capability selection is a shared resource selector with search, pagination, selection state, empty/error/loading states, and no unrelated management actions.
-- Engine capability is a required create-time UI parameter, not a new `EngineInstanceCreateRequest` field. The existing released `create_engine_instance` and `create_engine_capability_binding` contracts remain unchanged.
-- Manual capability binding is a frontend-orchestrated two-call workflow with compensating rollback because the released S2 does not provide a combined create-and-bind endpoint.
-- ComfyUI `required_immutable` binding remains backend-owned and atomic per `BR-AIAPP-189`; the frontend only requires the user to select the runtime capability and does not attempt a forbidden manual write.
-- UI styling uses existing shadcn controls, repository variables, black/white icons, the 8px spacing system, and responsive table overflow.
+- `/applications/engines` remains the management list; `/applications/engines/:engineId` owns engine metadata, bindings, and selected capability details.
+- `/applications/apps` remains the Application management list; `/applications/apps/:applicationId` owns Application metadata, versions, and actions.
+- The missing export was treated as an incomplete same-worktree feature because the route, permissions, generated API import, and bilingual detail copy were already present.
+- Provider Capability presentation continues to reuse `ProviderCapabilityDetailPanel`; no duplicate schema/model rendering was introduced.
+- Engine detail uses the same `provider-capability-detail-layout` and right-side panel implementation as Provider Capability detail; desktop stays side-by-side and narrow screens stack without horizontal overflow.
+- Binding rows are keyboard accessible and management buttons stop row-click propagation.
+- Backend permissions remain authoritative: binding operations are only loaded/exposed with `aiapp.engine_binding.manage`, and Provider Capability details require `aiapp.provider_capability.read`.
 
 ## API, schema, or configuration changes
 
-- No OpenAPI, generated client, backend schema, permission code, error code, business state, route, dependency, or runtime configuration changes.
-- The local Vite mock data was expanded within the existing released `ProviderCapability` schema.
+- No OpenAPI, API path, request/response field, schema, permission code, error code, business state, dependency, Docker Compose configuration, or runtime configuration changes.
+- The fix uses existing generated operations: `get_engine_instance`, `list_engine_capability_bindings`, binding CRUD, and `get_provider_capability`.
 
 ## Verification completed
 
 - `npm run typecheck`: passed.
-- Targeted component tests: 2 files, 4 tests passed.
-- `npm run check:i18n`: passed.
+- `npm run check:i18n`: passed for 7 namespaces and 2 locales.
 - `npm run build`: passed.
-- Full `npm test`: 27 files; 26 passed, 1 existing AssetMediaViewer file failed; 113 of 114 tests passed.
+- `make compose`: passed; image `frontend:0914f7d` built and `omnimam-frontend` started.
+- `docker compose -f deployments/docker-compose.yaml ps`: frontend is running on port 9990.
+- `curl http://127.0.0.1:9990/`: HTTP 200.
 - `git diff --check`: passed.
-- Browser QA against the local Vite mock confirmed:
-  - Detail right panel renders model overview, operation/model controls, input/output tables, constraints, unsupported parameters, and notes.
-  - New-engine dialog shows required Engine Type and Engine Capability fields.
-  - BytePlus defaults to its supported `api_key` authentication type.
-  - Capability selector is filtered to `byteplus_modelark` and supports checkbox selection plus confirmation.
-  - Selecting a capability adds the right-side preview icon.
-  - Preview dialog renders the same detail panel as the Provider Capability detail page.
-  - Submitting a fully populated form created `Codex 绑定验证引擎`.
-  - The engine binding panel immediately displayed a new `seedance-official` binding.
-  - Success toast reported “Engine created and capability bound”.
+- Browser QA confirmed `/applications/apps/missing-application` renders a stable page-level `ERR_AIAPP_APPLICATION_NOT_FOUND` state instead of a blank screen.
+- Browser console inspection confirmed the rebuilt bundle has no React #185 errors on that route.
+- Browser QA against Engine `055f61b3-9fbb-4cd1-a4b8-26bfce0cbf41` confirmed:
+  - The left column renders concurrency `1`, request timeout `60s`, task timeout `3600s`, and the remaining Engine facts.
+  - The right column automatically renders bound `comfyui-workflow-runtime` through `ProviderCapabilityDetailPanel`.
+  - Desktop measured approximately 227px / 890px for left/right content at a 1280px viewport.
+  - A 390px mobile viewport stacks both columns, has no horizontal overflow, and emits no console errors.
 
 ## Remaining work
 
-- No remaining implementation work for the requested Provider Capability detail redesign or engine create-and-bind flow.
-- Run the same create-and-bind happy path and binding-failure rollback against a controlled real backend before production release.
+- Browser-QA the standalone engine detail page with accounts that have: all three relevant permissions, binding management without Provider Capability read, and engine read without binding management.
+- Browser-QA the Application detail happy path once the backend contains at least one Application.
+- Exercise binding create/edit/delete and selected-capability rendering against a controlled real backend.
 
-## Known issues and technical debt
+## Known issues and risks
 
-- The existing `AssetMediaViewer > shows a central replay action when playback ends` JSDOM test remains the sole full-suite failure; it is unrelated to this task and was already recorded before this session.
-- The production build still emits the existing large JavaScript chunk warning.
-- The combined manual create-and-bind behavior is not a backend transaction. The frontend compensates by deleting the just-created engine if binding fails; if both binding and rollback fail, the dialog preserves an explicit combined error for administrator recovery.
+- Docker Compose reports existing backend containers as orphans because this repository's frontend-only Compose file shares the `deployments` project name. They were intentionally preserved; `make compose` still succeeds.
+- The production build retains the existing large JavaScript chunk warning.
+- The previously recorded unrelated `AssetMediaViewer > shows a central replay action when playback ends` JSDOM failure was not re-run or changed in this session.
 
 ## Recommended next task
 
-Add a backend integration/E2E test that forces `create_engine_capability_binding` to fail after EngineInstance creation and verifies compensating deletion, then verify the `required_immutable` ComfyUI path against the real backend.
+Seed or create an Application, run browser QA for `/applications/apps/:applicationId`, then add focused route coverage for Application and Engine detail pages.
 
 Next Prompt:
 

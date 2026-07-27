@@ -34,6 +34,7 @@ import {
   delete_engine_instance,
   get_engine_instance,
   get_engine_instance_object_info,
+  get_provider_capability,
   get_application,
   get_application_run,
   get_application_template,
@@ -258,12 +259,12 @@ export function ApplicationRunDetail() {
   });
   const artifactRefs = runQuery.data?.artifacts ?? [];
   const run = runQuery.data;
-  const headerActions = (
+  const headerActions = useMemo(() => (
     <div className="page-actions">
       <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />{i18nText("auto.2992dda6cfd2", {}, "application-platform")}</Button>
       <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.9ecbce97ac73", {}, "application-platform")} disabled={runQuery.isFetching} onClick={() => void runQuery.refetch()}><RefreshCw className={runQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.9ecbce97ac73", {}, "application-platform")}</TooltipContent></Tooltip>
     </div>
-  );
+  ), [navigate, runQuery.isFetching]);
 
   return (
     <section className="application-platform-page">
@@ -325,9 +326,8 @@ function ApplicationsPage() {
   const [selected, setSelected] = useState<Application | null>(null);
   const [versions, setVersions] = useState<LocalApplicationVersion[]>([]);
   const [runs, setRuns] = useState<LocalApplicationRun[]>([]);
-  const [dialog, setDialog] = useState<"create" | "edit" | "version" | "run" | null>(null);
+  const [dialog, setDialog] = useState<"create" | "run" | null>(null);
   const [loading, setLoading] = useState(true);
-  const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [dialogError, setDialogError] = useState<unknown>(null);
@@ -357,7 +357,6 @@ function ApplicationsPage() {
 
   async function loadDetail(application: Application) {
     setSelected(application);
-    setDetailLoading(true);
     try {
       const [versionResp] = await Promise.all([
         list_application_versions({ application_id: application.id, page_num: 0, page_size: 50, sort_field: "created_at", sort_order: "desc" })
@@ -365,8 +364,6 @@ function ApplicationsPage() {
       setVersions((versionResp.items || []).map(asApplicationVersion));
     } catch (err) {
       toast.error(i18nText("auto.d024ef23aead", {}, "application-platform"), err);
-    } finally {
-      setDetailLoading(false);
     }
   }
 
@@ -394,46 +391,10 @@ function ApplicationsPage() {
       toast.success(i18nText("auto.b3f3ed262e9c", {}, "application-platform"), app.name);
       setDialog(null);
       await load(0);
-      await loadDetail(app);
+      navigate(`/applications/apps/${encodeURIComponent(app.id)}`);
     } catch (err) {
       setDialogError(err);
       toast.error(i18nText("auto.473faf5cdb61", {}, "application-platform"), err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitEdit(body: ApplicationUpdateRequest) {
-    if (!selected) return;
-    setBusy(true);
-    setDialogError(null);
-    try {
-      const app = unwrap(await update_application({ application_id: selected.id }, body));
-      toast.success(i18nText("auto.19cbf7643370", {}, "application-platform"), app.name);
-      setDialog(null);
-      await load(state.pageNum);
-      await loadDetail(app);
-    } catch (err) {
-      setDialogError(err);
-      toast.error(i18nText("auto.a7f5530e496e", {}, "application-platform"), err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitVersion(body: LocalApplicationVersionCreateBody) {
-    if (!selected) return;
-    setBusy(true);
-    setDialogError(null);
-    try {
-      const created = asApplicationVersion(unwrap(await create_application_version({ application_id: selected.id }, body)));
-      const published = asApplicationVersion(unwrap(await publish_application_version({ application_version_id: created.id })));
-      toast.success(i18nText("auto.f0199ef749a8", {}, "application-platform"), published.semantic_version);
-      setDialog(null);
-      await loadDetail(selected);
-    } catch (err) {
-      setDialogError(err);
-      toast.error(i18nText("auto.9e3b25e23cb6", {}, "application-platform"), err);
     } finally {
       setBusy(false);
     }
@@ -454,25 +415,96 @@ function ApplicationsPage() {
           </Tooltip>
           <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.54430ef5ae4f", {}, "application-platform")}</button>
         </ListToolbar>
-        <ListTableViewport><ApplicationTable applications={applications} onOpen={loadDetail} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
+        <ListTableViewport><ApplicationTable applications={applications} onOpen={(app) => navigate(`/applications/apps/${encodeURIComponent(app.id)}`)} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
         <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
-      {selected ? (
-        <ApplicationDetail
-          application={selected}
-          versions={versions}
-          runs={runs}
-          loading={detailLoading}
-          onRefresh={() => void loadDetail(selected)}
-          onEdit={() => { setDialogError(null); setDialog("edit"); }}
-          onNewVersion={() => { setDialogError(null); setDialog("version"); }}
-          onRun={() => { setDialogError(null); setDialog("run"); }}
-        />
-      ) : null}
       {dialog === "create" ? <ApplicationDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitCreate(body as ApplicationCreateRequest)} /> : null}
-      {dialog === "edit" && selected ? <ApplicationDialog application={selected} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitEdit(body as ApplicationUpdateRequest)} /> : null}
-      {dialog === "version" && selected ? <ApplicationVersionDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
       {dialog === "run" && selected ? <RunDialog application={selected} versions={versions} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onCreated={(run) => { setRuns((current) => [run, ...current.filter((item) => item.id !== run.id)].slice(0, 20)); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); }} /> : null}
+    </section>
+  );
+}
+
+export function ApplicationDetail() {
+  const { applicationId = "" } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [application, setApplication] = useState<Application | null>(null);
+  const [versions, setVersions] = useState<LocalApplicationVersion[]>([]);
+  const [runs, setRuns] = useState<LocalApplicationRun[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [dialog, setDialog] = useState<"edit" | "version" | "run" | null>(null);
+  const [dialogError, setDialogError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    if (!applicationId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [applicationResp, versionResp] = await Promise.all([
+        get_application({ application_id: applicationId }),
+        list_application_versions({ application_id: applicationId, page_num: 0, page_size: 50, sort_field: "created_at", sort_order: "desc" }),
+      ]);
+      setApplication(unwrap(applicationResp));
+      setVersions((versionResp.items || []).map(asApplicationVersion));
+    } catch (loadError) {
+      setError(loadError);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [applicationId]);
+
+  async function submitEdit(body: ApplicationUpdateRequest) {
+    if (!application) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const updated = unwrap(await update_application({ application_id: application.id }, body));
+      setApplication(updated);
+      setDialog(null);
+      toast.success(i18nText("auto.19cbf7643370", {}, "application-platform"), updated.name);
+    } catch (submitError) {
+      setDialogError(submitError);
+      toast.error(i18nText("auto.a7f5530e496e", {}, "application-platform"), submitError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitVersion(body: LocalApplicationVersionCreateBody) {
+    if (!application) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const created = asApplicationVersion(unwrap(await create_application_version({ application_id: application.id }, body)));
+      const published = asApplicationVersion(unwrap(await publish_application_version({ application_version_id: created.id })));
+      setDialog(null);
+      toast.success(i18nText("auto.f0199ef749a8", {}, "application-platform"), published.semantic_version);
+      await load();
+    } catch (submitError) {
+      setDialogError(submitError);
+      toast.error(i18nText("auto.9e3b25e23cb6", {}, "application-platform"), submitError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const actions = useMemo(() => <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />{i18nText("auto.2992dda6cfd2", {}, "application-platform")}</Button>, [navigate]);
+
+  return (
+    <section className="application-platform-page">
+      <PageHeader title={i18nText("auto.2380d41867d1", {}, "application-platform") + (application?.name || "")} actions={actions} />
+      <ApiErrorView error={error} title={i18nText("auto.d024ef23aead", {}, "application-platform")} />
+      {loading ? <div className="task-detail-loading">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
+      {application ? <ApplicationDetailPanel application={application} versions={versions} runs={runs} loading={loading} onRefresh={() => void load()} onEdit={() => { setDialogError(null); setDialog("edit"); }} onNewVersion={() => { setDialogError(null); setDialog("version"); }} onRun={() => { setDialogError(null); setDialog("run"); }} /> : null}
+      {dialog === "edit" && application ? <ApplicationDialog application={application} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitEdit(body as ApplicationUpdateRequest)} /> : null}
+      {dialog === "version" && application ? <ApplicationVersionDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
+      {dialog === "run" && application ? <RunDialog application={application} versions={versions} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onCreated={(run) => { setRuns((current) => [run, ...current.filter((item) => item.id !== run.id)].slice(0, 20)); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); }} /> : null}
     </section>
   );
 }
@@ -554,26 +586,21 @@ function TemplatesPage() {
 
 export function ApplicationEngines({
   canManageEngines,
-  canManageBindings,
 }: {
   canManageEngines: boolean;
-  canManageBindings: boolean;
 }) {
+  const navigate = useNavigate();
   const toast = useToast();
   const [state, setState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [engineTypes, setEngineTypes] = useState<ApplicationEngineType[]>([]);
   const [engines, setEngines] = useState<EngineInstanceSummary[]>([]);
-  const [bindings, setBindings] = useState<EngineCapabilityBinding[]>([]);
-  const [selected, setSelected] = useState<EngineInstanceSummary | null>(null);
   const [engineTypeFilter, setEngineTypeFilter] = useState("");
   const [healthFilter, setHealthFilter] = useState<EngineHealthStatus | "">("");
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [dialog, setDialog] = useState<"engine" | "binding" | null>(null);
+  const [dialog, setDialog] = useState<"engine" | null>(null);
   const [editingEngine, setEditingEngine] = useState<EngineInstance | null>(null);
-  const [editingBinding, setEditingBinding] = useState<EngineCapabilityBinding | null>(null);
   const [dialogError, setDialogError] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -610,19 +637,6 @@ export function ApplicationEngines({
     }
   }
 
-  async function loadBindings(engine: EngineInstanceSummary) {
-    setSelected(engine);
-    setDetailLoading(true);
-    try {
-      const resp = await list_engine_capability_bindings({ page_num: 0, page_size: 100, engine_instance_id: engine.id });
-      setBindings(resp.items || []);
-    } catch (err) {
-      toast.error(i18nText("auto.05c9b721deb1", {}, "application-platform"), err);
-    } finally {
-      setDetailLoading(false);
-    }
-  }
-
   useEffect(() => {
     void load();
   }, [state.pageNum, state.pageSize, engineTypeFilter, healthFilter]);
@@ -637,9 +651,6 @@ export function ApplicationEngines({
         setDialog(null);
         setEditingEngine(null);
         await load(state.pageNum);
-        if (canManageBindings) {
-          await loadBindings(engineSummary(engine));
-        }
       } catch (err) {
         setDialogError(err);
         toast.error(i18nText("auto.ed944b1a9d22", {}, "application-platform"), err);
@@ -672,9 +683,7 @@ export function ApplicationEngines({
       setDialog(null);
       setEditingEngine(null);
       await load(state.pageNum);
-      if (canManageBindings) {
-        await loadBindings(engineSummary(createdEngine));
-      }
+      navigate(`/applications/engines/${encodeURIComponent(createdEngine.id)}`);
     } catch (err) {
       let displayedError = err;
       if (createdEngine && isManuallySelectableProviderCapability(capability)) {
@@ -694,28 +703,6 @@ export function ApplicationEngines({
     }
   }
 
-  async function submitBinding(body: EngineCapabilityBindingCreateRequest | EngineCapabilityBindingUpdateRequest) {
-    setBusy(true);
-    setDialogError(null);
-    try {
-      if (editingBinding) {
-        unwrap(await update_engine_capability_binding({ binding_id: editingBinding.id }, body as EngineCapabilityBindingUpdateRequest));
-        toast.success(i18nText("auto.d268b12d8a75", {}, "application-platform"), editingBinding.name);
-      } else {
-        const binding = unwrap(await create_engine_capability_binding(body as EngineCapabilityBindingCreateRequest));
-        toast.success(i18nText("auto.ea6b2ab0913c", {}, "application-platform"), binding.name);
-      }
-      setDialog(null);
-      setEditingBinding(null);
-      if (selected) await loadBindings(selected);
-    } catch (err) {
-      setDialogError(err);
-      toast.error(editingBinding ? i18nText("auto.96247e957467", {}, "application-platform") : i18nText("auto.d34bb8d65c40", {}, "application-platform"), err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function runConfirm() {
     if (!confirm) return;
     setBusy(true);
@@ -723,7 +710,6 @@ export function ApplicationEngines({
       await confirm.onConfirm();
       setConfirm(null);
       await load(state.pageNum);
-      if (selected) await loadBindings(selected);
     } catch (err) {
       toast.error(confirm.title, err);
     } finally {
@@ -740,7 +726,6 @@ export function ApplicationEngines({
         { enabled: !engine.enabled, resource_version: detail.resource_version }
       ));
       toast.success(engine.enabled ? i18nText("auto.ae47714ba098", {}, "application-platform") : i18nText("auto.701f0d274613", {}, "application-platform"), updated.name);
-      setSelected((current) => current?.id === updated.id ? { ...current, enabled: updated.enabled } : current);
       await load(state.pageNum);
     } catch (err) {
       toast.error(engine.enabled ? i18nText("auto.d0d0b7105f73", {}, "application-platform") : i18nText("auto.1684d17d29b8", {}, "application-platform"), err);
@@ -764,7 +749,6 @@ export function ApplicationEngines({
       const result = unwrap(await check_engine_instance_health({ engine_instance_id: engine.id }));
       toast.success(i18nText("auto.f76ee4c9fb7b", {}, "application-platform"), `${result.health_status}${result.failure_summary ? ` / ${result.failure_summary}` : ""}`);
       await load(state.pageNum);
-      await loadBindings(engine);
     } catch (err) {
       toast.error(i18nText("auto.4c5c18e5960d", {}, "application-platform"), err);
     }
@@ -808,7 +792,6 @@ export function ApplicationEngines({
       onConfirm: async () => {
         await delete_engine_instance({ engine_instance_id: engine.id });
         toast.success(i18nText("auto.7a26b731c0e7", {}, "application-platform"), engine.name);
-        if (selected?.id === engine.id) setSelected(null);
       }
     });
   }
@@ -831,7 +814,7 @@ export function ApplicationEngines({
         <ListTableViewport>
         <EngineInstanceTable
           engines={engines}
-          onRowClick={canManageBindings ? loadBindings : undefined}
+          onRowClick={(engine) => navigate(`/applications/engines/${encodeURIComponent(engine.id)}`, { state: { engine } })}
           renderActions={(engine) => <>
             {engine.application_engine_type_id === "comfyui" ? <>
               <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5e7cd73222b6", {
@@ -855,31 +838,87 @@ export function ApplicationEngines({
         </ListTableViewport>
         <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
-      {selected && canManageBindings ? (
-        <EngineBindingPanel
-          engine={selected}
-          bindings={bindings}
-          loading={detailLoading}
-          onRefresh={() => void loadBindings(selected)}
-          onCreate={() => { setEditingBinding(null); setDialogError(null); setDialog("binding"); }}
-          onEdit={(binding) => { setEditingBinding(binding); setDialogError(null); setDialog("binding"); }}
-          onDelete={(binding) => setConfirm({
-            title: i18nText("auto.b6ed7ca764f8", {}, "application-platform"),
-            description: i18nText("auto.91b65a058f1f", {
-              value0: binding.name
-            }, "application-platform"),
-            label: i18nText("auto.90cc2c53d39d", {}, "application-platform"),
-            onConfirm: async () => {
-              await delete_engine_capability_binding({ binding_id: binding.id });
-              toast.success(i18nText("auto.ef7ad45f0348", {}, "application-platform"), binding.name);
-            }
-          })}
-        />
-      ) : null}
       {dialog === "engine" ? <EngineDialog engine={editingEngine} engineTypes={engineTypes} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingEngine(null); }} onSubmit={submitEngine} /> : null}
-      {dialog === "binding" && selected ? <BindingDialog engine={selected} binding={editingBinding} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingBinding(null); }} onSubmit={submitBinding} /> : null}
       {confirm ? <ConfirmDialog title={confirm.title} description={confirm.description} confirmLabel={confirm.label} tone="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
       {objectInfoEngine ? <ObjectInfoDialog engine={objectInfoEngine} value={objectInfo} loading={objectInfoLoading} error={objectInfoError} onClose={() => setObjectInfoEngine(null)} /> : null}
+    </section>
+  );
+}
+
+export function ApplicationEngineDetail({
+  canManageBindings,
+  canReadCapabilities,
+}: {
+  canManageBindings: boolean;
+  canReadCapabilities: boolean;
+}) {
+  const { engineId = "" } = useParams();
+  const navigate = useNavigate();
+  const engineQuery = useQuery({
+    queryKey: ["application-engine", engineId],
+    queryFn: async () => unwrap(await get_engine_instance({ engine_instance_id: engineId })),
+    enabled: Boolean(engineId),
+  });
+  const bindingsQuery = useQuery({
+    queryKey: ["application-engine-bindings", engineId],
+    queryFn: async () => (await list_engine_capability_bindings({ page_num: 0, page_size: 100, engine_instance_id: engineId })).items || [],
+    enabled: Boolean(engineId) && canManageBindings,
+  });
+  const engine = engineQuery.data;
+  const bindings = bindingsQuery.data || [];
+  const defaultBinding = useMemo(() => bindings.find((binding) => binding.enabled && binding.effective_status === "available") || bindings.find((binding) => binding.enabled) || bindings[0] || null, [bindings]);
+  const [selectedBindingID, setSelectedBindingID] = useState("");
+  const selectedBinding = bindings.find((binding) => binding.id === selectedBindingID) || defaultBinding;
+  const capabilityQuery = useQuery({
+    queryKey: ["engine-provider-capability", selectedBinding?.provider_capability_id],
+    queryFn: async () => unwrap(await get_provider_capability({ provider_capability_id: selectedBinding!.provider_capability_id })),
+    enabled: Boolean(selectedBinding) && canReadCapabilities,
+  });
+
+  const actions = useMemo(() => (
+    <div className="page-actions">
+      <Button variant="outline" type="button" onClick={() => navigate("/applications/engines")}><ChevronLeft />{i18nText("engineDetail.back", {}, "application-platform")}</Button>
+      <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("engineDetail.refreshBindings", {}, "application-platform")} disabled={engineQuery.isFetching || bindingsQuery.isFetching || capabilityQuery.isFetching} onClick={() => { void engineQuery.refetch(); void bindingsQuery.refetch(); void capabilityQuery.refetch(); }}><RefreshCw className={engineQuery.isFetching || bindingsQuery.isFetching || capabilityQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("engineDetail.refreshBindings", {}, "application-platform")}</TooltipContent></Tooltip>
+    </div>
+  ), [bindingsQuery.isFetching, capabilityQuery.isFetching, engineQuery.isFetching, navigate]);
+
+  return (
+    <section className="application-platform-page">
+      <PageHeader title={i18nText("engineDetail.title", {}, "application-platform")} actions={actions} />
+      <ApiErrorView error={engineQuery.error} title={i18nText("engineDetail.loadFailed", {}, "application-platform")} />
+      {engineQuery.isLoading ? <div className="task-detail-loading">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
+      {engine ? <div className="provider-capability-detail-layout engine-detail-layout" aria-busy={engineQuery.isFetching || bindingsQuery.isFetching || capabilityQuery.isFetching}>
+        <aside className="provider-capability-detail-sidebar engine-detail-sidebar">
+          <h2>{engine.name}</h2>
+          {engine.description ? <p>{engine.description}</p> : null}
+          <dl>
+            <EngineDetailField label="ID" value={engine.id} />
+            <EngineDetailField label={i18nText("auto.073d368bea8d", {}, "application-platform")} value={engine.application_engine_type_id} />
+            <EngineDetailField label="Base URL" value={engine.base_url} />
+            <EngineDetailField label={i18nText("auto.d986cd160e87", {}, "application-platform")} value={engine.auth_type} />
+            <EngineDetailField label={i18nText("auto.b0a8daba70af", {}, "application-platform")} value={<StatusBadge value={engine.enabled ? "enabled" : "disabled"} />} />
+            <EngineDetailField label={i18nText("auto.b0df22db69e5", {}, "application-platform")} value={<StatusBadge value={engine.health_status} />} />
+            <EngineDetailField label={i18nText("auto.64a54473170a", {}, "application-platform")} value={engine.region || "-"} />
+            <EngineDetailField label={i18nText("engineDetail.maxConcurrency", {}, "application-platform")} value={engine.max_concurrency ?? "-"} />
+            <EngineDetailField label={i18nText("engineDetail.requestTimeout", {}, "application-platform")} value={engine.request_timeout_seconds ? `${engine.request_timeout_seconds}s` : "-"} />
+            <EngineDetailField label={i18nText("engineDetail.taskTimeout", {}, "application-platform")} value={engine.task_timeout_seconds ? `${engine.task_timeout_seconds}s` : "-"} />
+            <EngineDetailField label={i18nText("engineDetail.lastHealthCheck", {}, "application-platform")} value={formatDateTime(engine.last_health_check_at || "")} />
+            <EngineDetailField label={i18nText("engineDetail.createdAt", {}, "application-platform")} value={formatDateTime(engine.created_at)} />
+            <EngineDetailField label={i18nText("engineDetail.updatedAt", {}, "application-platform")} value={formatDateTime(engine.updated_at)} />
+          </dl>
+          {engine.unhealthy_reason ? <div className="provider-capability-unavailable"><strong>{engine.health_status}</strong><p>{engine.unhealthy_reason}</p></div> : null}
+        </aside>
+        <main className="provider-capability-detail-main engine-capability-detail-main">
+          <ApiErrorView error={bindingsQuery.error} title={i18nText("auto.05c9b721deb1", {}, "application-platform")} />
+          <ApiErrorView error={capabilityQuery.error} title={i18nText("engineDetail.capabilityLoadFailed", {}, "application-platform")} />
+          {!canManageBindings ? <div className="panel task-detail-empty">{i18nText("engineDetail.bindingsUnavailable", {}, "application-platform")}</div> : null}
+          {canManageBindings && bindingsQuery.isLoading ? <div className="panel task-detail-empty">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
+          {canManageBindings && !bindingsQuery.isLoading && bindings.length === 0 ? <div className="panel task-detail-empty">{i18nText("engineDetail.noBindings", {}, "application-platform")}</div> : null}
+          {bindings.length > 1 ? <div className="engine-capability-switcher"><Label>{i18nText("engineDetail.bindings", {}, "application-platform")}</Label><Select value={selectedBinding?.id || ""} onValueChange={setSelectedBindingID}><SelectTrigger aria-label={i18nText("engineDetail.bindings", {}, "application-platform")}><SelectValue /></SelectTrigger><SelectContent>{bindings.map((binding) => <SelectItem key={binding.id} value={binding.id}>{binding.name}</SelectItem>)}</SelectContent></Select></div> : null}
+          {capabilityQuery.isLoading ? <div className="panel task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</div> : null}
+          {capabilityQuery.data ? <ProviderCapabilityDetailPanel capability={capabilityQuery.data} /> : null}
+        </main>
+      </div> : null}
     </section>
   );
 }
@@ -1066,7 +1105,7 @@ function ApplicationTable({ applications, onOpen, onRun }: { applications: Appli
     <div className="table application-platform-table" aria-label={i18nText("auto.daa40dc3a3e3", {}, "application-platform")}>
       <div className="table-head application-platform-app-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8ee24dd8d818", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.f2db1ff21a81", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>{i18nText("auto.6a86bd8b9925", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
       {applications.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.fe732503cfe7", {}, "application-platform")}</div> : applications.map((application, index) => (
-        <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} role="button" tabIndex={0}>
+        <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(application); } }} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{application.name}</strong><small>{application.id}</small></span>
           <span>{application.capability_definition_id}</span>
@@ -1102,7 +1141,7 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
   );
 }
 
-function ApplicationDetail({ application, versions, runs, loading, onRefresh, onEdit, onNewVersion, onRun }: {
+function ApplicationDetailPanel({ application, versions, runs, loading, onRefresh, onEdit, onNewVersion, onRun }: {
   application: Application;
   versions: LocalApplicationVersion[];
   runs: LocalApplicationRun[];
@@ -1140,14 +1179,15 @@ function ApplicationDetail({ application, versions, runs, loading, onRefresh, on
   );
 }
 
-function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, onEdit, onDelete }: {
+function EngineBindingPanel({ engine, bindings, loading, onSelect, onRefresh, onCreate, onEdit, onDelete }: {
   engine: EngineInstanceSummary;
   bindings: EngineCapabilityBinding[];
   loading: boolean;
+  onSelect?: (binding: EngineCapabilityBinding) => void;
   onRefresh: () => void;
   onCreate: () => void;
-  onEdit: (binding: EngineCapabilityBinding) => void;
-  onDelete: (binding: EngineCapabilityBinding) => void;
+  onEdit?: (binding: EngineCapabilityBinding) => void;
+  onDelete?: (binding: EngineCapabilityBinding) => void;
 }) {
   return (
     <section className="task-detail-section application-detail-panel" aria-busy={loading}>
@@ -1161,7 +1201,7 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
       <div className="table application-platform-table">
         <div className="table-head engine-binding-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.c480d5d836dc", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.36828815c2b5", {}, "application-platform")}</span><span>{i18nText("auto.b0a8daba70af", {}, "application-platform")}</span><span>{i18nText("auto.87825ace411f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
         {bindings.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.84b85d75c1e9", {}, "application-platform")}</div> : bindings.map((binding, index) => (
-          <div className="table-row engine-binding-row" key={binding.id}>
+          <div className="table-row engine-binding-row" key={binding.id} role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined} onClick={() => onSelect?.(binding)} onKeyDown={(event) => { if (onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelect(binding); } }}>
             <span className="table-sequence-cell">{index + 1}</span>
             <span><strong>{binding.name}</strong><small>{binding.id}</small></span>
             <span>{binding.provider_capability_id}</span>
@@ -1170,9 +1210,9 @@ function EngineBindingPanel({ engine, bindings, loading, onRefresh, onCreate, on
             <span><StatusBadge value={binding.effective_status} /></span>
             <span>{formatDateTime(binding.updated_at)}</span>
             <span className="task-actions">
-              {canMutateEngineCapabilityBinding(binding) ? <>
-                <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={() => onEdit(binding)}><ServerCog size={15} /></button>
-                <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={() => onDelete(binding)}><Trash2 size={15} /></button>
+              {canMutateEngineCapabilityBinding(binding) && onEdit && onDelete ? <>
+                <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={(event) => { event.stopPropagation(); onEdit(binding); }}><ServerCog size={15} /></button>
+                <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={(event) => { event.stopPropagation(); onDelete(binding); }}><Trash2 size={15} /></button>
               </> : <StatusBadge value="system_managed" />}
             </span>
           </div>
@@ -2111,6 +2151,10 @@ function InfoStrip({ items }: { items: [string, ReactNode][] }) {
 
 function Detail({ label, value }: { label: string; value: ReactNode }) {
   return <div><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function EngineDetailField({ label, value }: { label: string; value: ReactNode }) {
+  return <div><dt>{label}</dt><dd>{value}</dd></div>;
 }
 
 function NoticeList({ title, items, tone = "default" }: { title: string; items: string[]; tone?: "default" | "danger" }) {

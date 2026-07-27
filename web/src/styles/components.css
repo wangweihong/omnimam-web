@@ -2855,6 +2855,19 @@
   gap: var(--space-4);
   min-width: 0;
 }
+.engine-detail-sidebar{
+  position: sticky;
+  top: 24px;
+}
+.engine-capability-detail-main{
+  align-content: start;
+}
+.engine-capability-switcher{
+  display: grid;
+  grid-template-columns: max-content minmax(220px, 360px);
+  gap: var(--space-3);
+  align-items: center;
+}
 .provider-capability-panel-stack{
   display: grid;
   gap: var(--space-4);
@@ -5832,10 +5845,15 @@
   }
 
   .provider-capability-detail-sidebar {
+    position: static;
     padding-right: 0;
     padding-bottom: 16px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .engine-capability-switcher {
+    grid-template-columns: 1fr;
   }
 
   .provider-capability-variant-select {

@@ -20,7 +20,7 @@ import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
-import { ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
+import { ApplicationDetail, ApplicationEngineDetail, ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
 import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
 
@@ -352,12 +352,14 @@ function AuthenticatedApp() {
             <Route path="/applications/provider-capabilities" element={<ProviderCapabilities />} />
             <Route path="/applications/provider-capabilities/:providerCapabilityId" element={<ProviderCapabilityDetail />} />
             <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
+            <Route path="/applications/apps/:applicationId" element={<ApplicationDetail />} />
             <Route path="/applications/runs/:runId" element={<ApplicationRunDetail />} />
             <Route path="/applications/workflows" element={<ApplicationWorkflows permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage"), canTest: hasPermission(me, "aiapp.comfyui_workflow.test") }} />} />
             <Route path="/applications/workflows/:workflowId" element={<ApplicationWorkflowDetail permissions={{ canRead: hasPermission(me, "aiapp.comfyui_workflow.read"), canManage: hasPermission(me, "aiapp.comfyui_workflow.manage"), canValidate: hasPermission(me, "aiapp.comfyui_workflow.validate"), canConvert: hasPermission(me, "aiapp.comfyui_workflow.convert") && hasPermission(me, "aiapp.application.manage"), canTest: hasPermission(me, "aiapp.comfyui_workflow.test") }} />} />
             <Route path="/applications/templates" element={<ApplicationPlatform viewMode="templates" />} />
             <Route path="/applications/templates/:templateId" element={<ApplicationTemplateDetail />} />
-            <Route path="/applications/engines" element={<ApplicationEngines canManageEngines={hasPermission(me, "aiapp.engine_instance.manage")} canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} />} />
+            <Route path="/applications/engines" element={<ApplicationEngines canManageEngines={hasPermission(me, "aiapp.engine_instance.manage")} />} />
+            <Route path="/applications/engines/:engineId" element={<ApplicationEngineDetail canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
             <Route path="/task-center" element={<Navigate to={taskCenterLandingPath(me, location.search)} replace />} />
@@ -492,9 +494,21 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "management"
     };
   }
+  if (pathname.startsWith("/applications/engines/")) {
+    return {
+      title: path("nav.applications", "nav.engines", "shell.details"),
+      layoutMode: "management"
+    };
+  }
   if (pathname === "/applications/engines") {
     return {
       title: path("nav.applications", "nav.engines"),
+      layoutMode: "management"
+    };
+  }
+  if (pathname.startsWith("/applications/apps/")) {
+    return {
+      title: path("nav.applications", "nav.apps", "shell.details"),
       layoutMode: "management"
     };
   }
