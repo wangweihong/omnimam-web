@@ -136,21 +136,77 @@ const newProviderCapabilities: any[] = [
   {
     schema_version: "0.8.0",
     id: "seedance-official",
-    name: "Seedance 官方能力",
-    description: "目录加载的只读视频生成能力",
+    name: "ByteDance Seedance 2.0 on BytePlus ModelArk",
+    description: "字节 Seedance 2.0 系列经 BytePlus ModelArk 提供的只读视频生成能力清单。",
     kind: "catalog",
     origin: "directory",
     binding_policy: "manual",
     application_engine_type_id: "byteplus_modelark",
     revision: "2026-07-15",
     enabled: true,
-    provider: { vendor: "byteplus" },
-    sources: [{ kind: "yaml", checked_at: "2026-07-15" }],
-    models: [{ id: "seedance-2-pro", provider_model_id: "seedance-2-pro", display_name: "Seedance 2 Pro", family: "seedance", variant: "pro", lifecycle: { status: "active" } }],
-    operations: [{ id: "video.text_to_video", capability_definition_id: "video.text_to_video", execution_mode: "asynchronous", input_media_types: ["text"], output_media_types: ["video"], description: "文生视频" }],
-    variants: [{ id: "seedance-2-pro.text_to_video", model_id: "seedance-2-pro", operation_id: "video.text_to_video", lifecycle: { status: "active" }, input_schema: { type: "object" }, output_schema: { type: "object" } }],
+    provider: { code: "bytedance_seedance", name: "ByteDance Seedance", model_owner: "ByteDance Seed", serving_platform: "BytePlus ModelArk", official_website: "https://seed.bytedance.com/zh/seedance2_0" },
+    sources: [{ type: "model_owner", title: "ByteDance Seedance 2.0", checked_at: "2026-07-15", url: "https://seed.bytedance.com/zh/seedance2_0" }],
+    models: [
+      { id: "seedance-2.0", provider_model_id: "dreamina-seedance-2-0-260128", display_name: "Dreamina Seedance 2.0", family: "seedance-2.0", variant: "standard", lifecycle: { status: "active" }, limits: { output_resolutions: ["480p", "720p", "1080p", "4k"] } },
+      { id: "seedance-2.0-fast", provider_model_id: "dreamina-seedance-2-0-fast-260128", display_name: "Dreamina Seedance 2.0 Fast", family: "seedance-2.0", variant: "fast", lifecycle: { status: "active" }, limits: { output_resolutions: ["480p", "720p"] } }
+    ],
+    operations: [{ id: "text-to-video", capability_definition_id: "video.text_to_video", execution_mode: "asynchronous", input_media_types: ["text"], output_media_types: ["video", "image", "json"], description: "文生视频" }],
+    variants: [
+      {
+        id: "standard-text-to-video",
+        model_id: "seedance-2.0",
+        operation_id: "text-to-video",
+        lifecycle: { status: "active" },
+        input_schema: {
+          type: "object",
+          required: ["prompt"],
+          properties: {
+            prompt: { type: "string", minLength: 1, maxLength: 10000, "x-provider-parameter": "content.text" },
+            duration: { type: "integer", enum: [-1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], default: 5 },
+            resolution: { type: "string", enum: ["480p", "720p", "1080p", "4k"], default: "720p" },
+            ratio: { type: "string", enum: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"], default: "adaptive" },
+            generate_audio: { type: "boolean", default: true },
+            watermark: { type: "boolean", default: false },
+            callback_url: { type: "string", format: "uri" },
+            priority: { type: "integer", minimum: 0, maximum: 9, default: 0 }
+          },
+          "x-omnimam-constraints": ["duration=-1 表示由模型在 4 到 15 秒之间选择整数时长。", "4k 输出仅适用于 standard 模型，并使用 H.265 10-bit 编码。"]
+        },
+        output_schema: {
+          type: "object",
+          required: ["task_id", "video_url"],
+          properties: {
+            task_id: { type: "string" },
+            video_url: { type: "string", format: "uri" },
+            resolution: { type: "string" },
+            duration: { type: "integer" },
+            usage: { type: "object" }
+          }
+        },
+        unsupported_parameters: ["seed", "camera_fixed", "draft"]
+      },
+      {
+        id: "fast-text-to-video",
+        model_id: "seedance-2.0-fast",
+        operation_id: "text-to-video",
+        lifecycle: { status: "active" },
+        input_schema: {
+          type: "object",
+          required: ["prompt"],
+          properties: {
+            prompt: { type: "string", minLength: 1, maxLength: 10000, "x-provider-parameter": "content.text" },
+            duration: { type: "integer", enum: [-1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], default: 5 },
+            resolution: { type: "string", enum: ["480p", "720p"], default: "720p" },
+            generate_audio: { type: "boolean", default: true }
+          },
+          "x-omnimam-constraints": ["Seedance 2.0 Fast 不支持 1080p 或 4k 输出。"]
+        },
+        output_schema: { type: "object", required: ["task_id", "video_url"], properties: { task_id: { type: "string" }, video_url: { type: "string", format: "uri" } } },
+        unsupported_parameters: ["seed", "camera_fixed", "draft"]
+      }
+    ],
     labels: {},
-    notes: [],
+    notes: ["Seedance 2.0 Mini 尚无稳定 API model ID，未注册为可执行模型。", "API 路径、鉴权、轮询由 byteplus_modelark 适配器实现。"],
     availability: "available",
     loaded_at: iso(-20)
   },

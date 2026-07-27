@@ -4,8 +4,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
   Boxes,
-  Check,
   ChevronLeft,
+  Eye,
   FileCode2,
   FileJson2,
   Link2,
@@ -44,7 +44,6 @@ import {
   list_applications,
   list_engine_capability_bindings,
   list_engine_instances,
-  list_provider_capabilities,
   publish_application_template_version,
   publish_application_version,
   refresh_engine_instance_object_info,
@@ -71,7 +70,6 @@ import {
   type EngineInstanceUpdateRequest,
   type ErrorResponse,
   type ProviderCapability,
-  type ProviderCapabilityAvailability,
   type ProviderOperation,
   type RuntimeValue
 } from "../shared/api/generated/application-platform-client";
@@ -86,6 +84,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
 import { EngineInstanceTable } from "../components/ui/engine-instance-table";
+import { ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
+import { ProviderCapabilitySelectorDialog } from "../components/ui/provider-capability-selector-dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
@@ -100,7 +100,6 @@ import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
 import {
   canMutateEngineCapabilityBinding,
-  isManualCatalogProviderCapability,
   isManuallySelectableProviderCapability,
 } from "../shared/provider-capability-policy";
 
@@ -175,7 +174,6 @@ type LocalApplicationRun = ApplicationRun;
 const defaultPageSize = 20;
 const pageSizeOptions = [10, 20, 50, 100];
 const healthStatuses: EngineHealthStatus[] = ["unknown", "online", "offline", "degraded"];
-const availabilityOptions: ProviderCapabilityAvailability[] = ["available", "disabled", "unavailable"];
 const capabilitySourceTypes: CapabilitySourceType[] = ["provider_capability", "comfyui_workflow"];
 const defaultJson = "{\n  \n}";
 const defaultTemplateContract = "{\n  \"fields\": []\n}";
@@ -221,9 +219,10 @@ function templateFormSchema() { return z.object({
   comfyui_api_workflow: jsonObjectTextSchema().optional(),
   template_contract: jsonObjectTextSchema()
 }); }
-function engineFormSchema() { return z.object({
+function engineFormSchema(requireCapability = false) { return z.object({
   name: requiredTextSchema(),
-  application_engine_type_id: z.string().optional(),
+  application_engine_type_id: requiredTextSchema(),
+  provider_capability_id: requireCapability ? requiredTextSchema() : z.string().optional(),
   base_url: z.string().url(i18nText("validation.url", {}, "application-platform")),
   auth_type: z.enum(["none", "api_key", "bearer_token", "ak_sk"]),
   api_key: z.string().optional(),
@@ -628,29 +627,68 @@ export function ApplicationEngines({
     void load();
   }, [state.pageNum, state.pageSize, engineTypeFilter, healthFilter]);
 
-  async function submitEngine(body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest) {
+  async function submitEngine(body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest, capability?: ProviderCapability | null) {
     setBusy(true);
     setDialogError(null);
+    if (editingEngine) {
+      try {
+        const engine = unwrap(await update_engine_instance({ engine_instance_id: editingEngine.id }, body as EngineInstanceUpdateRequest));
+        toast.success(i18nText("auto.8d547f334827", {}, "application-platform"), engine.name);
+        setDialog(null);
+        setEditingEngine(null);
+        await load(state.pageNum);
+        if (canManageBindings) {
+          await loadBindings(engineSummary(engine));
+        }
+      } catch (err) {
+        setDialogError(err);
+        toast.error(i18nText("auto.ed944b1a9d22", {}, "application-platform"), err);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (!capability) {
+      const error = new Error(i18nText("providerCapability.engineCapabilityRequired", {}, "application-platform"));
+      setDialogError(error);
+      setBusy(false);
+      return;
+    }
+
+    let createdEngine: EngineInstance | null = null;
     try {
-      const engine = editingEngine
-        ? unwrap(await update_engine_instance({ engine_instance_id: editingEngine.id }, body as EngineInstanceUpdateRequest))
-        : unwrap(await create_engine_instance(body as EngineInstanceCreateRequest));
-      toast.success(editingEngine ? i18nText("auto.8d547f334827", {}, "application-platform") : i18nText("auto.787e83174ad1", {}, "application-platform"), engine.name);
+      createdEngine = unwrap(await create_engine_instance(body as EngineInstanceCreateRequest));
+      if (isManuallySelectableProviderCapability(capability)) {
+        unwrap(await create_engine_capability_binding({
+          name: `${createdEngine.name} · ${capability.name}`,
+          engine_instance_id: createdEngine.id,
+          provider_capability_id: capability.id,
+          enabled: true,
+          restrictions: {},
+        }));
+      }
+      toast.success(i18nText("providerCapability.engineCreatedAndBound", {}, "application-platform"), createdEngine.name);
       setDialog(null);
       setEditingEngine(null);
       await load(state.pageNum);
       if (canManageBindings) {
-        await loadBindings({
-          ...engine,
-          unhealthy_reason: engine.unhealthy_reason ?? "",
-          object_info_available: false,
-          object_info_refreshed_at: null,
-          object_info_stale: engine.application_engine_type_id === "comfyui",
-        });
+        await loadBindings(engineSummary(createdEngine));
       }
     } catch (err) {
-      setDialogError(err);
-      toast.error(editingEngine ? i18nText("auto.ed944b1a9d22", {}, "application-platform") : i18nText("auto.f2db07032753", {}, "application-platform"), err);
+      let displayedError = err;
+      if (createdEngine && isManuallySelectableProviderCapability(capability)) {
+        try {
+          unwrap(await delete_engine_instance({ engine_instance_id: createdEngine.id }));
+        } catch (rollbackError) {
+          displayedError = new Error(i18nText("providerCapability.bindingFailedRollbackFailed", {
+            bindingError: errorText(err),
+            rollbackError: errorText(rollbackError),
+          }, "application-platform"));
+        }
+      }
+      setDialogError(displayedError);
+      toast.error(i18nText("providerCapability.engineCreateAndBindFailed", {}, "application-platform"), displayedError);
     } finally {
       setBusy(false);
     }
@@ -1704,13 +1742,18 @@ function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }:
   );
 }
 
-function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: { engine: EngineInstance | null; engineTypes: ApplicationEngineType[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest) => void }) {
-  const validate = useFormGuard(engineFormSchema());
+function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: { engine: EngineInstance | null; engineTypes: ApplicationEngineType[]; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: EngineInstanceCreateRequest | EngineInstanceUpdateRequest, capability?: ProviderCapability | null) => void }) {
+  const validate = useFormGuard(engineFormSchema(!engine));
+  const defaultEngineTypeID = engine?.application_engine_type_id || engineTypes[0]?.id || "";
+  const defaultAuthType = engine?.auth_type || engineTypes.find((item) => item.id === defaultEngineTypeID)?.authentication_types?.[0] || "none";
   const [name, setName] = useState(engine?.name || "");
   const [description, setDescription] = useState(engine?.description || "");
-  const [engineTypeID, setEngineTypeID] = useState(engine?.application_engine_type_id || engineTypes[0]?.id || "");
+  const [engineTypeID, setEngineTypeID] = useState(defaultEngineTypeID);
+  const [capability, setCapability] = useState<ProviderCapability | null>(null);
+  const [capabilitySelectorOpen, setCapabilitySelectorOpen] = useState(false);
+  const [capabilityPreviewOpen, setCapabilityPreviewOpen] = useState(false);
   const [baseURL, setBaseURL] = useState(engine?.base_url || "");
-  const [authType, setAuthType] = useState<"none" | "api_key" | "bearer_token" | "ak_sk">(engine?.auth_type || "none");
+  const [authType, setAuthType] = useState<"none" | "api_key" | "bearer_token" | "ak_sk">(defaultAuthType as "none" | "api_key" | "bearer_token" | "ak_sk");
   const [apiKey, setApiKey] = useState(authValue(engine?.auth_config, "api_key"));
   const [bearerToken, setBearerToken] = useState(authValue(engine?.auth_config, "bearer_token"));
   const [accessKey, setAccessKey] = useState(authValue(engine?.auth_config, "access_key"));
@@ -1724,7 +1767,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      validate({ name, application_engine_type_id: engineTypeID, base_url: baseURL, auth_type: authType, api_key: apiKey, bearer_token: bearerToken, access_key: accessKey, secret_key: secretKey, max_concurrency: maxConcurrency, request_timeout_seconds: requestTimeout, task_timeout_seconds: taskTimeout });
+      validate({ name, application_engine_type_id: engineTypeID, provider_capability_id: capability?.id, base_url: baseURL, auth_type: authType, api_key: apiKey, bearer_token: bearerToken, access_key: accessKey, secret_key: secretKey, max_concurrency: maxConcurrency, request_timeout_seconds: requestTimeout, task_timeout_seconds: taskTimeout });
     } catch {
       return;
     }
@@ -1745,45 +1788,93 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
       task_timeout_seconds: taskTimeout
     };
     if (engine) onSubmit({ ...body, resource_version: engine.resource_version });
-    else onSubmit({ ...body, application_engine_type_id: engineTypeID });
+    else onSubmit({ ...body, application_engine_type_id: engineTypeID }, capability);
   }
 
   return (
-    <ModalFrame title={engine ? i18nText("auto.cc0d5103b673", {}, "application-platform") : i18nText("auto.79f1c3a76eb3", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
-      <form className="settings-form" onSubmit={submit}>
-        <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
-          <FormGrid>
-            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
-            {!engine ? <FormSelectField label={i18nText("auto.073d368bea8d", {}, "application-platform")} value={engineTypeID || "__empty"} onChange={(value) => setEngineTypeID(value === "__empty" ? "" : value)} required options={[["__empty", i18nText("auto.4e341b0bf58e", {}, "application-platform")], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[[i18nText("auto.073d368bea8d", {}, "application-platform"), engine.application_engine_type_id]]} />}
-          </FormGrid>
-        </FormSection>
-        <FormSection title={i18nText("auto.d8c8cb103d4a", {}, "application-platform")}>
-          <FormGrid>
-            <FormGridItem fullWidth><RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} /></FormGridItem>
-            <FormSelectField label={i18nText("auto.d986cd160e87", {}, "application-platform")} value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={(engineTypes.find((item) => item.id === engineTypeID)?.authentication_types || ["none"]).map((item) => [item, item] as [string, string])} />
-            <NumberField label={i18nText("auto.eee19f3f9876", {}, "application-platform")} value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
-            {authType === "api_key" ? <FormGridItem fullWidth><RequiredText label="API Key" value={apiKey} onChange={setApiKey} inputType="password" /></FormGridItem> : null}
-            {authType === "bearer_token" ? <FormGridItem fullWidth><RequiredText label="Bearer Token" value={bearerToken} onChange={setBearerToken} inputType="password" /></FormGridItem> : null}
-            {authType === "ak_sk" ? <><RequiredText label="Access Key" value={accessKey} onChange={setAccessKey} inputType="password" /><RequiredText label="Secret Key" value={secretKey} onChange={setSecretKey} inputType="password" /></> : null}
-            <FormGridItem fullWidth><CheckboxField label={i18nText("auto.b0a8daba70af", {}, "application-platform")} checked={enabled} onChange={setEnabled} required /></FormGridItem>
-          </FormGrid>
-        </FormSection>
-        <MoreSettings configuredCount={countConfigured(
-          Boolean(description.trim()),
-          Boolean(region.trim()),
-          requestTimeout !== 60,
-          taskTimeout !== 3600
-        )}>
-          <FormGrid>
-            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
-            <TextField label={i18nText("auto.64a54473170a", {}, "application-platform")} value={region} onChange={setRegion} />
-            <NumberField label={i18nText("auto.fdf0c6160154", {}, "application-platform")} value={requestTimeout} onChange={setRequestTimeout} min={1} />
-            <NumberField label={i18nText("auto.abc0a232b9bc", {}, "application-platform")} value={taskTimeout} onChange={setTaskTimeout} min={1} />
-          </FormGrid>
-        </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel={engine ? i18nText("auto.37dce1be2d04", {}, "application-platform") : i18nText("auto.e828fa8b124d", {}, "application-platform")} />
-      </form>
-    </ModalFrame>
+    <>
+      <ModalFrame title={engine ? i18nText("auto.cc0d5103b673", {}, "application-platform") : i18nText("auto.79f1c3a76eb3", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
+        <form className="settings-form" onSubmit={submit}>
+          <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
+            <FormGrid>
+              <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
+              {!engine ? <FormSelectField label={i18nText("auto.073d368bea8d", {}, "application-platform")} value={engineTypeID || "__empty"} onChange={(value) => {
+                const nextEngineTypeID = value === "__empty" ? "" : value;
+                setEngineTypeID(nextEngineTypeID);
+                setCapability(null);
+                setAuthType((engineTypes.find((item) => item.id === nextEngineTypeID)?.authentication_types?.[0] || "none") as typeof authType);
+              }} required options={[["__empty", i18nText("auto.4e341b0bf58e", {}, "application-platform")], ...engineTypes.map((type) => [type.id, `${type.name} / ${type.id}`] as [string, string])]} /> : <InfoStrip items={[[i18nText("auto.073d368bea8d", {}, "application-platform"), engine.application_engine_type_id]]} />}
+              {!engine ? (
+                <FormGridItem fullWidth>
+                  <FormFieldRow label={i18nText("providerCapability.engineCapability", {}, "application-platform")} required>
+                    <div className="input-with-action">
+                      <Input value={capability ? `${capability.name} / ${capability.revision}` : ""} readOnly placeholder={i18nText("providerCapability.selectEngineCapability", {}, "application-platform")} aria-label={i18nText("providerCapability.engineCapability", {}, "application-platform")} aria-required="true" />
+                      <Button variant="outline" type="button" disabled={!engineTypeID} onClick={() => setCapabilitySelectorOpen(true)}>
+                        <Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}
+                      </Button>
+                      {capability ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="outline" size="icon" type="button" aria-label={i18nText("providerCapability.previewSelected", {}, "application-platform")} onClick={() => setCapabilityPreviewOpen(true)}><Eye /></Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{i18nText("providerCapability.previewSelected", {}, "application-platform")}</TooltipContent>
+                        </Tooltip>
+                      ) : null}
+                    </div>
+                  </FormFieldRow>
+                </FormGridItem>
+              ) : null}
+            </FormGrid>
+          </FormSection>
+          <FormSection title={i18nText("auto.d8c8cb103d4a", {}, "application-platform")}>
+            <FormGrid>
+              <FormGridItem fullWidth><RequiredText label="Base URL" value={baseURL} onChange={setBaseURL} /></FormGridItem>
+              <FormSelectField label={i18nText("auto.d986cd160e87", {}, "application-platform")} value={authType} onChange={(value) => setAuthType(value as typeof authType)} required options={(engineTypes.find((item) => item.id === engineTypeID)?.authentication_types || ["none"]).map((item) => [item, item] as [string, string])} />
+              <NumberField label={i18nText("auto.eee19f3f9876", {}, "application-platform")} value={maxConcurrency} onChange={setMaxConcurrency} min={1} required />
+              {authType === "api_key" ? <FormGridItem fullWidth><RequiredText label="API Key" value={apiKey} onChange={setApiKey} inputType="password" /></FormGridItem> : null}
+              {authType === "bearer_token" ? <FormGridItem fullWidth><RequiredText label="Bearer Token" value={bearerToken} onChange={setBearerToken} inputType="password" /></FormGridItem> : null}
+              {authType === "ak_sk" ? <><RequiredText label="Access Key" value={accessKey} onChange={setAccessKey} inputType="password" /><RequiredText label="Secret Key" value={secretKey} onChange={setSecretKey} inputType="password" /></> : null}
+              <FormGridItem fullWidth><CheckboxField label={i18nText("auto.b0a8daba70af", {}, "application-platform")} checked={enabled} onChange={setEnabled} required /></FormGridItem>
+            </FormGrid>
+          </FormSection>
+          <MoreSettings configuredCount={countConfigured(
+            Boolean(description.trim()),
+            Boolean(region.trim()),
+            requestTimeout !== 60,
+            taskTimeout !== 3600
+          )}>
+            <FormGrid>
+              <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
+              <TextField label={i18nText("auto.64a54473170a", {}, "application-platform")} value={region} onChange={setRegion} />
+              <NumberField label={i18nText("auto.fdf0c6160154", {}, "application-platform")} value={requestTimeout} onChange={setRequestTimeout} min={1} />
+              <NumberField label={i18nText("auto.abc0a232b9bc", {}, "application-platform")} value={taskTimeout} onChange={setTaskTimeout} min={1} />
+            </FormGrid>
+          </MoreSettings>
+          <DialogActions busy={busy} onCancel={onCancel} submitLabel={engine ? i18nText("auto.37dce1be2d04", {}, "application-platform") : i18nText("providerCapability.createAndBind", {}, "application-platform")} />
+        </form>
+      </ModalFrame>
+      {capabilitySelectorOpen ? (
+        <ProviderCapabilitySelectorDialog
+          engineTypeID={engineTypeID}
+          selectedID={capability?.id}
+          includeSystemManaged
+          onCancel={() => setCapabilitySelectorOpen(false)}
+          onConfirm={(selectedCapability) => {
+            setCapability(selectedCapability);
+            setCapabilitySelectorOpen(false);
+          }}
+        />
+      ) : null}
+      {capabilityPreviewOpen && capability ? (
+        <Dialog open onOpenChange={(open) => !open && setCapabilityPreviewOpen(false)}>
+          <DialogContent className="provider-capability-preview-dialog" aria-describedby={undefined}>
+            <DialogHeader><DialogTitle>{i18nText("providerCapability.previewTitle", { name: capability.name }, "application-platform")}</DialogTitle></DialogHeader>
+            <ProviderCapabilityDetailPanel capability={capability} />
+            <DialogFooter><Button variant="outline" type="button" onClick={() => setCapabilityPreviewOpen(false)}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 
@@ -1842,63 +1933,12 @@ function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engine
       <FormFieldRow label="ProviderCapability" required>
         <div className="input-with-action">
           <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder={i18nText("auto.d6ff41a13eca", {}, "application-platform")} />
-          <button className="button" type="button" onClick={() => setOpen(true)}><Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}</button>
+          <Button variant="outline" type="button" onClick={() => setOpen(true)}><Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}</Button>
         </div>
       </FormFieldRow>
       {selected ? <ProviderCapabilitySummary capability={selected} compact /> : null}
-      {open ? <ProviderCapabilityPickerDialog engineTypeID={engineTypeID} onCancel={() => setOpen(false)} onSelect={(capability) => { onSelect(capability); setOpen(false); }} /> : null}
+      {open && engineTypeID ? <ProviderCapabilitySelectorDialog engineTypeID={engineTypeID} selectedID={selected?.id} onCancel={() => setOpen(false)} onConfirm={(capability) => { onSelect(capability); setOpen(false); }} /> : null}
     </div>
-  );
-}
-
-function ProviderCapabilityPickerDialog({ engineTypeID, onCancel, onSelect }: { engineTypeID?: string; onCancel: () => void; onSelect: (capability: ProviderCapability) => void }) {
-  const [keyword, setKeyword] = useState("");
-  const [availability, setAvailability] = useState<ProviderCapabilityAvailability | "available" | "">("available");
-  const [items, setItems] = useState<ProviderCapability[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const resp = await list_provider_capabilities({ page_num: 0, page_size: 50, keyword: keyword || undefined, application_engine_type_id: engineTypeID || undefined, availability: availability || undefined });
-      setItems((resp.items || []).filter(isManualCatalogProviderCapability));
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, [availability, engineTypeID]);
-
-  return (
-    <ModalFrame title={i18nText("auto.367659d54b90", {}, "application-platform")} error={error} busy={loading} onCancel={onCancel}>
-      <ListShell>
-        <ListToolbar>
-          <ListSearchField value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void load(); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.f7ae99f4fa60", {}, "application-platform")} />
-          <ListSelectFilter label={i18nText("auto.386b9cc2338e", {}, "application-platform")} value={availability || "__all"} onValueChange={(value) => setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability)} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, getStatusLabel(item)] as [string, string])]} />
-        </ListToolbar>
-        <ListTableViewport><div className="table application-platform-table">
-        <div className="table-head provider-capability-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.81cfd1d7322b", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-        {items.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.2839e9d1fe58", {}, "application-platform")}</div> : items.map((capability, index) => (
-          <div className="table-row provider-capability-row" key={capability.id}>
-            <span className="table-sequence-cell">{index + 1}</span>
-            <span><strong>{capability.name}</strong><small>{capability.id} / {capability.revision}</small></span>
-            <span>{capability.application_engine_type_id}</span>
-            <span><StatusBadge value={capability.availability} /></span>
-            <span>{capability.models.length}</span>
-            <span>{capability.operations.length}</span>
-            <span>{capability.variants.length}</span>
-            <span className="task-actions"><button className="icon-button" type="button" title={isManuallySelectableProviderCapability(capability) ? i18nText("auto.aee17dce691d", {}, "application-platform") : capability.unavailable_summary || i18nText("auto.291cd587f40c", {}, "application-platform")} aria-label={i18nText("auto.aee17dce691d", {}, "application-platform")} disabled={!isManuallySelectableProviderCapability(capability)} onClick={() => onSelect(capability)}><Check size={15} /></button></span>
-          </div>
-        ))}
-        </div></ListTableViewport>
-      </ListShell>
-    </ModalFrame>
   );
 }
 
@@ -2259,4 +2299,18 @@ function authValue(config: EngineInstance["auth_config"], key: "api_key" | "bear
   if (!config || typeof config !== "object" || !(key in config)) return "";
   const value = config[key as keyof typeof config];
   return typeof value === "string" ? value : "";
+}
+
+function engineSummary(engine: EngineInstance): EngineInstanceSummary {
+  return {
+    ...engine,
+    unhealthy_reason: engine.unhealthy_reason ?? "",
+    object_info_available: false,
+    object_info_refreshed_at: null,
+    object_info_stale: engine.application_engine_type_id === "comfyui",
+  };
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }

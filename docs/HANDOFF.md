@@ -2,135 +2,113 @@
 
 ## Current project goal
 
-Keep the Asset Library and Collection workspace deployable, visually consistent, and aligned with the released asset-library S1/S2 contracts. The latest task changed Asset list-view columns so the selection checkbox appears before the sequence number in both the main Asset Library and Collection workspace.
+Align the Provider Capability detail experience with `/home/wwhvw/桌面/可视化面板1/能力2.html`, and make engine capability selection a required part of Application Engine creation so a new engine is immediately bound to the selected compatible capability.
 
 ## Completed work in this session
 
-1. Moved “Back to parent” from the current-Collection header to the end of the Collection breadcrumb.
-2. Replaced the visible text action with an `ArrowUp` icon-only shadcn `Button`.
-3. Reused the existing localized `collections.backToParent` label for both `aria-label` and the hover/focus `Tooltip`.
-4. Preserved the existing parent-resolution behavior:
-   - A child Collection returns to its parent.
-   - A root Collection returns to the Asset Library Collection root.
-5. Verified in the local browser that the action:
-   - Is inside the `Asset Library hierarchy` navigation after the current Collection.
-   - Contains an SVG and no visible text.
-   - Shows the localized action name on hover.
-   - Is no longer rendered in the current-Collection header.
-6. Made every Collection name in the breadcrumb a navigation button, including the current Collection.
-7. Preserved current-level emphasis with darker, semibold text and `aria-current="page"`.
-8. Verified in a two-level live Collection path that the root, ancestor, and current Collection are all buttons and that clicking an ancestor returns directly to that Collection.
-9. Strengthened the breadcrumb’s navigation affordance:
-   - Replaced slash separators with compact `ChevronRight` icons.
-   - Added a restrained link underline and pointer cursor to every navigable name.
-   - Added animated hover/focus background, border, underline, shadow, and focus-ring feedback.
-   - Kept the current Collection distinct with a subtle surface, border, darker text, and semibold weight.
-10. Added Collection-card double-click entry:
-   - A pointer single click no longer changes the Collection route.
-   - A pointer double click enters the selected root or nested Collection.
-   - Enter and Space continue to enter the focused Collection.
-   - The existing context-menu “Open collection” action remains available.
-11. Changed the Collection breadcrumb link palette:
-   - Light theme uses `#2563EB`.
-   - Dark theme uses `#60A5FA`.
-   - Root, ancestor, and current Collection names use the same blue family.
-   - Underlines, hover/focus surfaces, borders, and focus outlines derive from the same theme-aware blue.
-12. Removed the visible “All” option from the current-Collection content filters.
-13. Kept the internal unfiltered state as the default, so direct child Collections and associated Assets render together without an active filter.
-14. Made “Child collections” and “Assets” mutually exclusive toggle filters:
-    - Clicking an inactive type filters to that type.
-    - Clicking the active type again clears the filter and restores mixed content.
-    - Switching directly to the other type updates the filter without an intermediate reset.
-15. Reused the “All assets” media-type filter treatment for the active Collection filter: blue border, blue-tinted background, blue text, and inset underline.
-16. Added `aria-pressed` state and an accessible filter-group label.
-17. Hid the content-type filter group at the Collection root, where the API only provides top-level Collections and an Asset filter would be misleading.
-18. Moved the select-all checkbox before the sequence header in the shared Asset list header.
-19. Moved each Asset row checkbox before its sequence number in both standard and compact Collection list variants.
-20. Preserved mixed Collection-list alignment by adding an empty selection cell to child-Collection rows, then placing their sequence number in the second column and grouping the folder icon with the name cell.
-21. Swapped the first two Collection-list column widths to `44px / 56px` for selection and sequence respectively.
+1. Read the repository SSOT workflow, Web implementation rules, released application-platform S1/S2 contracts, architecture, permissions, errors, and the referenced HTML prototype.
+2. Rebuilt the Provider Capability detail page’s right-hand content as a reusable contract-driven panel:
+   - Model overview.
+   - Operation tabs.
+   - Model switching.
+   - Variant selection when a model/operation has multiple variants.
+   - Input parameter table with sequence, type, required/conditional state, defaults, constraints, and enum chips.
+   - Cross-field constraint notice.
+   - Unsupported-parameter tags.
+   - Output field table.
+   - Capability and variant notes.
+3. Removed the old interactive parameter-form preview, which did not match the requested read-only prototype.
+4. Added a shared paginated Provider Capability selector:
+   - Filters by the selected `ApplicationEngineType`.
+   - Uses single-selection checkboxes.
+   - Reuses the same selector for manual binding creation and engine creation.
+   - Manual binding mode only permits available `catalog + manual` capabilities.
+   - Engine creation also exposes available `engine_binding + required_immutable` capabilities such as the ComfyUI runtime identity.
+5. Added the required “Engine capability” field to new-engine creation:
+   - Changing engine type clears the previous capability selection.
+   - The authentication type now defaults to the first authentication mode supported by the selected engine type.
+   - A preview icon appears after selection and opens the same reusable right-hand detail panel used by the Provider Capability detail page.
+6. Changed the create action to “Create and bind”:
+   - Manual catalog capabilities create the EngineInstance, then create an enabled binding with empty restrictions.
+   - If manual binding creation fails, the newly created EngineInstance is deleted as a compensating rollback.
+   - `required_immutable` capabilities rely on the released backend contract’s atomic system-managed binding created with the EngineInstance; the frontend does not call the forbidden manual binding API.
+7. Expanded the local Seedance mock capability so browser QA exercises the real model, schema, constraint, output, and note layout.
+8. Added component coverage for the reusable detail panel and selector policy.
 
 ## Files added, modified, or removed
 
-- Modified `web/src/pages/AssetCollections.tsx`.
-- Modified the Collection breadcrumb styles in `web/src/styles/components.css`.
-- Modified `web/src/components/ui/collection-workspace.tsx`.
-- Updated `web/src/components/ui/collection-workspace.test.tsx`.
-- Modified `web/src/components/ui/asset-browser.tsx`.
-- Updated `web/src/components/ui/asset-browser.component.test.tsx`.
-- Modified `web/src/components/ui/collection-workspace-state.ts`.
-- Updated `web/src/components/ui/collection-workspace-state.test.ts`.
-- Modified `web/src/i18n/locales/zh-CN/asset-library.json`.
-- Modified `web/src/i18n/locales/en-US/asset-library.json`.
-- Updated tracked `web/tsconfig.tsbuildinfo` during typecheck/build verification.
-- Refreshed `docs/HANDOFF.md`.
-- No files were added or removed by this task.
+### Added
+
+- `web/src/components/ui/provider-capability-detail-panel.tsx`
+- `web/src/components/ui/provider-capability-detail-panel.test.tsx`
+- `web/src/components/ui/provider-capability-selector-dialog.tsx`
+- `web/src/components/ui/provider-capability-selector-dialog.test.tsx`
+
+### Modified
+
+- `web/src/pages/ProviderCapabilities.tsx`
+- `web/src/pages/ApplicationPlatform.tsx`
+- `web/src/components/ui/index.ts`
+- `web/src/styles/components.css`
+- `web/src/i18n/locales/zh-CN/application-platform.json`
+- `web/src/i18n/locales/en-US/application-platform.json`
+- `web/scripts/task-center-mock.ts`
+- `web/tsconfig.tsbuildinfo`
+- `docs/HANDOFF.md`
+
+### Removed
+
+- `web/src/components/ui/provider-capability-preview.tsx`
 
 ## Key architectural and design decisions
 
-- Parent navigation remains part of the existing Collection hierarchy behavior and does not introduce a new route or state.
-- The icon button uses shared `Button` and `Tooltip` primitives rather than a page-local control.
-- `ArrowUp` represents moving one level upward in the hierarchy.
-- The action remains available only when a current Collection exists; the Collection root does not render a redundant parent action.
-- The existing internationalized label is the single source for the accessible name and Tooltip text.
-- Every Collection breadcrumb item uses the existing `goToCollection` route helper; no duplicate hierarchy navigation logic was introduced.
-- The current Collection remains visually identifiable and exposes `aria-current="page"` even though it is clickable per the explicit product requirement.
-- The breadcrumb uses compact directional separators and link-like interaction feedback rather than additional labels, badges, or decorative UI.
-- Keyboard focus receives the same navigation emphasis as pointer hover, plus an explicit 2px focus outline.
-- Collection cards follow desktop-library interaction semantics: pointer double click enters, while keyboard Enter/Space and the explicit context-menu action provide non-pointer alternatives.
-- Breadcrumb blue is intentionally local to the Collection workspace because the global `--accent` token is neutral black/white in the current theme; no global theme semantics were changed.
-- “All content” is represented by no active content-type filter and no `filter` URL parameter; it is no longer a separate visible option.
-- Collection content filters reuse the existing `asset-type-filter is-active` styling contract instead of defining a second selected-state design.
-- Content-type filtering remains local presentation/query state and introduces no API, schema, permission, error-code, or business-state changes.
-- The user explicitly requested the `checkbox / sequence / identity` order, overriding the Web guideline's default `sequence / checkbox / identity` order for Asset lists.
-- The shared `AssetBrowser` remains the single implementation for main-library and Collection Asset rows; the two views are not allowed to drift.
-- Child-Collection rows do not render a disabled checkbox; they reserve the selection column as an empty alignment cell.
+- The detail page and engine-create preview render the same `ProviderCapabilityDetailPanel`; model/operation/schema presentation has one implementation.
+- All displayed capability facts come from released `ProviderCapability` response fields. No Seedance-specific UI data is hard-coded in the component.
+- The input/output tables include a sequence first column to comply with the Web detail-list rules while preserving the prototype’s scan-oriented layout.
+- Provider Capability selection is a shared resource selector with search, pagination, selection state, empty/error/loading states, and no unrelated management actions.
+- Engine capability is a required create-time UI parameter, not a new `EngineInstanceCreateRequest` field. The existing released `create_engine_instance` and `create_engine_capability_binding` contracts remain unchanged.
+- Manual capability binding is a frontend-orchestrated two-call workflow with compensating rollback because the released S2 does not provide a combined create-and-bind endpoint.
+- ComfyUI `required_immutable` binding remains backend-owned and atomic per `BR-AIAPP-189`; the frontend only requires the user to select the runtime capability and does not attempt a forbidden manual write.
+- UI styling uses existing shadcn controls, repository variables, black/white icons, the 8px spacing system, and responsive table overflow.
 
 ## API, schema, or configuration changes
 
-- No OpenAPI, generated client, backend schema, error code, permission code, business state, dependency, route, or configuration changes.
+- No OpenAPI, generated client, backend schema, permission code, error code, business state, route, dependency, or runtime configuration changes.
+- The local Vite mock data was expanded within the existing released `ProviderCapability` schema.
 
 ## Verification completed
 
 - `npm run typecheck`: passed.
-- Latest targeted AssetBrowser and Collection tests: 2 files, 18 tests passed.
-- Full `npm test`: 24 test files and 106 tests passed; the existing `AssetMediaViewer > shows a central replay action when playback ends` JSDOM harness test remains the sole failure.
+- Targeted component tests: 2 files, 4 tests passed.
 - `npm run check:i18n`: passed.
 - `npm run build`: passed.
-- `git diff --check -- web/src/pages/AssetCollections.tsx`: passed.
-- Browser QA passed against the Vite development build using a live two-level Collection hierarchy:
-  - Two `ChevronRight` separators rendered for three hierarchy levels.
-  - Every hierarchy name exposed underline and pointer affordance.
-  - The current Collection rendered with a surface, border, and semibold emphasis.
-  - Keyboard focus settled to the expected emphasized background, border, solid underline, and 2px focus outline.
-- Browser QA confirmed both a root Collection and a nested child Collection remain on the current route after a single click and navigate to the correct Collection after a double click.
-- Browser QA confirmed computed breadcrumb text colors of `rgb(37, 99, 235)` in the light theme and `rgb(96, 165, 250)` in the dark theme for both ancestor and current levels; the original light-theme setting was restored after verification.
-- Browser QA for the latest filter change confirmed:
-  - The default current-Collection view exposed only “Child collections” and “Assets” filter buttons, both with `aria-pressed="false"`.
-  - The default view rendered two child Collections and one associated Asset together.
-  - Clicking “Child collections” set `filter=collections`, hid the Asset, and exposed the blue selected treatment (`rgb(37, 99, 235)` border, `rgba(37, 99, 235, 0.12)` background, and inset blue underline).
-  - Clicking “Child collections” again removed the URL filter parameter, reset `aria-pressed` to false, and restored the Asset.
-- Browser QA for the latest list-column change confirmed:
-  - The header columns render as a `44px` selection column, `56px` sequence column, then the shared name column.
-  - Asset rows render the checkbox first and sequence second.
-  - Child-Collection rows reserve an empty selection cell, render sequence second, and begin their name cell at the same horizontal position as Asset names.
-- The production build still emits the existing large-chunk warning.
+- Full `npm test`: 27 files; 26 passed, 1 existing AssetMediaViewer file failed; 113 of 114 tests passed.
+- `git diff --check`: passed.
+- Browser QA against the local Vite mock confirmed:
+  - Detail right panel renders model overview, operation/model controls, input/output tables, constraints, unsupported parameters, and notes.
+  - New-engine dialog shows required Engine Type and Engine Capability fields.
+  - BytePlus defaults to its supported `api_key` authentication type.
+  - Capability selector is filtered to `byteplus_modelark` and supports checkbox selection plus confirmation.
+  - Selecting a capability adds the right-side preview icon.
+  - Preview dialog renders the same detail panel as the Provider Capability detail page.
+  - Submitting a fully populated form created `Codex 绑定验证引擎`.
+  - The engine binding panel immediately displayed a new `seedance-official` binding.
+  - Success toast reported “Engine created and capability bound”.
 
 ## Remaining work
 
-- No remaining work for the Asset checkbox/sequence column order, Collection content filter, breadcrumb navigation, blue palette, or Collection double-click changes.
-- Continue broader Asset Library verification without discarding the existing working-tree changes.
-- Real content editing must remain presentation-only until SSOT releases explicit editing/version contracts.
+- No remaining implementation work for the requested Provider Capability detail redesign or engine create-and-bind flow.
+- Run the same create-and-bind happy path and binding-failure rollback against a controlled real backend before production release.
 
 ## Known issues and technical debt
 
-- The production build has the existing large JavaScript chunk warning.
-- The Video.js JSDOM harness still needs stable `CSS.supports`, player-readiness, event, and cleanup handling.
-- The current full-suite failure is `AssetMediaViewer > shows a central replay action when playback ends`; the synthetic `ended` event does not surface the expected replay control in JSDOM.
-- The connected backend lacks a controlled playable video Representation fixture for complete seek, volume, replay, and edit-mode browser coverage.
+- The existing `AssetMediaViewer > shows a central replay action when playback ends` JSDOM test remains the sole full-suite failure; it is unrelated to this task and was already recorded before this session.
+- The production build still emits the existing large JavaScript chunk warning.
+- The combined manual create-and-bind behavior is not a backend transaction. The frontend compensates by deleting the just-created engine if binding fails; if both binding and rollback fail, the dialog preserves an explicit combined error for administrator recovery.
 
 ## Recommended next task
 
-Stabilize the Video.js JSDOM test harness, then add a controlled playable-video Representation fixture for media-control E2E coverage.
+Add a backend integration/E2E test that forces `create_engine_capability_binding` to fail after EngineInstance creation and verifies compensating deletion, then verify the `required_immutable` ComfyUI path against the real backend.
 
 Next Prompt:
 
