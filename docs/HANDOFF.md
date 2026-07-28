@@ -2,87 +2,93 @@
 
 ## Current project goal
 
-Keep Application and Application Engine list-to-detail flows buildable and non-blank, with the Engine detail directly pairing Engine facts and its bound Provider Capability details.
+Deliver a production-quality Task Center schedule detail page based on the provided `schedule.html` information hierarchy while preserving released Task Center SSOT semantics and the Web table standard.
 
 ## Completed work in this session
 
-1. Read the required SSOT product workflow and Web implementation rules.
-2. Reproduced `make compose`; the Docker build failed because `App.tsx` imported and routed `ApplicationEngineDetail`, but `ApplicationPlatform.tsx` did not export that component.
-3. Preserved the in-progress standalone engine-detail design and completed the missing page instead of removing its route.
-4. Added engine-detail loading and presentation for identity, health, endpoint, enabled state, timestamps, region, concurrency, and timeout settings.
-5. Moved engine capability binding management into the standalone detail page, including refresh, create, edit, delete confirmation, permission fallback, and request error handling.
-6. Connected binding-row mouse and keyboard selection to the shared `ProviderCapabilityDetailPanel`, loading the selected released Provider Capability through the generated client.
-7. Kept engine-list rows navigating to `/applications/engines/:engineId`; successful create-and-bind now also opens the created engine detail.
-8. Built and started the frontend image successfully with `make compose`, then verified the container and HTTP endpoint.
-9. Fixed the Application list detail behavior:
-   - Added `/applications/apps/:applicationId`.
-   - Changed row activation from appending an off-screen same-page panel to navigating to the standalone detail page.
-   - Added keyboard activation for Application rows.
-   - Loads the Application and its versions by route ID and keeps edit, publish-version, and run dialogs on the detail page.
-10. Diagnosed the actual blank-screen crash in browser as React error #185: unstable `PageHeader.actions` elements repeatedly updated `WorkspaceHeaderContext`. Memoized actions for Application, Application Run, and Engine detail pages to stop the update loop.
-11. Reworked the standalone Engine detail to the requested two-column layout:
-   - Left: Engine ID, type, endpoint, authentication type, enabled/health state, region, concurrency, request/task timeouts, health-check time, timestamps, and failure summary.
-   - Right: automatically loads the preferred bound Provider Capability and directly reuses `ProviderCapabilityDetailPanel`, the same component used by the right side of `/applications/provider-capabilities/:id`.
-   - Removed the intermediate binding-management table and click-to-preview step from the Engine detail.
-   - Multiple bindings use a compact selector; a single binding renders without additional selection UI.
-   - Preferred binding order is enabled + available, then enabled, then the first returned binding.
+1. Read the required SSOT workflow, released Task Center S1/S2, `web/AGENTS.md`, and OmniMAM design-system rules.
+2. Compared the existing `/task-center/schedules/:id` page with `/home/wwhvw/桌面/可视化面板1/schedule.html` in the browser.
+3. Added a dedicated schedule-detail UI with:
+   - Schedule identity, real status, execution mode, management mode, and description.
+   - Responsive configuration and latest-execution panels.
+   - Conditional RECONCILE inspection fields/current state and MATERIALIZED target fields.
+   - Collapsible released-contract JSON for inspection config or target template when non-empty.
+4. Rebuilt execution history with the shared list shell: integrated toolbar, icon-only refresh with tooltip, sequence-number first column, mode-specific columns, horizontal table viewport, empty state, and standard pagination.
+5. Kept MATERIALIZED history rows keyboard accessible and navigable to actual AtomicTask, TaskGroup, or DAGTaskGroup targets when `target_id` exists.
+6. Added bilingual schedule-detail copy and focused Task Center tests.
+7. Extended the development mock with the released `GET /api/v1/task-schedules/{id}/reconcile-state` response so the new page can be visually exercised end to end.
+8. Verified desktop and mobile layouts in the in-app browser; the page has no document-level horizontal overflow, while the wide execution table scrolls inside its own container.
+9. Removed the `web/AGENTS.md` rule requiring management SaaS pages to converge on a restrained Linear/Vercel style. Future UI work must not use that deleted sentence to override an explicit visual reference.
+10. Re-aligned the detail presentation with the visual reference:
+   - Replaced the unified metric strip with six independent overview cards using semantic top accents and supporting labels.
+   - Strengthened configuration subsection headings with primary text and a blue vertical marker.
+   - Reworked latest execution into a single-column label/value list with stable label widths, wrapped long values, and separate current-inspection-state content.
+11. Standardized every schedule-detail timestamp to `YYYY/M/D HH:mm:ss` in the browser-detected user time zone, covering schedule configuration, ownership timestamps, latest execution, reconcile state, and execution history. The actual `TaskSchedule.time_zone` remains visible separately as the schedule time zone.
+12. Added localized human-readable CRON descriptions inline after the original expression using `cronstrue`; six-part expressions remain visible and are explained in Chinese or English with the schedule time zone appended.
+13. Completed the Simplified Chinese translation of the reconcile-state label from the mixed-language `Checkpoint 年龄` to `检查点年龄`.
+14. Normalized `cronstrue`'s awkward Chinese daily-time output so `0 30 3 * * *` reads `每天 03:30` instead of `在03:30`.
 
-## Files modified
+## Files added or modified
 
-- `web/src/App.tsx`
-- `web/src/pages/ApplicationPlatform.tsx`
-- `web/src/i18n/locales/zh-CN/application-platform.json`
-- `web/src/i18n/locales/en-US/application-platform.json`
-- `web/tsconfig.tsbuildinfo`
-- `docs/HANDOFF.md`
+- Added `web/src/components/ui/task-schedule-detail.tsx`.
+- Modified `web/src/pages/TaskCenter.tsx`.
+- Modified `web/src/pages/TaskCenter.test.tsx`.
+- Modified `web/src/styles/components.css`.
+- Modified `web/src/i18n/locales/zh-CN/task-center.json`.
+- Modified `web/src/i18n/locales/en-US/task-center.json`.
+- Modified `web/package.json` and `web/package-lock.json`.
+- Modified `web/scripts/task-center-mock.ts`.
+- Modified `web/AGENTS.md`.
+- Modified generated build metadata `web/tsconfig.tsbuildinfo`.
+- Modified `docs/HANDOFF.md`.
 
 ## Key architectural and design decisions
 
-- `/applications/engines` remains the management list; `/applications/engines/:engineId` owns engine metadata, bindings, and selected capability details.
-- `/applications/apps` remains the Application management list; `/applications/apps/:applicationId` owns Application metadata, versions, and actions.
-- The missing export was treated as an incomplete same-worktree feature because the route, permissions, generated API import, and bilingual detail copy were already present.
-- Provider Capability presentation continues to reuse `ProviderCapabilityDetailPanel`; no duplicate schema/model rendering was introduced.
-- Engine detail uses the same `provider-capability-detail-layout` and right-side panel implementation as Provider Capability detail; desktop stays side-by-side and narrow screens stack without horizontal overflow.
-- Binding rows are keyboard accessible and management buttons stop row-click propagation.
-- Backend permissions remain authoritative: binding operations are only loaded/exposed with `aiapp.engine_binding.manage`, and Provider Capability details require `aiapp.provider_capability.read`.
+- The generic AtomicTask, TaskGroup, and DAG detail paths remain unchanged; only `view === "schedules"` uses the dedicated schedule presentation.
+- Explicit user-provided visual references govern page styling unless they conflict with released SSOT semantics or another remaining repository rule. Existing tokens and shared components should implement the reference rather than replace its visual language.
+- Schedule summary metrics follow the supplied reference as six individually bordered cards with semantic top accents; they render six-up on desktop and three-up on mobile. Configuration/latest execution are the two primary desktop sections and stack on narrower screens.
+- Execution-history columns differ by released execution mode: RECONCILE exposes inspection metrics; MATERIALIZED exposes the actual target. Both preserve sequence-first ordering and standard pagination.
+- `schedule.last_execution` remains authoritative; the first returned history entry is a display fallback when development data omits it.
+- Schedule-detail timestamps are formatted locally in the shared schedule-detail component using `Intl.DateTimeFormat().resolvedOptions().timeZone`; the released `TaskSchedule.time_zone` is still shown as business configuration, and the global date formatter and other pages remain unchanged.
+- CRON descriptions use `cronstrue` with only the Simplified Chinese locale added to the default English bundle, avoiding a custom partial parser and the larger all-locales bundle.
+- CRON descriptions sit immediately after the original expression in full-width parentheses and only wrap naturally when horizontal space is insufficient.
+- Simplified Chinese descriptions keep `cronstrue`'s concise output by default and use its detailed output only to recognize daily fixed-time phrases for natural Chinese word order.
 
 ## API, schema, or configuration changes
 
-- No OpenAPI, API path, request/response field, schema, permission code, error code, business state, dependency, Docker Compose configuration, or runtime configuration changes.
-- The fix uses existing generated operations: `get_engine_instance`, `list_engine_capability_bindings`, binding CRUD, and `get_provider_capability`.
+- No OpenAPI, request/response field, schema, permission code, error code, business status, or production configuration changes.
+- Added the zero-dependency `cronstrue` frontend package for reliable five-, six-, and seven-part CRON descriptions.
+- The UI uses only released `TaskSchedule`, `ScheduleExecution`, and `ScheduleReconcileState` fields and existing generated client operations.
+- The development mock now implements the existing released reconcile-state endpoint; this does not add a new public contract.
 
 ## Verification completed
 
 - `npm run typecheck`: passed.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- `npm run build`: passed.
-- `make compose`: passed; image `frontend:0914f7d` built and `omnimam-frontend` started.
-- `docker compose -f deployments/docker-compose.yaml ps`: frontend is running on port 9990.
-- `curl http://127.0.0.1:9990/`: HTTP 200.
+- `npm test -- --run src/pages/TaskCenter.test.tsx`: 4/4 passed.
+- Full `npm test`: 114/115 passed; only the unrelated existing AssetMediaViewer replay test failed.
+- `npm run build`: passed; the existing large-chunk warning remains.
 - `git diff --check`: passed.
-- Browser QA confirmed `/applications/apps/missing-application` renders a stable page-level `ERR_AIAPP_APPLICATION_NOT_FOUND` state instead of a blank screen.
-- Browser console inspection confirmed the rebuilt bundle has no React #185 errors on that route.
-- Browser QA against Engine `055f61b3-9fbb-4cd1-a4b8-26bfce0cbf41` confirmed:
-  - The left column renders concurrency `1`, request timeout `60s`, task timeout `3600s`, and the remaining Engine facts.
-  - The right column automatically renders bound `comfyui-workflow-runtime` through `ProviderCapabilityDetailPanel`.
-  - Desktop measured approximately 227px / 890px for left/right content at a 1280px viewport.
-  - A 390px mobile viewport stacks both columns, has no horizontal overflow, and emits no console errors.
+- Browser QA confirmed RECONCILE and MATERIALIZED detail branches, sequence-first history headers, integrated pagination, internal table scrolling, 1280px desktop layout, 390px mobile layout, and zero console errors.
+- Browser QA confirmed the page keeps the schedule time zone as business configuration, dynamically reports the current browser time zone, and converts rendered timestamps to that user zone with slash-separated dates and seconds; no user time zone is hardcoded.
+- Browser QA confirmed the inline `*/30 * * * * *（每隔 30 秒 · UTC）` presentation on desktop and at 390px width; both remain on one line for the current value, with no document-level horizontal overflow.
+- Local development URL: `http://127.0.0.1:4173/task-center/schedules/schedule_1001`.
 
 ## Remaining work
 
-- Browser-QA the standalone engine detail page with accounts that have: all three relevant permissions, binding management without Provider Capability read, and engine read without binding management.
-- Browser-QA the Application detail happy path once the backend contains at least one Application.
-- Exercise binding create/edit/delete and selected-capability rendering against a controlled real backend.
+- Validate the schedule detail against a real backend containing both RECONCILE and MATERIALIZED execution history, including long reasons and target names.
+- Optionally add interaction coverage for refresh, pagination, and keyboard navigation to MATERIALIZED targets.
 
 ## Known issues and risks
 
-- Docker Compose reports existing backend containers as orphans because this repository's frontend-only Compose file shares the `deployments` project name. They were intentionally preserved; `make compose` still succeeds.
-- The production build retains the existing large JavaScript chunk warning.
-- The previously recorded unrelated `AssetMediaViewer > shows a central replay action when playback ends` JSDOM failure was not re-run or changed in this session.
+- `AssetMediaViewer > shows a central replay action when playback ends` still fails in the full JSDOM suite because the expected `Replay video` button is absent. This task did not touch AssetMediaViewer.
+- The production build retains the pre-existing JavaScript chunk-size warning.
+- `npm install` reports 7 existing audit findings (4 moderate, 3 high); dependency remediation was outside this task.
+- Untracked `docs/AGENTS.md.bk` was present before this task and was intentionally left untouched.
 
 ## Recommended next task
 
-Seed or create an Application, run browser QA for `/applications/apps/:applicationId`, then add focused route coverage for Application and Engine detail pages.
+Run the schedule detail against real Task Center data, then add E2E coverage for history pagination and MATERIALIZED target navigation.
 
 Next Prompt:
 

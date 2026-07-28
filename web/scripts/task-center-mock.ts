@@ -573,6 +573,27 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     if (method === "PATCH" && !action) { Object.assign(schedule, await readJSON(req), { updated_at: new Date().toISOString(), resource_version: schedule.resource_version + 1 }); sendJSON(res, schedule); return true; }
     if (method === "DELETE" && !action) { schedule.status = "DELETED"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, { success: true }); return true; }
     if (method === "GET" && action === "executions") { sendJSON(res, taskList(scheduleExecutions[schedule.id] || [], url)); return true; }
+    if (method === "GET" && action === "reconcile-state" && schedule.execution_mode === "RECONCILE") {
+      const executions = scheduleExecutions[schedule.id] || [];
+      const latest = executions[0];
+      const latestSummary = latest?.reconcile_summary;
+      const completedAt = latest?.completed_at || latest?.triggered_at || schedule.updated_at;
+      sendJSON(res, {
+        schedule_id: schedule.id,
+        last_started_at: latest?.triggered_at,
+        last_completed_at: latest?.completed_at,
+        last_summary: latestSummary,
+        checkpoint_age_seconds: Math.max(0, Math.floor((Date.now() - Date.parse(completedAt)) / 1000)),
+        consecutive_failures: latest?.status === "FAILED" || latest?.status === "TRIGGER_FAILED" ? 1 : 0,
+        total_runs: schedule.summary?.total_triggered || executions.length,
+        total_scanned: executions.reduce((total, execution) => total + (execution.reconcile_summary?.scanned || 0), 0),
+        total_findings: executions.reduce((total, execution) => total + (execution.reconcile_summary?.findings || 0), 0),
+        total_actions_created: executions.reduce((total, execution) => total + (execution.reconcile_summary?.actions_created || 0), 0),
+        resource_version: schedule.resource_version,
+        updated_at: schedule.updated_at
+      });
+      return true;
+    }
     if (method === "POST" && action === "pause") { schedule.status = "PAUSED"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
     if (method === "POST" && action === "resume") { schedule.status = "ACTIVE"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
   }

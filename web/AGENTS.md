@@ -10,9 +10,6 @@
 - 隐藏 `file`、`range`、`color` 等 shadcn 标准组件不直接覆盖的特殊控件，必须通过 `src/components/ui` 或业务封装组件承载；如果确需保留原生控件，必须是隐藏控件或有明确封装边界，不能作为裸露可见业务控件直接使用。
 - 新增或重构表单必须使用 `react-hook-form` + `zod` 承担前端输入校验、错误状态和提交前数据整形。zod 只做用户输入层校验，不得新增、删除或改写 SSOT / API 契约字段。
 - shadcn theme 与全局字体必须使用 `Inter, "Noto Sans SC", ui-sans-serif, system-ui` 字体栈；英文优先 Inter，中文使用 Noto Sans SC。
-- 管理类 SaaS 页面应朝 Linear / Vercel 风格收敛：克制、紧凑、清晰、少装饰，优先信息密度和扫描效率；避免营销式 hero、厚重卡片堆叠、过度渐变和装饰性背景。
-
-
 ## 架构原则
 
 - Frontend 可见能力必须由 backend 返回的 permission 和 `FeatureFlag` 驱动，入口来自 `/api/v1/me`；frontend hiding 不是安全边界，backend permission check 和 feature gate 始终权威。

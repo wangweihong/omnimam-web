@@ -37,7 +37,6 @@ import {
   type GroupStatus,
   type TaskOutput,
   type ScheduleExecution,
-  type ScheduleReconcileState,
   type ScheduleSourceSummary,
   type TaskAttempt,
   type TaskGroup,
@@ -67,6 +66,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { Textarea } from "../components/ui/textarea";
+import { TaskScheduleDetail } from "../components/ui/task-schedule-detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
 
@@ -385,6 +385,24 @@ export function TaskResourceDetail(props: TaskPermissions) {
             </>
           )}
         </div>
+      ) : resource && view === "schedules" ? (
+        <TaskScheduleDetail
+          schedule={resource as TaskSchedule}
+          executions={related as ScheduleExecution[]}
+          executionTotal={relatedTotal}
+          pageIndex={Math.min(pageNum, pageCount - 1)}
+          pageSize={pageSize}
+          pageCount={pageCount}
+          historyLoading={relatedQuery.isFetching}
+          selectedExecutionID={requestedExecutionID}
+          reconcileState={reconcileStateQuery.data ?? null}
+          reconcileLoading={reconcileStateQuery.isFetching}
+          reconcileError={reconcileStateQuery.error}
+          pageSizeOptions={pageSizeOptions}
+          onRefreshHistory={() => { void relatedQuery.refetch(); }}
+          onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))}
+          onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }}
+        />
       ) : resource ? (
         <div className="task-detail-layout">
           <Card className="task-detail-control">
@@ -407,9 +425,6 @@ export function TaskResourceDetail(props: TaskPermissions) {
               ) : null}
               <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
             </Card>
-            {view === "schedules" && (resource as TaskSchedule).execution_mode === "RECONCILE" ? (
-              <ScheduleReconcileStateSection state={reconcileStateQuery.data ?? null} loading={reconcileStateQuery.isFetching} error={reconcileStateQuery.error} />
-            ) : null}
             <Card className="task-detail-section">
               <h3>{relatedTitle(view)}</h3>
               <ListTableViewport>
@@ -741,50 +756,6 @@ function ScheduleModeAndTarget({ schedule }: { schedule: TaskSchedule }) {
   return <><strong>{scheduleExecutionModeLabel(schedule.execution_mode)} · {scheduleManagementModeLabel(schedule.management_mode)}</strong><small>{subject}</small></>;
 }
 
-function ScheduleReconcileStateSection({ state, loading, error }: { state: ScheduleReconcileState | null; loading: boolean; error: unknown }) {
-  return (
-    <Card className="task-detail-section">
-      <h3>{i18nText("auto.caf36bc2ae05", {}, "task-center")}</h3>
-      {loading && !state ? <div className="task-reconcile-loading"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.7fc1089893c8", {}, "task-center")}</div> : null}
-      <ApiErrorView error={error} title={i18nText("auto.8545f72d8546", {}, "task-center")} />
-      {state ? (
-        <>
-          <div className="task-detail-grid">
-            <Detail label={i18nText("auto.0f838abf1b15", {}, "task-center")} value={formatTime(state.last_started_at)} />
-            <Detail label={i18nText("auto.f243b8d097af", {}, "task-center")} value={formatTime(state.last_completed_at)} />
-            <Detail label={i18nText("auto.84a9baf56dd4", {}, "task-center")} value={formatDuration(state.checkpoint_age_seconds)} />
-            <Detail label={i18nText("auto.47e70cdd767d", {}, "task-center")} value={state.consecutive_failures} />
-            <Detail label={i18nText("auto.a531327239fa", {}, "task-center")} value={state.total_runs} />
-            <Detail label={i18nText("auto.852f8cd487dd", {}, "task-center")} value={state.total_scanned} />
-            <Detail label={i18nText("auto.95d3f170811a", {}, "task-center")} value={state.total_findings} />
-            <Detail label={i18nText("auto.0eb78a99e36a", {}, "task-center")} value={state.total_actions_created} />
-            <Detail label={i18nText("auto.3121d9efaac7", {}, "task-center")} value={formatTime(state.updated_at)} />
-          </div>
-          {state.last_summary ? <ReconcileSummaryView summary={state.last_summary} /> : null}
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
-function ReconcileSummaryView({ summary }: { summary: NonNullable<ScheduleReconcileState["last_summary"]> }) {
-  return (
-    <div className="task-reconcile-summary">
-      <h4>{i18nText("auto.62b3c5cb90ea", {}, "task-center")}</h4>
-      <div className="task-detail-grid">
-        <Detail label={i18nText("auto.b6e79cfb6af3", {}, "task-center")} value={summary.scanned} />
-        <Detail label={i18nText("auto.e2ecca1d88fb", {}, "task-center")} value={summary.findings} />
-        <Detail label={i18nText("auto.9bb29dcdc67c", {}, "task-center")} value={summary.actions_created} />
-        <Detail label={i18nText("auto.9346b8750ae4", {}, "task-center")} value={summary.deferred} />
-        <Detail label={i18nText("auto.03a98ef72dc2", {}, "task-center")} value={`${summary.duration_ms} ms`} />
-        <Detail label={i18nText("auto.9c780abbf17f", {}, "task-center")} value={booleanLabel(summary.checkpoint_advanced)} />
-        <Detail label={i18nText("auto.f3053b654c81", {}, "task-center")} value={booleanLabel(summary.cycle_completed)} />
-      </div>
-      {summary.summary ? <pre>{JSON.stringify(summary.summary, null, 2)}</pre> : null}
-    </div>
-  );
-}
-
 function reconcileScheduleSchema() { return z.object({
   cron_expression: z.string().trim().min(1, i18nText("validation.cron", {}, "task-center")).refine((value) => value.split(/\s+/).length === 6, i18nText("validation.cron", {}, "task-center")),
   time_zone: z.string().trim().min(1, i18nText("validation.timeZoneRequired", {}, "task-center")).refine(isTimeZone, i18nText("validation.timeZoneInvalid", {}, "task-center")),
@@ -890,7 +861,6 @@ function isTimeZone(value: string) {
 
 function scheduleExecutionModeLabel(mode: TaskScheduleExecutionMode) { return mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : i18nText("auto.48708d5ea2b3", {}, "task-center"); }
 function scheduleManagementModeLabel(mode: TaskSchedule["management_mode"]) { return mode === "SYSTEM" ? i18nText("auto.ad1fd52d9718", {}, "task-center") : i18nText("auto.db6bb62dbcd6", {}, "task-center"); }
-function booleanLabel(value: boolean) { return value ? i18nText("auto.d147bb610369", {}, "task-center") : i18nText("auto.950b20f2b4b3", {}, "task-center"); }
 function reconcileSummaryText(summary?: ScheduleExecution["reconcile_summary"]) { return summary ? i18nText("auto.f02ab4ed9a8f", {
   value0: summary.scanned,
   value1: summary.findings,

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
-import type { AtomicTask, TaskSchedule } from "@/shared/api/generated/task-center-client";
+import type { AtomicTask, ScheduleExecution, ScheduleReconcileState, TaskSchedule } from "@/shared/api/generated/task-center-client";
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { TaskCenter, TaskResourceDetail } from "./TaskCenter";
@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   listAtomicTasks: vi.fn(),
   listAtomicTaskAttempts: vi.fn(),
   listTaskSchedules: vi.fn(),
+  getTaskSchedule: vi.fn(),
+  listTaskScheduleExecutions: vi.fn(),
+  getTaskScheduleReconcileState: vi.fn(),
 }));
 
 vi.mock("@omnimam/shared", async (importOriginal) => ({
@@ -22,6 +25,9 @@ vi.mock("@omnimam/shared", async (importOriginal) => ({
   list_atomic_tasks: api.listAtomicTasks,
   list_atomic_task_attempts: api.listAtomicTaskAttempts,
   list_task_schedules: api.listTaskSchedules,
+  get_task_schedule: api.getTaskSchedule,
+  list_task_schedule_executions: api.listTaskScheduleExecutions,
+  get_task_schedule_reconcile_state: api.getTaskScheduleReconcileState,
 }));
 
 const names = {
@@ -92,12 +98,41 @@ const schedule: TaskSchedule = {
   updated_at: "2026-07-23T01:01:00Z",
 };
 
+const scheduleExecution: ScheduleExecution = {
+  id: "execution-1",
+  schedule_id: "schedule-1",
+  execution_mode: "RECONCILE",
+  scheduled_at: "2026-07-25T03:00:00Z",
+  triggered_at: "2026-07-25T03:00:00Z",
+  completed_at: "2026-07-25T03:00:01Z",
+  status: "SUCCESS",
+  reconcile_summary: { scanned: 40, findings: 2, actions_created: 1, deferred: 0, duration_ms: 980, checkpoint_advanced: true, cycle_completed: true },
+  created_at: "2026-07-23T03:00:00Z",
+};
+
+const reconcileState: ScheduleReconcileState = {
+  schedule_id: "schedule-1",
+  last_started_at: "2026-07-23T03:00:00Z",
+  last_completed_at: "2026-07-23T03:00:01Z",
+  checkpoint_age_seconds: 60,
+  consecutive_failures: 0,
+  total_runs: 12,
+  total_scanned: 480,
+  total_findings: 8,
+  total_actions_created: 3,
+  resource_version: 5,
+  updated_at: "2026-07-23T03:00:01Z",
+};
+
 describe("Task Center localized resource names", () => {
   beforeEach(async () => {
     api.getAtomicTask.mockReset();
     api.listAtomicTasks.mockReset();
     api.listAtomicTaskAttempts.mockReset();
     api.listTaskSchedules.mockReset();
+    api.getTaskSchedule.mockReset();
+    api.listTaskScheduleExecutions.mockReset();
+    api.getTaskScheduleReconcileState.mockReset();
     await setLanguagePreference("zh-CN");
   });
 
@@ -134,6 +169,45 @@ describe("Task Center localized resource names", () => {
     expect(await screen.findByText(/素材派生 DAG · RUNNING/)).toBeInTheDocument();
     expect(screen.getAllByText(/原始生成任务 · FAILED/)).toHaveLength(2);
   });
+
+  it("renders the schedule dashboard and a standards-compliant execution history table", async () => {
+    api.getTaskSchedule.mockResolvedValue({
+      ...schedule,
+      execution_mode: "RECONCILE",
+      target: undefined,
+      target_summary: undefined,
+      reconcile_spec: { reconcile_ref: "asset-library.representation-backfill", display_name: "Backfill asset representations", config: {}, max_parallelism: 8, max_items_per_run: 200, per_item_timeout_seconds: 4, overall_timeout_seconds: 30 },
+      summary: { total_triggered: 12, running: 0, success: 11, failed: 1, canceled: 0, skipped_overlap: 0 },
+      last_execution: scheduleExecution,
+    });
+    api.listTaskScheduleExecutions.mockResolvedValue({ total: 1, items: [scheduleExecution] });
+    api.getTaskScheduleReconcileState.mockResolvedValue(reconcileState);
+
+    const view = renderTaskPage(
+      <Routes>
+        <Route path="/task-center/:resourceType/:resourceId" element={<TaskResourceDetail canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />} />
+      </Routes>,
+      ["/task-center/schedules/schedule-1"],
+    );
+
+    expect(await screen.findByRole("heading", { name: "素材派生补全巡检" })).toBeInTheDocument();
+    expect(screen.getByText("配置详情")).toBeInTheDocument();
+    expect(screen.getByText("最近执行详情")).toBeInTheDocument();
+    expect(screen.getAllByText("历史累计")).toHaveLength(2);
+    expect(screen.getAllByText(formatUserDateTime("2026-07-25T03:00:00Z")).length).toBeGreaterThan(0);
+    expect(screen.getByText("调度时区")).toBeInTheDocument();
+    expect(screen.getByText("显示时区")).toBeInTheDocument();
+    expect(screen.getAllByText(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC").length).toBeGreaterThan(0);
+    const cronDescription = view.container.querySelector(".task-schedule-cron-description");
+    expect(cronDescription).toHaveTextContent("每天 03:30");
+    expect(cronDescription).toHaveTextContent("UTC");
+    expect(screen.getByText("执行历史")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "刷新执行历史" })).toBeInTheDocument();
+    expect(view.container.querySelector(".task-schedule-latest-grid")).toBeInTheDocument();
+    const firstHeader = view.container.querySelector(".task-schedule-history-table .table-head > span");
+    expect(firstHeader).toHaveTextContent("序号");
+    expect(view.container.querySelector(".task-schedule-history-table .table-sequence-cell")).toHaveTextContent("1");
+  });
 });
 
 function renderTaskPage(node: React.ReactNode, initialEntries = ["/task-center/atomic"]) {
@@ -147,4 +221,19 @@ function renderTaskPage(node: React.ReactNode, initialEntries = ["/task-center/a
       </ToastProvider>
     </QueryClientProvider>,
   );
+}
+
+function formatUserDateTime(value: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(value));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}/${part("month")}/${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
 }
