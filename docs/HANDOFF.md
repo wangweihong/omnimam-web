@@ -14,6 +14,7 @@ Implement the Web surface for SSOT v1.7.12 Asset Library batch deletion and recy
 6. Completed the recycle-bin list with permission-gated restore, permanent delete, current-page selection, batch permanent deletion, empty trash, pagination, refresh/loading states, and partial-failure retention.
 7. Added the `asset.delete` permission to the development `/me` mock so the new controls can be exercised while API requests continue to proxy to the backend.
 8. Added bilingual copy, responsive styles, and focused component tests.
+9. Fixed Application detail blank rendering when a run returned `artifacts: null`; the list now safely treats missing artifacts as an empty collection while Server returns the released DTO shape.
 
 ## Files added
 

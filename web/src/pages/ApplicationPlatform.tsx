@@ -1262,7 +1262,9 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
   return (
     <div className="table application-run-table">
       <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>AtomicTask</span><span>{i18nText("auto.cb7ec3573cd5", {}, "application-platform")}</span><span>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</span><span>{i18nText("auto.aac98cb12b51", {}, "application-platform")}</span><span>{i18nText("auto.23e790e91c40", {}, "application-platform")}</span></div>
-      {runs.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.6edec5a382e1", {}, "application-platform")}</div> : runs.map((run, index) => (
+      {runs.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.6edec5a382e1", {}, "application-platform")}</div> : runs.map((run, index) => {
+        const artifacts = run.artifacts ?? [];
+        return (
         <div className="table-row application-run-row" key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
@@ -1270,9 +1272,10 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
           <span><StatusBadge value={run.task_creation_status} /></span>
           <span><StatusBadge value={run.atomic_task?.status || run.task_status_projection || "-"} /></span>
           <span>{run.source_revision}</span>
-          <span>{run.artifacts.length ? run.artifacts.map((artifact) => `${artifact.output_key}:${artifact.artifact_processing_status}/${artifact.artifact_registration_status}`).join(", ") : run.failure_summary || "-"}</span>
+          <span>{artifacts.length ? artifacts.map((artifact) => `${artifact.output_key}:${artifact.artifact_processing_status}/${artifact.artifact_registration_status}`).join(", ") : run.failure_summary || "-"}</span>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
