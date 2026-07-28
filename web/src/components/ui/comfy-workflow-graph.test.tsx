@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   apiGraph,
   apiNodeHeight,
+  apiParameterPreview,
   ComfyWorkflowGraph,
   nodeHighlightClass,
   type ComfyWorkflowGraphHandle,
@@ -55,6 +56,37 @@ describe("Comfy workflow graph layout", () => {
     if (!("onToggle" in output)) throw new Error("output is not selectable");
     output.onToggle?.();
     expect(onToggleOutput).toHaveBeenCalledWith("save", 1);
+  });
+
+  it("renders API connections as readable references instead of raw arrays", () => {
+    expect(apiParameterPreview(["170", 28], true)).toBe("Node 170 · output 28");
+    expect(apiParameterPreview(["170", 28], true)).not.toContain("[");
+
+    const { container } = render(
+      <ComfyWorkflowGraph
+        value={{
+          source: { class_type: "LoadImage", inputs: {} },
+          save: { class_type: "SaveImage", inputs: { images: ["source", 0] } },
+        }}
+        kind="api_workflow"
+      />,
+    );
+    const connection = container.querySelector("code.is-connection");
+
+    expect(connection).toHaveTextContent("Node source · output 0");
+    expect(connection).toHaveAttribute("title", "Node source · output 0");
+  });
+
+  it("keeps a stable selection column for non-selectable API parameters", () => {
+    const { container } = render(
+      <ComfyWorkflowGraph
+        value={{ sampler: { class_type: "KSampler", inputs: { seed: 42, steps: 30 } } }}
+        kind="api_workflow"
+      />,
+    );
+
+    expect(container.querySelectorAll(".workflow-parameter-selection-slot")).toHaveLength(2);
+    expect(container.querySelectorAll(".workflow-parameter-name")).toHaveLength(2);
   });
 
   it("maps an external parameter highlight without changing graph nodes", () => {

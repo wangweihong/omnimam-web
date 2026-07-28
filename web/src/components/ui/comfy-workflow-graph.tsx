@@ -18,7 +18,7 @@ import { Checkbox } from "./checkbox";
 import { translate as i18nText } from "@/i18n";
 
 type JsonRecord = Record<string, unknown>;
-const API_NODE_WIDTH = 280;
+const API_NODE_WIDTH = 320;
 const API_NODE_BASE_HEIGHT = 103;
 const API_NODE_PARAMETER_HEIGHT = 30;
 
@@ -27,7 +27,8 @@ type GraphData = {
   nodeType: string;
   parameters: Array<{
     name: string;
-    value: unknown;
+    value: string;
+    valueTitle: string;
     connection: boolean;
     selectable?: boolean;
     selected?: boolean;
@@ -169,9 +170,18 @@ function ComfyNode({ data }: NodeProps<Node<GraphData>>) {
                 onCheckedChange={parameter.onToggle}
                 onPointerDown={(event) => event.stopPropagation()}
               />
-            ) : null}
-            <span>{parameter.name}</span>
-            <code>{preview(parameter.value)}</code>
+            ) : (
+              <span className="workflow-parameter-selection-slot" aria-hidden="true" />
+            )}
+            <span className="workflow-parameter-name" title={parameter.name}>
+              {parameter.name}
+            </span>
+            <code
+              className={parameter.connection ? "is-connection" : undefined}
+              title={parameter.valueTitle}
+            >
+              {parameter.value}
+            </code>
           </div>
         ))}
         {data.outputs.map((output) => (
@@ -235,6 +245,9 @@ function visualGraph(value: JsonRecord) {
         parameters: inputs.map((input) => ({
           name: String(input.name ?? i18nText("auto.71ef3600c677", {}, "common")),
           value: input.link == null ? i18nText("auto.399ebc651db1", {}, "common") : i18nText("auto.b120a505b570", {
+            value0: String(input.link)
+          }, "common"),
+          valueTitle: input.link == null ? i18nText("auto.399ebc651db1", {}, "common") : i18nText("auto.b120a505b570", {
             value0: String(input.link)
           }, "common"),
           connection: input.link != null,
@@ -322,13 +335,16 @@ export function apiGraph(
         parameters: Object.entries(inputs).map(([name, input]) => {
           const key = `${id}:${name}`;
           const selectable = Boolean(configuration?.editableKeys.has(key));
+          const connection =
+            Array.isArray(input) &&
+            input.length === 2 &&
+            Boolean(value[String(input[0])]);
+          const valuePreview = apiParameterPreview(input, connection);
           return {
             name,
-            value: input,
-            connection:
-              Array.isArray(input) &&
-              input.length === 2 &&
-              Boolean(value[String(input[0])]),
+            value: valuePreview,
+            valueTitle: connection ? valuePreview : fullPreview(input),
+            connection,
             selectable,
             selected: configuration?.selectedKeys.has(key),
             onToggle: selectable
@@ -406,6 +422,22 @@ function number(value: unknown) {
   return typeof value === "number" ? value : Number(value) || 0;
 }
 function preview(value: unknown) {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const text = fullPreview(value);
   return text.length > 42 ? `${text.slice(0, 39)}...` : text;
+}
+
+export function apiParameterPreview(value: unknown, connection: boolean) {
+  if (connection && Array.isArray(value) && value.length === 2) {
+    return i18nText("workflowGraph.connectionSource", {
+      nodeId: String(value[0]),
+      outputIndex: String(value[1]),
+    }, "common");
+  }
+  return preview(value);
+}
+
+function fullPreview(value: unknown) {
+  if (typeof value === "string") return value;
+  const serialized = JSON.stringify(value);
+  return serialized === undefined ? String(value) : serialized;
 }

@@ -12,7 +12,8 @@
     "system": "System"
   },
   "workflowGraph": {
-    "selectOutput": "Select run output {{name}}"
+    "selectOutput": "Select run output {{name}}",
+    "connectionSource": "Node {{nodeId}} · output {{outputIndex}}"
   },
   "nav": {
     "dashboard": "Dashboard",

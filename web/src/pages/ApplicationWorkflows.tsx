@@ -33,7 +33,6 @@ import {
   list_comfyui_workflows,
   list_engine_instances,
   update_comfyui_workflow_metadata,
-  type ComfyUITemplateParameterMapping,
   type ApplicationEngineType,
   type ComfyUIWorkflow,
   type ComfyUIWorkflowConvertRequest,
@@ -63,6 +62,7 @@ import {
   type ComfyWorkflowGraphHandle,
   type ComfyWorkflowKind,
 } from "../components/ui/comfy-workflow-graph";
+import { ComfyWorkflowTemplateConfigurator } from "../components/ui/comfy-workflow-template-configurator";
 import { DAGExecutionStepList } from "../components/ui/dag-run-workbench";
 import {
   Dialog,
@@ -102,23 +102,12 @@ import {
   TooltipTrigger,
 } from "../components/ui/tooltip";
 
-import { formatDateTime, getActiveLocale, getAssetMediaTypeLabel, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
+import { formatDateTime, getActiveLocale, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
 import { getEngineCapabilityOptions } from "@/shared/application-workflow-capabilities";
+import { deriveComfyTemplateFixedParameters } from "@/shared/comfy-workflow-template-contract";
 
 const pageSizes = [10, 20, 50, 100];
-const conversionTypes = [
-  "DIRECT",
-  "FIXED_VALUE",
-  "ENUM_MAP",
-  "MULTI_TARGET_MAP",
-  "ASPECT_RATIO_TO_SIZE",
-  "BOOLEAN_SWITCH",
-  "CONDITIONAL",
-  "RANGE_SCALE",
-  "CONCAT",
-  "TEMPLATE_STRING",
-] as const;
 const mediaTypes = ["image", "video", "audio", "text", "pdf", "other"] as const;
 
 interface WorkflowPermissions {
@@ -1520,7 +1509,7 @@ function ConvertDialog({
   onCancel,
   onSubmit,
 }: {
-  workflow: ComfyUIWorkflow;
+  workflow: ComfyUIWorkflowDetail;
   engines: EngineInstanceSummary[];
   engineType: ApplicationEngineType | null;
   busy: boolean;
@@ -1535,25 +1524,16 @@ function ConvertDialog({
   const exposable = inputs.filter(
     (item) => item.classification === "exposable",
   );
-  const fixedCandidates = inputs.filter(
-    (item) =>
-      item.classification === "fixed_only" ||
-      item.classification === "exposable",
-  );
   const extractableOutputs = outputs.filter((item) => item.extractable);
   const [selectedInputs, setSelectedInputs] = useState<Set<string>>(new Set());
-  const [selectedFixed, setSelectedFixed] = useState<Set<string>>(new Set());
   const [selectedOutputs, setSelectedOutputs] = useState<Set<string>>(new Set());
+  const [inputLabels, setInputLabels] = useState<Record<string, string>>({});
+  const [outputLabels, setOutputLabels] = useState<Record<string, string>>({});
+  const [inputDefaultValues, setInputDefaultValues] = useState<Record<string, unknown>>({});
   const [allowedEngines, setAllowedEngines] = useState<Set<string>>(new Set());
   const [showEngineSelector, setShowEngineSelector] = useState(false);
   const [showValidationEngineSelector, setShowValidationEngineSelector] = useState(false);
   const [validationEngine, setValidationEngine] = useState<EngineInstanceSummary | null>(null);
-  const [mappingTypes, setMappingTypes] = useState<
-    Record<string, (typeof conversionTypes)[number]>
-  >({});
-  const [mappingConfigs, setMappingConfigs] = useState<Record<string, string>>(
-    {},
-  );
   const [requireEnabled, setRequireEnabled] = useState(true);
   const [healthStatus, setHealthStatus] = useState<"online" | "degraded">(
     "online",
@@ -1591,8 +1571,10 @@ function ConvertDialog({
     setInputs([]);
     setOutputs([]);
     setSelectedInputs(new Set());
-    setSelectedFixed(new Set());
     setSelectedOutputs(new Set());
+    setInputLabels({});
+    setOutputLabels({});
+    setInputDefaultValues({});
     setCandidatesError(null);
     if (!validationEngineID) {
       setCandidatesLoading(false);
@@ -1615,8 +1597,9 @@ function ConvertDialog({
         const nextOutputs = unwrap(outputResponse).items || [];
         setInputs(nextInputs);
         setOutputs(nextOutputs);
-        setSelectedInputs(new Set(nextInputs.filter((item) => item.classification === "exposable").map(inputID)));
-        setSelectedOutputs(new Set(nextOutputs.filter((item) => item.extractable).map(outputID)));
+        setInputLabels(Object.fromEntries(nextInputs.filter((item) => item.classification === "exposable").map((item) => [inputID(item), item.input_name])));
+        setOutputLabels(Object.fromEntries(nextOutputs.filter((item) => item.extractable).map((item) => [outputID(item), outputCandidateLabel(item)])));
+        setInputDefaultValues(Object.fromEntries(nextInputs.filter((item) => item.classification === "exposable").map((item) => [inputID(item), item.current_value])));
       })
       .catch((nextError) => {
         if (active) setCandidatesError(nextError);
@@ -1638,49 +1621,31 @@ function ConvertDialog({
         .filter((item) => selectedInputs.has(inputID(item)))
         .map((item) => ({
           key: candidateKey(item),
-          label: item.input_name,
+          label: inputLabels[inputID(item)]?.trim() || item.input_name,
           data_type: item.data_type,
           required: item.required ?? false,
           connectable: item.classification === "connection",
-          default_value: item.current_value,
+          default_value: validateRunParameter(
+            item,
+            inputDefaultValues[inputID(item)] ?? item.current_value,
+          ),
         }));
-      const parameterMappings: ComfyUITemplateParameterMapping[] = exposable
+      const parameterMappings = exposable
         .filter((item) => selectedInputs.has(inputID(item)))
-        .map((item) => {
-          const id = inputID(item);
-          const conversion_type = mappingTypes[id] || "DIRECT";
-          const configText = mappingConfigs[id]?.trim();
-          return {
-            input_key: candidateKey(item),
-            conversion_type,
-            targets: [{ node_id: item.node_id, input_name: item.input_name }],
-            ...(configText
-              ? {
-                  config: parseObject(
-                    configText,
-                    i18nText("auto.f01782391d3f", {
-                      value0: item.input_name
-                    }, "application-platform"),
-                  ),
-                }
-              : {}),
-          };
-        });
+        .map((item) => ({
+          input_key: candidateKey(item),
+          conversion_type: "DIRECT" as const,
+          targets: [{ node_id: item.node_id, input_name: item.input_name }],
+        }));
       const templateContract: ComfyUIWorkflowTemplateContract = {
         inputs: templateInputs,
-        fixed_parameters: fixedCandidates
-          .filter((item) => selectedFixed.has(inputID(item)))
-          .map((item) => ({
-            node_id: item.node_id,
-            input_name: item.input_name,
-            value: item.current_value,
-          })),
+        fixed_parameters: deriveComfyTemplateFixedParameters(inputs, selectedInputs),
         parameter_mappings: parameterMappings,
         outputs: extractableOutputs
           .filter((item) => selectedOutputs.has(outputID(item)))
           .map((item, index) => ({
             key: item.output_name || `output_${index + 1}`,
-            label: item.output_name,
+            label: outputLabels[outputID(item)]?.trim() || outputCandidateLabel(item),
             node_id: item.node_id,
             output_index: item.output_index,
             data_type: item.data_type,
@@ -1717,12 +1682,13 @@ function ConvertDialog({
         <DialogHeader>
           <DialogTitle>{i18nText("auto.a767d22b8729", {}, "application-platform")}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(submit)}>
-          <ApiErrorView
+        <form className="workflow-convert-form" onSubmit={handleSubmit(submit)}>
+          <div className="workflow-convert-scroll">
+            <ApiErrorView
             error={error || candidatesError || (contractError ? new Error(contractError) : null)}
             title={i18nText("auto.45244ea43a8d", {}, "application-platform")}
-          />
-          <FormSection title={i18nText("auto.78d559c0048d", {}, "application-platform")}>
+            />
+            <FormSection title={i18nText("auto.78d559c0048d", {}, "application-platform")}>
             <FormGrid>
               <Field label={i18nText("auto.8b323496884c", {}, "application-platform")} required error={errors.name?.message}>
                 <Input {...register("name")} />
@@ -1770,98 +1736,36 @@ function ConvertDialog({
                 </Field>
               </FormGridItem>
             </FormGrid>
-          </FormSection>
-          <FormSection title={i18nText("auto.e9812a4656c3", {}, "application-platform")}>
-            {candidatesLoading ? <div className="empty-state">{i18nText("auto.c96f662c2358", {}, "application-platform")}</div> : null}
-            <CandidateList
-              items={exposable}
-              selected={selectedInputs}
-              onToggle={(id) =>
-                toggleSet(selectedInputs, setSelectedInputs, id)
-              }
-              render={(item) => {
-                const id = inputID(item);
-                return (
-                  <>
-                    <span>
-                      {item.node_id} / {item.input_name}
-                    </span>
-                    <span>{item.data_type}</span>
-                    <Select
-                      value={mappingTypes[id] || "DIRECT"}
-                      onValueChange={(value) =>
-                        setMappingTypes((current) => ({
-                          ...current,
-                          [id]: value as (typeof conversionTypes)[number],
-                        }))
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {conversionTypes.map((type) => (
-                          <SelectItem value={type} key={type}>
-                            {type}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Input
-                      aria-label={i18nText("auto.f01782391d3f", {
-                        value0: item.input_name
-                      }, "application-platform")}
-                      placeholder={i18nText("auto.a810b697f5c5", {}, "application-platform")}
-                      value={mappingConfigs[id] || ""}
-                      onChange={(event) =>
-                        setMappingConfigs((current) => ({
-                          ...current,
-                          [id]: event.target.value,
-                        }))
-                      }
-                    />
-                  </>
-                );
-              }}
-            />
-          </FormSection>
-          <FormSection title={i18nText("auto.ba02ec3edd48", {}, "application-platform")}>
-            <CandidateList
-              items={fixedCandidates}
-              selected={selectedFixed}
-              onToggle={(id) => toggleSet(selectedFixed, setSelectedFixed, id)}
-              render={(item) => (
-                <>
-                  <span>
-                    {item.node_id} / {item.input_name}
-                  </span>
-                  <span>{item.data_type}</span>
-                  <span>{jsonPreview(item.current_value)}</span>
-                </>
+            </FormSection>
+            {validationEngineID ? (
+            <FormSection title={i18nText("workflow.parameterConfiguration", {}, "application-platform")}>
+              {candidatesLoading ? (
+                <div className="empty-state">{i18nText("auto.c96f662c2358", {}, "application-platform")}</div>
+              ) : workflow.api_workflow && Object.keys(workflow.api_workflow).length > 0 ? (
+                <ComfyWorkflowTemplateConfigurator
+                  workflow={workflow.api_workflow}
+                  inputs={exposable}
+                  outputs={extractableOutputs}
+                  selectedInputs={selectedInputs}
+                  selectedOutputs={selectedOutputs}
+                  inputLabels={inputLabels}
+                  outputLabels={outputLabels}
+                  inputDefaultValues={inputDefaultValues}
+                  disabled={busy}
+                  onToggleInput={(id) => toggleSet(selectedInputs, setSelectedInputs, id)}
+                  onToggleOutput={(id) => toggleSet(selectedOutputs, setSelectedOutputs, id)}
+                  onInputLabelChange={(id, label) => setInputLabels((current) => ({ ...current, [id]: label }))}
+                  onOutputLabelChange={(id, label) => setOutputLabels((current) => ({ ...current, [id]: label }))}
+                  onInputDefaultValueChange={(id, value) => setInputDefaultValues((current) => ({ ...current, [id]: value }))}
+                />
+              ) : (
+                <div className="empty-state">{i18nText("workflow.apiWorkflowUnavailable", {}, "application-platform")}</div>
               )}
-            />
-          </FormSection>
-          <FormSection title={i18nText("auto.6c2485c26745", {}, "application-platform")}>
-            <CandidateList
-              output
-              items={extractableOutputs}
-              selected={selectedOutputs}
-              onToggle={(id) =>
-                toggleSet(selectedOutputs, setSelectedOutputs, id)
-              }
-              render={(item) => (
-                <>
-                  <span>
-                    {item.node_id} / {item.output_index}
-                  </span>
-                  <span>{item.output_name || i18nText("auto.84faed77e300", {}, "application-platform")}</span>
-                  <span>{item.data_type}</span>
-                  <span>{getAssetMediaTypeLabel(normalizeMediaType(item.media_type))}</span>
-                </>
-              )}
-            />
-          </FormSection>
-          <MoreSettings
+            </FormSection>
+            ) : (
+              <div className="empty-state workflow-template-engine-prompt">{i18nText("workflow.selectEngineToConfigure", {}, "application-platform")}</div>
+            )}
+            <MoreSettings
             configuredCount={
               allowedEngines.size + (watch("allowed_regions") ? 1 : 0)
             }
@@ -1912,7 +1816,8 @@ function ConvertDialog({
                 </Field>
               </FormGridItem>
             </FormGrid>
-          </MoreSettings>
+            </MoreSettings>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
@@ -1953,44 +1858,6 @@ function ConvertDialog({
         /> : null}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function CandidateList<
-  T extends ComfyUIWorkflowInputCandidate | ComfyUIWorkflowOutputCandidate,
->({
-  items,
-  selected,
-  onToggle,
-  render,
-  output = false,
-}: {
-  items: T[];
-  selected: Set<string>;
-  onToggle: (id: string) => void;
-  render: (item: T) => ReactNode;
-  output?: boolean;
-}) {
-  return (
-    <div className="workflow-candidate-list">
-      {items.map((item) => {
-        const id = output
-          ? outputID(item as ComfyUIWorkflowOutputCandidate)
-          : inputID(item as ComfyUIWorkflowInputCandidate);
-        return (
-          <div className="workflow-candidate-row" key={id}>
-            <Checkbox
-              checked={selected.has(id)}
-              onCheckedChange={() => onToggle(id)}
-            />
-            {render(item)}
-          </div>
-        );
-      })}
-      {items.length === 0 ? (
-        <div className="empty-state">{i18nText("auto.dc367dffd868", {}, "application-platform")}</div>
-      ) : null}
-    </div>
   );
 }
 
@@ -2114,22 +1981,6 @@ function outputCandidateLabel(item: ComfyUIWorkflowOutputCandidate) {
 }
 function candidateKey(item: ComfyUIWorkflowInputCandidate) {
   return `${item.node_id}_${item.input_name}`.replace(/[^a-zA-Z0-9_]/g, "_");
-}
-function jsonPreview(value: unknown) {
-  const text = JSON.stringify(value);
-  return text && text.length > 80 ? `${text.slice(0, 77)}...` : text || "null";
-}
-function parseObject(value: string, label: string) {
-  try {
-    const parsed = JSON.parse(value);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-      throw new Error();
-    return parsed as Record<string, unknown>;
-  } catch {
-    throw new Error(i18nText("auto.8bc003210461", {
-      value0: label
-    }, "application-platform"));
-  }
 }
 function normalizeMediaType(value?: string) {
   return mediaTypes.includes(value as (typeof mediaTypes)[number])

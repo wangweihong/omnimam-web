@@ -119,7 +119,20 @@
   },
   "workflow": {
     "conversionEngine": "Conversion validation engine",
-    "selectConversionEngine": "Select conversion validation engine"
+    "selectConversionEngine": "Select conversion validation engine",
+    "parameterConfiguration": "Workflow input and output configuration",
+    "templateWorkflow": "Workflow",
+    "selectParametersOnWorkflow": "Select exposed inputs and outputs on the nodes; unselected inputs keep their current values",
+    "selectEngineToConfigure": "Select a conversion validation engine to load the workflow input and output configuration",
+    "apiWorkflowUnavailable": "The API Workflow is unavailable",
+    "displayName": "Display name",
+    "displayNameFor": "Display name for {{name}}",
+    "defaultValue": "Default value",
+    "defaultValueFor": "Default value for {{name}}",
+    "parameterLocation": "Node {{nodeId}}",
+    "selectedCount": "{{count}} selected",
+    "noSelectedInputs": "No inputs selected; all inputs keep their current values",
+    "noSelectedOutputs": "Select at least one output parameter"
   },
   "capabilities": {
     "textToVideo": "Text to video", "imageToVideo": "Image to video", "videoEdit": "Multimodal reference generation",

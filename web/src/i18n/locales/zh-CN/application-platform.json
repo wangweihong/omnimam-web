@@ -119,7 +119,20 @@
   },
   "workflow": {
     "conversionEngine": "转换校验引擎",
-    "selectConversionEngine": "选择转换校验引擎"
+    "selectConversionEngine": "选择转换校验引擎",
+    "parameterConfiguration": "工作流输入输出配置",
+    "templateWorkflow": "工作流",
+    "selectParametersOnWorkflow": "在节点中勾选需要暴露的输入和输出；未勾选输入自动固定当前值",
+    "selectEngineToConfigure": "请先选择转换校验引擎，选择后将加载工作流输入输出配置",
+    "apiWorkflowUnavailable": "当前工作流没有可用的 API Workflow",
+    "displayName": "显示名称",
+    "displayNameFor": "{{name}} 的显示名称",
+    "defaultValue": "默认值",
+    "defaultValueFor": "{{name}} 的默认值",
+    "parameterLocation": "节点 {{nodeId}}",
+    "selectedCount": "已选 {{count}} 项",
+    "noSelectedInputs": "未选择输入参数，所有输入保持固定值",
+    "noSelectedOutputs": "至少选择一个输出参数"
   },
   "capabilities": {
     "textToVideo": "文生视频", "imageToVideo": "图生视频", "videoEdit": "多模态参考生成",

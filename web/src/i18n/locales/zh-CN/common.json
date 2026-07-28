@@ -12,7 +12,8 @@
     "system": "跟随系统"
   },
   "workflowGraph": {
-    "selectOutput": "选择运行输出 {{name}}"
+    "selectOutput": "选择运行输出 {{name}}",
+    "connectionSource": "节点 {{nodeId}} · 输出 {{outputIndex}}"
   },
   "nav": {
     "dashboard": "工作台",
