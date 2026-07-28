@@ -2,7 +2,7 @@
 
 ## Current project goal
 
-Keep Task Center SYSTEM RECONCILE schedule management usable for administrators: support manual runs and safe runtime-parameter editing without exposing raw cron expressions or inspection configuration JSON.
+Keep Task Center SYSTEM RECONCILE schedule management usable for administrators: support manual runs, safe runtime-parameter editing, and per-instance inspection diagnostics.
 
 ## Completed work in this session
 
@@ -15,6 +15,10 @@ Keep Task Center SYSTEM RECONCILE schedule management usable for administrators:
 7. Added bilingual UI copy, cron-to-frequency conversion tests, boundary coverage, and a dialog interaction test that verifies config is not overwritten.
 8. Committed the frontend implementation as `9c24084` (`fix(task-center): simplify reconcile schedule editing`).
 9. Built image `frontend:9c24084` and recreated only `omnimam-frontend`; port 9990 now serves the new bundle.
+10. Confirmed the execution API already returns engine instance outcomes in `reconcile_summary.summary.engine_instances`, including `failure_summary`; no backend or SSOT change was needed.
+11. Added a structured instance inspection table with instance identity, engine type, check result, health state, check time, state transition, and full failure reason.
+12. Made `execution_id` select the execution shown in the detail and instance table; RECONCILE history rows are now keyboard- and pointer-selectable.
+13. Committed the result UI as `4df900e` (`feat(task-center): show reconcile instance results`), built `frontend:4df900e`, and recreated only `omnimam-frontend`.
 
 ## Files added or modified
 
@@ -22,6 +26,8 @@ Keep Task Center SYSTEM RECONCILE schedule management usable for administrators:
 - `web/src/pages/TaskCenter.test.tsx`
 - `web/src/pages/task-schedule-frequency.ts`
 - `web/src/pages/task-schedule-frequency.test.ts`
+- `web/src/components/ui/task-schedule-detail.tsx`
+- `web/src/styles/components.css`
 - `web/src/i18n/locales/zh-CN/task-center.json`
 - `web/src/i18n/locales/en-US/task-center.json`
 - `docs/HANDOFF.md`
@@ -33,12 +39,15 @@ Keep Task Center SYSTEM RECONCILE schedule management usable for administrators:
 - Unsupported existing expressions default to `KEEP` and remain byte-for-byte unchanged unless the user selects a supported frequency.
 - Inspection `config` remains backend-owned. Omitting it from PATCH relies on the released partial-update contract and avoids accidental replacement.
 - Interval limits are 1-59 seconds, 1-59 minutes, or 1-23 hours; equivalent longer periods can use the next unit.
+- Engine health output remains inside the released generic reconcile summary contract. The frontend performs defensive structural parsing and falls back to the existing JSON view for unrecognized reconcile summaries.
+- A structured instance table replaces duplicate raw JSON whenever `engine_instances` is present; failure reasons wrap instead of being clipped.
 
 ## API, schema, or configuration changes
 
 - No API, SSOT, schema, dependency, or production configuration change.
 - Existing `PATCH /api/v1/task-schedules/{task_schedule_id}` continues to receive `cron_expression`, `time_zone`, and safe `reconcile_spec` runtime limits.
 - The frontend no longer sends `reconcile_spec.config` from this editor.
+- The execution API and generated clients were unchanged; the new UI consumes existing `engine_instances` and `failure_summary` fields.
 
 ## Verification completed
 
@@ -49,10 +58,14 @@ Keep Task Center SYSTEM RECONCILE schedule management usable for administrators:
 - Image `frontend:9c24084` built successfully and `omnimam-frontend` is running it.
 - In-app browser verification at `http://127.0.0.1:9990/task-center/schedules` confirmed the engine-health editor shows `30` seconds, timezone, and runtime limits, with no raw cron or config JSON.
 - Visual inspection found no clipping or overlap, and the page reported no console errors.
+- `npm test -- --run src/pages/TaskCenter.test.tsx`: 6/6 passed with selected-execution and instance-failure coverage.
+- Image `frontend:4df900e` is running on port 9990.
+- Real execution `8486f2c4-37d5-47e1-b891-b97fe8b22012` shows both engine instances and exposes `provider request timed out` for the failed ModelArk check.
+- Clicking another RECONCILE history row updated the URL, focused execution details, and instance results without console errors.
 
 ## Remaining work
 
-- Add a real-backend E2E case that changes each supported frequency mode and verifies the persisted schedule after reload.
+- Add real-backend E2E coverage for schedule frequency editing and execution-instance selection.
 
 ## Known issues and risks
 
@@ -62,7 +75,7 @@ Keep Task Center SYSTEM RECONCILE schedule management usable for administrators:
 
 ## Recommended next task
 
-Add real-backend Playwright coverage for fixed-interval, daily-time, unsupported-rule preservation, and inspection-config preservation.
+Add real-backend Playwright coverage for frequency persistence and per-execution engine inspection diagnostics.
 
 Next Prompt:
 
