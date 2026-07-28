@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: f4241befda82bccfe8de22846dc65ff1c00885c4
-tag: spec-v1.7.9
+commit: 1039b76480f5cd54a1020e82d56bff05885af5b8
+tag: spec-v1.7.11
 domains:
   - ai-chatting
   - application-platform
@@ -9,7 +9,7 @@ domains:
   - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-24
+updated_at: 2026-07-28
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -29,3 +29,5 @@ notes:
   - spec-v1.7.7 removes EngineInstance/object_info dependency from workflow import and requires explicit instance selection for visual workflow conversion
   - spec-v1.7.8 adds the builtin ComfyUI runtime capability and immutable system-managed engine bindings
   - spec-v1.7.9 enables repeated ComfyUI template conversion with direct EngineInstance validation and multilingual capability options
+  - spec-v1.7.10 adds a dedicated duplicate EngineInstance name error
+  - spec-v1.7.11 adds idempotent manual TaskSchedule runs and trigger attribution

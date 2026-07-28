@@ -4,6 +4,14 @@
     "min": "最小为 {{value}}", "max": "最大为 {{value}}", "minSeconds": "最小为 {{value}} 秒", "maxSeconds": "最大为 {{value}} 秒", "jsonObject": "请输入 JSON 对象"
   },
   "summary": { "checkpointAdvanced": " · 已推进", "cycleCompleted": " · 周期完成" },
+  "manualRun": {
+    "action": "立即执行",
+    "title": "立即执行调度计划",
+    "description": "确认立即执行一次“{{name}}”？本次执行不会改变暂停状态或未来触发。",
+    "confirm": "立即执行",
+    "success": "已创建调度执行",
+    "error": "立即执行失败"
+  },
   "scheduleDetail": {
     "summaryTitle": "调度汇总",
     "totalTriggered": "总触发",

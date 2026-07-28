@@ -73,8 +73,8 @@ const taskSchedules: any[] = [
 
 const scheduleExecutions: Record<string, any[]> = {
   schedule_1001: [
-    { id: "schedule_exec_1001", schedule_id: "schedule_1001", schedule: { id: "schedule_1001", name: "Engine health check", name_i18n: localizedTaskNames.engineHealth, status: "ACTIVE" }, execution_mode: "RECONCILE", scheduled_at: iso(-1), triggered_at: iso(-1), reconcile_summary: { scanned: 120, findings: 2, actions_created: 0, deferred: 0, duration_ms: 3800, checkpoint_advanced: true, cycle_completed: true }, runtime_execution_id: "runtime_health_128", status: "RUNNING", created_at: iso(-1) },
-    { id: "schedule_exec_1000", schedule_id: "schedule_1001", schedule: { id: "schedule_1001", name: "Engine health check", name_i18n: localizedTaskNames.engineHealth, status: "ACTIVE" }, execution_mode: "RECONCILE", scheduled_at: iso(-1.5), triggered_at: iso(-1.5), status: "SKIPPED_OVERLAP", reason: "上一轮仍在运行", completed_at: iso(-1.5), created_at: iso(-1.5) }
+    { id: "schedule_exec_1001", schedule_id: "schedule_1001", schedule: { id: "schedule_1001", name: "Engine health check", name_i18n: localizedTaskNames.engineHealth, status: "ACTIVE" }, execution_mode: "RECONCILE", trigger_source: "SCHEDULE", triggered_by: "task-center", scheduled_at: iso(-1), triggered_at: iso(-1), reconcile_summary: { scanned: 120, findings: 2, actions_created: 0, deferred: 0, duration_ms: 3800, checkpoint_advanced: true, cycle_completed: true }, runtime_execution_id: "runtime_health_128", status: "RUNNING", created_at: iso(-1) },
+    { id: "schedule_exec_1000", schedule_id: "schedule_1001", schedule: { id: "schedule_1001", name: "Engine health check", name_i18n: localizedTaskNames.engineHealth, status: "ACTIVE" }, execution_mode: "RECONCILE", trigger_source: "SCHEDULE", triggered_by: "task-center", scheduled_at: iso(-1.5), triggered_at: iso(-1.5), status: "SKIPPED_OVERLAP", reason: "上一轮仍在运行", completed_at: iso(-1.5), created_at: iso(-1.5) }
   ],
   schedule_1002: []
 };
@@ -596,6 +596,38 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
     }
     if (method === "POST" && action === "pause") { schedule.status = "PAUSED"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
     if (method === "POST" && action === "resume") { schedule.status = "ACTIVE"; schedule.updated_at = new Date().toISOString(); schedule.resource_version += 1; sendJSON(res, schedule); return true; }
+    if (method === "POST" && action === "run" && (schedule.status === "ACTIVE" || schedule.status === "PAUSED")) {
+      const body = await readJSON(req);
+      const executions = scheduleExecutions[schedule.id] || (scheduleExecutions[schedule.id] = []);
+      const existing = executions.find((execution) => execution.trigger_source === "MANUAL" && execution.idempotency_key === body.idempotency_key);
+      if (existing) { sendJSON(res, existing); return true; }
+      const timestamp = new Date().toISOString();
+      const active = executions.some((execution) => execution.status === "TRIGGERED" || execution.status === "RUNNING");
+      const execution = {
+        id: `schedule_exec_${Math.random().toString(36).slice(2, 8)}`,
+        schedule_id: schedule.id,
+        schedule: { id: schedule.id, name: schedule.name, name_i18n: schedule.name_i18n, status: schedule.status },
+        execution_mode: schedule.execution_mode,
+        trigger_source: "MANUAL",
+        triggered_by: "demo-user",
+        idempotency_key: body.idempotency_key,
+        scheduled_at: timestamp,
+        triggered_at: timestamp,
+        target_type: schedule.target?.type,
+        target_summary: schedule.target_summary,
+        status: active ? "SKIPPED_OVERLAP" : "TRIGGERED",
+        reason: active ? "previous schedule execution is still active" : undefined,
+        completed_at: active ? timestamp : undefined,
+        created_at: timestamp
+      };
+      executions.unshift(execution);
+      schedule.summary.total_triggered += 1;
+      if (active) schedule.summary.skipped_overlap += 1;
+      else schedule.summary.running += 1;
+      schedule.last_execution = execution;
+      sendJSON(res, execution);
+      return true;
+    }
   }
 
   if (method === "GET" && path === "/api/v1/provider-adapters") {

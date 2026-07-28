@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { ArrowLeft, Ban, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, CirclePlay, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -25,6 +25,7 @@ import {
   list_task_schedules,
   pause_task_schedule,
   resume_task_schedule,
+  run_task_schedule,
   retry_atomic_task,
   retry_dag_task_group,
   retry_task_group,
@@ -84,7 +85,7 @@ const retryableStatuses = new Set<string>(["FAILED", "CANCELED", "TIMEOUT"]);
 type TaskView = "atomic" | "groups" | "dags" | "schedules";
 type TaskResource = AtomicTask | TaskGroup | DAGTaskGroup | TaskSchedule;
 type RelatedResource = AtomicTask | TaskAttempt | ScheduleExecution;
-type ConfirmAction = "cancel" | "retry" | "pause" | "resume" | "delete";
+type ConfirmAction = "cancel" | "retry" | "pause" | "resume" | "run" | "delete";
 
 interface TaskPermissions {
   canOperateAtomic: boolean;
@@ -98,6 +99,7 @@ interface ConfirmState {
   action: ConfirmAction;
   view: TaskView;
   item: TaskResource;
+  idempotencyKey?: string;
 }
 
 export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
@@ -170,10 +172,13 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
     setActionBusy(true);
     setActionError(null);
     try {
-      await executeAction(confirm.action, confirm.view, confirm.item.id);
+      const result = await executeAction(confirm.action, confirm.view, confirm.item.id, confirm.idempotencyKey);
       toast.success(actionSuccessCopy(confirm.action), resourceName(confirm.item));
       setConfirm(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.root });
+      if (confirm.action === "run" && result && "schedule_id" in result) {
+        navigate(`/task-center/schedules/${encodeURIComponent(confirm.item.id)}?execution_id=${encodeURIComponent(result.id)}`);
+      }
     } catch (err) {
       setActionError(err);
       toast.error(actionErrorCopy(confirm.action), err);
@@ -250,7 +255,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
                 <span className={hasInvalidDAGStructure(view, item) ? "task-structure-anomaly" : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
                 <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
                 <span>{formatTime(item.created_at)}</span>
-                <span className="task-actions" onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm({ action, view, item }); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
+                <span className="task-actions" onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
               </div>
             ))}
           </div>
@@ -314,12 +319,14 @@ export function TaskResourceDetail(props: TaskPermissions) {
     setActionBusy(true);
     setActionError(null);
     try {
-      const result = await executeAction(confirm.action, view, resource.id);
+      const result = await executeAction(confirm.action, view, resource.id, confirm.idempotencyKey);
       toast.success(actionSuccessCopy(confirm.action), resourceName(resource));
       setConfirm(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks.root });
       if (confirm.action === "delete") {
         navigate("/task-center/schedules");
+      } else if (confirm.action === "run" && result && "schedule_id" in result) {
+        navigate(`/task-center/schedules/${encodeURIComponent(resource.id)}?execution_id=${encodeURIComponent(result.id)}`, { replace: true });
       } else if (confirm.action === "retry" && result && "id" in result && result.id !== resource.id) {
         navigate(`/task-center/${view}/${encodeURIComponent(result.id)}`, { replace: true });
       }
@@ -358,7 +365,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const headerActions = useMemo(() => resource ? (
     <div className="task-detail-actions">
       <Button variant="outline" type="button" onClick={() => navigate(`/task-center/${view}${location.search}`)}><ArrowLeft />{i18nText("auto.c5fa86d789d3", {}, "task-center")}</Button>
-      {canOperate ? renderActions(view, resource, (action) => { setActionError(null); setConfirm({ action, view, item: resource }); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}
+      {canOperate ? renderActions(view, resource, (action) => { setActionError(null); setConfirm(confirmState(action, view, resource)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}
     </div>
   ) : null, [canOperate, location.search, navigate, props.canAdministerSystemSchedules, resource, view]);
 
@@ -560,7 +567,7 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
   );
 }
 
-async function executeAction(action: ConfirmAction, view: TaskView, id: string): Promise<TaskResource | null> {
+async function executeAction(action: ConfirmAction, view: TaskView, id: string, idempotencyKey?: string): Promise<TaskResource | ScheduleExecution | null> {
   if (view === "atomic") {
     if (action === "cancel") return cancel_atomic_task({ atomic_task_id: id }, { reason: i18nText("auto.c6fd76638f72", {}, "task-center") });
     if (action === "retry") return retry_atomic_task({ atomic_task_id: id }, { reason: i18nText("auto.a754041c8c4f", {}, "task-center") });
@@ -574,6 +581,7 @@ async function executeAction(action: ConfirmAction, view: TaskView, id: string):
     if (action === "retry") return retry_dag_task_group({ dag_task_group_id: id });
   }
   if (view === "schedules") {
+    if (action === "run") return run_task_schedule({ task_schedule_id: id }, { idempotency_key: idempotencyKey || crypto.randomUUID() });
     if (action === "pause") return pause_task_schedule({ task_schedule_id: id });
     if (action === "resume") return resume_task_schedule({ task_schedule_id: id });
     if (action === "delete") { await delete_task_schedule({ task_schedule_id: id }); return null; }
@@ -597,10 +605,11 @@ function renderActions(
     const canManageThisSchedule = !isSystem || canAdministerSystemSchedules;
     const canEditReconcile = isSystem && schedule.execution_mode === "RECONCILE" && canAdministerSystemSchedules && status !== "DELETED" && onEditSchedule;
     if (!canManageThisSchedule || status === "DELETED") return null;
+    const canRun = status === "ACTIVE" || status === "PAUSED";
     return (
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5339f46fe67f", {
         value0: resourceName(item)
-      }, "task-center")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />{i18nText("auto.f7cf7b66683d", {}, "task-center")}</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />{i18nText("auto.d16ca3a293f5", {}, "task-center")}</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />{i18nText("auto.e077f038b804", {}, "task-center")}</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />{i18nText("auto.144e8f4e1851", {}, "task-center")}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>
+      }, "task-center")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canRun ? <DropdownMenuItem onSelect={() => onAction("run")}><CirclePlay />{i18nText("manualRun.action", {}, "task-center")}</DropdownMenuItem> : null}{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />{i18nText("auto.f7cf7b66683d", {}, "task-center")}</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />{i18nText("auto.d16ca3a293f5", {}, "task-center")}</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />{i18nText("auto.e077f038b804", {}, "task-center")}</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />{i18nText("auto.144e8f4e1851", {}, "task-center")}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>
     );
   }
   return (
@@ -704,6 +713,9 @@ function confirmationCopy(confirm: ConfirmState) {
     resume: { title: i18nText("auto.53f89a3270ca", {}, "task-center"), description: i18nText("auto.b7325e18bb20", {
       value0: name
     }, "task-center"), confirmLabel: i18nText("auto.bf7c07f453af", {}, "task-center"), tone: "default" as const },
+    run: { title: i18nText("manualRun.title", {}, "task-center"), description: i18nText("manualRun.description", {
+      name
+    }, "task-center"), confirmLabel: i18nText("manualRun.confirm", {}, "task-center"), tone: "default" as const },
     delete: { title: i18nText("auto.fd69273d37af", {}, "task-center"), description: i18nText("auto.ec9a9c241549", {
       value0: name
     }, "task-center"), confirmLabel: i18nText("auto.a7e4b4c4364e", {}, "task-center"), tone: "danger" as const }
@@ -711,8 +723,9 @@ function confirmationCopy(confirm: ConfirmState) {
   return copy[confirm.action];
 }
 
-function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.fab75a1e8c9b", {}, "task-center"), retry: i18nText("auto.e07760d967df", {}, "task-center"), pause: i18nText("auto.0f4c4b5deb6c", {}, "task-center"), resume: i18nText("auto.73bc9b1c5e07", {}, "task-center"), delete: i18nText("auto.73ed115129fa", {}, "task-center") } as const)[action]; }
-function actionErrorCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.0b060807751a", {}, "task-center"), retry: i18nText("auto.bf22f5604efb", {}, "task-center"), pause: i18nText("auto.bc5414229cfa", {}, "task-center"), resume: i18nText("auto.8cfae3dcbbc8", {}, "task-center"), delete: i18nText("auto.360d3b00820e", {}, "task-center") } as const)[action]; }
+function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.fab75a1e8c9b", {}, "task-center"), retry: i18nText("auto.e07760d967df", {}, "task-center"), pause: i18nText("auto.0f4c4b5deb6c", {}, "task-center"), resume: i18nText("auto.73bc9b1c5e07", {}, "task-center"), run: i18nText("manualRun.success", {}, "task-center"), delete: i18nText("auto.73ed115129fa", {}, "task-center") } as const)[action]; }
+function actionErrorCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.0b060807751a", {}, "task-center"), retry: i18nText("auto.bf22f5604efb", {}, "task-center"), pause: i18nText("auto.bc5414229cfa", {}, "task-center"), resume: i18nText("auto.8cfae3dcbbc8", {}, "task-center"), run: i18nText("manualRun.error", {}, "task-center"), delete: i18nText("auto.360d3b00820e", {}, "task-center") } as const)[action]; }
+function confirmState(action: ConfirmAction, view: TaskView, item: TaskResource): ConfirmState { return { action, view, item, idempotencyKey: action === "run" ? crypto.randomUUID() : undefined }; }
 function buildSearchParams(state: { keyword: string; status: string; executionMode: string; pageNum: number; pageSize: number }) { const params = new URLSearchParams(); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.executionMode) params.set("execution_mode", state.executionMode); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); return params; }
 function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }

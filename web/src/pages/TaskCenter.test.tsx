@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   getTaskSchedule: vi.fn(),
   listTaskScheduleExecutions: vi.fn(),
   getTaskScheduleReconcileState: vi.fn(),
+  runTaskSchedule: vi.fn(),
 }));
 
 vi.mock("@omnimam/shared", async (importOriginal) => ({
@@ -28,6 +29,7 @@ vi.mock("@omnimam/shared", async (importOriginal) => ({
   get_task_schedule: api.getTaskSchedule,
   list_task_schedule_executions: api.listTaskScheduleExecutions,
   get_task_schedule_reconcile_state: api.getTaskScheduleReconcileState,
+  run_task_schedule: api.runTaskSchedule,
 }));
 
 const names = {
@@ -102,6 +104,8 @@ const scheduleExecution: ScheduleExecution = {
   id: "execution-1",
   schedule_id: "schedule-1",
   execution_mode: "RECONCILE",
+  trigger_source: "SCHEDULE",
+  triggered_by: "task-center",
   scheduled_at: "2026-07-25T03:00:00Z",
   triggered_at: "2026-07-25T03:00:00Z",
   completed_at: "2026-07-25T03:00:01Z",
@@ -133,6 +137,7 @@ describe("Task Center localized resource names", () => {
     api.getTaskSchedule.mockReset();
     api.listTaskScheduleExecutions.mockReset();
     api.getTaskScheduleReconcileState.mockReset();
+    api.runTaskSchedule.mockReset();
     await setLanguagePreference("zh-CN");
   });
 
@@ -154,6 +159,32 @@ describe("Task Center localized resource names", () => {
 
     expect(await screen.findByText("素材派生补全巡检")).toBeInTheDocument();
     expect(screen.getByText("生成素材派生")).toBeInTheDocument();
+  });
+
+  it("runs an active schedule with a stable request idempotency key", async () => {
+    api.listTaskSchedules.mockResolvedValue({ total: 1, items: [schedule] });
+    api.runTaskSchedule.mockResolvedValue({
+      ...scheduleExecution,
+      id: "execution-manual-1",
+      execution_mode: "MATERIALIZED",
+      trigger_source: "MANUAL",
+      triggered_by: "demo-user",
+      status: "TRIGGERED",
+    });
+    renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />,
+      ["/task-center/schedules"]);
+
+    const actionButtons = await screen.findAllByRole("button", { name: "操作调度计划 素材派生补全巡检" });
+    const actions = actionButtons[actionButtons.length - 1];
+    fireEvent.pointerDown(actions, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "立即执行" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "立即执行" }));
+
+    await waitFor(() => expect(api.runTaskSchedule).toHaveBeenCalledTimes(1));
+    const [params, body] = api.runTaskSchedule.mock.calls[0];
+    expect(params).toEqual({ task_schedule_id: schedule.id });
+    expect(body.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("renders localized owner, retry, and root summaries on task details", async () => {

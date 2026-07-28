@@ -53,6 +53,9 @@ export type TaskScheduleManagementMode = typeof TaskScheduleManagementModeValues
 export const ScheduleExecutionStatusValues = ["TRIGGERED","RUNNING","SUCCESS","FAILED","CANCELED","SKIPPED_OVERLAP","TRIGGER_FAILED"] as const;
 export type ScheduleExecutionStatus = typeof ScheduleExecutionStatusValues[number];
 
+export const ScheduleExecutionTriggerSourceValues = ["SCHEDULE","MANUAL"] as const;
+export type ScheduleExecutionTriggerSource = typeof ScheduleExecutionTriggerSourceValues[number];
+
 export interface RetryPolicy {
   max_attempts?: number;
   retry_delay_seconds?: number;
@@ -475,11 +478,18 @@ export interface TaskScheduleListResponse {
   items: TaskSchedule[];
 }
 
+export interface TaskScheduleRunRequest {
+  idempotency_key: string;
+}
+
 export interface ScheduleExecution {
   id: string;
   schedule_id: string;
   schedule?: TaskScheduleSummary | null;
   execution_mode: TaskScheduleExecutionMode;
+  trigger_source: ScheduleExecutionTriggerSource;
+  triggered_by: string;
+  idempotency_key?: string | null;
   scheduled_at: string;
   triggered_at?: string;
   target_type?: "ATOMIC_TASK" | "TASK_GROUP" | "DAG_TASK_GROUP";
@@ -681,6 +691,10 @@ export interface ResumeTaskScheduleParams {
   task_schedule_id: string;
 }
 
+export interface RunTaskScheduleParams {
+  task_schedule_id: string;
+}
+
 export interface ListTaskScheduleExecutionsParams {
   task_schedule_id: string;
   page_num?: number;
@@ -808,6 +822,10 @@ export async function pause_task_schedule(params: PauseTaskScheduleParams, optio
 
 export async function resume_task_schedule(params: ResumeTaskScheduleParams, options: RequestOptions = {}): Promise<TaskSchedule> {
   return apiClient.post<TaskSchedule>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/resume", undefined, { ...options });
+}
+
+export async function run_task_schedule(params: RunTaskScheduleParams, body: TaskScheduleRunRequest, options: RequestOptions = {}): Promise<ScheduleExecution> {
+  return apiClient.post<ScheduleExecution>("/task-schedules/" + encodeURIComponent(params.task_schedule_id) + "/run", body, { ...options });
 }
 
 export async function list_task_schedule_executions(params: ListTaskScheduleExecutionsParams, options: RequestOptions = {}): Promise<ScheduleExecutionListResponse> {

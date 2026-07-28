@@ -4,6 +4,14 @@
     "min": "Minimum: {{value}}", "max": "Maximum: {{value}}", "minSeconds": "Minimum: {{value}} seconds", "maxSeconds": "Maximum: {{value}} seconds", "jsonObject": "Enter a JSON object"
   },
   "summary": { "checkpointAdvanced": " · checkpoint advanced", "cycleCompleted": " · cycle completed" },
+  "manualRun": {
+    "action": "Run now",
+    "title": "Run schedule now",
+    "description": "Run \"{{name}}\" once now? This does not change its pause state or future triggers.",
+    "confirm": "Run now",
+    "success": "Schedule execution created",
+    "error": "Failed to run schedule"
+  },
   "scheduleDetail": {
     "summaryTitle": "Schedule summary",
     "totalTriggered": "Total triggers",
