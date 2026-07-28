@@ -16,6 +16,7 @@ import {
   Rocket,
   Search,
   ServerCog,
+  SlidersHorizontal,
   Trash2,
   Upload,
   Wand2,
@@ -45,6 +46,7 @@ import {
   list_applications,
   list_engine_capability_bindings,
   list_engine_instances,
+  list_provider_capabilities,
   publish_application_template_version,
   publish_application_version,
   refresh_engine_instance_object_info,
@@ -85,7 +87,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
 import { EngineInstanceTable } from "../components/ui/engine-instance-table";
-import { ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
+import { getCapabilityDefinitionLabel, ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
+import { ProviderCapabilityParameterDialog } from "../components/ui/provider-capability-parameter-dialog";
 import { ProviderCapabilitySelectorDialog } from "../components/ui/provider-capability-selector-dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -94,7 +97,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
@@ -220,6 +223,14 @@ function templateFormSchema() { return z.object({
   comfyui_api_workflow: jsonObjectTextSchema().optional(),
   template_contract: jsonObjectTextSchema()
 }); }
+function templateCreateFormSchema() { return z.object({
+  name: requiredTextSchema(),
+  description: z.string(),
+  capability_definition_id: requiredTextSchema(),
+  provider_capability_id: requiredTextSchema(),
+  provider_operation_id: requiredTextSchema()
+}); }
+type TemplateCreateValues = z.infer<ReturnType<typeof templateCreateFormSchema>>;
 function engineFormSchema(requireCapability = false) { return z.object({
   name: requiredTextSchema(),
   application_engine_type_id: requiredTextSchema(),
@@ -1563,68 +1574,194 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
 type LocalTemplateCreateBody = ApplicationTemplateCreateRequest;
 
 function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: LocalTemplateCreateBody) => void }) {
-  const validate = useFormGuard(templateFormSchema());
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [capabilityDefinitionID, setCapabilityDefinitionID] = useState("");
-  const [providerCapability, setProviderCapability] = useState<ProviderCapability | null>(null);
-  const [providerOperationID, setProviderOperationID] = useState("");
-  const [templateContractText, setTemplateContractText] = useState(defaultTemplateContract);
+  const form = useForm<TemplateCreateValues>({
+    resolver: zodResolver(templateCreateFormSchema()),
+    defaultValues: {
+      name: "",
+      description: "",
+      capability_definition_id: "",
+      provider_capability_id: "",
+      provider_operation_id: "",
+    },
+  });
+  const [providerCapabilities, setProviderCapabilities] = useState<ProviderCapability[]>([]);
+  const [capabilitiesLoading, setCapabilitiesLoading] = useState(true);
+  const [capabilitiesError, setCapabilitiesError] = useState<unknown>(null);
+  const [selectedFields, setSelectedFields] = useState<string[] | null>(null);
+  const [parameterDialogOpen, setParameterDialogOpen] = useState(false);
+  const capabilityDefinitionID = form.watch("capability_definition_id");
+  const providerCapabilityID = form.watch("provider_capability_id");
+  const providerOperationID = form.watch("provider_operation_id");
 
-  const operations = providerCapability?.operations || [];
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      validate({
-        name,
-        capability_definition_id: capabilityDefinitionID,
-        capability_source_type: "provider_capability",
-        provider_capability_id: providerCapability?.id,
-        provider_operation_id: providerOperationID,
-        template_contract: templateContractText
+  useEffect(() => {
+    let active = true;
+    setCapabilitiesLoading(true);
+    setCapabilitiesError(null);
+    list_provider_capabilities({ page_num: 0, page_size: 200, availability: "available", sort_field: "name", sort_order: "asc" })
+      .then((response) => {
+        if (!active) return;
+        setProviderCapabilities((response.items || []).filter(isManuallySelectableProviderCapability));
+      })
+      .catch((nextError) => {
+        if (active) setCapabilitiesError(nextError);
+      })
+      .finally(() => {
+        if (active) setCapabilitiesLoading(false);
       });
-    } catch {
-      return;
-    }
-    const common = {
-      name: name.trim(),
-      description: description.trim() || undefined,
-      capability_definition_id: capabilityDefinitionID.trim(),
-      capability_source_type: "provider_capability" as const,
-      provider_capability_id: providerCapability?.id || "",
-      provider_operation_id: providerOperationID,
-      template_contract: parseJsonObject(templateContractText, i18nText("auto.22edee68bbee", {}, "application-platform"))
-    };
-    onSubmit(common);
+    return () => { active = false; };
+  }, []);
+
+  const capabilityOptions = useMemo(() => {
+    const ids = new Set(providerCapabilities.flatMap((capability) => capability.operations.map((operation) => operation.capability_definition_id)));
+    return [...ids].sort().map((id) => [id, `${getCapabilityDefinitionLabel(id)} / ${id}`] as [string, string]);
+  }, [providerCapabilities]);
+  const matchingProviders = useMemo(
+    () => providerCapabilities.filter((capability) => capability.operations.some((operation) => operation.capability_definition_id === capabilityDefinitionID)),
+    [providerCapabilities, capabilityDefinitionID],
+  );
+  const selectedProvider = matchingProviders.find((capability) => capability.id === providerCapabilityID) || null;
+  const matchingOperations = selectedProvider?.operations.filter((operation) => operation.capability_definition_id === capabilityDefinitionID) || [];
+
+  function chooseCapability(value: string) {
+    const nextValue = value === "__empty" ? "" : value;
+    form.setValue("capability_definition_id", nextValue, { shouldValidate: true });
+    form.setValue("provider_capability_id", "");
+    form.setValue("provider_operation_id", "");
+    form.clearErrors(["provider_capability_id", "provider_operation_id"]);
+    setSelectedFields(null);
+  }
+
+  function chooseProvider(value: string) {
+    const nextValue = value === "__empty" ? "" : value;
+    const capability = matchingProviders.find((item) => item.id === nextValue);
+    const operation = capability?.operations.find((item) => item.capability_definition_id === capabilityDefinitionID);
+    form.setValue("provider_capability_id", nextValue, { shouldValidate: true });
+    form.setValue("provider_operation_id", operation?.id || "", { shouldValidate: true });
+    setSelectedFields(null);
+  }
+
+  function submit(values: TemplateCreateValues) {
+    if (!selectedFields) return;
+    onSubmit(buildTemplateCreateRequest(values, selectedFields));
   }
 
   return (
-    <ModalFrame title={i18nText("auto.2c5383dd3b57", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
-      <form className="settings-form" onSubmit={submit}>
-        <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
-          <FormGrid>
-            <RequiredText label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} value={name} onChange={setName} />
-            <RequiredText label={i18nText("auto.5b8b97299918", {}, "application-platform")} value={capabilityDefinitionID} onChange={setCapabilityDefinitionID} />
-          </FormGrid>
-        </FormSection>
-        <FormSection title={i18nText("auto.12ce6362dcf3", {}, "application-platform")}>
-          <FormGrid>
-            <FormGridItem fullWidth><InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), "provider_capability"]]} /></FormGridItem>
-            <FormGridItem fullWidth><ProviderCapabilityPicker selected={providerCapability} onSelect={(capability) => { setProviderCapability(capability); const operation = capability.operations[0]; setProviderOperationID(operation?.id || ""); setCapabilityDefinitionID(operation?.capability_definition_id || ""); }} /></FormGridItem>
-            <FormGridItem fullWidth><FormSelectField label="Provider Operation" value={providerOperationID || "__empty"} onChange={(value) => { setProviderOperationID(value === "__empty" ? "" : value); const operation = operations.find((item) => item.id === value); if (operation) setCapabilityDefinitionID(operation.capability_definition_id); }} required options={[["__empty", i18nText("auto.4383181007bd", {}, "application-platform")], ...operations.map((operation) => [operation.id, `${operation.id} / ${operation.capability_definition_id}`] as [string, string])]} /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label="Template Contract" value={templateContractText} onChange={setTemplateContractText} required /></FormGridItem>
-          </FormGrid>
-        </FormSection>
-        <MoreSettings configuredCount={countConfigured(Boolean(description.trim()))}>
-          <FormGrid>
-            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
-          </FormGrid>
-        </MoreSettings>
-        <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.49586bb3833e", {}, "application-platform")} />
-      </form>
-    </ModalFrame>
+    <>
+      <ModalFrame title={i18nText("auto.2c5383dd3b57", {}, "application-platform")} error={error || capabilitiesError} busy={busy} onCancel={onCancel}>
+        <form className="settings-form" onSubmit={form.handleSubmit(submit)}>
+          <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
+            <FormGrid>
+              <FormFieldRow label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} required error={form.formState.errors.name?.message}>
+                <Input {...form.register("name")} aria-label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} />
+              </FormFieldRow>
+              <Controller
+                control={form.control}
+                name="capability_definition_id"
+                render={({ field, fieldState }) => (
+                  <FormFieldRow label={i18nText("templateBuilder.capability", {}, "application-platform")} required error={fieldState.error?.message}>
+                    <Select value={field.value || "__empty"} onValueChange={chooseCapability} disabled={capabilitiesLoading}>
+                      <SelectTrigger className="w-full" aria-label={i18nText("templateBuilder.capability", {}, "application-platform")}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__empty">{capabilitiesLoading ? i18nText("templateBuilder.loadingCapabilities", {}, "application-platform") : i18nText("auto.cf6032342502", {}, "application-platform")}</SelectItem>
+                        {capabilityOptions.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </FormFieldRow>
+                )}
+              />
+            </FormGrid>
+          </FormSection>
+
+          <FormSection title={i18nText("auto.12ce6362dcf3", {}, "application-platform")}>
+            <FormGrid>
+              <FormGridItem fullWidth>
+                <Controller
+                  control={form.control}
+                  name="provider_capability_id"
+                  render={({ field, fieldState }) => (
+                    <FormFieldRow label={i18nText("templateBuilder.providerCapability", {}, "application-platform")} required error={fieldState.error?.message} description={capabilityDefinitionID ? i18nText("templateBuilder.providerCapabilityDescription", {}, "application-platform") : undefined}>
+                      <Select value={field.value || "__empty"} onValueChange={chooseProvider} disabled={!capabilityDefinitionID || capabilitiesLoading}>
+                        <SelectTrigger className="w-full" aria-label={i18nText("templateBuilder.providerCapability", {}, "application-platform")}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__empty">{i18nText("auto.cf6032342502", {}, "application-platform")}</SelectItem>
+                          {matchingProviders.map((capability) => <SelectItem key={capability.id} value={capability.id}>{capability.name} / {providerSourceName(capability)}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </FormFieldRow>
+                  )}
+                />
+              </FormGridItem>
+
+              {matchingOperations.length > 1 ? (
+                <FormGridItem fullWidth>
+                  <Controller
+                    control={form.control}
+                    name="provider_operation_id"
+                    render={({ field, fieldState }) => (
+                      <FormFieldRow label="Provider Operation" required error={fieldState.error?.message}>
+                        <Select value={field.value || "__empty"} onValueChange={(value) => { form.setValue("provider_operation_id", value === "__empty" ? "" : value, { shouldValidate: true }); setSelectedFields(null); }}>
+                          <SelectTrigger className="w-full" aria-label="Provider Operation"><SelectValue /></SelectTrigger>
+                          <SelectContent><SelectItem value="__empty">{i18nText("auto.cf6032342502", {}, "application-platform")}</SelectItem>{matchingOperations.map((operation) => <SelectItem key={operation.id} value={operation.id}>{operation.id}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </FormFieldRow>
+                    )}
+                  />
+                </FormGridItem>
+              ) : null}
+
+              {selectedProvider && providerOperationID ? (
+                <FormGridItem fullWidth>
+                  <div className="template-parameter-configuration">
+                    <div>
+                      <strong>{i18nText("templateBuilder.parameterConfiguration", {}, "application-platform")}</strong>
+                      <small>{selectedFields ? i18nText("templateBuilder.parametersConfigured", { count: selectedFields.length }, "application-platform") : i18nText("templateBuilder.parametersNotConfigured", {}, "application-platform")}</small>
+                    </div>
+                    <Button variant="outline" type="button" onClick={() => setParameterDialogOpen(true)}><SlidersHorizontal size={16} />{selectedFields ? i18nText("templateBuilder.reconfigureParameters", {}, "application-platform") : i18nText("templateBuilder.configureParameters", {}, "application-platform")}</Button>
+                  </div>
+                </FormGridItem>
+              ) : null}
+            </FormGrid>
+          </FormSection>
+
+          <MoreSettings configuredCount={countConfigured(Boolean(form.watch("description").trim()))}>
+            <FormGrid>
+              <FormGridItem fullWidth>
+                <FormFieldRow label={i18nText("auto.6a2221395e50", {}, "application-platform")} error={form.formState.errors.description?.message}>
+                  <Textarea className="!min-h-[72px] font-sans" rows={2} {...form.register("description")} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} />
+                </FormFieldRow>
+              </FormGridItem>
+            </FormGrid>
+          </MoreSettings>
+          <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.49586bb3833e", {}, "application-platform")} disabled={!selectedFields} />
+        </form>
+      </ModalFrame>
+
+      {parameterDialogOpen && selectedProvider && providerOperationID ? (
+        <ProviderCapabilityParameterDialog
+          capability={selectedProvider}
+          operationID={providerOperationID}
+          initialFields={selectedFields || undefined}
+          onCancel={() => setParameterDialogOpen(false)}
+          onConfirm={(fields) => {
+            setSelectedFields(fields);
+            setParameterDialogOpen(false);
+          }}
+        />
+      ) : null}
+    </>
   );
+}
+
+function buildTemplateCreateRequest(values: TemplateCreateValues, selectedFields: string[]): ApplicationTemplateCreateRequest {
+  return {
+    name: values.name.trim(),
+    description: values.description.trim() || undefined,
+    capability_definition_id: values.capability_definition_id,
+    capability_source_type: "provider_capability",
+    provider_capability_id: values.provider_capability_id,
+    provider_operation_id: values.provider_operation_id,
+    template_contract: { fields: selectedFields },
+  };
 }
 
 type LocalTemplateVersionCreateBody = {
@@ -2003,6 +2140,11 @@ function ProviderCapabilitySummary({ capability, compact = false }: { capability
   );
 }
 
+function providerSourceName(capability: ProviderCapability) {
+  const name = capability.provider.name;
+  return typeof name === "string" && name ? name : capability.application_engine_type_id;
+}
+
 function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField; value: unknown; onChange: (value: RuntimeValue) => void }) {
   const label = field.ui?.label ? String(field.ui.label) : field.name;
   if (field.options.length > 0) {
@@ -2238,6 +2380,8 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
   const record = asRecord(value);
   return typeof record.code === "string" && typeof record.value === "number" && typeof record.message === "string";
 }
+
+export { buildTemplateCreateRequest };
 
 function asRecord(value: unknown): JsonObject {
   return value && typeof value === "object" ? value as JsonObject : {};

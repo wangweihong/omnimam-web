@@ -345,8 +345,12 @@ function selectionForVariant(variant: CapabilityVariant | null): CapabilitySelec
 }
 
 function capabilityDefinitionLabel(operation: ProviderOperation) {
-  const key = capabilityDefinitionLabels[operation.capability_definition_id];
-  return key ? i18nText(key, {}, "application-platform") : operation.capability_definition_id;
+  return getCapabilityDefinitionLabel(operation.capability_definition_id);
+}
+
+function getCapabilityDefinitionLabel(capabilityDefinitionID: string) {
+  const key = capabilityDefinitionLabels[capabilityDefinitionID];
+  return key ? i18nText(key, {}, "application-platform") : capabilityDefinitionID;
 }
 
 function conditionalRequiredFields(schema: JsonSchemaNode) {
@@ -399,5 +403,5 @@ function uniqueStrings(values: string[]) {
   return [...new Set(values)];
 }
 
-export { ProviderCapabilityDetailPanel };
+export { ProviderCapabilityDetailPanel, getCapabilityDefinitionLabel };
 export type { JsonSchemaNode };
