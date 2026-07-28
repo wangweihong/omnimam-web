@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { UserAsset } from "../../shared/api/generated/asset-library-client";
+import type { Collection, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { AssetBrowser } from "./asset-browser";
+import { CollectionFolderBrowser } from "./collection-workspace";
 
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
@@ -52,7 +54,31 @@ function videoAsset(): UserAsset {
   };
 }
 
-function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "large"; selectedMediaType?: UserAsset["media_type"] | ""; itemIndexOffset?: number; compactHeader?: boolean } = {}) {
+function collection(): Collection {
+  return {
+    id: "collection-child",
+    name: "Child collection",
+    description: "",
+    parent_collection_id: "collection-parent",
+    color: "#64748b",
+    sort_order: 0,
+    depth: 1,
+    item_count: 0,
+    resource_version: 1,
+    created_at: "2026-07-22T00:00:00Z",
+    updated_at: "2026-07-22T00:00:00Z",
+  };
+}
+
+function renderBrowser(items = [asset()], options: {
+  mode?: "list" | "small" | "large";
+  selectedMediaType?: UserAsset["media_type"] | "";
+  itemIndexOffset?: number;
+  compactHeader?: boolean;
+  beforeItems?: ReactNode;
+  hasNonAssetItems?: boolean;
+  onSelectionChange?: (ids: Set<string>, anchorId?: string) => void;
+} = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -66,13 +92,15 @@ function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "
         selectedMediaType={options.selectedMediaType}
         itemIndexOffset={options.itemIndexOffset}
         compactHeader={options.compactHeader}
+        beforeItems={options.beforeItems}
+        hasNonAssetItems={options.hasNonAssetItems}
         selectedIds={new Set()}
         queryKey="query"
         allowControlledPreview={false}
         onOpen={vi.fn()}
         onLoadMore={vi.fn()}
         onRetryLoadMore={vi.fn()}
-        onSelectionChange={vi.fn()}
+        onSelectionChange={options.onSelectionChange ?? vi.fn()}
         onFocusedAssetChange={vi.fn()}
         onScrollTopChange={vi.fn()}
         onSortChange={vi.fn()}
@@ -80,6 +108,44 @@ function renderBrowser(items = [asset()], options: { mode?: "list" | "small" | "
     </QueryClientProvider>,
   );
 }
+
+describe("AssetBrowser collection interaction", () => {
+  afterEach(cleanup);
+
+  it("does not start marquee selection when double-clicking a child collection", () => {
+    const child = collection();
+    const onOpen = vi.fn();
+    const onSelectionChange = vi.fn();
+    const view = renderBrowser([], {
+      mode: "small",
+      hasNonAssetItems: true,
+      onSelectionChange,
+      beforeItems: (
+        <CollectionFolderBrowser
+          collections={[child]}
+          allCollections={[child]}
+          mode="small"
+          canManage
+          onOpen={onOpen}
+          onCreateChild={vi.fn()}
+          onRename={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      ),
+    });
+    const browser = view.container.querySelector<HTMLElement>(".asset-browser-virtual")!;
+    const folder = view.getByRole("button", { name: /Child collection/ });
+    const setPointerCapture = vi.fn();
+    Object.defineProperty(browser, "setPointerCapture", { configurable: true, value: setPointerCapture });
+
+    fireEvent.pointerDown(folder, { button: 0, pointerId: 1 });
+    fireEvent.doubleClick(folder);
+
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith(child);
+  });
+});
 
 describe("AssetBrowser hover card", () => {
   beforeEach(() => {

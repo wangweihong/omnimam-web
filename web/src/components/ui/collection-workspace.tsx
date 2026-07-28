@@ -48,6 +48,7 @@ export function CollectionFolderBrowser({
           <ContextMenuTrigger asChild>
             <article
               className={cn("collection-folder-card", root && "collection-root-card", !root && `collection-folder-card-${mode}`)}
+              data-collection-id={collection.id}
               role="button"
               tabIndex={0}
               onDoubleClick={() => onOpen(collection)}

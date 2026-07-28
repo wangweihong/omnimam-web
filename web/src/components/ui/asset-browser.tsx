@@ -177,12 +177,12 @@ export function AssetBrowser({
 
   function handleBrowserContextMenu(event: MouseEvent<HTMLDivElement>) {
     const target = event.target as Element;
-    if (target.closest(".asset-list-header, [data-asset-id], button")) return;
+    if (target.closest(".asset-list-header, [data-asset-id], [data-collection-id], button")) return;
     setMenu({ batch: false, blank: true, x: event.clientX, y: event.clientY });
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (mode === "list" || event.button !== 0 || (event.target as Element).closest("button, [data-asset-id]")) return;
+    if (mode === "list" || event.button !== 0 || (event.target as Element).closest("button, [data-asset-id], [data-collection-id]")) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     marqueeBaseSelection.current = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selectedIds) : new Set();
     if (!event.shiftKey && !event.metaKey && !event.ctrlKey) onSelectionChange(new Set());
