@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   listTaskScheduleExecutions: vi.fn(),
   getTaskScheduleReconcileState: vi.fn(),
   runTaskSchedule: vi.fn(),
+  updateTaskSchedule: vi.fn(),
 }));
 
 vi.mock("@omnimam/shared", async (importOriginal) => ({
@@ -30,6 +31,7 @@ vi.mock("@omnimam/shared", async (importOriginal) => ({
   list_task_schedule_executions: api.listTaskScheduleExecutions,
   get_task_schedule_reconcile_state: api.getTaskScheduleReconcileState,
   run_task_schedule: api.runTaskSchedule,
+  update_task_schedule: api.updateTaskSchedule,
 }));
 
 const names = {
@@ -138,6 +140,7 @@ describe("Task Center localized resource names", () => {
     api.listTaskScheduleExecutions.mockReset();
     api.getTaskScheduleReconcileState.mockReset();
     api.runTaskSchedule.mockReset();
+    api.updateTaskSchedule.mockReset();
     await setLanguagePreference("zh-CN");
   });
 
@@ -185,6 +188,60 @@ describe("Task Center localized resource names", () => {
     const [params, body] = api.runTaskSchedule.mock.calls[0];
     expect(params).toEqual({ task_schedule_id: schedule.id });
     expect(body.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("edits a reconcile schedule without exposing cron or inspection config", async () => {
+    const reconcileSchedule: TaskSchedule = {
+      ...schedule,
+      execution_mode: "RECONCILE",
+      cron_expression: "0 30 3 * * *",
+      target: undefined,
+      target_summary: undefined,
+      reconcile_spec: {
+        reconcile_ref: "asset-library.representation-backfill",
+        display_name: "素材派生补全巡检",
+        config: { batch_size: 50 },
+        max_parallelism: 16,
+        max_items_per_run: 1000,
+        per_item_timeout_seconds: 4,
+        overall_timeout_seconds: 5,
+      },
+    };
+    api.listTaskSchedules.mockResolvedValue({ total: 1, items: [reconcileSchedule] });
+    api.updateTaskSchedule.mockResolvedValue(reconcileSchedule);
+    renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />,
+      ["/task-center/schedules"]);
+
+    const reconcileLabels = await screen.findAllByText(/轻量巡检/);
+    const scheduleRow = reconcileLabels[reconcileLabels.length - 1].closest<HTMLElement>(".task-resource-table-row");
+    expect(scheduleRow).not.toBeNull();
+    const actions = within(scheduleRow!).getByRole("button", { name: "操作调度计划 素材派生补全巡检" });
+    fireEvent.pointerDown(actions, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "编辑运行参数" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByText("CRON")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("Config JSON")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox")).toHaveTextContent("每天固定时间");
+
+    const form = dialog.querySelector("form");
+    expect(form).not.toBeNull();
+    fireEvent.submit(form!);
+
+    await waitFor(() => expect(api.updateTaskSchedule).toHaveBeenCalledTimes(1));
+    expect(api.updateTaskSchedule).toHaveBeenCalledWith(
+      { task_schedule_id: reconcileSchedule.id },
+      {
+        cron_expression: "0 30 3 * * *",
+        time_zone: "UTC",
+        reconcile_spec: {
+          max_parallelism: 16,
+          max_items_per_run: 1000,
+          per_item_timeout_seconds: 4,
+          overall_timeout_seconds: 5,
+        },
+      },
+    );
   });
 
   it("renders localized owner, retry, and root summaries on task details", async () => {

@@ -12,6 +12,20 @@
     "success": "已创建调度执行",
     "error": "立即执行失败"
   },
+  "scheduleEdit": {
+    "frequencySection": "执行频率",
+    "frequency": "频率类型",
+    "interval": "按固定间隔",
+    "daily": "每天固定时间",
+    "keep": "保留当前执行频率",
+    "intervalValue": "间隔",
+    "intervalUnit": "单位",
+    "seconds": "秒",
+    "minutes": "分钟",
+    "hours": "小时",
+    "dailyTime": "执行时间",
+    "dailyTimeInvalid": "请选择有效的执行时间"
+  },
   "scheduleDetail": {
     "summaryTitle": "调度汇总",
     "totalTriggered": "总触发",

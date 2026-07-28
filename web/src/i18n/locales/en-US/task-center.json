@@ -12,6 +12,20 @@
     "success": "Schedule execution created",
     "error": "Failed to run schedule"
   },
+  "scheduleEdit": {
+    "frequencySection": "Execution frequency",
+    "frequency": "Frequency type",
+    "interval": "Fixed interval",
+    "daily": "Daily at a fixed time",
+    "keep": "Keep current frequency",
+    "intervalValue": "Interval",
+    "intervalUnit": "Unit",
+    "seconds": "Seconds",
+    "minutes": "Minutes",
+    "hours": "Hours",
+    "dailyTime": "Execution time",
+    "dailyTimeInvalid": "Select a valid execution time"
+  },
   "scheduleDetail": {
     "summaryTitle": "Schedule summary",
     "totalTriggered": "Total triggers",

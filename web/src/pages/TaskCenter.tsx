@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { ArrowLeft, Ban, CirclePlay, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
@@ -66,12 +66,13 @@ import { FormGrid, FormGridItem, FormSection } from "../components/ui/form-layou
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
-import { Textarea } from "../components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { TaskScheduleDetail } from "../components/ui/task-schedule-detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
 
 import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { buildScheduleCron, parseScheduleFrequency, type ScheduleFrequency } from "./task-schedule-frequency";
 
 const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
 const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
@@ -154,7 +155,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
     try {
       await update_task_schedule(
         { task_schedule_id: editingSchedule.id },
-        reconcileScheduleUpdate(values)
+        reconcileScheduleUpdate(values, editingSchedule.cron_expression || "")
       );
       toast.success(i18nText("auto.5cc54f04b7bd", {}, "task-center"), resourceName(editingSchedule));
       setEditingSchedule(null);
@@ -345,7 +346,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
     try {
       await update_task_schedule(
         { task_schedule_id: editingSchedule.id },
-        reconcileScheduleUpdate(values)
+        reconcileScheduleUpdate(values, editingSchedule.cron_expression || "")
       );
       toast.success(i18nText("auto.5cc54f04b7bd", {}, "task-center"), resourceName(editingSchedule));
       setEditingSchedule(null);
@@ -770,14 +771,25 @@ function ScheduleModeAndTarget({ schedule }: { schedule: TaskSchedule }) {
 }
 
 function reconcileScheduleSchema() { return z.object({
-  cron_expression: z.string().trim().min(1, i18nText("validation.cron", {}, "task-center")).refine((value) => value.split(/\s+/).length === 6, i18nText("validation.cron", {}, "task-center")),
+  frequency_mode: z.enum(["INTERVAL", "DAILY", "KEEP"]),
+  interval_value: z.number().int().min(1, i18nText("validation.min", { value: 1 }, "task-center")),
+  interval_unit: z.enum(["SECOND", "MINUTE", "HOUR"]),
+  daily_time: z.string(),
   time_zone: z.string().trim().min(1, i18nText("validation.timeZoneRequired", {}, "task-center")).refine(isTimeZone, i18nText("validation.timeZoneInvalid", {}, "task-center")),
   max_parallelism: z.number().int().min(1, i18nText("validation.min", { value: 1 }, "task-center")).max(64, i18nText("validation.max", { value: 64 }, "task-center")),
   max_items_per_run: z.number().int().min(1, i18nText("validation.min", { value: 1 }, "task-center")).max(1000, i18nText("validation.max", { value: 1000 }, "task-center")),
   per_item_timeout_seconds: z.number().int().min(1, i18nText("validation.minSeconds", { value: 1 }, "task-center")).max(30, i18nText("validation.maxSeconds", { value: 30 }, "task-center")),
-  overall_timeout_seconds: z.number().int().min(1, i18nText("validation.minSeconds", { value: 1 }, "task-center")).max(300, i18nText("validation.maxSeconds", { value: 300 }, "task-center")),
-  config_json: z.string().refine(isJSONObject, i18nText("validation.jsonObject", {}, "task-center"))
+  overall_timeout_seconds: z.number().int().min(1, i18nText("validation.minSeconds", { value: 1 }, "task-center")).max(300, i18nText("validation.maxSeconds", { value: 300 }, "task-center"))
 }).superRefine((values, context) => {
+  if (values.frequency_mode === "INTERVAL") {
+    const maximum = values.interval_unit === "HOUR" ? 23 : 59;
+    if (values.interval_value > maximum) {
+      context.addIssue({ code: "custom", path: ["interval_value"], message: i18nText("validation.max", { value: maximum }, "task-center") });
+    }
+  }
+  if (values.frequency_mode === "DAILY" && !isDailyTime(values.daily_time)) {
+    context.addIssue({ code: "custom", path: ["daily_time"], message: i18nText("scheduleEdit.dailyTimeInvalid", {}, "task-center") });
+  }
   if (values.overall_timeout_seconds < values.per_item_timeout_seconds) {
     context.addIssue({ code: "custom", path: ["overall_timeout_seconds"], message: i18nText("auto.38922cd9550d", {}, "task-center") });
   }
@@ -787,19 +799,23 @@ type ReconcileScheduleFormValues = z.infer<ReturnType<typeof reconcileScheduleSc
 
 function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit }: { schedule: TaskSchedule; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (values: ReconcileScheduleFormValues) => void | Promise<void> }) {
   const spec = schedule.reconcile_spec;
+  const initialFrequency = parseScheduleFrequency(schedule.cron_expression || "");
   const form = useForm<ReconcileScheduleFormValues>({
     resolver: zodResolver(reconcileScheduleSchema()),
     defaultValues: {
-      cron_expression: schedule.cron_expression || "",
+      frequency_mode: initialFrequency.mode,
+      interval_value: initialFrequency.intervalValue,
+      interval_unit: initialFrequency.intervalUnit,
+      daily_time: initialFrequency.dailyTime,
       time_zone: schedule.time_zone || "UTC",
       max_parallelism: spec?.max_parallelism ?? 16,
       max_items_per_run: spec?.max_items_per_run ?? 1000,
       per_item_timeout_seconds: spec?.per_item_timeout_seconds ?? 4,
-      overall_timeout_seconds: spec?.overall_timeout_seconds ?? 5,
-      config_json: JSON.stringify(spec?.config || {}, null, 2)
+      overall_timeout_seconds: spec?.overall_timeout_seconds ?? 5
     }
   });
   const errors = form.formState.errors;
+  const frequencyMode = form.watch("frequency_mode");
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className="task-schedule-edit-dialog">
@@ -807,9 +823,38 @@ function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit
         <form className="task-schedule-edit-form" onSubmit={form.handleSubmit((values) => void onSubmit(values))}>
           <div className="task-schedule-edit-body">
             <ApiErrorView error={error} title={i18nText("auto.18f966be6754", {}, "task-center")} />
-            <FormSection title={i18nText("auto.bc94e4401906", {}, "task-center")}>
+            <FormSection title={i18nText("scheduleEdit.frequencySection", {}, "task-center")}>
               <FormGrid>
-                <FormGridItem fullWidth><ScheduleFormField label="CRON" required error={errors.cron_expression?.message}><Input {...form.register("cron_expression")} /></ScheduleFormField></FormGridItem>
+                <FormGridItem fullWidth>
+                  <ScheduleFormField label={i18nText("scheduleEdit.frequency", {}, "task-center")} required>
+                    <Controller control={form.control} name="frequency_mode" render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="INTERVAL">{i18nText("scheduleEdit.interval", {}, "task-center")}</SelectItem>
+                          <SelectItem value="DAILY">{i18nText("scheduleEdit.daily", {}, "task-center")}</SelectItem>
+                          {initialFrequency.mode === "KEEP" ? <SelectItem value="KEEP">{i18nText("scheduleEdit.keep", {}, "task-center")}</SelectItem> : null}
+                        </SelectContent>
+                      </Select>
+                    )} />
+                  </ScheduleFormField>
+                </FormGridItem>
+                {frequencyMode === "INTERVAL" ? <>
+                  <ScheduleFormField label={i18nText("scheduleEdit.intervalValue", {}, "task-center")} required error={errors.interval_value?.message}><Input type="number" min={1} {...form.register("interval_value", { valueAsNumber: true })} /></ScheduleFormField>
+                  <ScheduleFormField label={i18nText("scheduleEdit.intervalUnit", {}, "task-center")} required>
+                    <Controller control={form.control} name="interval_unit" render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SECOND">{i18nText("scheduleEdit.seconds", {}, "task-center")}</SelectItem>
+                          <SelectItem value="MINUTE">{i18nText("scheduleEdit.minutes", {}, "task-center")}</SelectItem>
+                          <SelectItem value="HOUR">{i18nText("scheduleEdit.hours", {}, "task-center")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )} />
+                  </ScheduleFormField>
+                </> : null}
+                {frequencyMode === "DAILY" ? <FormGridItem fullWidth><ScheduleFormField label={i18nText("scheduleEdit.dailyTime", {}, "task-center")} required error={errors.daily_time?.message}><Input type="time" {...form.register("daily_time")} /></ScheduleFormField></FormGridItem> : null}
                 <FormGridItem fullWidth><ScheduleFormField label={i18nText("auto.b34f1a312315", {}, "task-center")} required error={errors.time_zone?.message}><Input {...form.register("time_zone")} /></ScheduleFormField></FormGridItem>
               </FormGrid>
             </FormSection>
@@ -820,9 +865,6 @@ function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit
                 <ScheduleFormField label={i18nText("auto.96eeb5ef7f25", {}, "task-center")} required error={errors.per_item_timeout_seconds?.message}><Input type="number" min={1} max={30} {...form.register("per_item_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
                 <ScheduleFormField label={i18nText("auto.b93310edb5ef", {}, "task-center")} required error={errors.overall_timeout_seconds?.message}><Input type="number" min={1} max={300} {...form.register("overall_timeout_seconds", { valueAsNumber: true })} /></ScheduleFormField>
               </FormGrid>
-            </FormSection>
-            <FormSection title={i18nText("auto.074f2eb5f52b", {}, "task-center")}>
-              <ScheduleFormField label="Config JSON" error={errors.config_json?.message}><Textarea rows={8} spellCheck={false} {...form.register("config_json")} /></ScheduleFormField>
             </FormSection>
           </div>
           <DialogFooter>
@@ -839,12 +881,16 @@ function ScheduleFormField({ label, required, error, children }: { label: string
   return <div className="field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <small className="field-error">{error}</small> : null}</div>;
 }
 
-function reconcileScheduleUpdate(values: ReconcileScheduleFormValues) {
+function reconcileScheduleUpdate(values: ReconcileScheduleFormValues, originalCron: string) {
+  const frequency: ScheduleFrequency = values.frequency_mode === "DAILY"
+    ? { mode: "DAILY", intervalValue: 1, intervalUnit: "MINUTE", dailyTime: values.daily_time }
+    : values.frequency_mode === "INTERVAL"
+      ? { mode: "INTERVAL", intervalValue: values.interval_value, intervalUnit: values.interval_unit, dailyTime: "00:00" }
+      : { mode: "KEEP", intervalValue: 1, intervalUnit: "MINUTE", dailyTime: "00:00" };
   return {
-    cron_expression: values.cron_expression.trim(),
+    cron_expression: buildScheduleCron(frequency, originalCron),
     time_zone: values.time_zone.trim(),
     reconcile_spec: {
-      config: JSON.parse(values.config_json.trim() || "{}") as Record<string, unknown>,
       max_parallelism: values.max_parallelism,
       max_items_per_run: values.max_items_per_run,
       per_item_timeout_seconds: values.per_item_timeout_seconds,
@@ -853,14 +899,8 @@ function reconcileScheduleUpdate(values: ReconcileScheduleFormValues) {
   };
 }
 
-function isJSONObject(value: string) {
-  if (!value.trim()) return true;
-  try {
-    const parsed = JSON.parse(value);
-    return Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
+function isDailyTime(value: string) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function isTimeZone(value: string) {
