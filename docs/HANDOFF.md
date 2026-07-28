@@ -2,77 +2,83 @@
 
 ## Current project goal
 
-Implement the Web surface for SSOT v1.7.12 Asset Library batch deletion and recycle-bin workflows while preserving the currently pinned `spec-v1.7.13` release.
+Fix focused Web navigation from an ApplicationRun Artifact link while preserving the Server-side lifecycle migration boundary identified for missing Task Artifacts.
 
 ## Completed work in this session
 
-1. Regenerated the Asset Library client from the released SSOT contract, adding single hard-delete mode, batch delete, empty-trash operations, and response types.
-2. Added a shared `AssetDeleteDialog` for single, batch, forced permanent, and empty-trash confirmation flows.
-3. Added explicit soft-delete/hard-delete mode selection, the 200-item client guard, irreversible-action warnings, and per-item success/failure results with localized business errors.
-4. Added a visible selected-item toolbar and real batch deletion to the main Asset Library workspace; the existing context-menu shortcut remains available.
-5. Applied the same single-delete mode selection to Asset detail and Collection workspace entry points.
-6. Completed the recycle-bin list with permission-gated restore, permanent delete, current-page selection, batch permanent deletion, empty trash, pagination, refresh/loading states, and partial-failure retention.
-7. Added the `asset.delete` permission to the development `/me` mock so the new controls can be exercised while API requests continue to proxy to the backend.
-8. Added bilingual copy, responsive styles, and focused component tests.
-9. Fixed Application detail blank rendering when a run returned `artifacts: null`; the list now safely treats missing artifacts as an empty collection while Server returns the released DTO shape.
-
-## Files added
-
-- `web/src/components/ui/asset-delete-dialog.tsx`
-- `web/src/components/ui/asset-delete-dialog.test.tsx`
+1. Reproduced the issue in the in-app browser against `http://127.0.0.1:9990`.
+2. Confirmed that the ApplicationRun detail returns embedded Artifact projection `cf74263f-eeeb-4aa9-abeb-a4d8d0c8330a` with processing status `ready`, registration status `registered`, and Asset ID `ce906276-d34d-464b-9d5f-5b10da5c11e9`.
+3. Confirmed that `GET /api/v1/artifacts?page_num=0&page_size=20` returns `{"total":0,"items":[]}` and direct Artifact lookup returns the non-disclosing `150801` owner-mismatch/not-visible response.
+4. Queried the local PostgreSQL data read-only:
+   - `aiapp_application_runs`, `aiapp_artifacts`, `artifact_asset_registrations`, and `user_assets` all use owner `system-admin`.
+   - The legacy ApplicationPlatform projection, legacy registration mapping, and registered UserAsset exist.
+   - The Asset Library `artifacts` table contains zero rows globally; there are two legacy `aiapp_artifacts` projections and two legacy registrations.
+5. Traced the deployed Server source at commit `0fbe30f`:
+   - `ApplicationRunExecutor.Completed` writes `aiapp_artifacts`.
+   - `workerAssetRegistrar` calls the legacy platform registration service.
+   - `assetV1Store.RegisterArtifact` directly creates `user_assets` and `artifact_asset_registrations`.
+   - This path never creates the Asset Library lifecycle `artifacts` record queried by the Task Artifacts API.
+6. Verified the expected SSOT boundary: Asset Library is the sole Artifact fact source; ApplicationPlatform may only retain ApplicationRun-to-Artifact reference projections. The coordinated release also gates production cutover on backfill, event-source switching, projection rebuild, consumer verification, and legacy-path retirement.
+7. Updated `ArtifactsPage` to interpret the existing `?keyword=<artifact_id>` internal link as an exact Artifact lookup:
+   - focused navigation calls the released `GET /api/v1/artifacts/{artifact_id}` endpoint;
+   - the paged list query is disabled while a focused Artifact ID is present;
+   - list-only filters are hidden and refresh targets the active exact lookup;
+   - ordinary Task Artifacts navigation retains the existing paged list behavior.
+8. Added focused Vitest coverage for exact-link and ordinary-list navigation.
 
 ## Files modified
 
-- `web/src/pages/Assets.tsx`
-- `web/src/pages/AssetCollections.tsx`
-- `web/src/shared/api/generated/asset-library-client.ts`
-- `web/src/i18n/locales/zh-CN/asset-library.json`
-- `web/src/i18n/locales/en-US/asset-library.json`
-- `web/src/styles/components.css`
-- `web/scripts/task-center-mock.ts`
-- `web/tsconfig.tsbuildinfo`
 - `docs/HANDOFF.md`
+- `web/src/pages/Assets.tsx`
+- `web/src/pages/Assets.test.tsx`
+- `web/tsconfig.tsbuildinfo`
 
 ## Key architectural and design decisions
 
-- All deletion entry points reuse one dialog and one result model; no page-specific confirmation implementation was added.
-- Soft delete remains the default. Hard delete is only sent after the user explicitly enables it, while recycle-bin deletion is permanently locked to hard-delete semantics.
-- Batch operations use `POST /api/v1/assets/batch-delete`; the Web does not loop over single-delete calls.
-- Empty trash uses `POST /api/v1/assets/trash/empty` and is not constrained by the 200-item client batch guard.
-- HTTP 200 is not treated as total success. Each response item is rendered and partial failures use an error toast while the detailed result remains in the dialog.
-- Successful refreshes retain only failed selected IDs where meaningful; empty-trash results clear page selection.
-- Permission hiding is driven by `asset.delete`; backend enforcement remains authoritative.
+- The root cause is a Server-side incomplete legacy-to-lifecycle Artifact migration, not a Web default filter and not an actual owner mismatch.
+- The `150801` response must be interpreted as the API's non-disclosing not-found/not-visible mapping. The database shows the current user and all legacy records share owner `system-admin`.
+- The fix belongs in `omnimam-server`: successful ApplicationRun output delivery must create and complete an Asset Library lifecycle Artifact first, while ApplicationPlatform consumes or rebuilds only its reference projection.
+- Existing data requires an explicit backfill/reconciliation plan; adding a Web fallback that reads `aiapp_artifacts` would violate the released domain boundary.
+- The focused Web link uses the existing exact Artifact endpoint instead of inventing an unsupported list `keyword` query parameter.
+- A focused query changes only navigation/presentation; it does not conceal or repair missing lifecycle Artifact rows.
 
 ## API, schema, or configuration changes
 
-- No SSOT or server contract was changed.
-- The generated client now exposes `hard_delete` on `delete_asset`, plus `batch_delete_assets`, `empty_asset_trash`, `BatchDeleteAssetsRequest`, and `BatchDeleteAssetsResponse`.
-- The development mock user now includes the already released `asset.delete` permission.
+- No API, schema, SSOT, or configuration changes.
+- The Web consumes the already released exact Artifact endpoint.
 
 ## Verification completed
 
-- `npm run typecheck`: passed through the production build.
-- `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- Full frontend suite: 36 files, 156/156 tests passed.
+- Browser: the run detail shows the projected Artifact while Task Artifacts shows zero items.
+- HTTP: ApplicationRun detail is `200`; Artifact list is `200` with zero items; Artifact-by-ID is not visible through the lifecycle API.
+- PostgreSQL: owner consistency and split legacy/lifecycle storage were confirmed without mutations.
+- Source inspection: the deployed image tag and Server worktree both resolve to commit `0fbe30f`, matching the traced legacy registration path.
+- `npm test -- --run src/pages/Assets.test.tsx`: 2/2 tests passed, covering exact Artifact lookup and the unchanged paged-list path.
 - `npm run build`: passed; the existing large-chunk warning remains.
-- In-app browser verification passed on `http://127.0.0.1:5173` for Asset Library selection toolbar, soft/hard batch mode, hard-delete warning, recycle-bin row actions, pagination, batch permanent-delete confirmation, and empty-trash entry.
-- Mobile verification at 390x844 confirmed the dialog fits at 358px wide with no horizontal page overflow.
-- Browser console contained no application errors.
 
 ## Remaining work
 
-- Run destructive mutation E2E against a disposable database to verify soft-delete, direct hard-delete, mixed batch results, restore, and empty-trash server responses end to end.
+1. In `omnimam-server`, replace the ApplicationRun executor's legacy direct registration path with the released Asset Library Artifact lifecycle:
+   - idempotently create the Artifact using the stable producer/output identity;
+   - deliver controlled content and complete processing;
+   - register only a `ready` Artifact according to `save_policy`;
+   - project Artifact resource versions back to ApplicationRun.
+2. Backfill existing `aiapp_artifacts` and `artifact_asset_registrations` into lifecycle `artifacts`, Blob/AssetVersion/original Representation facts as applicable, then rebuild ApplicationPlatform reference projections.
+3. Switch lifecycle events to Asset Library and retire the legacy `AssetsV1.RegisterArtifact` path after compatibility verification.
+4. Add integration coverage proving one ApplicationRun output appears consistently in ApplicationRun detail, Task Artifacts, Asset detail, Task Center references, and SSE updates.
+5. Preserve the previously outstanding disposable-database deletion E2E matrix for Asset Library soft delete, hard delete, mixed batch results, restore, and empty trash.
 
 ## Known issues and risks
 
-- Real deletion was intentionally not executed against the current shared local data during visual verification.
-- Result rows for empty-trash failures outside the current page fall back to asset ID because the contract returns IDs and the page does not prefetch every deleted asset name.
-- The production build retains its existing chunk-size warning.
-- Untracked `docs/AGENTS.md.bk` predates this work and remains untouched.
+- Existing registered output rows can appear in ApplicationRun and Asset Library's material list while remaining absent from Task Artifacts because the lifecycle Artifact fact was never created.
+- The legacy registered UserAsset observed for this run has no current AssetVersion projection, which is another symptom of bypassing the released Artifact/AssetVersion/Representation lifecycle.
+- A direct database insert is unsafe: it would omit controlled-content, Blob, processing, outbox, versioning, and idempotency invariants.
+- The focused Web lookup still returns the lifecycle API's non-disclosing not-found/not-visible error until the Server creates or backfills the corresponding lifecycle Artifact.
+- Untracked `docs/AGENTS.md.bk` predates this session and remains intentionally uncommitted.
 
 ## Recommended next task
 
-Add disposable-database Playwright coverage for the v1.7.12 deletion matrix, including a batch with at least one strong-reference failure and successful empty-trash cleanup of the remaining items.
+Implement the Server-side Artifact lifecycle cutover and backfill in `omnimam-server`, then verify the target run through the now-supported focused Web navigation.
 
 Next Prompt:
 

@@ -44,6 +44,7 @@ import {
   delete_asset_tag,
   empty_asset_trash,
   get_asset,
+  get_artifact,
   get_asset_lineage,
   get_asset_representation_access_url,
   list_artifacts,
@@ -350,15 +351,184 @@ export function ArtifactsPage({ permissions }: { permissions: AssetPermissions }
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [pageNum, setPageNum] = useState(0);
   const [processing, setProcessing] = useState("");
   const [registration, setRegistration] = useState("");
   const [registering, setRegistering] = useState<Artifact | null>(null);
-  const query = useQuery({ queryKey: [...queryKeys.artifacts.root, "list", { pageNum, processing, registration }], queryFn: async () => unwrap(await list_artifacts({ page_num: pageNum, page_size: 20, processing_status: (processing || undefined) as Artifact["processing_status"] | undefined, registration_status: (registration || undefined) as Artifact["registration_status"] | undefined })), placeholderData: (previous) => previous });
-  const items = query.data?.items ?? [];
-  const total = query.data?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / 20));
-  return <section className="asset-library-page"><PageHeader title={i18nText("auto.19c1971142f5", {}, "asset-library")} /><ApiErrorView error={query.error} title={i18nText("auto.bf12823068b3", {}, "asset-library")} /><ListShell><ListToolbar><ListSelectFilter label={i18nText("auto.289e694b32f4", {}, "asset-library")} value={processing || "__all"} onValueChange={(value) => { setProcessing(value === "__all" ? "" : value); setPageNum(0); }} options={[["__all", i18nText("auto.34c94345aa31", {}, "asset-library")], ["created", getStatusLabel("created")], ["transferring", getStatusLabel("transferring")], ["processing", getStatusLabel("processing")], ["ready", getStatusLabel("ready")], ["failed", getStatusLabel("failed")]]} /><ListSelectFilter label={i18nText("auto.5c50173d05bd", {}, "asset-library")} value={registration || "__all"} onValueChange={(value) => { setRegistration(value === "__all" ? "" : value); setPageNum(0); }} options={[["__all", i18nText("auto.34c94345aa31", {}, "asset-library")], ["pending", getStatusLabel("pending")], ["registered", getStatusLabel("registered")], ["failed", getStatusLabel("failed")]]} /><Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.7cccef159f6b", {}, "asset-library")} onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.7cccef159f6b", {}, "asset-library")}</TooltipContent></Tooltip></ListToolbar><ListTableViewport><div className="table artifact-table"><div className="table-head artifact-row"><span>{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span><span>{i18nText("auto.42d3c978568f", {}, "asset-library")}</span><span>{i18nText("auto.d45cb0d88922", {}, "asset-library")}</span><span>{i18nText("auto.289e694b32f4", {}, "asset-library")}</span><span>{i18nText("auto.5c50173d05bd", {}, "asset-library")}</span><span>{i18nText("auto.8cb5d864f25a", {}, "asset-library")}</span><span>{i18nText("auto.e1f31660a02b", {}, "asset-library")}</span><span>{i18nText("auto.b0e7cb527d96", {}, "asset-library")}</span></div>{items.length ? items.map((artifact, index) => <div className="table-row artifact-row" key={artifact.id}><span className="table-sequence-cell">{index + 1}</span><span><strong>{artifact.output_key}</strong><small>{artifact.id} · #{artifact.sequence}</small></span><span>{artifact.producer?.name || getArtifactProducerTypeLabel(artifact.producer_type)}<small>{artifact.producer ? `${getArtifactProducerTypeLabel(artifact.producer.type)} · ${getStatusLabel(artifact.producer.status)}` : artifact.producer_id}</small></span><span><StatusBadge value={artifact.processing_status} /></span><span><StatusBadge value={artifact.registration_status} /></span><span>{artifact.preview_available ? i18nText("auto.0607527995f6", {}, "asset-library") : "-"}</span><span>{formatDate(artifact.updated_at)}</span><span className="task-actions">{artifact.application_run_id ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.ee94fe026d8b", {}, "asset-library")} title={i18nText("auto.ee94fe026d8b", {}, "asset-library")} onClick={() => navigate(`/applications/runs/${encodeURIComponent(artifact.application_run_id || "")}`)}><MoreHorizontal /></Button> : artifact.atomic_task_id ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.af50b791966b", {}, "asset-library")} title={i18nText("auto.af50b791966b", {}, "asset-library")} onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(artifact.atomic_task_id || "")}`)}><MoreHorizontal /></Button> : null}{permissions.canRegisterArtifacts && artifact.processing_status === "ready" && artifact.registration_status !== "registered" ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.d23995a6c3ea", {}, "asset-library")} title={i18nText("auto.d23995a6c3ea", {}, "asset-library")} onClick={() => setRegistering(artifact)}><Save /></Button> : null}</span></div>) : <div className="table-row task-empty-row">{i18nText("auto.bc21f53d8f96", {}, "asset-library")}</div>}</div></ListTableViewport><ListPagination total={total} itemCount={items.length} pageIndex={pageNum} pageSize={20} pageCount={pageCount} loading={query.isFetching} pageSizeOptions={pageSizes} onPageChange={setPageNum} onPageSizeChange={() => undefined} /></ListShell>{registering ? <ArtifactRegisterDialog artifact={registering} onClose={() => setRegistering(null)} onSaved={async (asset) => { setRegistering(null); toast.success(i18nText("auto.63a97c49ecfe", {}, "asset-library"), asset.display_name); await queryClient.invalidateQueries({ queryKey: queryKeys.artifacts.root }); navigate(`/assets/library/${encodeURIComponent(asset.id)}`); }} /> : null}</section>;
+  const focusedArtifactId = searchParams.get("keyword")?.trim() || "";
+  const listQuery = useQuery({
+    queryKey: [...queryKeys.artifacts.root, "list", { pageNum, processing, registration }],
+    queryFn: async () => unwrap(await list_artifacts({
+      page_num: pageNum,
+      page_size: 20,
+      processing_status: (processing || undefined) as Artifact["processing_status"] | undefined,
+      registration_status: (registration || undefined) as Artifact["registration_status"] | undefined
+    })),
+    placeholderData: (previous) => previous,
+    enabled: !focusedArtifactId
+  });
+  const focusedQuery = useQuery({
+    queryKey: queryKeys.artifacts.detail(focusedArtifactId),
+    queryFn: async () => unwrap(await get_artifact({ artifact_id: focusedArtifactId })),
+    enabled: Boolean(focusedArtifactId)
+  });
+  const query = focusedArtifactId ? focusedQuery : listQuery;
+  const items = focusedArtifactId
+    ? (focusedQuery.data ? [focusedQuery.data] : [])
+    : (listQuery.data?.items ?? []);
+  const total = focusedArtifactId ? items.length : (listQuery.data?.total ?? 0);
+  const pageCount = focusedArtifactId ? 1 : Math.max(1, Math.ceil(total / 20));
+
+  return (
+    <section className="asset-library-page">
+      <PageHeader title={i18nText("auto.19c1971142f5", {}, "asset-library")} />
+      <ApiErrorView error={query.error} title={i18nText("auto.bf12823068b3", {}, "asset-library")} />
+      <ListShell>
+        <ListToolbar>
+          {!focusedArtifactId ? (
+            <>
+              <ListSelectFilter
+                label={i18nText("auto.289e694b32f4", {}, "asset-library")}
+                value={processing || "__all"}
+                onValueChange={(value) => {
+                  setProcessing(value === "__all" ? "" : value);
+                  setPageNum(0);
+                }}
+                options={[
+                  ["__all", i18nText("auto.34c94345aa31", {}, "asset-library")],
+                  ["created", getStatusLabel("created")],
+                  ["transferring", getStatusLabel("transferring")],
+                  ["processing", getStatusLabel("processing")],
+                  ["ready", getStatusLabel("ready")],
+                  ["failed", getStatusLabel("failed")]
+                ]}
+              />
+              <ListSelectFilter
+                label={i18nText("auto.5c50173d05bd", {}, "asset-library")}
+                value={registration || "__all"}
+                onValueChange={(value) => {
+                  setRegistration(value === "__all" ? "" : value);
+                  setPageNum(0);
+                }}
+                options={[
+                  ["__all", i18nText("auto.34c94345aa31", {}, "asset-library")],
+                  ["pending", getStatusLabel("pending")],
+                  ["registered", getStatusLabel("registered")],
+                  ["failed", getStatusLabel("failed")]
+                ]}
+              />
+            </>
+          ) : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                type="button"
+                aria-label={i18nText("auto.7cccef159f6b", {}, "asset-library")}
+                onClick={() => void query.refetch()}
+                disabled={query.isFetching}
+              >
+                <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{i18nText("auto.7cccef159f6b", {}, "asset-library")}</TooltipContent>
+          </Tooltip>
+        </ListToolbar>
+        <ListTableViewport>
+          <div className="table artifact-table">
+            <div className="table-head artifact-row">
+              <span>{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>
+              <span>{i18nText("auto.42d3c978568f", {}, "asset-library")}</span>
+              <span>{i18nText("auto.d45cb0d88922", {}, "asset-library")}</span>
+              <span>{i18nText("auto.289e694b32f4", {}, "asset-library")}</span>
+              <span>{i18nText("auto.5c50173d05bd", {}, "asset-library")}</span>
+              <span>{i18nText("auto.8cb5d864f25a", {}, "asset-library")}</span>
+              <span>{i18nText("auto.e1f31660a02b", {}, "asset-library")}</span>
+              <span>{i18nText("auto.b0e7cb527d96", {}, "asset-library")}</span>
+            </div>
+            {items.length ? items.map((artifact, index) => (
+              <div className="table-row artifact-row" key={artifact.id}>
+                <span className="table-sequence-cell">{index + 1}</span>
+                <span><strong>{artifact.output_key}</strong><small>{artifact.id} · #{artifact.sequence}</small></span>
+                <span>
+                  {artifact.producer?.name || getArtifactProducerTypeLabel(artifact.producer_type)}
+                  <small>{artifact.producer ? `${getArtifactProducerTypeLabel(artifact.producer.type)} · ${getStatusLabel(artifact.producer.status)}` : artifact.producer_id}</small>
+                </span>
+                <span><StatusBadge value={artifact.processing_status} /></span>
+                <span><StatusBadge value={artifact.registration_status} /></span>
+                <span>{artifact.preview_available ? i18nText("auto.0607527995f6", {}, "asset-library") : "-"}</span>
+                <span>{formatDate(artifact.updated_at)}</span>
+                <span className="task-actions">
+                  {artifact.application_run_id ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      type="button"
+                      aria-label={i18nText("auto.ee94fe026d8b", {}, "asset-library")}
+                      title={i18nText("auto.ee94fe026d8b", {}, "asset-library")}
+                      onClick={() => navigate(`/applications/runs/${encodeURIComponent(artifact.application_run_id || "")}`)}
+                    >
+                      <MoreHorizontal />
+                    </Button>
+                  ) : artifact.atomic_task_id ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      type="button"
+                      aria-label={i18nText("auto.af50b791966b", {}, "asset-library")}
+                      title={i18nText("auto.af50b791966b", {}, "asset-library")}
+                      onClick={() => navigate(`/task-center/atomic/${encodeURIComponent(artifact.atomic_task_id || "")}`)}
+                    >
+                      <MoreHorizontal />
+                    </Button>
+                  ) : null}
+                  {permissions.canRegisterArtifacts && artifact.processing_status === "ready" && artifact.registration_status !== "registered" ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      type="button"
+                      aria-label={i18nText("auto.d23995a6c3ea", {}, "asset-library")}
+                      title={i18nText("auto.d23995a6c3ea", {}, "asset-library")}
+                      onClick={() => setRegistering(artifact)}
+                    >
+                      <Save />
+                    </Button>
+                  ) : null}
+                </span>
+              </div>
+            )) : (
+              <div className="table-row task-empty-row">{i18nText("auto.bc21f53d8f96", {}, "asset-library")}</div>
+            )}
+          </div>
+        </ListTableViewport>
+        <ListPagination
+          total={total}
+          itemCount={items.length}
+          pageIndex={focusedArtifactId ? 0 : pageNum}
+          pageSize={20}
+          pageCount={pageCount}
+          loading={query.isFetching}
+          pageSizeOptions={pageSizes}
+          onPageChange={focusedArtifactId ? () => undefined : setPageNum}
+          onPageSizeChange={() => undefined}
+        />
+      </ListShell>
+      {registering ? (
+        <ArtifactRegisterDialog
+          artifact={registering}
+          onClose={() => setRegistering(null)}
+          onSaved={async (asset) => {
+            setRegistering(null);
+            toast.success(i18nText("auto.63a97c49ecfe", {}, "asset-library"), asset.display_name);
+            await queryClient.invalidateQueries({ queryKey: queryKeys.artifacts.root });
+            navigate(`/assets/library/${encodeURIComponent(asset.id)}`);
+          }}
+        />
+      ) : null}
+    </section>
+  );
 }
 
 export function RecycleBinPage({ permissions }: { permissions: AssetPermissions }) {
