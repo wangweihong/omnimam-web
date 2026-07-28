@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import videojs from "video.js";
 
 import type { AssetDetail, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { AssetMediaViewer } from "./asset-media-viewer";
@@ -41,6 +42,7 @@ function renderViewer(assetDetail: AssetDetail, url = "/media/example", onEnterE
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("AssetMediaViewer", () => {
@@ -108,15 +110,87 @@ describe("AssetMediaViewer", () => {
     expect(container.querySelector(".vjs-skip-forward-5")).not.toBeInTheDocument();
   });
 
-  it("shows a central replay action when playback ends", () => {
+  it("shows a central replay action when playback ends", async () => {
     const { container } = renderViewer(detail("video", "preview.mp4"));
-    const video = container.querySelector("video");
-    expect(video).toBeInTheDocument();
+    const videoPlayer = container.querySelector(".video-js");
+    expect(videoPlayer).toBeInTheDocument();
 
-    fireEvent.ended(video!);
+    fireEvent.ended(videoPlayer!);
 
-    expect(screen.getByRole("button", { name: "Replay video" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Replay video" })).toBeInTheDocument());
     expect(container.querySelector(".asset-video-ended")).toBeInTheDocument();
+  });
+
+  it("primes the first playback frame once without changing later play positions", () => {
+    const { container } = renderViewer(detail("video", "preview.mp4"));
+    const videoPlayer = container.querySelector(".video-js");
+    expect(videoPlayer).toBeInTheDocument();
+    const player = videojs.getPlayer(videoPlayer!.id);
+    expect(player).toBeDefined();
+    const currentTime = vi.spyOn(player!, "currentTime");
+
+    fireEvent.play(videoPlayer!);
+    expect(currentTime).toHaveBeenCalledWith(0.001);
+
+    currentTime.mockClear();
+    fireEvent.play(videoPlayer!);
+    expect(currentTime).not.toHaveBeenCalledWith(0.001);
+  });
+
+  it("clears the ended overlay when seeking to a new playback position", async () => {
+    const { container } = renderViewer(detail("video", "preview.mp4"));
+    const videoPlayer = container.querySelector(".video-js");
+    expect(videoPlayer).toBeInTheDocument();
+
+    fireEvent.ended(videoPlayer!);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Replay video" })).toBeInTheDocument());
+
+    fireEvent.seeking(videoPlayer!);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Replay video" })).not.toBeInTheDocument());
+    expect(container.querySelector(".asset-video-ended")).not.toBeInTheDocument();
+  });
+
+  it("uses the complete response as a local source when the content endpoint ignores ranges", async () => {
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:seekable-video");
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      ok: true,
+      blob: vi.fn().mockResolvedValue(new Blob(["video-bytes"], { type: "video/mp4" })),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container, unmount } = renderViewer(
+      detail("video", "preview.mp4"),
+      "/api/v1/asset-representations/representation-1/content?disposition=inline",
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading asset preview");
+    await waitFor(() => expect(container.querySelector(".video-js")).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/asset-representations/representation-1/content?disposition=inline",
+      expect.objectContaining({ headers: { Range: "bytes=0-1" } }),
+    );
+    expect(createObjectURL).toHaveBeenCalledOnce();
+
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:seekable-video");
+  });
+
+  it("keeps the remote source when the content endpoint supports range requests", async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      status: 206,
+      body: { cancel },
+    }));
+
+    const { container } = renderViewer(
+      detail("video", "preview.mp4"),
+      "/api/v1/asset-representations/representation-1/content?disposition=inline",
+    );
+
+    await waitFor(() => expect(container.querySelector(".video-js")).toBeInTheDocument());
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it("falls back cleanly when the browser cannot generate an audio waveform", async () => {

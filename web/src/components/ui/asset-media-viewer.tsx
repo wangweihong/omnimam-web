@@ -4,6 +4,7 @@ import {
   FilePenLine,
   Info,
   KeyRound,
+  LoaderCircle,
   Maximize2,
   Minus,
   RotateCcw,
@@ -28,6 +29,8 @@ interface AssetMediaViewerProps {
   mimeType?: string;
   onEnterEdit?: () => void;
 }
+
+const FIRST_FRAME_NUDGE_SECONDS = 0.001;
 
 export function AssetMediaViewer({ detail, url, mimeType, onEnterEdit }: AssetMediaViewerProps) {
   const asset = detail.asset;
@@ -136,6 +139,8 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<ReturnType<typeof videojs>>();
   const hideTimerRef = useRef<number>();
+  const initialPlaybackPrimedRef = useRef(false);
+  const playbackUrl = useSeekableVideoSource(url);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [ended, setEnded] = useState(false);
   const [videoToolsOpen, setVideoToolsOpen] = useState(false);
@@ -152,7 +157,7 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !playbackUrl) return;
 
     const element = document.createElement("video-js");
     element.classList.add("vjs-big-play-centered", "asset-viewer-video");
@@ -168,7 +173,7 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
       volume: 0.8,
       inactivityTimeout: 1800,
       sources: [{
-        src: url,
+        src: playbackUrl,
         type: getVideoMimeType(mimeType, detail.asset.format),
       }],
       controlBar: {
@@ -186,8 +191,16 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
       },
     });
     playerRef.current = player;
+    initialPlaybackPrimedRef.current = false;
 
     const handlePlay = () => {
+      if (!initialPlaybackPrimedRef.current) {
+        initialPlaybackPrimedRef.current = true;
+        const currentTime = player.currentTime();
+        if (typeof currentTime === "number" && currentTime <= 0) {
+          player.currentTime(FIRST_FRAME_NUDGE_SECONDS);
+        }
+      }
       setEnded(false);
       revealControls();
     };
@@ -195,23 +208,13 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
       setEnded(true);
       revealControls();
     };
-    const handleTimeUpdate = () => {
-      const duration = player.duration();
-      const currentTime = player.currentTime();
-      if (
-        typeof duration === "number"
-        && Number.isFinite(duration)
-        && duration > 0
-        && typeof currentTime === "number"
-        && currentTime >= duration
-      ) {
-        player.pause();
-        setEnded(true);
-      }
+    const handleSeeking = () => {
+      setEnded(false);
+      revealControls();
     };
     player.on("play", handlePlay);
     player.on("ended", handleEnded);
-    player.on("timeupdate", handleTimeUpdate);
+    player.on("seeking", handleSeeking);
     revealControls();
 
     return () => {
@@ -219,7 +222,18 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
       playerRef.current = undefined;
       player.dispose();
     };
-  }, [detail.asset.display_name, detail.asset.format, mimeType, revealControls, url]);
+  }, [detail.asset.display_name, detail.asset.format, mimeType, playbackUrl, revealControls]);
+
+  if (!playbackUrl) {
+    return (
+      <div className="asset-video-viewer">
+        <div className="asset-video-player-host asset-video-player-loading" role="status">
+          <LoaderCircle className="animate-spin" />
+          <span>{i18nText("workspace.loadingPreview", {}, "asset-library")}</span>
+        </div>
+      </div>
+    );
+  }
 
   function replay() {
     const player = playerRef.current;
@@ -291,6 +305,61 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
       ) : null}
     </div>
   );
+}
+
+function useSeekableVideoSource(url: string) {
+  const [playbackUrl, setPlaybackUrl] = useState<string>();
+
+  useEffect(() => {
+    if (!shouldProbeVideoRangeSupport(url)) {
+      setPlaybackUrl(url);
+      return;
+    }
+
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+
+    async function resolveSource() {
+      try {
+        const response = await fetch(url, {
+          headers: { Range: "bytes=0-1" },
+          signal: controller.signal,
+        });
+        if (response.status === 206) {
+          await response.body?.cancel();
+          if (!controller.signal.aborted) setPlaybackUrl(url);
+          return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPlaybackUrl(objectUrl);
+      } catch (error) {
+        if (!controller.signal.aborted) setPlaybackUrl(url);
+      }
+    }
+
+    setPlaybackUrl(undefined);
+    void resolveSource();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  return playbackUrl;
+}
+
+function shouldProbeVideoRangeSupport(url: string) {
+  try {
+    const parsed = new URL(url, window.location.href);
+    return parsed.origin === window.location.origin
+      && /^\/api\/v1\/asset-representations\/[^/]+\/content$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
 }
 
 function AssetAudioViewer({ detail, url }: { detail: AssetDetail; url: string }) {
