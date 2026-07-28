@@ -41,6 +41,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
+import { createUUID } from "../shared/uuid";
 
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -419,7 +420,7 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
 
   function addDefinition(definition: NodeDefinition, position?: { x: number; y: number }) {
     if (!permissions.canEdit) return;
-    const nodeId = `node-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 10)}`;
+    const nodeId = `node-${createUUID()}`;
     const canvasPosition = position || flowInstance?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) || { x: 120, y: 120 };
     const instance: CanvasNodeInstance = {
       node_id: nodeId,
@@ -521,7 +522,7 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
       }
       const run = unwrap(await create_canvas_run({
         canvas_version_id: canvas.latest_published_version_id,
-        idempotency_key: globalThis.crypto?.randomUUID?.() || `run-${Date.now()}`,
+        idempotency_key: createUUID(),
         scope,
         run_policy: runPolicy,
         runtime_inputs: {},
@@ -561,7 +562,7 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
     setDialogError(null);
     try {
       const run = unwrap(await retry_canvas_run({ canvas_run_id: activeRun.canvas_run_id }, {
-        idempotency_key: globalThis.crypto?.randomUUID?.() || `retry-${Date.now()}`,
+        idempotency_key: createUUID(),
         intent: "retry_failed",
         reuse_policy: "reuse_valid_outputs",
       }));

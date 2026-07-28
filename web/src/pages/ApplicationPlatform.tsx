@@ -81,6 +81,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
+import { createUUID } from "../shared/uuid";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
@@ -1483,7 +1484,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
     setSubmitting(true);
     setLocalError(null);
     try {
-      const run = unwrap(await create_application_run({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, inputs: values, idempotency_key: crypto.randomUUID() }));
+      const run = unwrap(await create_application_run({ application_id: application.id }, { application_version_id: versionID, engine_instance_id: engineID || undefined, inputs: values, idempotency_key: createUUID() }));
       toast.success(i18nText("auto.3bdcbde5931c", {}, "application-platform"), run.id);
       onCreated(run);
       onCancel();

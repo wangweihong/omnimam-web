@@ -2,61 +2,89 @@
 
 ## Current project goal
 
-Keep the Asset Library video viewer reliable on first play, seeking, replay, and volume interactions.
+Keep the OmniMAM Web Console usable on mobile browsers over local-network HTTP and provide a trusted local HTTPS endpoint on port 10443.
 
 ## Completed work in this session
 
-1. Read the repository SSOT workflow, Web UI rules, and the released asset-library S1/S2 sources relevant to preview and playback.
-2. Diagnosed the volume slider opening while the pointer was on the progress bar above the volume button.
-3. Removed the custom always-on `left: -36px` override from the vertical volume control. Video.js can now keep the collapsed slider off-screen and move it into place only when the volume panel is actually hovered, focused, active, or being adjusted.
-4. Preserved the existing volume button size, expanded slider dimensions, border, background, and visual alignment.
-5. Reproduced the first-play path with the user-selected `堕落天使.mp4` against the real backend and confirmed it uses the full-file Blob fallback because the content endpoint currently ignores Range requests.
-6. Confirmed the asset is standard H.264 Main + AAC with a zero start time; direct browser playback is healthy, isolating the compatibility issue to the Video.js Blob startup path.
-7. Added a one-time 1ms initial playback seek when playback starts at exactly 0. This primes decoding/compositing in affected Chromium/Electron environments without changing later resume, user seek, or replay positions.
-8. Added regression coverage proving the initial nudge occurs once and is not repeated on later play events.
+1. Read the repository SSOT workflow and Web frontend implementation rules.
+2. Traced the mobile HTTP blank screen to `RealtimeProvider` calling `crypto.randomUUID()` during its first render.
+3. Added a shared UUID v4 generator that prefers `crypto.randomUUID()`, falls back to `crypto.getRandomValues()`, and retains a final compatibility path for browsers without Web Crypto.
+4. Replaced every direct frontend `randomUUID()` call, covering realtime initialization, task and application idempotency keys, canvas IDs and runs, and asset upload queue IDs.
+5. Added unit coverage for native UUID generation, a `SecurityError` from `randomUUID()`, and complete Web Crypto absence.
+6. Configured Nginx to listen on both HTTP port 80 and TLS port 443 with TLS 1.2/1.3.
+7. Added Compose mapping `10443:443` while retaining the existing `9990:80` mapping.
+8. Added a development-only local CA plus a server certificate/key. The server certificate SAN covers `10.28.1.14`, `127.0.0.1`, `localhost`, and `omnimam-frontend`.
+9. Rebuilt and redeployed the local `omnimam-frontend` container. It now serves both `https://10.28.1.14:10443` and `http://10.28.1.14:9990`.
+
+## Files added
+
+- `web/src/shared/uuid.ts`
+- `web/src/shared/uuid.test.ts`
+- `deployments/tls/README.md`
+- `deployments/tls/omnimam-local-ca.crt`
+- `deployments/tls/omnimam-web.crt`
+- `deployments/tls/omnimam-web.key`
 
 ## Files modified
 
-- `web/src/styles/components.css`
-- `web/src/components/ui/asset-media-viewer.tsx`
-- `web/src/components/ui/asset-media-viewer.test.tsx`
+- `web/src/shared/realtime/realtime-provider.tsx`
+- `web/src/pages/ApplicationWorkflows.tsx`
+- `web/src/pages/ApplicationPlatform.tsx`
+- `web/src/pages/TaskCenter.tsx`
+- `web/src/pages/CanvasEditor.tsx`
+- `web/src/components/ui/asset-upload-queue.tsx`
+- `web/src/components/ui/workflow-canvas.tsx`
+- `web/nginx.conf`
+- `build/docker/frontend/Dockerfile.build`
+- `deployments/docker-compose.yaml`
+- `web/tsconfig.tsbuildinfo`
 - `docs/HANDOFF.md`
 
 ## Key architectural and design decisions
 
-- Video.js remains responsible for the collapsed and expanded positioning states of its vertical volume control.
-- OmniMAM styling continues to control the volume slider's dimensions and appearance, but no longer overrides the hidden-state position.
-- The volume false-hover fix is CSS-only because that behavior came from an invisible hit area, not from React click handling or control ordering.
-- The first-frame workaround is scoped to the first `play` event at time 0 and uses an imperceptible 1ms seek. It does not run after the user has selected another position or on subsequent pause/resume cycles.
+- Browser-generated UUIDs now go through one compatibility utility so secure-context restrictions cannot crash the first React render or later user actions.
+- The compatibility UUID retains RFC 4122 version 4 and variant bits in every fallback path.
+- HTTP remains available on port 9990 for local compatibility, while HTTPS is added rather than forced with an HTTP redirect.
+- A local CA and CA-signed leaf certificate are provided instead of relying only on bypassing a self-signed leaf warning. Test devices must trust the provided CA to obtain a genuinely trusted secure context.
+- The bundled certificate and private key are development-only credentials and must not be used in production.
 
 ## API, schema, or configuration changes
 
-- No API, schema, permission, error code, dependency, or runtime configuration changed.
+- No API, schema, permission, error code, dependency, or business-state contract changed.
+- Nginx now exposes container ports 80 and 443.
+- Compose now maps `${OMNIMAM_FRONTEND_TLS_PORT:-10443}` to container port 443.
+- The frontend image now embeds the development server certificate and key under `/etc/nginx/tls`.
 
 ## Verification completed
 
-- `npm test -- --run src/components/ui/asset-media-viewer.test.tsx`: 9/9 passed.
-- `npm test`: 31 files and 141/141 tests passed.
+- UUID and realtime focused tests: 2 files and 6/6 tests passed.
+- Full frontend test suite: 32 files and 144/144 tests passed.
 - `npm run typecheck`: passed.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- `npm run build`: passed; the existing large-chunk warning remains.
+- Production Docker image build: passed; the existing large-chunk warning remains.
+- `docker compose config`: confirmed `9990:80` and `10443:443`.
+- `openssl verify`: server certificate verified against `omnimam-local-ca.crt`.
+- Certificate checks confirmed matching server key/public key and all required SAN entries.
+- `nginx -t`: passed in the built image.
+- Live CA-verified request to `https://10.28.1.14:10443/`: HTTP 200.
+- Live request to `http://10.28.1.14:9990/`: HTTP 200.
 - `git diff --check`: passed.
-- In-app browser verification with `堕落天使.mp4`: first click produced `readyState=4`, `paused=false`, and continuous time progress from 0.09s to 2.24s; two consecutive center-frame captures differed without dragging the progress bar.
 
 ## Remaining work
 
-- No implementation work remains for the reported volume-slider false-hover issue.
-- No implementation work remains for the reported first-play frozen-frame issue.
+- Install `deployments/tls/omnimam-local-ca.crt` as a trusted CA on each phone that will use the HTTPS endpoint.
+- Regenerate the local CA/server certificate if the Web Console host IP changes from `10.28.1.14`.
 
 ## Known issues and risks
 
 - The production build retains the existing JavaScript chunk-size warning.
+- The committed TLS private key is intentionally limited to local development and must never be promoted to a production image or public environment.
+- A browser certificate-warning bypass may still leave the origin untrusted; install the local CA instead.
 - Untracked `docs/AGENTS.md.bk` predates this task and remains untouched.
-- The seekable-source, replay, volume hit-area, and first-frame changes are included together as one cohesive video-viewer fix.
 
 ## Recommended next task
 
-Replace the Application Platform "New Template Version" JSON editor with the existing Provider capability parameter editor while preserving version-specific source selection semantics.
+Install and trust the local CA on target iOS/Android devices, then verify `window.isSecureContext`, realtime connection initialization, and an authenticated mobile workflow through `https://10.28.1.14:10443`.
 
 Next Prompt:
 

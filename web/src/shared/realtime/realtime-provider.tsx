@@ -11,6 +11,7 @@ import {
   type UserEventType
 } from "../api/generated/sse-client";
 import { queryKeys } from "../query-keys";
+import { createUUID } from "../uuid";
 
 import { translate as i18nText } from "@/i18n";
 
@@ -292,7 +293,7 @@ function getClientInstanceId() {
   const key = "sse:client-instance-id";
   const existing = sessionStorage.getItem(key);
   if (existing) return existing;
-  const value = crypto.randomUUID();
+  const value = createUUID();
   sessionStorage.setItem(key, value);
   return value;
 }

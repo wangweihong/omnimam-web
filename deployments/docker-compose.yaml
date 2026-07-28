@@ -8,6 +8,7 @@
 #   FRONTEND_VERSION=latest
 #   FRONTEND_REGISTRY_PREFIX=registry.example.com/omnimam
 #   OMNIMAM_FRONTEND_PORT=9990
+#   OMNIMAM_FRONTEND_TLS_PORT=10443
 
 services:
   frontend:
@@ -16,3 +17,4 @@ services:
     restart: unless-stopped
     ports:
       - "${OMNIMAM_FRONTEND_PORT:-9990}:80"
+      - "${OMNIMAM_FRONTEND_TLS_PORT:-10443}:443"

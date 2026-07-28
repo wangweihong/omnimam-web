@@ -56,6 +56,7 @@ import { Switch } from "./switch";
 import { Textarea } from "./textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { translate as i18nText } from "@/i18n";
+import { createUUID } from "@/shared/uuid";
 
 export interface WorkflowNodeOutputPreview {
   artifactId?: string;
@@ -219,7 +220,7 @@ export function validateWorkflowConnection(
 
 export function connectionToCanvasEdge(connection: Connection, connectionType: ConnectionType): WorkflowCanvasEdge {
   return {
-    id: globalThis.crypto?.randomUUID?.() || `edge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: createUUID(),
     source: connection.source || "",
     sourceHandle: connection.sourceHandle,
     target: connection.target || "",

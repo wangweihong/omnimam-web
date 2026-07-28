@@ -17,6 +17,7 @@ import {
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
+import { createUUID } from "../shared/uuid";
 import {
   convert_comfyui_workflow_to_api,
   cancel_comfyui_workflow_test_run,
@@ -1139,7 +1140,7 @@ function WorkflowTestRunDialog({
             node_id: candidate.node_id,
             output_index: candidate.output_index,
           })),
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: createUUID(),
         },
       );
       toast.success(i18nText("auto.003b9be54fb8", {}, "application-platform"), workflow.name);
@@ -1558,7 +1559,7 @@ function ConvertDialog({
     "online",
   );
   const [contractError, setContractError] = useState("");
-  const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
+  const idempotencyKey = useMemo(() => createUUID(), []);
   const capabilityOptions = useMemo(() => getEngineCapabilityOptions(engineType, getActiveLocale()), [engineType]);
   const {
     register,

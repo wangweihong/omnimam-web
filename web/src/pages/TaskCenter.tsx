@@ -70,6 +70,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { TaskScheduleDetail } from "../components/ui/task-schedule-detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
+import { createUUID } from "../shared/uuid";
 
 import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 import { buildScheduleCron, parseScheduleFrequency, type ScheduleFrequency } from "./task-schedule-frequency";
@@ -582,7 +583,7 @@ async function executeAction(action: ConfirmAction, view: TaskView, id: string, 
     if (action === "retry") return retry_dag_task_group({ dag_task_group_id: id });
   }
   if (view === "schedules") {
-    if (action === "run") return run_task_schedule({ task_schedule_id: id }, { idempotency_key: idempotencyKey || crypto.randomUUID() });
+    if (action === "run") return run_task_schedule({ task_schedule_id: id }, { idempotency_key: idempotencyKey || createUUID() });
     if (action === "pause") return pause_task_schedule({ task_schedule_id: id });
     if (action === "resume") return resume_task_schedule({ task_schedule_id: id });
     if (action === "delete") { await delete_task_schedule({ task_schedule_id: id }); return null; }
@@ -726,7 +727,7 @@ function confirmationCopy(confirm: ConfirmState) {
 
 function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.fab75a1e8c9b", {}, "task-center"), retry: i18nText("auto.e07760d967df", {}, "task-center"), pause: i18nText("auto.0f4c4b5deb6c", {}, "task-center"), resume: i18nText("auto.73bc9b1c5e07", {}, "task-center"), run: i18nText("manualRun.success", {}, "task-center"), delete: i18nText("auto.73ed115129fa", {}, "task-center") } as const)[action]; }
 function actionErrorCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.0b060807751a", {}, "task-center"), retry: i18nText("auto.bf22f5604efb", {}, "task-center"), pause: i18nText("auto.bc5414229cfa", {}, "task-center"), resume: i18nText("auto.8cfae3dcbbc8", {}, "task-center"), run: i18nText("manualRun.error", {}, "task-center"), delete: i18nText("auto.360d3b00820e", {}, "task-center") } as const)[action]; }
-function confirmState(action: ConfirmAction, view: TaskView, item: TaskResource): ConfirmState { return { action, view, item, idempotencyKey: action === "run" ? crypto.randomUUID() : undefined }; }
+function confirmState(action: ConfirmAction, view: TaskView, item: TaskResource): ConfirmState { return { action, view, item, idempotencyKey: action === "run" ? createUUID() : undefined }; }
 function buildSearchParams(state: { keyword: string; status: string; executionMode: string; pageNum: number; pageSize: number }) { const params = new URLSearchParams(); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.executionMode) params.set("execution_mode", state.executionMode); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); return params; }
 function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }

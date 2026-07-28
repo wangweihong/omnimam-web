@@ -14,6 +14,7 @@ import {
   type UserAsset
 } from "../../shared/api/generated/asset-library-client";
 import { ApiError } from "../../shared/api/client";
+import { createUUID } from "../../shared/uuid";
 import { Button } from "./button";
 
 import { translate as i18nText } from "@/i18n";
@@ -54,7 +55,7 @@ export const AssetUploadQueue = forwardRef<AssetUploadQueueHandle, AssetUploadQu
 
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
-    const additions: UploadEntry[] = Array.from(files).map((file) => ({ key: crypto.randomUUID(), file, progress: 0, status: "hashing" }));
+    const additions: UploadEntry[] = Array.from(files).map((file) => ({ key: createUUID(), file, progress: 0, status: "hashing" }));
     setEntries((current) => [...additions, ...current]);
     const hashed: Array<(UploadEntry & { sha256: string }) | null> = await Promise.all(additions.map((entry) => uploadLimit(async (): Promise<(UploadEntry & { sha256: string }) | null> => {
       try {
