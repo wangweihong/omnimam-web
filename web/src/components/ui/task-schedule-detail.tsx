@@ -1,11 +1,11 @@
 import { type KeyboardEvent, type ReactNode } from "react";
 import { CalendarClock, RefreshCw } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import cronstrue from "cronstrue";
 import "cronstrue/locales/zh_CN";
 
 import type { ScheduleExecution, ScheduleReconcileState, TaskSchedule } from "@omnimam/shared";
-import { getActiveLocale, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { getActiveLocale, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { Card } from "./card";
@@ -47,10 +47,18 @@ export function TaskScheduleDetail({
   onPageChange,
   onPageSizeChange,
 }: TaskScheduleDetailProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const summary = schedule.summary;
-  const latestExecution = schedule.last_execution ?? executions[0];
+  const selectedExecution = selectedExecutionID ? executions.find((execution) => execution.id === selectedExecutionID) : undefined;
+  const latestExecution = selectedExecution ?? schedule.last_execution ?? executions[0];
+  const engineHealthResults = parseEngineHealthResults(latestExecution?.reconcile_summary?.summary);
   const isReconcile = schedule.execution_mode === "RECONCILE";
   const displayTimeZone = getUserTimeZone();
+  const selectExecution = (executionID: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("execution_id", executionID);
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     <div className="task-schedule-detail">
@@ -92,7 +100,7 @@ export function TaskScheduleDetail({
 
         <Card className="task-schedule-panel task-schedule-latest-panel">
           <h3>{t("latestExecution")}</h3>
-          {latestExecution ? <LatestExecution execution={latestExecution} timeZone={displayTimeZone} /> : <EmptyLatestExecution />}
+          {latestExecution ? <LatestExecution execution={latestExecution} timeZone={displayTimeZone} hideSummaryJSON={engineHealthResults !== null} /> : <EmptyLatestExecution />}
           {isReconcile ? (
             <section className="task-schedule-panel-section">
               <h4>{t("reconcileState")}</h4>
@@ -103,6 +111,8 @@ export function TaskScheduleDetail({
           ) : null}
         </Card>
       </div>
+
+      {engineHealthResults ? <EngineHealthResults execution={latestExecution!} results={engineHealthResults} timeZone={displayTimeZone} /> : null}
 
       <ListShell className="task-schedule-history-shell">
         <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("executionHistory")}</strong><span>{t("historyCount", { count: executionTotal })}</span></div>}>
@@ -116,7 +126,7 @@ export function TaskScheduleDetail({
           </Tooltip>
         </ListToolbar>
         <ListTableViewport>
-          <ExecutionHistoryTable schedule={schedule} executions={executions} selectedExecutionID={selectedExecutionID} displayTimeZone={displayTimeZone} />
+          <ExecutionHistoryTable schedule={schedule} executions={executions} selectedExecutionID={selectedExecutionID} displayTimeZone={displayTimeZone} onSelectExecution={selectExecution} />
         </ListTableViewport>
         <ListPagination
           total={executionTotal}
@@ -152,7 +162,7 @@ function InfoItemView({ item }: { item: InfoItem }) {
   return <div className="task-schedule-info-item"><span>{item.label}</span><strong className={item.mono ? "is-mono" : undefined} title={typeof item.value === "string" ? item.value : undefined}>{item.value}</strong></div>;
 }
 
-function LatestExecution({ execution, timeZone }: { execution: ScheduleExecution; timeZone: string }) {
+function LatestExecution({ execution, timeZone, hideSummaryJSON }: { execution: ScheduleExecution; timeZone: string; hideSummaryJSON: boolean }) {
   const baseItems: InfoItem[] = [
     { label: t("executionID"), value: execution.id, mono: true },
     { label: t("status"), value: <StatusBadge value={execution.status} /> },
@@ -179,8 +189,59 @@ function LatestExecution({ execution, timeZone }: { execution: ScheduleExecution
     <section className="task-schedule-panel-section task-schedule-latest-section">
       <InfoGrid className="task-schedule-latest-grid" items={[...baseItems, ...targetItems, { label: t("reason"), value: execution.reason || "-" }]} />
     </section>
-    <JsonDetails title={t("executionSummary")} value={summary?.summary} />
+    {hideSummaryJSON ? null : <JsonDetails title={t("executionSummary")} value={summary?.summary} />}
   </>;
+}
+
+interface EngineHealthResult {
+  id: string;
+  name: string;
+  engineType: string;
+  result: "SUCCESS" | "FAILED" | "DEFERRED";
+  healthStatus: string;
+  previousHealthStatus: string;
+  changed: boolean;
+  checkedAt: string;
+  failureSummary: string;
+}
+
+interface EngineHealthResultSet {
+  items: EngineHealthResult[];
+  total: number;
+  truncated: boolean;
+}
+
+function EngineHealthResults({ execution, results, timeZone }: { execution: ScheduleExecution; results: EngineHealthResultSet; timeZone: string }) {
+  const countText = results.truncated || results.total !== results.items.length
+    ? t("instanceResultsVisibleCount", { visible: results.items.length, total: results.total })
+    : t("instanceResultsCount", { count: results.total });
+  return (
+    <ListShell className="task-schedule-instance-shell">
+      <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("instanceResults")}</strong><span>{countText}</span><span className="is-mono">{execution.id}</span></div>} />
+      <ListTableViewport>
+        <div className="table task-schedule-instance-table">
+          <div className="table-head task-schedule-instance-row"><span>{t("sequence")}</span><span>{t("instance")}</span><span>{t("engineType")}</span><span>{t("checkResult")}</span><span>{t("healthStatus")}</span><span>{t("checkedAt")}</span><span>{t("failureReason")}</span></div>
+          {results.items.map((item, index) => <EngineHealthResultRow key={item.id || `${item.name}-${index}`} item={item} index={index} timeZone={timeZone} />)}
+        </div>
+      </ListTableViewport>
+    </ListShell>
+  );
+}
+
+function EngineHealthResultRow({ item, index, timeZone }: { item: EngineHealthResult; index: number; timeZone: string }) {
+  const resultTone = item.result === "FAILED" ? "bad" : item.result === "SUCCESS" ? "good" : "muted";
+  const resultLabel = item.result === "FAILED" ? t("checkFailed") : item.result === "SUCCESS" ? t("checkSucceeded") : t("checkDeferred");
+  return (
+    <div className="table-row task-schedule-instance-row">
+      <span className="table-sequence-cell">{index + 1}</span>
+      <span><strong>{item.name || item.id || "-"}</strong><small title={item.id}>{item.id || "-"}</small></span>
+      <span>{item.engineType || "-"}</span>
+      <span><span className={`status ${resultTone}`}>{resultLabel}</span></span>
+      <span><StatusBadge value={item.healthStatus} />{item.changed ? <small>{t("previousHealthStatus", { status: getStatusLabel(item.previousHealthStatus) })}</small> : null}</span>
+      <span>{formatScheduleDateTime(item.checkedAt, timeZone)}</span>
+      <span className={item.failureSummary ? "task-schedule-instance-failure" : undefined} title={item.failureSummary}>{item.failureSummary || "-"}</span>
+    </div>
+  );
 }
 
 function EmptyLatestExecution() {
@@ -192,7 +253,7 @@ function JsonDetails({ title, value }: { title: string; value: unknown }) {
   return <details className="task-schedule-json"><summary>{title}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>;
 }
 
-function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, displayTimeZone }: { schedule: TaskSchedule; executions: ScheduleExecution[]; selectedExecutionID?: string | null; displayTimeZone: string }) {
+function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, displayTimeZone, onSelectExecution }: { schedule: TaskSchedule; executions: ScheduleExecution[]; selectedExecutionID?: string | null; displayTimeZone: string; onSelectExecution: (executionID: string) => void }) {
   const isReconcile = schedule.execution_mode === "RECONCILE";
   const className = `table task-schedule-history-table ${isReconcile ? "is-reconcile" : "is-materialized"}`;
   return (
@@ -200,7 +261,7 @@ function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, disp
       {isReconcile ? <ReconcileHistoryHeader /> : <MaterializedHistoryHeader />}
       {executions.length === 0 ? <div className="table-row task-empty-row">{t("noHistory")}</div> : executions.map((execution, index) => (
         isReconcile
-          ? <ReconcileHistoryRow key={execution.id} execution={execution} index={index} selected={execution.id === selectedExecutionID} timeZone={displayTimeZone} />
+          ? <ReconcileHistoryRow key={execution.id} execution={execution} index={index} selected={execution.id === selectedExecutionID} timeZone={displayTimeZone} onSelect={() => onSelectExecution(execution.id)} />
           : <MaterializedHistoryRow key={execution.id} execution={execution} index={index} selected={execution.id === selectedExecutionID} timeZone={displayTimeZone} />
       ))}
     </div>
@@ -211,10 +272,13 @@ function ReconcileHistoryHeader() {
   return <div className="table-head task-schedule-history-row"><span>{t("sequence")}</span><span>{t("executionID")}</span><span>{t("status")}</span><span>{t("scheduledAt")}</span><span>{t("scanned")}</span><span>{t("findings")}</span><span>{t("actionsCreated")}</span><span>{t("duration")}</span><span>{t("checkpointAdvanced")}</span><span>{t("cycleCompleted")}</span><span>{t("completedAt")}</span><span>{t("reason")}</span></div>;
 }
 
-function ReconcileHistoryRow({ execution, index, selected, timeZone }: { execution: ScheduleExecution; index: number; selected: boolean; timeZone: string }) {
+function ReconcileHistoryRow({ execution, index, selected, timeZone, onSelect }: { execution: ScheduleExecution; index: number; selected: boolean; timeZone: string; onSelect: () => void }) {
   const summary = execution.reconcile_summary;
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(); }
+  };
   return (
-    <div className={`table-row task-schedule-history-row${selected ? " selected" : ""}`}>
+    <div className={`table-row task-schedule-history-row clickable${selected ? " selected" : ""}`} role="button" tabIndex={0} onClick={onSelect} onKeyDown={onKeyDown}>
       <span className="table-sequence-cell">{index + 1}</span>
       <ExecutionIdentity execution={execution} />
       <span><StatusBadge value={execution.status} /></span>
@@ -229,6 +293,38 @@ function ReconcileHistoryRow({ execution, index, selected, timeZone }: { executi
       <ReasonCell reason={execution.reason} />
     </div>
   );
+}
+
+function parseEngineHealthResults(value: unknown): EngineHealthResultSet | null {
+  if (!isRecord(value) || !Array.isArray(value.engine_instances)) return null;
+  const items = value.engine_instances.flatMap((entry) => {
+    if (!isRecord(entry)) return [];
+    const failureSummary = stringValue(entry.failure_summary);
+    const deferred = entry.deferred === true;
+    return [{
+      id: stringValue(entry.id),
+      name: stringValue(entry.name),
+      engineType: stringValue(entry.application_engine_type_id),
+      result: deferred ? "DEFERRED" as const : failureSummary ? "FAILED" as const : "SUCCESS" as const,
+      healthStatus: stringValue(entry.health_status) || "unknown",
+      previousHealthStatus: stringValue(entry.previous_health_status) || "unknown",
+      changed: entry.changed === true,
+      checkedAt: stringValue(entry.checked_at),
+      failureSummary,
+    }];
+  });
+  const total = typeof value.engine_instances_total === "number" && Number.isFinite(value.engine_instances_total)
+    ? Math.max(0, Math.trunc(value.engine_instances_total))
+    : items.length;
+  return { items, total, truncated: value.engine_instances_truncated === true };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" ? value : "";
 }
 
 function MaterializedHistoryHeader() {

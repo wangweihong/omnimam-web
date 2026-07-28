@@ -112,7 +112,23 @@ const scheduleExecution: ScheduleExecution = {
   triggered_at: "2026-07-25T03:00:00Z",
   completed_at: "2026-07-25T03:00:01Z",
   status: "SUCCESS",
-  reconcile_summary: { scanned: 40, findings: 2, actions_created: 1, deferred: 0, duration_ms: 980, checkpoint_advanced: true, cycle_completed: true },
+  reconcile_summary: {
+    scanned: 40,
+    findings: 2,
+    actions_created: 1,
+    deferred: 0,
+    duration_ms: 980,
+    checkpoint_advanced: true,
+    cycle_completed: true,
+    summary: {
+      engine_instances_total: 2,
+      engine_instances_truncated: false,
+      engine_instances: [
+        { id: "engine-1", name: "Primary ComfyUI", application_engine_type_id: "comfyui", health_status: "online", previous_health_status: "online", changed: false, deferred: false, checked_at: "2026-07-25T03:00:00Z" },
+        { id: "engine-2", name: "ModelArk", application_engine_type_id: "byteplus_modelark", health_status: "offline", previous_health_status: "online", changed: true, deferred: false, checked_at: "2026-07-25T03:00:01Z", failure_summary: "provider request timed out" },
+      ],
+    },
+  },
   created_at: "2026-07-23T03:00:00Z",
 };
 
@@ -266,7 +282,7 @@ describe("Task Center localized resource names", () => {
       target_summary: undefined,
       reconcile_spec: { reconcile_ref: "asset-library.representation-backfill", display_name: "Backfill asset representations", config: {}, max_parallelism: 8, max_items_per_run: 200, per_item_timeout_seconds: 4, overall_timeout_seconds: 30 },
       summary: { total_triggered: 12, running: 0, success: 11, failed: 1, canceled: 0, skipped_overlap: 0 },
-      last_execution: scheduleExecution,
+      last_execution: { ...scheduleExecution, id: "execution-older" },
     });
     api.listTaskScheduleExecutions.mockResolvedValue({ total: 1, items: [scheduleExecution] });
     api.getTaskScheduleReconcileState.mockResolvedValue(reconcileState);
@@ -275,7 +291,7 @@ describe("Task Center localized resource names", () => {
       <Routes>
         <Route path="/task-center/:resourceType/:resourceId" element={<TaskResourceDetail canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />} />
       </Routes>,
-      ["/task-center/schedules/schedule-1"],
+      ["/task-center/schedules/schedule-1?execution_id=execution-1"],
     );
 
     expect(await screen.findByRole("heading", { name: "素材派生补全巡检" })).toBeInTheDocument();
@@ -292,6 +308,17 @@ describe("Task Center localized resource names", () => {
     expect(screen.getByText("执行历史")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "刷新执行历史" })).toBeInTheDocument();
     expect(view.container.querySelector(".task-schedule-latest-grid")).toBeInTheDocument();
+    const latestPanel = view.container.querySelector<HTMLElement>(".task-schedule-latest-panel");
+    expect(latestPanel).not.toBeNull();
+    expect(within(latestPanel!).getByText("execution-1")).toBeInTheDocument();
+    expect(within(latestPanel!).queryByText("execution-older")).not.toBeInTheDocument();
+    expect(screen.getByText("实例巡检结果")).toBeInTheDocument();
+    expect(screen.getByText("Primary ComfyUI")).toBeInTheDocument();
+    expect(screen.getByText("ModelArk")).toBeInTheDocument();
+    expect(screen.getByText("provider request timed out")).toBeInTheDocument();
+    expect(screen.getByText("检测失败")).toBeInTheDocument();
+    expect(screen.getByText("原状态：在线")).toBeInTheDocument();
+    expect(screen.queryByText("执行摘要")).not.toBeInTheDocument();
     const firstHeader = view.container.querySelector(".task-schedule-history-table .table-head > span");
     expect(firstHeader).toHaveTextContent("序号");
     expect(view.container.querySelector(".task-schedule-history-table .table-sequence-cell")).toHaveTextContent("1");

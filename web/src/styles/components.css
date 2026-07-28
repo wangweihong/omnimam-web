@@ -6410,6 +6410,46 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+.task-schedule-history-title .is-mono{
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-schedule-instance-table{
+  min-width: 1120px;
+  border: 0;
+  border-radius: 0;
+}
+.task-schedule-instance-row{
+  grid-template-columns: 56px minmax(220px, 1.35fr) minmax(160px, 0.9fr) 112px minmax(150px, 0.85fr) minmax(170px, 1fr) minmax(240px, 1.4fr);
+}
+.task-schedule-instance-row > span{
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-schedule-instance-row strong,
+.task-schedule-instance-row small{
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-schedule-instance-row small{
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.task-schedule-instance-failure{
+  overflow-wrap: anywhere;
+  color: var(--bad);
+  font-weight: 600;
+  text-overflow: clip;
+  white-space: normal !important;
+}
 .task-schedule-history-table{
   border: 0;
   border-radius: 0;
