@@ -14,6 +14,7 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 6. Added bilingual action, confirmation, success, and failure copy.
 7. Extended the development mock with manual execution creation, duplicate-key replay, overlap skip, trigger attribution, and history insertion.
 8. Added interaction coverage for menu selection, confirmation, and UUID request body.
+9. Built and deployed `frontend:d1ee1aa` to the local `omnimam-frontend` container on port 9990.
 
 ## Files added or modified
 
@@ -49,6 +50,7 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 - `npm test -- --run src/pages/TaskCenter.test.tsx`: 5/5 passed.
 - `npm run build`: passed; the existing large-chunk warning remains.
 - Full `npm test`: 115/116 passed; only the pre-existing AssetMediaViewer replay test failed.
+- `http://127.0.0.1:9990/task-center/schedules` returns the new production bundle, and its Nginx API proxy returns MANUAL execution fields from the deployed backend.
 - In-app browser visual verification could not be completed because the local URL was blocked after the preview connection reset; browser policy prohibited using an alternate automation route.
 
 ## Remaining work
@@ -64,7 +66,7 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 
 ## Recommended next task
 
-Run the schedule UI against the deployed `manualrun-20260728-amd64` backend and add Playwright coverage for ACTIVE, PAUSED, overlap, and success navigation.
+Add Playwright coverage for ACTIVE, PAUSED, overlap, and success navigation against the deployed frontend/backend pair.
 
 Next Prompt:
 
