@@ -25,6 +25,7 @@ interface AssetBrowserProps {
   selectionAnchorId?: string;
   initialScrollTop?: number;
   queryKey: string;
+  active?: boolean;
   loading?: boolean;
   loadingMore?: boolean;
   hasNextPage?: boolean;
@@ -61,6 +62,7 @@ export function AssetBrowser({
   selectionAnchorId,
   initialScrollTop = 0,
   queryKey,
+  active = true,
   loading,
   loadingMore,
   hasNextPage,
@@ -100,10 +102,30 @@ export function AssetBrowser({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => estimateSize,
-    overscan: 3
+    overscan: 3,
+    enabled: active,
+    initialOffset: initialScrollTop
   });
   const virtualRows = virtualizer.getVirtualItems();
   const listMediaType = mode === "list" && (selectedMediaType === "image" || selectedMediaType === "video") ? selectedMediaType : undefined;
+
+  useLayoutEffect(() => {
+    const node = scrollRef.current;
+    if (!active) {
+      restoredKey.current = undefined;
+      return;
+    }
+    if (!node || restoredKey.current === queryKey) return;
+    const restore = () => {
+      node.scrollTop = initialScrollTop;
+      node.dispatchEvent(new Event("scroll"));
+      virtualizer.measure();
+    };
+    restore();
+    const frame = requestAnimationFrame(restore);
+    restoredKey.current = queryKey;
+    return () => cancelAnimationFrame(frame);
+  }, [active, initialScrollTop, queryKey, virtualizer]);
 
   useLayoutEffect(() => {
     const node = scrollRef.current;
@@ -112,12 +134,6 @@ export function AssetBrowser({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-
-  useLayoutEffect(() => {
-    if (!scrollRef.current || restoredKey.current === queryKey) return;
-    scrollRef.current.scrollTop = initialScrollTop;
-    restoredKey.current = queryKey;
-  }, [initialScrollTop, queryKey]);
 
   useEffect(() => {
     const last = virtualRows[virtualRows.length - 1];

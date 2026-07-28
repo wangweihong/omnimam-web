@@ -1,19 +1,27 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, UserAsset } from "../../shared/api/generated/asset-library-client";
 import { AssetBrowser } from "./asset-browser";
 import { CollectionFolderBrowser } from "./collection-workspace";
 
+const virtualizerSpies = vi.hoisted(() => ({
+  measure: vi.fn(),
+  options: [] as Array<{ enabled?: boolean; initialOffset?: number }>,
+}));
+
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: ({ count }: { count: number }) => ({
-    getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ key: index, index, start: index * 84 })),
-    getTotalSize: () => count * 84,
-    measure: vi.fn(),
-    measureElement: vi.fn(),
-    scrollToIndex: vi.fn(),
-  }),
+  useVirtualizer: (options: { count: number; enabled?: boolean; initialOffset?: number }) => {
+    virtualizerSpies.options.push(options);
+    return {
+      getVirtualItems: () => options.enabled === false ? [] : Array.from({ length: options.count }, (_, index) => ({ key: index, index, start: index * 84 })),
+      getTotalSize: () => options.enabled === false ? 0 : options.count * 84,
+      measure: virtualizerSpies.measure,
+      measureElement: vi.fn(),
+      scrollToIndex: vi.fn(),
+    };
+  },
 }));
 
 function asset(): UserAsset {
@@ -78,6 +86,7 @@ function renderBrowser(items = [asset()], options: {
   beforeItems?: ReactNode;
   hasNonAssetItems?: boolean;
   onSelectionChange?: (ids: Set<string>, anchorId?: string) => void;
+  active?: boolean;
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -96,6 +105,7 @@ function renderBrowser(items = [asset()], options: {
         hasNonAssetItems={options.hasNonAssetItems}
         selectedIds={new Set()}
         queryKey="query"
+        active={options.active}
         allowControlledPreview={false}
         onOpen={vi.fn()}
         onLoadMore={vi.fn()}
@@ -108,6 +118,63 @@ function renderBrowser(items = [asset()], options: {
     </QueryClientProvider>,
   );
 }
+
+function AssetBrowserVisibilityHarness() {
+  const [active, setActive] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setActive(true)}>Show list</button>
+      <AssetBrowser
+        assets={[asset()]}
+        mode="list"
+        cardSize={160}
+        sortField="updated_at"
+        sortOrder="desc"
+        sortExplicit={false}
+        selectedIds={new Set()}
+        queryKey="query"
+        initialScrollTop={140}
+        active={active}
+        allowControlledPreview={false}
+        onOpen={vi.fn()}
+        onLoadMore={vi.fn()}
+        onRetryLoadMore={vi.fn()}
+        onSelectionChange={vi.fn()}
+        onFocusedAssetChange={vi.fn()}
+        onScrollTopChange={vi.fn()}
+        onSortChange={vi.fn()}
+      />
+    </>
+  );
+}
+
+describe("AssetBrowser visibility restoration", () => {
+  afterEach(() => {
+    cleanup();
+    virtualizerSpies.measure.mockClear();
+    virtualizerSpies.options.length = 0;
+  });
+
+  it("pauses hidden measurements, then restores the saved offset and remeasures after returning from details", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <AssetBrowserVisibilityHarness />
+      </QueryClientProvider>,
+    );
+    const measureCountWhileHidden = virtualizerSpies.measure.mock.calls.length;
+
+    expect(virtualizerSpies.options.some(({ enabled }) => enabled === false)).toBe(true);
+    expect(view.container.querySelector(".asset-virtual-row")).not.toBeInTheDocument();
+
+    fireEvent.click(view.getByRole("button", { name: "Show list" }));
+
+    expect(view.container.querySelector<HTMLElement>(".asset-browser-virtual")?.scrollTop).toBe(140);
+    expect(virtualizerSpies.measure.mock.calls.length).toBeGreaterThan(measureCountWhileHidden);
+    expect(virtualizerSpies.options[virtualizerSpies.options.length - 1]).toMatchObject({ enabled: true, initialOffset: 140 });
+    expect(view.container.querySelector(".asset-virtual-row")).toBeInTheDocument();
+  });
+});
 
 describe("AssetBrowser collection interaction", () => {
   afterEach(cleanup);
