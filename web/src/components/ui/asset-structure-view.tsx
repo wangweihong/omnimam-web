@@ -257,19 +257,71 @@ function buildLineageFlow(detail: AssetDetail, lineage?: { nodes: typeof detail.
 function buildReferenceFlow(detail: AssetDetail, references: AssetReference[], usages: AssetUsage[]) {
   const nodes: StructureNode[] = [structureNode("asset", detail.asset.display_name, undefined, "asset", 420, 160, detail.asset)];
   const edges: Edge[] = [];
+  const referencedSources = new Set<string>();
 
   references.forEach((reference, index) => {
     const id = `reference:${reference.id}`;
-    nodes.push(structureNode(id, reference.source_label || reference.source_type, reference.version_policy, "reference", 0, index * 120, reference));
+    referencedSources.add(referenceSourceKey(reference));
+    nodes.push(structureNode(
+      id,
+      getReferenceSourceLabel(reference.source_type, reference.source_label),
+      getReferenceCaption(reference.source_type, reference.source_label, reference.version_policy),
+      "reference",
+      0,
+      index * 120,
+      reference,
+    ));
     edges.push(structureEdge(`reference-edge:${reference.id}`, id, "asset"));
   });
-  usages.forEach((usage, index) => {
+  usages.filter((usage) => !referencedSources.has(referenceSourceKey(usage))).forEach((usage, index) => {
     const id = `usage:${usage.source_type}:${usage.source_id}:${index}`;
-    nodes.push(structureNode(id, usage.source_label || usage.source_type, usage.source_type, "usage", 840, index * 120, usage));
+    nodes.push(structureNode(
+      id,
+      getReferenceSourceLabel(usage.source_type, usage.source_label),
+      getUsageCaption(usage.source_type, usage.source_label),
+      "usage",
+      840,
+      index * 120,
+      usage,
+    ));
     edges.push(structureEdge(`usage-edge:${usage.source_type}:${usage.source_id}:${index}`, "asset", id));
   });
 
   return { nodes, edges };
+}
+
+function referenceSourceKey(value: Pick<AssetReference, "source_type" | "source_id"> | Pick<AssetUsage, "source_type" | "source_id">) {
+  return `${value.source_type}:${value.source_id}`;
+}
+
+function getReferenceSourceLabel(sourceType: string, sourceLabel?: string) {
+  return isGenericReferenceLabel(sourceLabel)
+    ? getReferenceSourceTypeLabel(sourceType)
+    : sourceLabel || getReferenceSourceTypeLabel(sourceType);
+}
+
+function getReferenceCaption(sourceType: string, sourceLabel?: string, versionPolicy?: AssetReference["version_policy"]) {
+  const parts = [
+    isGenericReferenceLabel(sourceLabel)
+      ? i18nText("workspace.referenceDetails.outputField", { name: sourceLabel }, "asset-library")
+      : sourceLabel ? getReferenceSourceTypeLabel(sourceType) : undefined,
+    versionPolicy ? i18nText(`workspace.nodeDetails.${versionPolicy}`, {}, "asset-library") : undefined,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function getUsageCaption(sourceType: string, sourceLabel?: string) {
+  return isGenericReferenceLabel(sourceLabel)
+    ? i18nText("workspace.referenceDetails.usagePosition", { name: sourceLabel }, "asset-library")
+    : getReferenceSourceTypeLabel(sourceType);
+}
+
+function getReferenceSourceTypeLabel(sourceType: string) {
+  return i18nText(`workspace.referenceDetails.sourceTypes.${sourceType || "unknown"}`, {}, "asset-library");
+}
+
+function isGenericReferenceLabel(value?: string) {
+  return Boolean(value && /^(image|images|output|outputs|result|results|file|files|video|videos|audio|audios)$/i.test(value.trim()));
 }
 
 function structureNode(id: string, label: string, caption: string | undefined, kind: StructureNodeData["kind"], x: number, y: number, record?: unknown, representation?: AssetRepresentation): StructureNode {
@@ -460,15 +512,15 @@ function getStructureRecordFields(kind: StructureNodeData["kind"], value: unknow
       ];
     case "reference":
       return [
-        field("name", record.source_label || "-", true),
-        field("sourceType", text(String(record.source_type ?? "unknown"))),
+        field("outputField", record.source_label || "-", true),
+        field("sourceType", getReferenceSourceTypeLabel(String(record.source_type ?? "unknown"))),
         field("versionPolicy", text(String(record.version_policy ?? "unknown"))),
         field("createdAt", date(record.created_at)),
       ];
     case "usage":
       return [
-        field("name", record.source_label || "-", true),
-        field("sourceType", text(String(record.source_type ?? "unknown"))),
+        field("usagePosition", record.source_label || "-", true),
+        field("sourceType", getReferenceSourceTypeLabel(String(record.source_type ?? "unknown"))),
       ];
     default:
       return [];

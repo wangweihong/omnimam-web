@@ -26,7 +26,11 @@
       "version": "Version", "profileVersion": "Profile version", "progress": "Processing progress", "failedCount": "Failed", "note": "Version note",
       "representationType": "Representation", "format": "Format", "mimeType": "Content type", "profile": "Profile", "required": "Required", "retryCount": "Retries", "error": "Error",
       "description": "Description", "type": "Type", "enabled": "Enabled", "readonly": "Read only", "quota": "Quota",
-      "sourceType": "Source type", "versionPolicy": "Version policy", "canvas": "Canvas", "application": "Application", "atomic_task": "Atomic task", "application_run": "Application run", "canvas_run": "Canvas run", "collection": "Collection", "asset_relation": "Asset relation", "latest": "Latest version", "pinned": "Pinned version", "unknown": "Unknown"
+      "sourceType": "Source type", "versionPolicy": "Version policy", "outputField": "Output field", "usagePosition": "Usage position", "canvas": "Canvas", "application": "Application", "atomic_task": "Atomic task", "application_run": "Application run", "canvas_run": "Canvas run", "collection": "Collection", "asset_relation": "Asset relation", "latest": "Latest version", "pinned": "Pinned version", "unknown": "Unknown"
+    },
+    "referenceDetails": {
+      "outputField": "Output field: {{name}}", "usagePosition": "Usage position: {{name}}",
+      "sourceTypes": { "canvas": "Canvas", "application": "Application", "atomic_task": "Atomic task", "application_run": "Application run", "canvas_run": "Canvas run", "collection": "Collection", "asset_relation": "Asset relation", "unknown": "Unknown source" }
     },
     "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets",
     "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters", "openAsset": "View asset"

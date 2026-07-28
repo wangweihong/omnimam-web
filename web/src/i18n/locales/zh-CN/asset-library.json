@@ -26,7 +26,11 @@
       "version": "版本", "profileVersion": "配置版本", "progress": "处理进度", "failedCount": "失败数量", "note": "版本备注",
       "representationType": "表现形式", "format": "格式", "mimeType": "内容类型", "profile": "配置档案", "required": "是否必需", "retryCount": "重试次数", "error": "错误信息",
       "description": "说明", "type": "类型", "enabled": "是否启用", "readonly": "是否只读", "quota": "配额",
-      "sourceType": "来源类型", "versionPolicy": "版本策略", "canvas": "画布", "application": "应用", "atomic_task": "原子任务", "application_run": "应用运行", "canvas_run": "画布运行", "collection": "集合", "asset_relation": "素材关系", "latest": "跟随最新版本", "pinned": "固定版本", "unknown": "未知"
+      "sourceType": "来源类型", "versionPolicy": "版本策略", "outputField": "输出字段", "usagePosition": "使用位置", "canvas": "画布", "application": "应用", "atomic_task": "原子任务", "application_run": "应用运行", "canvas_run": "画布运行", "collection": "集合", "asset_relation": "素材关系", "latest": "跟随最新版本", "pinned": "固定版本", "unknown": "未知"
+    },
+    "referenceDetails": {
+      "outputField": "输出字段：{{name}}", "usagePosition": "使用位置：{{name}}",
+      "sourceTypes": { "canvas": "画布", "application": "应用", "atomic_task": "原子任务", "application_run": "应用运行", "canvas_run": "画布运行", "collection": "集合", "asset_relation": "素材关系", "unknown": "未知来源" }
     },
     "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项",
     "renameAsset": "重命名", "assetName": "素材名称", "renameSuccess": "素材重命名成功", "renameFailed": "素材重命名失败", "nameTooLong": "素材名称不能超过 255 个字符", "openAsset": "查看素材"

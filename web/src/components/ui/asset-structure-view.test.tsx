@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
 import enAssetLibrary from "../../i18n/locales/en-US/asset-library.json";
@@ -23,6 +23,11 @@ vi.mock("../../shared/api/generated/asset-library-client", () => ({
   get_asset_blob: api.getBlob,
   get_storage_backend: api.getBackend,
 }));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 const detail: AssetDetail = {
   asset: {
@@ -113,6 +118,39 @@ describe("AssetStructureView", () => {
     expect(api.getLineage).not.toHaveBeenCalled();
     expect(api.listReferences).not.toHaveBeenCalled();
     expect(api.listUsages).not.toHaveBeenCalled();
+  });
+
+  it("merges duplicate reference and usage sources into one readable node", async () => {
+    api.listReferences.mockResolvedValue({
+      total: 1,
+      items: [{
+        id: "reference-1",
+        asset_id: detail.asset.id,
+        asset_version_id: detail.current_version?.id,
+        source_type: "application_run",
+        source_id: "run-1",
+        source_label: "images",
+        version_policy: "pinned",
+        created_at: "2026-07-28T14:07:40Z",
+      }],
+    });
+    api.listUsages.mockResolvedValue({
+      total: 1,
+      items: [{
+        source_type: "application_run",
+        source_id: "run-1",
+        source_label: "images",
+        location: {},
+      }],
+    });
+    const { container } = renderStructure({ canReadReferences: true });
+
+    fireEvent.click(screen.getByRole("tab", { name: "References" }));
+
+    expect(await screen.findByText("Application run")).toBeInTheDocument();
+    expect(screen.getByText("Output field: images · Pinned version")).toBeInTheDocument();
+    expect(container.querySelectorAll(".asset-structure-node-reference")).toHaveLength(1);
+    expect(container.querySelectorAll(".asset-structure-node-usage")).toHaveLength(0);
   });
 
   it("shows the storage topology without exposing administrator details", () => {
