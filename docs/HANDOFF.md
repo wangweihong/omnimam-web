@@ -14,7 +14,7 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 6. Added bilingual action, confirmation, success, and failure copy.
 7. Extended the development mock with manual execution creation, duplicate-key replay, overlap skip, trigger attribution, and history insertion.
 8. Added interaction coverage for menu selection, confirmation, and UUID request body.
-9. Built and deployed `frontend:d1ee1aa` to the local `omnimam-frontend` container on port 9990.
+9. Built and deployed the frontend to the local `omnimam-frontend` container on port 9990; the current image is `frontend:a4b898a`.
 10. Fixed SYSTEM schedule actions being hidden because `/me` returns lowercase `admin`; shared admin-role detection now normalizes role casing and is regression-tested.
 
 ## Files added or modified
@@ -56,11 +56,10 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 - `npm run build`: passed; the existing large-chunk warning remains.
 - Full `npm test`: 115/116 passed; only the pre-existing AssetMediaViewer replay test failed.
 - `http://127.0.0.1:9990/task-center/schedules` returns the new production bundle, and its Nginx API proxy returns MANUAL execution fields from the deployed backend.
-- In-app browser visual verification could not be completed because the local URL was blocked after the preview connection reset; browser policy prohibited using an alternate automation route.
+- In-app browser verification confirmed all three SYSTEM schedules now expose an operation menu for lowercase backend role `admin`; the engine-health menu contains “立即执行”, “编辑运行参数”, and “暂停”.
 
 ## Remaining work
 
-- Complete desktop/mobile visual QA when the in-app browser can reconnect to the local preview.
 - Add a real-backend E2E case for returned execution selection and a PAUSED user schedule.
 
 ## Known issues and risks
