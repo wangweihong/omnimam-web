@@ -24,6 +24,16 @@
     "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets",
     "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters", "openAsset": "View asset"
   },
+  "deleteDialog": {
+    "singleTitle": "Delete asset", "batchTitle": "Delete {{count}} assets", "permanentTitle": "Permanently delete asset", "permanentBatchTitle": "Permanently delete {{count}} assets", "emptyTrashTitle": "Empty recycle bin", "resultTitle": "Deletion results",
+    "singleDescription": "Delete “{{name}}”? It will be moved to the recycle bin by default.", "batchDescription": "Delete the {{count}} selected assets? The same deletion mode applies to the entire batch.", "permanentDescription": "Permanently delete “{{name}}” and any blobs no longer referenced.", "permanentBatchDescription": "Permanently delete the {{count}} selected assets and any blobs no longer referenced.", "emptyTrashDescription": "Permanently delete every asset in the recycle bin. Assets with blocking references or deletion failures will remain.",
+    "hardDeleteLabel": "Delete permanently", "hardDeleteDescription": "Bypass the recycle bin and immediately run reference checks and permanent deletion.", "permanentWarning": "This action cannot be undone. The server will retain assets with blocking references and report why they failed.",
+    "limitExceeded": "A batch can contain at most 200 assets. Reduce the selection and try again.", "resultSummary": "{{total}} total, {{success}} succeeded, {{fail}} failed", "movedToTrash": "Moved to recycle bin", "permanentlyDeleted": "Permanently deleted",
+    "cancel": "Cancel", "close": "Close", "deleting": "Deleting…", "moveToTrash": "Move to recycle bin", "deletePermanently": "Delete permanently"
+  },
+  "recycleBin": {
+    "selectedCount": "{{count}} selected", "batchDelete": "Delete selected permanently", "emptyTrash": "Empty recycle bin", "emptyTrashDisabled": "The recycle bin is empty", "restoreSuccess": "Asset restored", "restoreFailed": "Unable to restore asset", "deleteSuccess": "Asset permanently deleted", "deletePartial": "{{success}} deleted, {{fail}} failed", "emptySuccess": "Recycle bin emptied", "refresh": "Refresh recycle bin"
+  },
   "collections": {
     "pageTitle": "Asset Management / Asset Library", "libraryRoot": "Asset Library", "breadcrumb": "Asset Library hierarchy", "quickJump": "Quick jump", "add": "Add collection",
     "open": "Open collection", "createChild": "New child collection", "rename": "Rename collection", "delete": "Delete collection", "backToParent": "Back to parent", "backToLibrary": "Back to Asset Library",

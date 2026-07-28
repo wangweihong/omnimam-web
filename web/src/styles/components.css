@@ -3750,6 +3750,46 @@
   min-width: 0;
 }
 
+.asset-delete-dialog{ box-sizing: border-box; width: min(640px, calc(100vw - 32px)); max-width: min(640px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
+.asset-delete-mode,
+.asset-delete-warning,
+.asset-delete-result-row{
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+.asset-delete-mode{
+  justify-content: space-between;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+}
+.asset-delete-mode > div{ display: grid; gap: 4px; }
+.asset-delete-mode small,
+.asset-delete-result-row small{ color: var(--muted-strong); }
+.asset-delete-mode.is-hard-delete{ border-color: color-mix(in oklab, var(--destructive) 45%, var(--border)); }
+.asset-delete-warning,
+.asset-delete-error{
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--destructive);
+  background: color-mix(in oklab, var(--destructive) 8%, var(--panel));
+}
+.asset-delete-warning svg{ width: 18px; height: 18px; flex: 0 0 18px; }
+.asset-delete-result{ display: grid; gap: var(--space-3); min-width: 0; }
+.asset-delete-result-summary{ padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-soft); }
+.asset-delete-result-list{ display: grid; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.asset-delete-result-row{ padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.asset-delete-result-row:last-child{ border-bottom: 0; }
+.asset-delete-result-row > span{ display: grid; gap: 2px; min-width: 0; }
+.asset-delete-result-row strong,
+.asset-delete-result-row small{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-delete-result-row svg{ width: 18px; height: 18px; flex: 0 0 18px; }
+.asset-delete-result-row.is-success svg{ color: var(--color-success); }
+.asset-delete-result-row.is-failure svg{ color: var(--destructive); }
+.recycle-bin-batch-actions{ display: flex; gap: var(--space-2); align-items: center; }
+
 .ui-slider{
   width: 148px;
   height: 24px;

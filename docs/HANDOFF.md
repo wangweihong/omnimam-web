@@ -2,70 +2,76 @@
 
 ## Current project goal
 
-Finish the Application workflow end to end: template-to-application creation must not expose JSON, and completed ApplicationRuns must remain discoverable with current task status and artifacts.
+Implement the Web surface for SSOT v1.7.12 Asset Library batch deletion and recycle-bin workflows while preserving the currently pinned `spec-v1.7.13` release.
 
 ## Completed work in this session
 
-1. Simplified template-to-application creation by deriving input/output schemas from the published template contract and removing three JSON editors.
-2. Added a reusable input/output contract summary, request adapter, tests, bilingual copy, and overflow-safe styles.
-3. Diagnosed the missing run data against real ApplicationRun `5f3d2f31-015a-4fc2-af9c-460048e3e03d` and its successful AtomicTask.
-4. Published and pinned `spec-v1.7.13`, then regenerated the Application Platform client.
-5. Application detail now loads the latest 20 durable runs through `list_application_runs` alongside the application and versions.
-6. Run rows prefer `atomic_task.status` over the stored projection when the current task summary is available.
+1. Regenerated the Asset Library client from the released SSOT contract, adding single hard-delete mode, batch delete, empty-trash operations, and response types.
+2. Added a shared `AssetDeleteDialog` for single, batch, forced permanent, and empty-trash confirmation flows.
+3. Added explicit soft-delete/hard-delete mode selection, the 200-item client guard, irreversible-action warnings, and per-item success/failure results with localized business errors.
+4. Added a visible selected-item toolbar and real batch deletion to the main Asset Library workspace; the existing context-menu shortcut remains available.
+5. Applied the same single-delete mode selection to Asset detail and Collection workspace entry points.
+6. Completed the recycle-bin list with permission-gated restore, permanent delete, current-page selection, batch permanent deletion, empty trash, pagination, refresh/loading states, and partial-failure retention.
+7. Added the `asset.delete` permission to the development `/me` mock so the new controls can be exercised while API requests continue to proxy to the backend.
+8. Added bilingual copy, responsive styles, and focused component tests.
 
 ## Files added
 
-- `web/src/components/ui/application-version-contract-summary.tsx`
-- `web/src/shared/application-template-contract.ts`
-- `web/src/shared/application-template-contract.test.ts`
+- `web/src/components/ui/asset-delete-dialog.tsx`
+- `web/src/components/ui/asset-delete-dialog.test.tsx`
 
 ## Files modified
 
-- `SSOT_VERSION`, `ssot`
-- `web/src/pages/ApplicationPlatform.tsx`
-- `web/src/shared/api/generated/application-platform-client.ts`
+- `web/src/pages/Assets.tsx`
+- `web/src/pages/AssetCollections.tsx`
+- `web/src/shared/api/generated/asset-library-client.ts`
+- `web/src/i18n/locales/zh-CN/asset-library.json`
+- `web/src/i18n/locales/en-US/asset-library.json`
 - `web/src/styles/components.css`
-- `web/src/i18n/locales/zh-CN/application-platform.json`
-- `web/src/i18n/locales/en-US/application-platform.json`
+- `web/scripts/task-center-mock.ts`
 - `web/tsconfig.tsbuildinfo`
 - `docs/HANDOFF.md`
 
 ## Key architectural and design decisions
 
-- ApplicationVersion request fields remain unchanged; contract JSON is derived by code instead of authored by users.
-- ApplicationRun history is read only from Application Platform's durable list endpoint, never reconstructed from Task Center.
-- The server returns AtomicTask summaries and Artifact references in the run projection; visible status uses the current AtomicTask summary when present.
-- Untracked `docs/AGENTS.md.bk` predates this work and remains untouched.
+- All deletion entry points reuse one dialog and one result model; no page-specific confirmation implementation was added.
+- Soft delete remains the default. Hard delete is only sent after the user explicitly enables it, while recycle-bin deletion is permanently locked to hard-delete semantics.
+- Batch operations use `POST /api/v1/assets/batch-delete`; the Web does not loop over single-delete calls.
+- Empty trash uses `POST /api/v1/assets/trash/empty` and is not constrained by the 200-item client batch guard.
+- HTTP 200 is not treated as total success. Each response item is rendered and partial failures use an error toast while the detailed result remains in the dialog.
+- Successful refreshes retain only failed selected IDs where meaningful; empty-trash results clear page selection.
+- Permission hiding is driven by `asset.delete`; backend enforcement remains authoritative.
 
 ## API, schema, or configuration changes
 
-- SSOT updated to released `spec-v1.7.13` (`52fae755aaaefefec09f4cad33e429e998bf1edc`).
-- Generated client adds `list_application_runs` for `GET /api/v1/applications/{application_id}/runs`.
-- No Web dependency or runtime configuration change.
+- No SSOT or server contract was changed.
+- The generated client now exposes `hard_delete` on `delete_asset`, plus `batch_delete_assets`, `empty_asset_trash`, `BatchDeleteAssetsRequest`, and `BatchDeleteAssetsResponse`.
+- The development mock user now includes the already released `asset.delete` permission.
 
 ## Verification completed
 
-- `npm run typecheck`: passed.
+- `npm run typecheck`: passed through the production build.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- Full frontend suite: 35 files, 152/152 tests passed.
-- `npm run build`: passed; rebuilt and deployed `frontend:runfix` on port 9990.
-- Backend historical repair confirmed the real run now has `SUCCESS`, output values, and a registered image Artifact.
-- The prior template dialog browser check passed on port 5173; JSON fields are absent.
+- Full frontend suite: 36 files, 156/156 tests passed.
+- `npm run build`: passed; the existing large-chunk warning remains.
+- In-app browser verification passed on `http://127.0.0.1:5173` for Asset Library selection toolbar, soft/hard batch mode, hard-delete warning, recycle-bin row actions, pagination, batch permanent-delete confirmation, and empty-trash entry.
+- Mobile verification at 390x844 confirmed the dialog fits at 358px wide with no horizontal page overflow.
+- Browser console contained no application errors.
 
 ## Remaining work
 
-- Reload the Application detail in the in-app browser and visually confirm the repaired historical row and Artifact summary.
-- Execute one new ComfyUI ApplicationRun to verify the live completion observer path.
+- Run destructive mutation E2E against a disposable database to verify soft-delete, direct hard-delete, mixed batch results, restore, and empty-trash server responses end to end.
 
 ## Known issues and risks
 
-- Provider mock templates with only `fields` still use conservative optional string schemas.
+- Real deletion was intentionally not executed against the current shared local data during visual verification.
+- Result rows for empty-trash failures outside the current page fall back to asset ID because the contract returns IDs and the page does not prefetch every deleted asset name.
 - The production build retains its existing chunk-size warning.
-- Backend terminal observer failures after AtomicTask commit need a future durable retry/outbox design.
+- Untracked `docs/AGENTS.md.bk` predates this work and remains untouched.
 
 ## Recommended next task
 
-Build and redeploy all three local images, then verify a new ApplicationRun end to end on `http://127.0.0.1:9990`.
+Add disposable-database Playwright coverage for the v1.7.12 deletion matrix, including a batch with at least one strong-reference failure and successful empty-trash cleanup of the remaining items.
 
 Next Prompt:
 

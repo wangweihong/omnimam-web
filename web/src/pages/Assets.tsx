@@ -7,13 +7,13 @@ import { useForm } from "react-hook-form";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiErrorView } from "../components/ApiErrorView";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { AssetBrowser } from "../components/ui/asset-browser";
 import { AssetBatchCollectionDialog } from "../components/ui/asset-batch-collection-dialog";
 import { AssetContextMenuItems } from "../components/ui/asset-context-menu-items";
+import { AssetDeleteDialog, createSingleDeleteResponse } from "../components/ui/asset-delete-dialog";
 import { AssetRenameDialog as SharedAssetRenameDialog } from "../components/ui/asset-rename-dialog";
 import { AssetStorageDetails } from "../components/ui/asset-storage-details";
 import { AssetTable } from "../components/ui/asset-table";
@@ -37,10 +37,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/toolti
 import {
   add_asset_tags,
   batch_apply_asset_labels,
+  batch_delete_assets,
   create_asset,
   create_asset_version,
   delete_asset,
   delete_asset_tag,
+  empty_asset_trash,
   get_asset,
   get_asset_lineage,
   get_asset_representation_access_url,
@@ -50,7 +52,6 @@ import {
   list_asset_relations,
   list_asset_usages,
   list_assets,
-  permanently_delete_asset,
   register_artifact,
   replace_asset_labels,
   restore_asset,
@@ -59,6 +60,7 @@ import {
   type Artifact,
   type AssetDetail,
   type AssetRepresentation,
+  type BatchDeleteAssetsResponse,
   type BusinessError,
   type MediaType,
   type SourceType,
@@ -128,6 +130,7 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
   const [canonicalOpen, setCanonicalOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [collectionOpen, setCollectionOpen] = useState(false);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<UserAsset>();
   const [deleteTarget, setDeleteTarget] = useState<UserAsset>();
   const selectedIds = useMemo(() => new Set(selectedIdList), [selectedIdList]);
@@ -154,6 +157,7 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
     return [...byId.values()];
   }, [query.data]);
   const total = query.data?.pages[0]?.total ?? 0;
+  const selectedAssets = useMemo(() => assets.filter((asset) => selectedIds.has(asset.id)), [assets, selectedIds]);
   const contextAvailable = Boolean((location.state as { fromAssetLibrary?: boolean } | null)?.fromAssetLibrary);
   const nextViewMode = getNextAssetViewMode(workspaceQuery.viewMode);
   const ViewModeIcon = workspaceQuery.viewMode === "list" ? List : workspaceQuery.viewMode === "small" ? Grid2X2 : LayoutGrid;
@@ -181,9 +185,22 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
     await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
   }
 
-  async function remove(asset: UserAsset) {
-    await unwrap(await delete_asset({ asset_id: asset.id }));
-    toast.success(i18nText("auto.704f0c3b4f7e", {}, "asset-library"), asset.display_name);
+  async function deleteOne(asset: UserAsset, hardDelete: boolean) {
+    const deleted = unwrap(await delete_asset({ asset_id: asset.id, hard_delete: hardDelete }));
+    return createSingleDeleteResponse(asset.id, hardDelete, deleted);
+  }
+
+  async function completeDelete(result: BatchDeleteAssetsResponse, hardDelete: boolean) {
+    const failedIds = result.results.filter((item) => !item.success).map((item) => item.id);
+    setSelectedIdList(failedIds);
+    setSelectionAnchorId(failedIds[0]);
+    const message = result.fail > 0
+      ? i18nText("recycleBin.deletePartial", { success: result.success, fail: result.fail }, "asset-library")
+      : hardDelete
+        ? i18nText("recycleBin.deleteSuccess", {}, "asset-library")
+        : i18nText("auto.704f0c3b4f7e", {}, "asset-library");
+    if (result.fail > 0) toast.show("error", message);
+    else toast.success(message);
     await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
   }
 
@@ -217,7 +234,7 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
     <ContextMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Save />{i18nText("workspace.backup", {}, "asset-library")}</ContextMenuItem>
     <ContextMenuItem disabled title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Archive />{i18nText("auto.816bb347a036", {}, "asset-library")}</ContextMenuItem>
     <ContextMenuSeparator />
-    <ContextMenuItem disabled variant="destructive" title={i18nText("workspace.serverCapabilityPending", {}, "asset-library")}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</ContextMenuItem>
+    <ContextMenuItem disabled={!permissions.canDelete || selectedIds.size === 0} variant="destructive" onSelect={() => setBatchDeleteOpen(true)}><Trash2 />{i18nText("auto.fc11bfa9bff8", {}, "asset-library")}</ContextMenuItem>
   </>;
 
   return (
@@ -230,6 +247,7 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
           </div>
           <div className="asset-workspace-create-actions"><AssetUploadQueue ref={uploadQueueRef} disabled={!permissions.canUpload} onComplete={() => queryClient.invalidateQueries({ queryKey: queryKeys.assets.root })} />{permissions.canCreate ? <Button type="button" onClick={() => setCanonicalOpen(true)}><Plus />{i18nText("auto.59ccb052c143", {}, "asset-library")}</Button> : null}</div>
         </div>
+        {selectedIds.size > 0 ? <div className="asset-workspace-secondary-toolbar"><div className="asset-batch-actions"><strong>{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</strong><Button variant="outline" size="sm" type="button" disabled={!permissions.canManageLabels} onClick={() => setBatchOpen(true)}><BookmarkPlus />{i18nText("auto.22639aa0957c", {}, "asset-library")}</Button><Button variant="outline" size="sm" type="button" disabled={!permissions.canManageCollections || !permissions.canReadCollections} onClick={() => setCollectionOpen(true)}><Boxes />{i18nText("workspace.addToCollection", {}, "asset-library")}</Button><Button variant="destructive" size="sm" type="button" disabled={!permissions.canDelete} onClick={() => setBatchDeleteOpen(true)}><Trash2 />{i18nText("auto.fc11bfa9bff8", {}, "asset-library")}</Button></div></div> : null}
         <div className="asset-type-tabs" role="group" aria-label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")}>{mediaTypes.map((mediaType) => <Button key={mediaType} className={workspaceQuery.mediaType === mediaType ? "asset-type-filter is-active" : "asset-type-filter"} variant="ghost" size="sm" aria-pressed={workspaceQuery.mediaType === mediaType} onClick={() => updateWorkspaceQuery({ mediaType: workspaceQuery.mediaType === mediaType ? "" : mediaType })}>{getAssetMediaTypeLabel(mediaType)}</Button>)}<Button variant={advancedOpen ? "secondary" : "ghost"} size="sm" onClick={() => setAdvancedOpen((value) => !value)}><SlidersHorizontal />{i18nText("workspace.moreFilters", {}, "asset-library")}</Button><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="asset-view-cycle" aria-label={i18nText("workspace.cycleViewMode", { current: currentViewLabel, next: nextViewLabel }, "asset-library")} onClick={() => updateWorkspaceQuery({ viewMode: nextViewMode })}><ViewModeIcon /></Button></TooltipTrigger><TooltipContent>{i18nText("workspace.cycleViewMode", { current: currentViewLabel, next: nextViewLabel }, "asset-library")}</TooltipContent></Tooltip><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={i18nText("auto.298875ee0a2d", {}, "asset-library")} disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.298875ee0a2d", {}, "asset-library")}</TooltipContent></Tooltip></div>
         {advancedOpen ? <div className="asset-advanced-filters"><Input value={inputSelector} onChange={(event) => setInputSelector(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") updateWorkspaceQuery({ selector: inputSelector.trim() }); }} placeholder={i18nText("auto.115a548eb0cb", {}, "asset-library")} /><ListSelectFilter label={i18nText("auto.d45cb0d88922", {}, "asset-library")} value={workspaceQuery.sourceType || "__all"} onValueChange={(value) => updateWorkspaceQuery({ sourceType: value === "__all" ? "" : value as SourceType })} options={[["__all", i18nText("auto.ae766d0c5861", {}, "asset-library")], ...sourceTypes.map((value) => [value, getAssetSourceTypeLabel(value)] as const)]} /><ListSelectFilter label={i18nText("auto.7cbaa0975c90", {}, "asset-library")} value={workspaceQuery.status} onValueChange={(value) => updateWorkspaceQuery({ status: value as AssetWorkspaceQuery["status"] })} options={[["active", getStatusLabel("active")], ["archived", getStatusLabel("archived")]]} /></div> : null}
         <AssetBrowser assets={assets} mode={workspaceQuery.viewMode} cardSize={workspaceQuery.cardSize} sortField={workspaceQuery.sortField} sortOrder={workspaceQuery.sortOrder} sortExplicit={workspaceQuery.sortExplicit} selectedMediaType={workspaceQuery.mediaType} selectedIds={selectedIds} focusedAssetId={focusedAssetId} selectionAnchorId={selectionAnchorId} queryKey={querySignature} initialScrollTop={scrollByQuery[querySignature]} loading={query.isLoading} loadingMore={query.isFetchingNextPage} hasNextPage={query.hasNextPage} nextPageError={query.isFetchNextPageError ? query.error : undefined} allowControlledPreview={permissions.canReadRepresentations && permissions.canReadContent} onOpen={openAsset} onLoadMore={() => void query.fetchNextPage()} onRetryLoadMore={() => void query.fetchNextPage()} onSortChange={(field) => updateWorkspaceQuery(getNextAssetSort(workspaceQuery, field))} onSelectionChange={(ids, anchorId) => { setSelectedIdList([...ids]); setSelectionAnchorId(anchorId); }} onFocusedAssetChange={setFocusedAssetId} onScrollTopChange={(scrollTop) => setScrollTop(querySignature, scrollTop)} itemMenu={itemMenu} batchMenu={batchMenu} blankMenu={<ContextMenuItem disabled={!permissions.canUpload} onSelect={() => uploadQueueRef.current?.openPicker()}><Upload />{i18nText("auto.5fe936fce9c6", {}, "asset-library")}</ContextMenuItem>} />
@@ -248,7 +266,8 @@ export function Assets({ permissions }: { permissions: AssetPermissions }) {
       {batchOpen ? <BatchLabelsDialog assetIds={[...selectedIds]} onClose={() => setBatchOpen(false)} onSaved={async () => { setBatchOpen(false); clearSelection(); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
       {collectionOpen ? <AssetBatchCollectionDialog assetIds={[...selectedIds]} onClose={() => setCollectionOpen(false)} onSaved={async () => { setCollectionOpen(false); clearSelection(); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
       {renameTarget ? <SharedAssetRenameDialog asset={renameTarget} onClose={() => setRenameTarget(undefined)} onSaved={async (updated) => { setRenameTarget(undefined); toast.success(i18nText("workspace.renameSuccess", {}, "asset-library"), updated.display_name); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }} /> : null}
-      {deleteTarget ? <ConfirmDialog title={i18nText("auto.a55aeedc116e", {}, "asset-library")} description={i18nText("auto.bdb6208818ea", { value0: deleteTarget.display_name }, "asset-library")} confirmLabel={i18nText("auto.a55aeedc116e", {}, "asset-library")} tone="danger" onCancel={() => setDeleteTarget(undefined)} onConfirm={async () => { await remove(deleteTarget); setDeleteTarget(undefined); }} /> : null}
+      {deleteTarget ? <AssetDeleteDialog items={[{ id: deleteTarget.id, name: deleteTarget.display_name }]} onClose={() => setDeleteTarget(undefined)} onDelete={(hardDelete) => deleteOne(deleteTarget, hardDelete)} onCompleted={completeDelete} /> : null}
+      {batchDeleteOpen ? <AssetDeleteDialog items={selectedAssets.map((asset) => ({ id: asset.id, name: asset.display_name }))} onClose={() => setBatchDeleteOpen(false)} onDelete={async (hardDelete) => unwrap(await batch_delete_assets({ items: selectedAssets.map((asset) => ({ id: asset.id })), hard_delete: hardDelete }))} onCompleted={completeDelete} /> : null}
     </section>
   );
 }
@@ -260,7 +279,7 @@ export function AssetDetailPage({ permissions, assetId: assetIdProp, detailOverr
   const location = useLocation();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [confirm, setConfirm] = useState<"delete" | null>(null);
+  const [confirm, setConfirm] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
   const query = useQuery({ queryKey: queryKeys.assets.detail(assetId), queryFn: async () => unwrap(await get_asset({ asset_id: assetId })), enabled: Boolean(assetId) && !detailOverride });
   const detail = detailOverride || query.data;
@@ -296,11 +315,10 @@ export function AssetDetailPage({ permissions, assetId: assetIdProp, detailOverr
     await queryClient.invalidateQueries({ queryKey: queryKeys.assets.detail(asset.id) });
   }
 
-  async function remove() {
-    if (!asset) return;
-    await unwrap(await delete_asset({ asset_id: asset.id }));
-    toast.success(i18nText("auto.704f0c3b4f7e", {}, "asset-library"), asset.display_name);
-    navigate("/assets/recycle-bin");
+  async function remove(hardDelete: boolean) {
+    if (!asset) throw new Error(i18nText("auto.c0d1dddf62f4", {}, "asset-library"));
+    const deleted = unwrap(await delete_asset({ asset_id: asset.id, hard_delete: hardDelete }));
+    return createSingleDeleteResponse(asset.id, hardDelete, deleted);
   }
 
   return (
@@ -308,7 +326,7 @@ export function AssetDetailPage({ permissions, assetId: assetIdProp, detailOverr
       {!embedded ? <PageHeader title={i18nText("auto.7733e1bc9627", {}, "asset-library")} actions={headerActions} /> : null}
       <ApiErrorView error={query.error} title={i18nText("auto.c0d1dddf62f4", {}, "asset-library")} />
       {asset && detail ? <div className="task-detail-layout asset-detail-layout">
-        <Card className="task-detail-control"><h3>{asset.display_name}</h3><StatusBadge value={asset.status} /><AssetDetailField label="ID" value={asset.id} /><AssetDetailField label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")} value={getAssetMediaTypeLabel(asset.media_type)} /><AssetDetailField label={i18nText("auto.9a60dc99e3e6", {}, "asset-library")} value={asset.format || "-"} /><AssetDetailField label={i18nText("auto.7f9c901bdb7e", {}, "asset-library")} value={asset.current_version ? `v${asset.current_version.version_no} · ${getStatusLabel(asset.current_version.status)}` : asset.current_version_id || "-"} /><AssetDetailField label={i18nText("auto.598524b99e7d", {}, "asset-library")} value={formatDate(asset.created_at)} /><AssetDetailField label={i18nText("auto.e1f31660a02b", {}, "asset-library")} value={formatDate(asset.updated_at)} /><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" type="button"><MoreHorizontal />{i18nText("auto.731be8aead12", {}, "asset-library")}</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{permissions.canUpdate ? <DropdownMenuItem onSelect={() => setMetadataOpen(true)}>{i18nText("auto.84c7eef6bf17", {}, "asset-library")}</DropdownMenuItem> : null}<DropdownMenuSeparator />{permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu></Card>
+        <Card className="task-detail-control"><h3>{asset.display_name}</h3><StatusBadge value={asset.status} /><AssetDetailField label="ID" value={asset.id} /><AssetDetailField label={i18nText("auto.8c6d7bf6dd88", {}, "asset-library")} value={getAssetMediaTypeLabel(asset.media_type)} /><AssetDetailField label={i18nText("auto.9a60dc99e3e6", {}, "asset-library")} value={asset.format || "-"} /><AssetDetailField label={i18nText("auto.7f9c901bdb7e", {}, "asset-library")} value={asset.current_version ? `v${asset.current_version.version_no} · ${getStatusLabel(asset.current_version.status)}` : asset.current_version_id || "-"} /><AssetDetailField label={i18nText("auto.598524b99e7d", {}, "asset-library")} value={formatDate(asset.created_at)} /><AssetDetailField label={i18nText("auto.e1f31660a02b", {}, "asset-library")} value={formatDate(asset.updated_at)} /><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" type="button"><MoreHorizontal />{i18nText("auto.731be8aead12", {}, "asset-library")}</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{permissions.canUpdate ? <DropdownMenuItem onSelect={() => setMetadataOpen(true)}>{i18nText("auto.84c7eef6bf17", {}, "asset-library")}</DropdownMenuItem> : null}<DropdownMenuSeparator />{permissions.canDelete ? <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />{i18nText("auto.a55aeedc116e", {}, "asset-library")}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu></Card>
         <div className="task-detail-main"><Tabs defaultValue="overview"><TabsList variant="line"><TabsTrigger value="overview">{i18nText("auto.043d7c3f2b35", {}, "asset-library")}</TabsTrigger><TabsTrigger value="versions">{i18nText("auto.35f4d7e8bded", {}, "asset-library")}</TabsTrigger>{permissions.canReadReferences ? <TabsTrigger value="relations">{i18nText("auto.404fb807649b", {}, "asset-library")}</TabsTrigger> : null}{permissions.canReadReferences ? <TabsTrigger value="usages">{i18nText("auto.8aa619dfde75", {}, "asset-library")}</TabsTrigger> : null}<TabsTrigger value="technical">{i18nText("auto.58812aed1f32", {}, "asset-library")}</TabsTrigger>{permissions.canReadRepresentations || permissions.canReadStorage ? <TabsTrigger value="processing">{i18nText("auto.784b1ad4f86b", {}, "asset-library")}</TabsTrigger> : null}</TabsList>
           <TabsContent value="overview"><div className="asset-detail-tab"><Card className="task-detail-section"><h3>{i18nText("auto.8cb5d864f25a", {}, "asset-library")}</h3><AssetPreview asset={asset} accessUrl={access.data?.access_url} /></Card><Card className="task-detail-section"><h3>{i18nText("auto.77dfdd413f32", {}, "asset-library")}</h3><div className="task-detail-grid"><AssetDetailField label={i18nText("auto.e3e99d16e7b9", {}, "asset-library")} value={asset.description || "-"} /><AssetDetailField label={i18nText("auto.d45cb0d88922", {}, "asset-library")} value={getAssetSourceTypeLabel(asset.source_type)} /><AssetDetailField label={i18nText("auto.d7b4df1af76d", {}, "asset-library")} value={formatBytes(asset.size_bytes)} /><AssetDetailField label={i18nText("auto.7d61a062b387", {}, "asset-library")} value={asset.width && asset.height ? `${asset.width} × ${asset.height}` : "-"} /><AssetDetailField label={i18nText("auto.7f2762a3cca4", {}, "asset-library")} value={Object.keys(asset.labels).length ? JSON.stringify(asset.labels) : "-"} /><AssetDetailField label="Tags" value={asset.tags.join(", ") || "-"} /></div></Card>{permissions.canUpload ? <Card className="task-detail-section"><h3>{i18nText("auto.a64b16577b07", {}, "asset-library")}</h3><AssetUploadQueue targetAssetId={asset.id} onComplete={() => queryClient.invalidateQueries({ queryKey: queryKeys.assets.detail(asset.id) })} /></Card> : null}</div></TabsContent>
           <TabsContent value="versions"><VersionTable detail={detail} canUpdate={permissions.canUpdate} onSetCurrent={(id) => void setCurrent(id)} /></TabsContent>
@@ -318,9 +336,11 @@ export function AssetDetailPage({ permissions, assetId: assetIdProp, detailOverr
           {permissions.canReadRepresentations || permissions.canReadStorage ? <TabsContent value="processing"><RepresentationTable representations={detail.representations} canReadRepresentation={permissions.canReadRepresentations} canReadStorage={permissions.canReadStorage} /></TabsContent> : null}
         </Tabs></div>
       </div> : null}
-      {confirm === "delete" ? <ConfirmDialog title={i18nText("auto.a55aeedc116e", {}, "asset-library")} description={i18nText("auto.bdb6208818ea", {
-        value0: asset?.display_name || assetId
-      }, "asset-library")} confirmLabel={i18nText("auto.a55aeedc116e", {}, "asset-library")} tone="danger" onCancel={() => setConfirm(null)} onConfirm={remove} /> : null}
+      {confirm && asset ? <AssetDeleteDialog items={[{ id: asset.id, name: asset.display_name }]} onClose={() => setConfirm(false)} onDelete={remove} onCompleted={async (_result, hardDelete) => {
+        toast.success(hardDelete ? i18nText("recycleBin.deleteSuccess", {}, "asset-library") : i18nText("auto.704f0c3b4f7e", {}, "asset-library"), asset.display_name);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
+        navigate(hardDelete ? "/assets/library" : "/assets/recycle-bin");
+      }} /> : null}
       {metadataOpen && asset ? <AssetMetadataDialog asset={asset} onClose={() => setMetadataOpen(false)} onSaved={async () => { setMetadataOpen(false); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.detail(asset.id) }); }} /> : null}
     </section>
   );
@@ -344,18 +364,76 @@ export function ArtifactsPage({ permissions }: { permissions: AssetPermissions }
 export function RecycleBinPage({ permissions }: { permissions: AssetPermissions }) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [confirm, setConfirm] = useState<UserAsset | null>(null);
-  const query = useQuery({ queryKey: [...queryKeys.assets.lists, { status: "deleted" }], queryFn: async () => unwrap(await list_assets({ page_num: 0, page_size: 100, status: "deleted", sort_field: "updated_at", sort_order: "desc" })) });
-  async function restore(asset: UserAsset) { await unwrap(await restore_asset({ asset_id: asset.id })); toast.success(i18nText("auto.390d0ae62994", {}, "asset-library"), asset.display_name); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }
-  async function permanent() { if (!confirm) return; await unwrap(await permanently_delete_asset({ asset_id: confirm.id })); toast.success(i18nText("auto.4a92f57e7fd7", {}, "asset-library"), confirm.display_name); setConfirm(null); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); }
+  const [pageNum, setPageNum] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteTargets, setDeleteTargets] = useState<UserAsset[]>([]);
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const query = useQuery({
+    queryKey: [...queryKeys.assets.lists, { status: "deleted", pageNum, pageSize }],
+    queryFn: async () => unwrap(await list_assets({ page_num: pageNum, page_size: pageSize, status: "deleted", sort_field: "updated_at", sort_order: "desc" })),
+    placeholderData: (previous) => previous,
+  });
+  const items = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const selectedAssets = items.filter((asset) => selectedIds.has(asset.id));
+
+  useEffect(() => {
+    if (pageNum >= pageCount) setPageNum(pageCount - 1);
+  }, [pageCount, pageNum]);
+
+  async function restore(asset: UserAsset) {
+    try {
+      await unwrap(await restore_asset({ asset_id: asset.id }));
+      setSelectedIds((current) => new Set([...current].filter((id) => id !== asset.id)));
+      toast.success(i18nText("recycleBin.restoreSuccess", {}, "asset-library"), asset.display_name);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
+    } catch (error) {
+      toast.error(i18nText("recycleBin.restoreFailed", {}, "asset-library"), error);
+    }
+  }
+
+  async function deleteSelected() {
+    return unwrap(await batch_delete_assets({ items: deleteTargets.map((asset) => ({ id: asset.id })), hard_delete: true }));
+  }
+
+  async function completeDelete(result: BatchDeleteAssetsResponse, emptyTrash: boolean) {
+    const failedIds = new Set(result.results.filter((item) => !item.success).map((item) => item.id));
+    setSelectedIds(emptyTrash ? new Set() : failedIds);
+    const message = result.fail > 0
+      ? i18nText("recycleBin.deletePartial", { success: result.success, fail: result.fail }, "asset-library")
+      : emptyTrash
+        ? i18nText("recycleBin.emptySuccess", {}, "asset-library")
+        : i18nText("recycleBin.deleteSuccess", {}, "asset-library");
+    if (result.fail > 0) toast.show("error", message);
+    else toast.success(message);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
+  }
+
   return (
-    <section className="asset-library-page"><PageHeader title={i18nText("auto.e712de648d3e", {}, "asset-library")} /><ApiErrorView error={query.error} title={i18nText("auto.f63ce6e8716a", {}, "asset-library")} /><ListShell><ListToolbar><Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.a3ef307fb83c", {}, "asset-library")} onClick={() => void query.refetch()}><RefreshCw /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.a3ef307fb83c", {}, "asset-library")}</TooltipContent></Tooltip></ListToolbar><AssetTable assets={query.data?.items ?? []} onOpen={() => undefined} actions={(asset) => <>{permissions.canDelete ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.616172e03e8b", {
-      value0: asset.display_name
-    }, "asset-library")} title={i18nText("auto.d14372512e76", {}, "asset-library")} onClick={() => void restore(asset)}><RotateCcw /></Button> : null}{permissions.canDelete ? <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.ae340fd514c4", {
-      value0: asset.display_name
-    }, "asset-library")} title={i18nText("auto.65839d94028d", {}, "asset-library")} onClick={() => setConfirm(asset)}><Trash2 /></Button> : null}</>} /></ListShell>{confirm ? <ConfirmDialog title={i18nText("auto.faea96e03aa5", {}, "asset-library")} description={i18nText("auto.0b75c392a474", {
-      value0: confirm.display_name
-    }, "asset-library")} confirmLabel={i18nText("auto.65839d94028d", {}, "asset-library")} tone="danger" onCancel={() => setConfirm(null)} onConfirm={permanent} /> : null}</section>
+    <section className="asset-library-page">
+      <PageHeader title={i18nText("auto.e712de648d3e", {}, "asset-library")} />
+      <ApiErrorView error={query.error} title={i18nText("auto.f63ce6e8716a", {}, "asset-library")} />
+      <ListShell>
+        <ListToolbar leading={selectedIds.size > 0 ? (
+          <div className="recycle-bin-batch-actions">
+            <strong>{i18nText("recycleBin.selectedCount", { count: selectedIds.size }, "asset-library")}</strong>
+            <Button variant="destructive" size="sm" type="button" disabled={!permissions.canDelete} onClick={() => setDeleteTargets(selectedAssets)}><Trash2 />{i18nText("recycleBin.batchDelete", {}, "asset-library")}</Button>
+          </div>
+        ) : null}>
+          <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("recycleBin.refresh", {}, "asset-library")} onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("recycleBin.refresh", {}, "asset-library")}</TooltipContent></Tooltip>
+          {permissions.canDelete ? <Button variant="destructive" type="button" disabled={total === 0} title={total === 0 ? i18nText("recycleBin.emptyTrashDisabled", {}, "asset-library") : undefined} onClick={() => setEmptyOpen(true)}><Trash2 />{i18nText("recycleBin.emptyTrash", {}, "asset-library")}</Button> : null}
+        </ListToolbar>
+        <AssetTable assets={items} selectedIds={selectedIds} onSelectionChange={permissions.canDelete ? setSelectedIds : undefined} onOpen={() => undefined} actions={(asset) => <>
+          {permissions.canDelete ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.616172e03e8b", { value0: asset.display_name }, "asset-library")} onClick={() => void restore(asset)}><RotateCcw /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.d14372512e76", {}, "asset-library")}</TooltipContent></Tooltip> : null}
+          {permissions.canDelete ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.ae340fd514c4", { value0: asset.display_name }, "asset-library")} onClick={() => setDeleteTargets([asset])}><Trash2 /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.65839d94028d", {}, "asset-library")}</TooltipContent></Tooltip> : null}
+        </>} />
+        <ListPagination total={total} itemCount={items.length} pageIndex={pageNum} pageSize={pageSize} pageCount={pageCount} loading={query.isFetching} pageSizeOptions={pageSizes} onPageChange={(nextPage) => { setSelectedIds(new Set()); setPageNum(nextPage); }} onPageSizeChange={(nextSize) => { setSelectedIds(new Set()); setPageSize(nextSize); setPageNum(0); }} />
+      </ListShell>
+      {deleteTargets.length > 0 ? <AssetDeleteDialog items={deleteTargets.map((asset) => ({ id: asset.id, name: asset.display_name }))} permanent onClose={() => setDeleteTargets([])} onDelete={deleteSelected} onCompleted={(result) => completeDelete(result, false)} /> : null}
+      {emptyOpen ? <AssetDeleteDialog items={items.map((asset) => ({ id: asset.id, name: asset.display_name }))} scope="trash" permanent onClose={() => setEmptyOpen(false)} onDelete={async () => unwrap(await empty_asset_trash())} onCompleted={(result) => completeDelete(result, true)} /> : null}
+    </section>
   );
 }
 

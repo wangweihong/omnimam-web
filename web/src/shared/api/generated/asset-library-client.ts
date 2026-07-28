@@ -363,6 +363,11 @@ export interface BatchAssetItem {
   id: string;
 }
 
+export interface BatchDeleteAssetsRequest {
+  items: BatchAssetItem[];
+  hard_delete?: boolean;
+}
+
 export interface BatchLabelRequest {
   items: BatchAssetItem[];
   labels_to_upsert?: Labels;
@@ -415,6 +420,22 @@ export interface PermanentDeleteResult {
   deleted: boolean;
   deleted_blob_ids: string[];
   retained_blob_ids: string[];
+}
+
+export interface BatchDeleteAssetResult {
+  id: string;
+  success: boolean;
+  hard_delete: boolean;
+  asset?: UserAsset | null;
+  permanent_delete?: PermanentDeleteResult | null;
+  error?: BusinessError | null;
+}
+
+export interface BatchDeleteAssetsResponse {
+  total: number;
+  success: number;
+  fail: number;
+  results: BatchDeleteAssetResult[];
 }
 
 export interface CreateCanonicalVersionRequest {
@@ -723,6 +744,7 @@ export interface UpdateAssetParams {
 
 export interface DeleteAssetParams {
   asset_id: string;
+  hard_delete?: boolean;
 }
 
 export interface RestoreAssetParams {
@@ -931,8 +953,8 @@ export async function update_asset(params: UpdateAssetParams, body: UpdateAssetR
   return apiClient.patch<UserAsset | BusinessError>("/assets/" + encodeURIComponent(params.asset_id), body, { ...options });
 }
 
-export async function delete_asset(params: DeleteAssetParams, options: RequestOptions = {}): Promise<UserAsset | BusinessError> {
-  return apiClient.delete<UserAsset | BusinessError>("/assets/" + encodeURIComponent(params.asset_id), { ...options });
+export async function delete_asset(params: DeleteAssetParams, options: RequestOptions = {}): Promise<UserAsset | PermanentDeleteResult | BusinessError> {
+  return apiClient.delete<UserAsset | PermanentDeleteResult | BusinessError>("/assets/" + encodeURIComponent(params.asset_id), { ...options, query: pickQuery(params, ["hard_delete"]) });
 }
 
 export async function restore_asset(params: RestoreAssetParams, options: RequestOptions = {}): Promise<UserAsset | BusinessError> {
@@ -941,6 +963,14 @@ export async function restore_asset(params: RestoreAssetParams, options: Request
 
 export async function permanently_delete_asset(params: PermanentlyDeleteAssetParams, options: RequestOptions = {}): Promise<PermanentDeleteResult | BusinessError> {
   return apiClient.delete<PermanentDeleteResult | BusinessError>("/assets/" + encodeURIComponent(params.asset_id) + "/permanent", { ...options });
+}
+
+export async function batch_delete_assets(body: BatchDeleteAssetsRequest, options: RequestOptions = {}): Promise<BatchDeleteAssetsResponse | BusinessError> {
+  return apiClient.post<BatchDeleteAssetsResponse | BusinessError>("/assets/batch-delete", body, { ...options });
+}
+
+export async function empty_asset_trash(options: RequestOptions = {}): Promise<BatchDeleteAssetsResponse | BusinessError> {
+  return apiClient.post<BatchDeleteAssetsResponse | BusinessError>("/assets/trash/empty", undefined, { ...options });
 }
 
 export async function batch_apply_asset_labels(body: BatchLabelRequest, options: RequestOptions = {}): Promise<BatchLabelResponse | BusinessError> {

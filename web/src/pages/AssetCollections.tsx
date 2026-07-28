@@ -7,6 +7,7 @@ import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/ToastViewport";
 import { AssetBrowser } from "../components/ui/asset-browser";
 import { AssetContextMenuItems } from "../components/ui/asset-context-menu-items";
+import { AssetDeleteDialog, createSingleDeleteResponse } from "../components/ui/asset-delete-dialog";
 import { AssetRenameDialog } from "../components/ui/asset-rename-dialog";
 import { clampAssetCardSize, getNextAssetViewMode, useAssetWorkspaceStore, type AssetSortField, type AssetSortOrder } from "../components/ui/asset-workspace-state";
 import { Button } from "../components/ui/button";
@@ -245,21 +246,10 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
     }
   }
 
-  async function confirmDeleteAsset() {
-    if (!deleteAssetTarget) return;
-    setDeleteBusy(true);
-    setDeleteError(undefined);
-    try {
-      await unwrap(await delete_asset({ asset_id: deleteAssetTarget.id }));
-      toast.success(i18nText("auto.704f0c3b4f7e", {}, "asset-library"), deleteAssetTarget.display_name);
-      setDeleteAssetTarget(undefined);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
-      await invalidateCollections(queryClient);
-    } catch (caught) {
-      setDeleteError(caught);
-    } finally {
-      setDeleteBusy(false);
-    }
+  async function deleteAsset(hardDelete: boolean) {
+    if (!deleteAssetTarget) throw new Error(i18nText("collections.assetActionFailed", {}, "asset-library"));
+    const deleted = unwrap(await delete_asset({ asset_id: deleteAssetTarget.id, hard_delete: hardDelete }));
+    return createSingleDeleteResponse(deleteAssetTarget.id, hardDelete, deleted);
   }
 
   const openFullDetails = (asset: UserAsset) => navigate(`/assets/library/${encodeURIComponent(asset.id)}/details${location.search}`, {
@@ -422,7 +412,11 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
       /> : null}
       {renameAssetTarget ? <AssetRenameDialog asset={renameAssetTarget} onClose={() => setRenameAssetTarget(undefined)} onSaved={async (updated) => { setRenameAssetTarget(undefined); toast.success(i18nText("workspace.renameSuccess", {}, "asset-library"), updated.display_name); await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root }); await invalidateCollections(queryClient); }} /> : null}
       {deleteCollectionTarget ? <ConfirmDialog title={i18nText("collections.delete", {}, "asset-library")} description={i18nText("collections.deleteDescription", { name: deleteCollectionTarget.name }, "asset-library")} confirmLabel={i18nText("collections.delete", {}, "asset-library")} tone="danger" busy={deleteBusy} error={deleteError} onCancel={() => setDeleteCollectionTarget(undefined)} onConfirm={confirmDeleteCollection} /> : null}
-      {deleteAssetTarget ? <ConfirmDialog title={i18nText("auto.a55aeedc116e", {}, "asset-library")} description={i18nText("auto.bdb6208818ea", { value0: deleteAssetTarget.display_name }, "asset-library")} confirmLabel={i18nText("auto.a55aeedc116e", {}, "asset-library")} tone="danger" busy={deleteBusy} error={deleteError} onCancel={() => setDeleteAssetTarget(undefined)} onConfirm={confirmDeleteAsset} /> : null}
+      {deleteAssetTarget ? <AssetDeleteDialog items={[{ id: deleteAssetTarget.id, name: deleteAssetTarget.display_name }]} onClose={() => setDeleteAssetTarget(undefined)} onDelete={deleteAsset} onCompleted={async (_result, hardDelete) => {
+        toast.success(hardDelete ? i18nText("recycleBin.deleteSuccess", {}, "asset-library") : i18nText("auto.704f0c3b4f7e", {}, "asset-library"), deleteAssetTarget.display_name);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.assets.root });
+        await invalidateCollections(queryClient);
+      }} /> : null}
     </section>
   );
 }
