@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 1039b76480f5cd54a1020e82d56bff05885af5b8
-tag: spec-v1.7.11
+commit: 52fae755aaaefefec09f4cad33e429e998bf1edc
+tag: spec-v1.7.13
 domains:
   - ai-chatting
   - application-platform
@@ -31,3 +31,5 @@ notes:
   - spec-v1.7.9 enables repeated ComfyUI template conversion with direct EngineInstance validation and multilingual capability options
   - spec-v1.7.10 adds a dedicated duplicate EngineInstance name error
   - spec-v1.7.11 adds idempotent manual TaskSchedule runs and trigger attribution
+  - spec-v1.7.12 adds Asset Library batch/direct hard deletion and trash emptying
+  - spec-v1.7.13 adds durable ApplicationRun history and terminal AtomicTask projection

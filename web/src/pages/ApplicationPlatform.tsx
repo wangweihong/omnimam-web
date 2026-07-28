@@ -42,6 +42,7 @@ import {
   list_application_engine_types,
   list_application_template_versions,
   list_application_templates,
+  list_application_runs,
   list_application_versions,
   list_applications,
   list_engine_capability_bindings,
@@ -103,10 +104,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { queryKeys } from "../shared/query-keys";
 import { ApplicationRunArtifactTable } from "../components/ui/application-run-artifact-table";
+import { ApplicationVersionContractSummary } from "../components/ui/application-version-contract-summary";
 import {
   canMutateEngineCapabilityBinding,
   isManuallySelectableProviderCapability,
 } from "../shared/provider-capability-policy";
+import { buildApplicationVersionContract } from "../shared/application-template-contract";
 
 import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 
@@ -454,12 +457,14 @@ export function ApplicationDetail() {
     setLoading(true);
     setError(null);
     try {
-      const [applicationResp, versionResp] = await Promise.all([
+      const [applicationResp, versionResp, runResp] = await Promise.all([
         get_application({ application_id: applicationId }),
         list_application_versions({ application_id: applicationId, page_num: 0, page_size: 50, sort_field: "created_at", sort_order: "desc" }),
+        list_application_runs({ application_id: applicationId, page_num: 0, page_size: 20, sort_field: "created_at", sort_order: "desc" }),
       ]);
       setApplication(unwrap(applicationResp));
       setVersions((versionResp.items || []).map(asApplicationVersion));
+      setRuns(unwrap(runResp).items || []);
     } catch (loadError) {
       setError(loadError);
     } finally {
@@ -1107,7 +1112,7 @@ export function ApplicationTemplateDetail() {
         </div>
       ) : !loading ? <div className="panel task-detail-empty">{i18nText("auto.81ae26cd63ae", {}, "application-platform")}</div> : null}
       {dialog === "version" && template ? <TemplateVersionDialog template={template} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
-      {dialog === "application" && selectedVersion ? <TemplateApplicationDialog version={selectedVersion} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitApplication} /> : null}
+      {dialog === "application" && selectedVersion && template ? <TemplateApplicationDialog template={template} version={selectedVersion} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitApplication} /> : null}
     </section>
   );
 }
@@ -1263,7 +1268,7 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
           <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
           <span>{run.atomic_task_id || "-"}</span>
           <span><StatusBadge value={run.task_creation_status} /></span>
-          <span>{run.task_status_projection || "-"}</span>
+          <span><StatusBadge value={run.atomic_task?.status || run.task_status_projection || "-"} /></span>
           <span>{run.source_revision}</span>
           <span>{run.artifacts.length ? run.artifacts.map((artifact) => `${artifact.output_key}:${artifact.artifact_processing_status}/${artifact.artifact_registration_status}`).join(", ") : run.failure_summary || "-"}</span>
         </div>
@@ -1842,76 +1847,81 @@ type TemplateApplicationCreateBody = {
   parameter_policies: JsonObject;
 };
 
-function TemplateApplicationDialog({ version, busy, error, onCancel, onSubmit }: { version: LocalTemplateVersion; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: TemplateApplicationCreateBody) => void }) {
-  const validateApp = useFormGuard(applicationFormSchema());
-  const validateVersion = useFormGuard(applicationVersionFormSchema());
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [visibility, setVisibility] = useState<"private" | "global">("private");
-  const [runEnabled, setRunEnabled] = useState(true);
-  const [canvasEnabled, setCanvasEnabled] = useState(true);
-  const [copyEnabled, setCopyEnabled] = useState(false);
-  const [presetEnabled, setPresetEnabled] = useState(false);
-  const [semanticVersion, setSemanticVersion] = useState("1.0.0");
-  const [inputSchema, setInputSchema] = useState(defaultInputSchema);
-  const [outputSchema, setOutputSchema] = useState(defaultOutputSchema);
-  const [policies, setPolicies] = useState(defaultParameterPolicies);
+function TemplateApplicationDialog({ template, version, busy, error, onCancel, onSubmit }: { template: ApplicationTemplate; version: LocalTemplateVersion; busy: boolean; error: unknown; onCancel: () => void; onSubmit: (body: TemplateApplicationCreateBody) => void }) {
+  const contract = useMemo(() => buildApplicationVersionContract(version.template_contract), [version.template_contract]);
+  const schema = useMemo(() => z.object({
+    name: requiredTextSchema(),
+    description: z.string(),
+    visibility: z.enum(["private", "global"]),
+    run_enabled: z.boolean(),
+    canvas_enabled: z.boolean(),
+    copy_enabled: z.boolean(),
+    preset_enabled: z.boolean(),
+    semantic_version: semanticVersionSchema(),
+  }), []);
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: template.name,
+      description: template.description || "",
+      visibility: "private",
+      run_enabled: true,
+      canvas_enabled: true,
+      copy_enabled: false,
+      preset_enabled: false,
+      semantic_version: "1.0.0",
+    },
+  });
+  const values = form.watch();
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      validateApp({ name, visibility, run_enabled: runEnabled, canvas_enabled: canvasEnabled, copy_enabled: copyEnabled, preset_enabled: presetEnabled });
-      validateVersion({ semantic_version: semanticVersion, application_template_version_id: version.id, input_schema: inputSchema, output_schema: outputSchema, parameter_policies: policies });
-    } catch {
-      return;
-    }
+  function submit(values: z.infer<typeof schema>) {
     onSubmit({
-      name: name.trim(),
-      description: description.trim() || undefined,
-      visibility,
-      run_enabled: runEnabled,
-      canvas_enabled: canvasEnabled,
-      copy_enabled: copyEnabled,
-      preset_enabled: presetEnabled,
-      semantic_version: semanticVersion.trim(),
-      input_schema: parseJsonObject(inputSchema, i18nText("auto.75c36848b52b", {}, "application-platform")),
-      output_schema: parseJsonObject(outputSchema, i18nText("auto.5dd0179462d3", {}, "application-platform")),
-      parameter_policies: parseJsonObject(policies, i18nText("auto.0016acf2a9d4", {}, "application-platform"))
+      name: values.name.trim(),
+      description: values.description.trim() || undefined,
+      visibility: values.visibility,
+      run_enabled: values.run_enabled,
+      canvas_enabled: values.canvas_enabled,
+      copy_enabled: values.copy_enabled,
+      preset_enabled: values.preset_enabled,
+      semantic_version: values.semantic_version.trim(),
+      input_schema: contract.input_schema,
+      output_schema: contract.output_schema,
+      parameter_policies: contract.parameter_policies,
     });
   }
 
   return (
     <ModalFrame title={i18nText("auto.ede1d32d4346", {}, "application-platform")} error={error} busy={busy} onCancel={onCancel}>
-      <form className="settings-form" onSubmit={submit}>
+      <form className="settings-form" onSubmit={form.handleSubmit(submit)}>
         <InfoStrip items={[[i18nText("auto.7ae9c1afc100", {}, "application-platform"), version.id], [i18nText("auto.0849562a58c2", {}, "application-platform"), version.capability_source_type], ["Revision", version.source_revision]]} />
         <FormSection title={i18nText("auto.304d032ea703", {}, "application-platform")}>
           <FormGrid>
-            <RequiredText label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} value={name} onChange={setName} />
-            <RequiredText label={i18nText("auto.eb850872199a", {}, "application-platform")} value={semanticVersion} onChange={setSemanticVersion} />
+            <FormFieldRow label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} required error={form.formState.errors.name?.message}>
+              <Input {...form.register("name")} aria-label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} aria-required="true" />
+            </FormFieldRow>
+            <FormFieldRow label={i18nText("auto.eb850872199a", {}, "application-platform")} required error={form.formState.errors.semantic_version?.message}>
+              <Input {...form.register("semantic_version")} aria-label={i18nText("auto.eb850872199a", {}, "application-platform")} aria-required="true" />
+            </FormFieldRow>
           </FormGrid>
         </FormSection>
         <FormSection title={i18nText("auto.e9cb0684b2fc", {}, "application-platform")}>
-          <FormGrid>
-            <FormGridItem fullWidth><JsonField label={i18nText("auto.75c36848b52b", {}, "application-platform")} value={inputSchema} onChange={setInputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label={i18nText("auto.5dd0179462d3", {}, "application-platform")} value={outputSchema} onChange={setOutputSchema} required /></FormGridItem>
-            <FormGridItem fullWidth><JsonField label={i18nText("auto.0016acf2a9d4", {}, "application-platform")} value={policies} onChange={setPolicies} required /></FormGridItem>
-          </FormGrid>
+          <ApplicationVersionContractSummary inputs={contract.inputs} outputs={contract.outputs} />
         </FormSection>
         <MoreSettings configuredCount={countConfigured(
-          Boolean(description.trim()),
-          visibility !== "private",
-          !runEnabled,
-          !canvasEnabled,
-          copyEnabled,
-          presetEnabled
+          Boolean(values.description.trim()),
+          values.visibility !== "private",
+          !values.run_enabled,
+          !values.canvas_enabled,
+          values.copy_enabled,
+          values.preset_enabled
         )}>
           <FormGrid>
-            <FormGridItem fullWidth><TextareaField label={i18nText("auto.6a2221395e50", {}, "application-platform")} value={description} onChange={setDescription} rows={2} /></FormGridItem>
-            <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility} onChange={(value) => setVisibility(value as "private" | "global")} options={[["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />
-            <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={runEnabled} onChange={setRunEnabled} />
-            <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={canvasEnabled} onChange={setCanvasEnabled} />
-            <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={copyEnabled} onChange={setCopyEnabled} />
-            <CheckboxField label={i18nText("auto.bf218da98594", {}, "application-platform")} checked={presetEnabled} onChange={setPresetEnabled} />
+            <FormGridItem fullWidth><FormFieldRow label={i18nText("auto.6a2221395e50", {}, "application-platform")}><Textarea {...form.register("description")} className="!min-h-[72px] font-sans" rows={2} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} /></FormFieldRow></FormGridItem>
+            <Controller control={form.control} name="visibility" render={({ field }) => <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={field.value} onChange={field.onChange} options={[["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />} />
+            <Controller control={form.control} name="run_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
+            <Controller control={form.control} name="canvas_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
+            <Controller control={form.control} name="copy_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.e62fc249631a", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
+            <Controller control={form.control} name="preset_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.bf218da98594", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
           </FormGrid>
         </MoreSettings>
         <DialogActions busy={busy} onCancel={onCancel} submitLabel={i18nText("auto.25c9cb0a56d6", {}, "application-platform")} />

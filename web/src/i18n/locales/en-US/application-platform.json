@@ -103,6 +103,14 @@
     "noParameters": "This capability variant has no configurable parameters",
     "confirmParameters": "Confirm parameters"
   },
+  "templateApplication": {
+    "inputs": "Application inputs",
+    "outputs": "Application outputs",
+    "noInputs": "This template has no exposed inputs",
+    "noOutputs": "This template has no available outputs",
+    "required": "Required",
+    "connectable": "Connectable"
+  },
   "workflowTest": {
     "dagGroup": "DAG group",
     "viewDagGroup": "View DAG group details",

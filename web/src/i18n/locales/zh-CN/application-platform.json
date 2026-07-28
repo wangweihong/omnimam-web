@@ -103,6 +103,14 @@
     "noParameters": "该能力组合没有可配置参数",
     "confirmParameters": "确认参数"
   },
+  "templateApplication": {
+    "inputs": "应用输入",
+    "outputs": "应用输出",
+    "noInputs": "该模板没有可暴露的输入字段",
+    "noOutputs": "该模板没有可用输出字段",
+    "required": "必填",
+    "connectable": "可连线"
+  },
   "workflowTest": {
     "dagGroup": "DAG 组",
     "viewDagGroup": "查看 DAG 组详情",

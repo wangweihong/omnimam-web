@@ -867,6 +867,11 @@ export interface ApplicationRun {
   resource_version: number;
 }
 
+export interface ApplicationRunListResponse {
+  total: number;
+  items: ApplicationRun[];
+}
+
 export interface ApplicationArtifactRef {
   id: string;
   application_run_id: string;
@@ -1137,6 +1142,14 @@ export interface ResolveApplicationRuntimeFormParams {
   application_id: string;
 }
 
+export interface ListApplicationRunsParams {
+  application_id: string;
+  page_num?: number;
+  page_size?: number;
+  sort_field?: "created_at" | "updated_at";
+  sort_order?: "asc" | "desc";
+}
+
 export interface CreateApplicationRunParams {
   application_id: string;
 }
@@ -1343,6 +1356,10 @@ export async function publish_application_version(params: PublishApplicationVers
 
 export async function resolve_application_runtime_form(params: ResolveApplicationRuntimeFormParams, body: RuntimeFormResolveRequest, options: RequestOptions = {}): Promise<RuntimeFormSchema | ErrorResponse> {
   return apiClient.post<RuntimeFormSchema | ErrorResponse>("/applications/" + encodeURIComponent(params.application_id) + "/runtime-form", body, { ...options });
+}
+
+export async function list_application_runs(params: ListApplicationRunsParams, options: RequestOptions = {}): Promise<ApplicationRunListResponse | ErrorResponse> {
+  return apiClient.get<ApplicationRunListResponse | ErrorResponse>("/applications/" + encodeURIComponent(params.application_id) + "/runs", { ...options, query: pickQuery(params, ["page_num","page_size","sort_field","sort_order"]) });
 }
 
 export async function create_application_run(params: CreateApplicationRunParams, body: ApplicationRunCreateRequest, options: RequestOptions = {}): Promise<ApplicationRun | ErrorResponse> {
