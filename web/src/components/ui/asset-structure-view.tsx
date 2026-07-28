@@ -4,7 +4,9 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  Handle,
   MarkerType,
+  Position,
   ReactFlow,
   type Edge,
   type Node,
@@ -31,13 +33,17 @@ import {
 import {
   formatDateTime,
   getAssetMediaTypeLabel,
+  getAssetSourceTypeLabel,
   getAssetRepresentationTypeLabel,
+  getAssetVersionSourceTypeLabel,
   getLocalizedErrorMessage,
+  getStatusLabel,
   translate as i18nText,
 } from "@/i18n";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 interface AssetStructureViewProps {
   detail: AssetDetail;
@@ -317,7 +323,7 @@ function StructureNodeDialog({ node, canReadStorage, blob, blobLoading, blobErro
         ) : storageError ? (
           <StructureState title={getLocalizedErrorMessage(storageError)} />
         ) : record ? (
-          <StructureRecord value={record} />
+          <StructureRecord kind={kind} value={record} />
         ) : (
           <StructureState title={i18nText("workspace.noNodeDetails", {}, "asset-library")} />
         )}
@@ -326,14 +332,14 @@ function StructureNodeDialog({ node, canReadStorage, blob, blobLoading, blobErro
   );
 }
 
-function StructureRecord({ value }: { value: unknown }) {
-  const record = value as Record<string, unknown>;
+function StructureRecord({ kind, value }: { kind: StructureNodeData["kind"]; value: unknown }) {
+  const fields = getStructureRecordFields(kind, value);
   return (
     <dl className="asset-structure-record">
-      {Object.entries(record).map(([key, item]) => (
-        <div key={key}>
-          <dt>{key}</dt>
-          <dd>{formatRecordValue(item)}</dd>
+      {fields.map((field) => (
+        <div key={field.label}>
+          <dt>{field.label}</dt>
+          <dd>{field.truncate && typeof field.value === "string" ? <OverflowTooltip value={field.value} /> : field.value}</dd>
         </div>
       ))}
     </dl>
@@ -354,8 +360,10 @@ function StructureFlowNode({ data }: NodeProps<StructureNode>) {
             : Database;
   return (
     <div className="asset-structure-node-content">
-      <span><Icon aria-hidden="true" /><strong>{data.label}</strong></span>
+      <Handle type="target" position={Position.Left} />
+      <span><Icon aria-hidden="true" /><OverflowTooltip value={data.label} as="strong" /></span>
       {data.caption ? <small>{data.caption}</small> : null}
+      <Handle type="source" position={Position.Right} />
     </div>
   );
 }
@@ -381,11 +389,114 @@ function combineQueryState(first: { isLoading: boolean; error: unknown; refetch:
   };
 }
 
-function formatRecordValue(value: unknown) {
-  if (value === null || value === undefined || value === "") return "-";
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);
-  if (typeof value === "object") return <pre>{JSON.stringify(value, null, 2)}</pre>;
-  return String(value);
+function getStructureRecordFields(kind: StructureNodeData["kind"], value: unknown): Array<{ label: string; value: React.ReactNode; truncate?: boolean }> {
+  const record = value as Record<string, unknown>;
+  const text = (key: string) => i18nText(`workspace.nodeDetails.${key}`, {}, "asset-library");
+  const field = (key: string, fieldValue: unknown, truncate = false) => ({
+    label: text(key),
+    value: typeof fieldValue === "string" || typeof fieldValue === "number" ? fieldValue : "-",
+    truncate,
+  });
+  const date = (fieldValue: unknown) => typeof fieldValue === "string" ? formatDateTime(fieldValue) : "-";
+  const yesNo = (fieldValue: unknown) => i18nText(fieldValue ? "storage.yes" : "storage.no", {}, "asset-library");
+
+  switch (kind) {
+    case "asset":
+      return [
+        field("name", record.display_name, true),
+        field("mediaType", getAssetMediaTypeLabel(String(record.media_type ?? ""))),
+        field("status", getStatusLabel(String(record.status ?? ""))),
+        field("source", getAssetSourceTypeLabel(String(record.source_type ?? ""))),
+        field("size", formatBytes(Number(record.size_bytes) || 0)),
+        field("createdAt", date(record.created_at)),
+        field("updatedAt", date(record.updated_at)),
+      ];
+    case "version":
+      return [
+        field("version", `v${record.version_no ?? "-"}`),
+        field("status", getStatusLabel(String(record.status ?? ""))),
+        field("source", getAssetVersionSourceTypeLabel(String(record.source_type ?? ""))),
+        field("profileVersion", record.profile_version),
+        field("progress", `${record.completed_count ?? 0} / ${record.expected_count ?? 0}`),
+        field("failedCount", record.failed_count ?? 0),
+        field("note", record.version_note || "-"),
+        field("createdAt", date(record.created_at)),
+        field("updatedAt", date(record.updated_at)),
+      ];
+    case "representation":
+      return [
+        field("representationType", getAssetRepresentationTypeLabel(String(record.representation_type ?? ""))),
+        field("status", getStatusLabel(String(record.status ?? ""))),
+        field("format", record.format || "-"),
+        field("mimeType", record.mime_type || "-"),
+        field("profile", record.profile || "-"),
+        field("profileVersion", record.profile_version || "-"),
+        field("required", yesNo(record.required)),
+        field("retryCount", record.retry_count ?? 0),
+        field("error", record.error_detail || record.error_code || "-"),
+        field("createdAt", date(record.created_at)),
+        field("updatedAt", date(record.updated_at)),
+      ];
+    case "blob":
+      return [
+        field("name", record.name || "-", true),
+        field("status", getStatusLabel(String(record.status ?? ""))),
+        field("mimeType", record.mime_type || "-"),
+        field("size", formatBytes(Number(record.size_bytes) || 0)),
+        field("description", record.description || "-"),
+        field("createdAt", date(record.created_at)),
+        field("updatedAt", date(record.updated_at)),
+      ];
+    case "backend":
+      return [
+        field("name", record.name || "-", true),
+        field("type", getStorageBackendTypeLabel(record.type)),
+        field("description", record.description || "-"),
+        field("enabled", yesNo(record.enabled)),
+        field("readonly", yesNo(record.readonly)),
+        field("quota", Number(record.quota) > 0 ? formatBytes(Number(record.quota)) : i18nText("storage.unlimited", {}, "asset-library")),
+        field("createdAt", date(record.created_at)),
+        field("updatedAt", date(record.updated_at)),
+      ];
+    case "reference":
+      return [
+        field("name", record.source_label || "-", true),
+        field("sourceType", text(String(record.source_type ?? "unknown"))),
+        field("versionPolicy", text(String(record.version_policy ?? "unknown"))),
+        field("createdAt", date(record.created_at)),
+      ];
+    case "usage":
+      return [
+        field("name", record.source_label || "-", true),
+        field("sourceType", text(String(record.source_type ?? "unknown"))),
+      ];
+    default:
+      return [];
+  }
+}
+
+function OverflowTooltip({ value, as = "span" }: { value: string; as?: "span" | "strong" }) {
+  const Trigger = as;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Trigger className="asset-structure-truncated" tabIndex={0}>{value}</Trigger>
+      </TooltipTrigger>
+      <TooltipContent>{value}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function getStorageBackendTypeLabel(value: unknown) {
+  const type = typeof value === "string" ? value : "unknown";
+  return i18nText(`storageBackendTypes.${type}`, {}, "asset-library");
+}
+
+function formatBytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`;
+  return `${(value / 1024 ** 3).toFixed(1)} GB`;
 }
 
 function unwrap<T>(value: T | BusinessError): T {

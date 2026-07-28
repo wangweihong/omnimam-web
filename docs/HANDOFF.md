@@ -2,30 +2,38 @@
 
 ## Current project goal
 
-Restore double-click navigation from a parent collection into its child collections in the Asset Library workspace.
+Fix the Asset Detail structure graph so relationships render with visible connections and node details use localized, user-facing fields without exposing UUIDs.
 
 ## Completed work in this session
 
-1. Traced collection navigation through `CollectionFolderBrowser`, `AssetCollectionsPage`, and the enclosing `AssetBrowser`.
-2. Identified that grid-mode `AssetBrowser` treated child collection cards as blank marquee-selection space, captured the pointer on mouse-down, and prevented reliable double-click delivery.
-3. Added a stable `data-collection-id` marker to collection cards.
-4. Excluded collection cards from the parent browser's marquee-selection and blank-context-menu handlers.
-5. Added a regression test covering a child collection embedded inside `AssetBrowser`.
-6. Verified two-level navigation with live local data: double-clicked root collection `xxx`, then child collection `sssfff`, and confirmed the child URL and heading.
+1. Read the required SSOT product workflow and Web implementation rules, then checked the released Asset Library S1/S2 relationship, lineage, reference, representation, and storage contracts.
+2. Identified that the custom React Flow node rendered no `Handle` elements, so declared edges had no endpoints and were not drawn.
+3. Added left target and right source handles to every structure node and styled them consistently with the graph.
+4. Replaced raw `Object.entries(record)` node-detail rendering with curated fields per node type: Asset, Version, Representation, Blob, Storage Backend, Reference, and Usage.
+5. Added Chinese and English labels for all displayed business fields and reference/version-policy enum values.
+6. Removed IDs and raw object dumps from node dialogs, including asset/user/version/representation/blob/backend/source IDs and nested UUID-bearing metadata.
+7. Added regression coverage for graph handles, localized detail labels, readable size formatting, and UUID-field suppression.
+8. Added complete localized storage backend type labels for `local`, `s3`, `minio`, `oss`, `cos`, and `azure_blob`; the backend detail no longer displays raw contract enum values.
+9. Added reusable overflow handling for structure-node titles and readable name fields (including Blob/backend names): long values stay on one ellipsized line and reveal the complete value on mouse hover or keyboard focus.
 
 ## Files modified
 
 - `docs/HANDOFF.md`
-- `web/src/components/ui/asset-browser.component.test.tsx`
-- `web/src/components/ui/asset-browser.tsx`
-- `web/src/components/ui/collection-workspace.tsx`
-- `web/tsconfig.tsbuildinfo`
+- `web/src/components/ui/asset-structure-view.tsx`
+- `web/src/components/ui/asset-structure-view.test.tsx`
+- `web/src/i18n/locales/en-US/asset-library.json`
+- `web/src/i18n/locales/zh-CN/asset-library.json`
+- `web/src/styles/components.css`
+- `web/tsconfig.tsbuildinfo` (updated by TypeScript verification)
 
 ## Key architectural and design decisions
 
-- Collection cards use a dedicated `data-collection-id` interaction boundary instead of a broad `[role="button"]` exclusion, so blank-space marquee selection remains available without suppressing unrelated controls.
-- The fix remains inside shared collection/browser components and applies consistently to small and large grid modes.
-- Existing keyboard navigation and list-mode behavior are unchanged.
+- React Flow connection handles belong to the shared custom structure node so all hierarchy, lineage, reference, and usage edges use the same stable left-to-right endpoint model.
+- Node dialogs expose an explicit business-field allowlist per node type instead of rendering arbitrary API records. This prevents future contract fields, internal identifiers, or UUID-bearing nested objects from leaking into the UI.
+- Storage backend types use a dedicated bilingual enum map, with a regression test requiring every currently contracted type to have both Chinese and English labels.
+- Long structure names use the shared shadcn/Radix Tooltip with a focusable trigger, preserving both compact layout and keyboard accessibility.
+- API contracts and generated clients remain unchanged; localization and presentation are implemented only in the Web layer.
+- Administrator-only storage inspection remains permission-gated. Even for administrators, the structure dialog now favors readable storage summaries over raw IDs and configuration dumps.
 
 ## API, schema, or configuration changes
 
@@ -33,23 +41,24 @@ Restore double-click navigation from a parent collection into its child collecti
 
 ## Verification completed
 
-- `npm test -- --run src/components/ui/asset-browser.component.test.tsx src/components/ui/collection-workspace.test.tsx`: 19/19 tests passed.
-- `npm run build`: passed; the existing large-chunk warning remains.
-- In-app browser verification passed on `http://127.0.0.1:5173` for library-root-to-collection and parent-to-child-collection double-click navigation.
-- Browser console contained no errors during verification.
+- `npm --prefix web test -- --run src/components/ui/asset-structure-view.test.tsx`: 6/6 tests passed.
+- `npm --prefix web run typecheck`: passed.
+- `npm --prefix web run check:i18n`: passed for 7 namespaces and 2 locales.
+- The local app shell opened successfully in the in-app browser. A full data-backed visual check was not possible because the test asset route had no available backend fixture in that browser session.
 
 ## Remaining work
 
-- No remaining work for this fix.
+- No implementation work remains for this fix.
+- If a seeded local Asset Library backend is available, perform one final visual smoke test on a real Asset Detail hierarchy, lineage, and reference graph.
 
 ## Known issues and risks
 
-- The production build retains its existing chunk-size warning.
-- Untracked `docs/AGENTS.md.bk` predates this session and remains intentionally uncommitted.
+- Lineage layout remains the existing vertical placement logic; this task only restores edge endpoints and does not redesign graph layout.
+- Untracked `docs/AGENTS.md.bk` predates this session and remains intentionally untouched.
 
 ## Recommended next task
 
-Continue with the next Asset Library interaction issue or the outstanding disposable-database deletion E2E matrix.
+Run the Asset Detail page against seeded data and visually verify hierarchy, lineage, reference connections, and Chinese node-detail copy.
 
 Next Prompt:
 

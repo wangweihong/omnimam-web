@@ -3,7 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
+import enAssetLibrary from "../../i18n/locales/en-US/asset-library.json";
+import zhAssetLibrary from "../../i18n/locales/zh-CN/asset-library.json";
 import { AssetStructureView } from "./asset-structure-view";
+import { TooltipProvider } from "./tooltip";
 
 const api = vi.hoisted(() => ({
   getLineage: vi.fn(),
@@ -78,18 +81,30 @@ function renderStructure(props: Partial<React.ComponentProps<typeof AssetStructu
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AssetStructureView
-        detail={detail}
-        canReadReferences={false}
-        canReadRepresentations
-        canReadStorage={false}
-        {...props}
-      />
+      <TooltipProvider>
+        <AssetStructureView
+          detail={detail}
+          canReadReferences={false}
+          canReadRepresentations
+          canReadStorage={false}
+          {...props}
+        />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }
 
 describe("AssetStructureView", () => {
+  it("localizes every storage backend type defined by the contract", () => {
+    const backendTypes = ["local", "s3", "minio", "oss", "cos", "azure_blob"] as const;
+
+    backendTypes.forEach((type) => {
+      expect(zhAssetLibrary.storageBackendTypes[type]).toBeTruthy();
+      expect(enAssetLibrary.storageBackendTypes[type]).toBeTruthy();
+    });
+    expect(zhAssetLibrary.storageBackendTypes.azure_blob).toBe("Azure Blob 存储");
+  });
+
   it("does not call reference endpoints without asset.reference.read", () => {
     renderStructure();
     fireEvent.click(screen.getByRole("tab", { name: "Lineage" }));
@@ -107,5 +122,35 @@ describe("AssetStructureView", () => {
     expect(screen.getByText("Storage backend information is restricted")).toBeInTheDocument();
     expect(api.getBlob).not.toHaveBeenCalled();
     expect(api.getBackend).not.toHaveBeenCalled();
+  });
+
+  it("renders graph connection handles for structure edges", () => {
+    const { container } = renderStructure();
+
+    expect(container.querySelectorAll(".react-flow__handle-left").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".react-flow__handle-right").length).toBeGreaterThan(0);
+  });
+
+  it("truncates long node names and exposes the complete value to hover and focus", () => {
+    const longName = "a-very-long-blob-or-asset-name-that-must-not-expand-the-structure-node.png";
+    const longNameDetail = { ...detail, asset: { ...detail.asset, display_name: longName } };
+    const { container } = renderStructure({ detail: longNameDetail });
+    const labels = container.querySelectorAll(".asset-structure-truncated");
+
+    expect(labels.length).toBeGreaterThan(0);
+    expect(Array.from(labels).some((label) => label.textContent === longName && label.getAttribute("tabindex") === "0")).toBe(true);
+  });
+
+  it("shows localized business fields without exposing UUID fields", () => {
+    const { container } = renderStructure();
+
+    fireEvent.click(screen.getAllByText("hero.png")[0]);
+
+    expect(screen.getByText("Media type")).toBeInTheDocument();
+    expect(screen.getByText("Source")).toBeInTheDocument();
+    expect(screen.getByText("4.0 KB")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("owner_user_id");
+    expect(container).not.toHaveTextContent("user-1");
+    expect(container).not.toHaveTextContent("asset-1");
   });
 });

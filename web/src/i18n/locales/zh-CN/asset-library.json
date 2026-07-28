@@ -21,6 +21,13 @@
     "videoTools": "视频工具", "frameViewer": "帧查看", "keyframes": "关键帧", "frameStep": "逐帧", "captureFrame": "截图", "waveformLoading": "正在生成音频波形", "waveformLabel": "音频波形", "waveformUnavailable": "无法生成音频波形",
     "referencePermissionRequired": "需要素材引用读取权限", "loadingStructure": "正在加载素材结构", "structureLoadFailed": "无法加载素材结构", "noLineage": "暂无来源血统", "noReferences": "暂无引用或使用位置",
     "representationsRestricted": "表现形式信息受限", "storageRestricted": "存储信息受限", "storageBackendRestricted": "存储后端信息受限", "storageBackend": "存储后端", "storagePermissionRequired": "仅管理员可以查看物理存储信息", "adminOnly": "仅管理员", "noNodeDetails": "暂无节点详情",
+    "nodeDetails": {
+      "name": "名称", "mediaType": "媒体类型", "status": "状态", "source": "来源", "size": "大小", "createdAt": "创建时间", "updatedAt": "更新时间",
+      "version": "版本", "profileVersion": "配置版本", "progress": "处理进度", "failedCount": "失败数量", "note": "版本备注",
+      "representationType": "表现形式", "format": "格式", "mimeType": "内容类型", "profile": "配置档案", "required": "是否必需", "retryCount": "重试次数", "error": "错误信息",
+      "description": "说明", "type": "类型", "enabled": "是否启用", "readonly": "是否只读", "quota": "配额",
+      "sourceType": "来源类型", "versionPolicy": "版本策略", "canvas": "画布", "application": "应用", "atomic_task": "原子任务", "application_run": "应用运行", "canvas_run": "画布运行", "collection": "集合", "asset_relation": "素材关系", "latest": "跟随最新版本", "pinned": "固定版本", "unknown": "未知"
+    },
     "collectionLoadFailed": "无法加载素材集合", "collectionBatchFailedTitle": "加入集合失败", "collectionBatchFailed": "{{count}} 项加入集合失败", "addSelectedCount": "加入 {{count}} 项",
     "renameAsset": "重命名", "assetName": "素材名称", "renameSuccess": "素材重命名成功", "renameFailed": "素材重命名失败", "nameTooLong": "素材名称不能超过 255 个字符", "openAsset": "查看素材"
   },
@@ -56,6 +63,7 @@
   "versionSourceTypes": { "upload": "上传", "artifact": "任务制品", "asset_edit": "素材编辑", "asset_conversion": "素材转换", "external_import": "外部导入" },
   "producerTypes": { "application_run": "应用运行", "canvas_run": "画布运行", "atomic_task": "原子任务" },
   "representationTypes": { "original": "原始内容", "canonical": "标准内容", "thumbnail": "缩略图", "preview": "预览", "playback": "播放文件", "package": "资源包", "manifest": "清单" },
+  "storageBackendTypes": { "local": "本地存储", "s3": "亚马逊 S3", "minio": "MinIO", "oss": "阿里云 OSS", "cos": "腾讯云 COS", "azure_blob": "Azure Blob 存储", "unknown": "未知" },
   "storage": {
     "expand": "展开技术与存储详情", "collapse": "收起技术与存储详情", "representation": "表现形式详情", "backend": "存储后端",
     "versionId": "素材版本 ID", "blobId": "Blob ID", "backendId": "存储后端 ID", "required": "必需", "metadata": "元数据", "errorDetail": "错误详情",

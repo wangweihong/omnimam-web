@@ -21,6 +21,13 @@
     "videoTools": "Video tools", "frameViewer": "Frame viewer", "keyframes": "Keyframes", "frameStep": "Step frame", "captureFrame": "Capture frame", "waveformLoading": "Generating audio waveform", "waveformLabel": "Audio waveform", "waveformUnavailable": "Unable to generate audio waveform",
     "referencePermissionRequired": "Asset reference read permission is required", "loadingStructure": "Loading asset structure", "structureLoadFailed": "Unable to load asset structure", "noLineage": "No lineage", "noReferences": "No references or usages",
     "representationsRestricted": "Representation information is restricted", "storageRestricted": "Storage information is restricted", "storageBackendRestricted": "Storage backend information is restricted", "storageBackend": "Storage backend", "storagePermissionRequired": "Only administrators can inspect physical storage", "adminOnly": "Administrators only", "noNodeDetails": "No node details",
+    "nodeDetails": {
+      "name": "Name", "mediaType": "Media type", "status": "Status", "source": "Source", "size": "Size", "createdAt": "Created", "updatedAt": "Updated",
+      "version": "Version", "profileVersion": "Profile version", "progress": "Processing progress", "failedCount": "Failed", "note": "Version note",
+      "representationType": "Representation", "format": "Format", "mimeType": "Content type", "profile": "Profile", "required": "Required", "retryCount": "Retries", "error": "Error",
+      "description": "Description", "type": "Type", "enabled": "Enabled", "readonly": "Read only", "quota": "Quota",
+      "sourceType": "Source type", "versionPolicy": "Version policy", "canvas": "Canvas", "application": "Application", "atomic_task": "Atomic task", "application_run": "Application run", "canvas_run": "Canvas run", "collection": "Collection", "asset_relation": "Asset relation", "latest": "Latest version", "pinned": "Pinned version", "unknown": "Unknown"
+    },
     "collectionLoadFailed": "Unable to load collections", "collectionBatchFailedTitle": "Unable to add assets", "collectionBatchFailed": "{{count}} assets could not be added", "addSelectedCount": "Add {{count}} assets",
     "renameAsset": "Rename", "assetName": "Asset name", "renameSuccess": "Asset renamed", "renameFailed": "Unable to rename asset", "nameTooLong": "Asset name cannot exceed 255 characters", "openAsset": "View asset"
   },
@@ -56,6 +63,7 @@
   "versionSourceTypes": { "upload": "Upload", "artifact": "Task artifact", "asset_edit": "Asset edit", "asset_conversion": "Asset conversion", "external_import": "External import" },
   "producerTypes": { "application_run": "Application run", "canvas_run": "Canvas run", "atomic_task": "Atomic task" },
   "representationTypes": { "original": "Original", "canonical": "Canonical", "thumbnail": "Thumbnail", "preview": "Preview", "playback": "Playback", "package": "Package", "manifest": "Manifest" },
+  "storageBackendTypes": { "local": "Local storage", "s3": "Amazon S3", "minio": "MinIO", "oss": "Alibaba Cloud OSS", "cos": "Tencent Cloud COS", "azure_blob": "Azure Blob Storage", "unknown": "Unknown" },
   "storage": {
     "expand": "Expand technical and storage details", "collapse": "Collapse technical and storage details", "representation": "Representation details", "backend": "Storage backend",
     "versionId": "Asset version ID", "blobId": "Blob ID", "backendId": "Storage backend ID", "required": "Required", "metadata": "Metadata", "errorDetail": "Error details",
