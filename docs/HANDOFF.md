@@ -15,12 +15,16 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 7. Extended the development mock with manual execution creation, duplicate-key replay, overlap skip, trigger attribution, and history insertion.
 8. Added interaction coverage for menu selection, confirmation, and UUID request body.
 9. Built and deployed `frontend:d1ee1aa` to the local `omnimam-frontend` container on port 9990.
+10. Fixed SYSTEM schedule actions being hidden because `/me` returns lowercase `admin`; shared admin-role detection now normalizes role casing and is regression-tested.
 
 ## Files added or modified
 
 - `SSOT_VERSION`
 - `ssot` submodule pin
 - `web/src/shared/api/generated/task-center-client.ts`
+- `web/src/shared/auth/features.ts`
+- `web/src/shared/auth/features.test.ts`
+- `web/src/App.tsx`
 - `web/src/pages/TaskCenter.tsx`
 - `web/src/pages/TaskCenter.test.tsx`
 - `web/src/i18n/locales/zh-CN/task-center.json`
@@ -48,6 +52,7 @@ Expose released `spec-v1.7.11` TaskSchedule manual runs in the Task Center UI wi
 - `npm run typecheck`: passed.
 - `npm run check:i18n`: passed for 7 namespaces and 2 locales.
 - `npm test -- --run src/pages/TaskCenter.test.tsx`: 5/5 passed.
+- `npm test -- --run src/shared/auth/features.test.ts src/pages/TaskCenter.test.tsx`: 10/10 passed after the lowercase-admin fix.
 - `npm run build`: passed; the existing large-chunk warning remains.
 - Full `npm test`: 115/116 passed; only the pre-existing AssetMediaViewer replay test failed.
 - `http://127.0.0.1:9990/task-center/schedules` returns the new production bundle, and its Nginx API proxy returns MANUAL execution fields from the deployed backend.

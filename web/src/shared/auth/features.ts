@@ -34,6 +34,13 @@ export function hasPermission(me: MeResponse | null, permission: string) {
   return permissions.includes(permission) || Boolean(legacyPermissionAliases[permission]?.some((alias) => permissions.includes(alias)));
 }
 
+export function isSystemAdmin(me: MeResponse | null) {
+  return Boolean(me?.roles.some((role) => {
+    const normalized = role.trim().toUpperCase();
+    return normalized === "ADMIN" || normalized === "SUPER_ADMIN";
+  }));
+}
+
 export function featureEnabled(flags: FeatureFlags | undefined, feature: string) {
   if (!feature) return true;
   return Boolean(flags?.[feature]);

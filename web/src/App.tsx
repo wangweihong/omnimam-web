@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, FolderTree, GitBranch, Images, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Trash2, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { featureEnabled, getMe, hasPermission, type MeResponse } from "@omnimam/shared";
+import { featureEnabled, getMe, hasPermission, isSystemAdmin, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
@@ -432,10 +432,6 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
-}
-
-function isSystemAdmin(me: MeResponse | null) {
-  return Boolean(me?.roles.some((role) => role === "ADMIN" || role === "SUPER_ADMIN"));
 }
 
 function taskCenterLandingPath(me: MeResponse | null, search: string) {
