@@ -1678,7 +1678,7 @@ function ConvertDialog({
         if (!open && !busy) onCancel();
       }}
     >
-      <DialogContent className="workflow-dialog workflow-convert-dialog">
+      <DialogContent variant="panel" className="workflow-convert-dialog">
         <DialogHeader>
           <DialogTitle>{i18nText("auto.a767d22b8729", {}, "application-platform")}</DialogTitle>
         </DialogHeader>

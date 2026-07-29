@@ -155,7 +155,7 @@ export function AssetDeleteDialog({
           ) : (
             <>
               <Button variant="outline" type="button" onClick={onClose} disabled={busy}>{i18nText("deleteDialog.cancel", {}, "asset-library")}</Button>
-              <Button variant="destructive" type="button" onClick={() => void submit()} disabled={busy || exceedsLimit || (scope === "items" && items.length === 0)}>
+              <Button variant="danger" type="button" onClick={() => void submit()} disabled={busy || exceedsLimit || (scope === "items" && items.length === 0)}>
                 {busy
                   ? i18nText("deleteDialog.deleting", {}, "asset-library")
                   : hardDelete

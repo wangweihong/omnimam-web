@@ -38,7 +38,7 @@ export function AssetBatchCollectionDialog({ assetIds, onClose, onSaved }: { ass
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className="asset-selector-dialog">
+      <DialogContent variant="panel" className="overflow-auto">
         <DialogHeader><DialogTitle>{i18nText("workspace.addToCollection", {}, "asset-library")}</DialogTitle></DialogHeader>
         <ApiErrorView error={collections.error} title={i18nText("workspace.collectionLoadFailed", {}, "asset-library")} />
         <ListTableViewport className="asset-batch-collection-list">

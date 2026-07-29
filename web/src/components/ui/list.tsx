@@ -31,6 +31,7 @@ function ListToolbar({
 function ListSearchField({
   className,
   inputClassName,
+  variant = "toolbar",
   "aria-label": ariaLabel,
   ...props
 }: React.ComponentProps<typeof Input> & { inputClassName?: string }) {
@@ -38,7 +39,7 @@ function ListSearchField({
   return (
     <div data-slot="list-search-field" className={cn("list-search-field", className)}>
       <Search aria-hidden="true" />
-      <Input className={inputClassName} aria-label={ariaLabel || t("list.search")} {...props} />
+      <Input variant={variant} className={cn("pl-8", inputClassName)} aria-label={ariaLabel || t("list.search")} {...props} />
     </div>
   )
 }
@@ -69,7 +70,11 @@ function ListSelectFilter({
     <div data-slot="list-select-filter" className={cn("list-select-filter", className)}>
       <span id={labelId}>{label}</span>
       <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-        <SelectTrigger aria-labelledby={labelId} className={cn("list-select-trigger", triggerClassName)}>
+        <SelectTrigger
+          variant="toolbar"
+          aria-labelledby={labelId}
+          className={cn("min-w-34 max-[720px]:flex-1", triggerClassName)}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

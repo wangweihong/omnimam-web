@@ -1,0 +1,7 @@
+/*
+ * Font resource boundary.
+ *
+ * Only font resource declarations such as future @font-face rules belong
+ * here. Semantic font roles and fallback stacks are owned by tokens.css.
+ * This migration intentionally adds or changes no font resources.
+ */

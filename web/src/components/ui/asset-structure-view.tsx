@@ -13,7 +13,6 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
 import { Boxes, Database, GitBranch, HardDrive, Link2, LockKeyhole, Network } from "lucide-react";
 
 import {

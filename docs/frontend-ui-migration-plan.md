@@ -64,7 +64,6 @@ web/src/
 │   ├── Dashboard.tsx              # 工作台
 │   ├── Assets.tsx                 # 用户素材工作空间
 │   ├── AIChat.tsx                 # AI 对话工作空间
-│   ├── AIChat.css                 # AI Chat 页面局部样式
 │   ├── ApplicationPlatform.tsx    # 应用、模板、引擎和模板详情
 │   ├── TaskCenter.tsx             # 任务列表与运行详情
 │   ├── Providers.tsx              # 模型服务与默认模型管理
@@ -75,7 +74,17 @@ web/src/
 │   ├── auth/                      # FeatureFlag 判断
 │   └── index.ts                   # 共享出口
 └── styles/
-    └── app.css                    # Shell、公共组件及多数页面全局样式
+    ├── index.css                  # 唯一全局 CSS 入口与 Cascade Layer
+    ├── fonts.css                  # 字体资源声明
+    ├── tokens.css                 # 语义 Token
+    ├── theme.css                  # 亮暗主题源值
+    ├── base.css                   # reset 与文档基础样式
+    ├── vendor.css                 # 第三方 CSS 包装入口
+    ├── layout/
+    │   └── index.css              # Shell、导航与 workspace 布局
+    └── legacy/
+        ├── components.css         # 历史共享与业务样式
+        └── ai-chat.css            # 历史 AI Chat 样式
 ```
 
 ### 3.1 页面模块规模
@@ -168,17 +177,20 @@ Canvases 是画布资源入口，Canvas Editor 是高度交互的沉浸式编辑
 
 ### 6.1 组织方式
 
-- `main.tsx` 全局引入 `styles/app.css`；其选择器作用于全部页面。
-- `AIChat.tsx` 额外引入 `AIChat.css`，但该文件仍是普通全局 CSS，只是通过 `s0-` 前缀降低冲突概率。
-- 样式依赖语义类名和页面前缀，没有 CSS Modules、scope 或组件样式边界。
+- `main.tsx` 只引入 `styles/index.css`，所有全局与第三方 CSS 由该入口统一编排。
+- 浏览器 Cascade Layer 固定为 `theme / base / vendor / legacy / layout / components / pages / utilities`；Tailwind utility 保持最后。
+- React Flow 与 video.js 默认样式只从 `styles/vendor.css` 进入 `vendor` layer。
+- 未迁移规则集中在 `styles/legacy/components.css` 与 `styles/legacy/ai-chat.css`，不再由页面或组件直接引入。
+- 新样式按 `fonts/tokens/theme/base/vendor/layout/components/pages` 所有权渐进迁移；当前仍依赖 Legacy 语义类名和页面前缀。
 - Canvas 和菜单使用若干必要的运行时内联样式表达坐标、尺寸、缩放、裁切比例和动态网格。
 
 ### 6.2 量化结果
 
-| 文件 | 行数 | 约独立类选择器 | HEX | RGB/RGBA | 根级自定义变量 | Media Query |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `styles/app.css` | 4957 | 377 | 181 | 57 | 15 | 4 |
-| `pages/AIChat.css` | 1494 | 107 | 91 | 4 | 0 | 2 |
+| 文件 | 行数 | 当前职责 |
+| --- | ---: | --- |
+| `styles/legacy/components.css` | 8,900 | 共享旧组件、业务域、页面和第三方覆盖 |
+| `styles/legacy/ai-chat.css` | 1,496 | AI Chat 旧页面与组件规则 |
+| **Legacy 合计** | **10,396** | 后续迁移预算基线，不得增长 |
 
 统计用于说明维护趋势，不代表每一处数值都应机械替换。例如 Canvas 运行时几何值属于交互数据，不属于设计令牌。
 
@@ -187,7 +199,7 @@ Canvases 是画布资源入口，Canvas Editor 是高度交互的沉浸式编辑
 | 风险 | 级别 | 影响 | 建议 |
 | --- | --- | --- | --- |
 | 颜色、字号、间距、圆角和阴影大量硬编码 | High | 主题不一致，调整成本高 | 收敛为语义令牌，禁止新增随机值 |
-| `app.css` 同时承载 Shell、组件和页面 | High | 修改一个页面可能影响其他页面 | 建立 tokens/base/components/features 分层 |
+| Legacy 文件仍同时承载共享组件、业务域和页面 | High | 修改一个页面可能影响其他页面 | 按共享组件或单一业务域逐步迁移，并同步删除旧规则 |
 | 页面类复用依赖全局命名约定 | High | 隐式耦合，删除选择器风险高 | 新组件使用明确组件边界，旧 CSS 分阶段退役 |
 | AI Chat 使用 `s0-` 前缀 | Medium | 暗示原型来源，命名难长期扩展 | 迁移后改为组件/功能语义，不保留阶段性命名 |
 | 响应式断点分散 | Medium | 页面行为难统一 | 定义统一断点和布局模式 |
@@ -200,18 +212,20 @@ Canvases 是画布资源入口，Canvas Editor 是高度交互的沉浸式编辑
 
 | 维度 | 得分 | 满分 | 说明 |
 | --- | ---: | ---: | --- |
-| Tokens | 9 | 20 | 有基础颜色和 Shell 变量，但缺少完整 typography、spacing、radius、shadow 层级 |
+| Tokens | 17 | 20 | 已建立 foundation 与 surface/text/border/status/radius/shadow 业务语义层级；Legacy 采用率仍低 |
 | Components | 10 | 20 | 已有 5 个公共组件，核心表格、表单、弹窗模式仍以内嵌实现为主 |
 | Variants | 7 | 15 | `primary`、`danger`、状态 tone 已出现，但没有类型安全的统一变体 API |
 | Naming | 7 | 10 | 多数名称可读；`s0-`、跨域借用 `task-*` 等命名降低长期可维护性 |
-| Variables | 5 | 10 | 仅 15 个根变量，AI Chat 没有独立变量层 |
+| Variables | 8 | 10 | foundation、theme、兼容别名所有权明确；Legacy 仍有业务局部变量与大量硬编码值 |
 | Libraries | 5 | 10 | Lucide 和少量公共组件形成基础，但尚无稳定 UI library 层 |
 | Icons | 5 | 5 | 基本统一使用 Lucide |
 | Auto Layout | 4 | 5 | 大量使用 Flex/Grid；Canvas 的绝对定位属于领域需要 |
 | Scalability | 3 | 5 | 可支撑当前约 10 个页面，扩展至 50+ 页面前需要组件与样式分层 |
-| **总分** | **55** | **100** | **Rebuild Recommended（仅指设计系统层）** |
+| **总分** | **66** | **100** | **Refactor Needed（仅指设计系统层）** |
 
-“Rebuild Recommended” 不表示重写应用。业务页面、路由和 API client 可以保留；需要重建的是设计令牌、UI primitives、业务 patterns 和 CSS 边界。
+“Refactor Needed” 不表示重写应用。业务页面、路由和 API client 继续保留；
+后续重点是让 UI primitives、业务 patterns 和 Legacy CSS 渐进消费已经建立
+的设计 Token 与样式所有权。
 
 ## 8. Tailwind + shadcn/ui 适配结论
 

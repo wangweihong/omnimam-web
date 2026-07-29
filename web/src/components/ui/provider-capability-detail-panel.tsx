@@ -163,6 +163,7 @@ function ProviderCapabilityDetailPanel({ capability, className }: { capability: 
           <div className="provider-capability-model-switcher" aria-label={i18nText("providerCapability.modelList", {}, "application-platform")}>
             {models.map((model) => (
               <Button
+                className="min-w-23 capitalize"
                 key={model.id}
                 type="button"
                 size="sm"

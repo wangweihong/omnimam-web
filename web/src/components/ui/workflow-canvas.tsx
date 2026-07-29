@@ -373,18 +373,19 @@ function renderConfigControl({ id, property, value, disabled, onChange }: {
   if (Array.isArray(property.enum) && property.enum.length) {
     return (
       <Select value={value == null ? undefined : String(value)} disabled={disabled} onValueChange={(next) => onChange(coerce(next, property.type))}>
-        <SelectTrigger id={id} className="w-full"><SelectValue placeholder={canvasText("choose")} /></SelectTrigger>
+        <SelectTrigger id={id} size="compact" className="w-full"><SelectValue placeholder={canvasText("choose")} /></SelectTrigger>
         <SelectContent>{property.enum.map((option) => <SelectItem key={String(option)} value={String(option)}>{String(option)}</SelectItem>)}</SelectContent>
       </Select>
     );
   }
   if (property.type === "boolean") return <Switch id={id} checked={Boolean(value)} disabled={disabled} onCheckedChange={onChange} />;
   if (property.type === "object" || property.type === "array") {
-    return <Textarea id={id} value={JSON.stringify(value ?? (property.type === "array" ? [] : {}), null, 2)} disabled={disabled} onChange={(event) => { try { onChange(JSON.parse(event.target.value)); } catch { /* Keep the last valid structured value. */ } }} />;
+    return <Textarea id={id} variant="code" size="compact" value={JSON.stringify(value ?? (property.type === "array" ? [] : {}), null, 2)} disabled={disabled} onChange={(event) => { try { onChange(JSON.parse(event.target.value)); } catch { /* Keep the last valid structured value. */ } }} />;
   }
   return (
     <Input
       id={id}
+      variant="compact"
       type={property.type === "number" || property.type === "integer" ? "number" : "text"}
       min={property.minimum}
       max={property.maximum}

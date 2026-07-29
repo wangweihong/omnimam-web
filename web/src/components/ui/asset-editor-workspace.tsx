@@ -93,7 +93,7 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
           <Tooltip key={label}>
             <TooltipTrigger asChild>
               <span className="asset-disabled-action" tabIndex={0}>
-                <Button variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
+                <Button className="asset-editor-subtool-button" variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
                   <SlidersHorizontal />{label}
                 </Button>
               </span>

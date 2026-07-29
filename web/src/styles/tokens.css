@@ -1,68 +1,371 @@
 /* ==========================================================================
-   Design Tokens
-   shadcn theme.css  already provides --radius-* / --shadow-* / --color-* / --ui-*.
-   This file adds spacing, typography, semantic color aliases, and layout constants.
+   OmniMAM Design Tokens
+   Primitive values, semantic aliases, and Tailwind/shadcn mappings.
+   New authored CSS uses the canonical tokens; deprecated aliases keep Legacy
+   consumers stable until their owning component or domain is migrated.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   Spacing Scale -- 8pt grid
-   --space-3 (12px) and --space-5 (20px) are compatibility aliases only.
+   Font roles
+   Concrete fallback stacks remain centralized here and are unchanged.
    -------------------------------------------------------------------------- */
 :root {
-  --space-0:  0;
-  --space-1:  4px;
-  --space-2:  8px;
-  --space-3:  12px;
-  --space-4:  16px;
-  --space-5:  20px;
-  --space-6:  24px;
-  --space-8:  32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
+  /* Application chrome, controls, labels, and ordinary form fields. */
+  --font-ui: Inter, "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Reading-oriented content; currently aliases the UI role for compatibility. */
+  --font-content: var(--font-ui);
+
+  /* Code, JSON, logs, IDs, hashes, and other machine-readable values. */
+  --font-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 /* --------------------------------------------------------------------------
-   Typography Scale
+   Spacing
+   8px is the primary grid. 2px, 4px, 12px, and 20px remain intentional
+   adjustment values; the scale is not restricted to multiples of 8px.
    -------------------------------------------------------------------------- */
 :root {
-  --text-xs:   11px;
-  --text-sm:   12px;
-  --text-base: 13px;
-  --text-md:   14px;
-  --text-lg:   16px;
-  --text-xl:   18px;
-  --text-2xl:  22px;
-  --text-3xl:  26px;
+  --space-0:   0;
+  --space-0-5: 2px;
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   20px;
+  --space-6:   24px;
+  --space-8:   32px;
+  --space-10:  40px;
+  --space-12:  48px;
+  --space-16:  64px;
 }
 
 /* --------------------------------------------------------------------------
-   Semantic Colors
+   Typography
+   Font sizes preserve the existing OmniMAM scale. Weights and line heights
+   expose the existing Tailwind values already used by project utilities.
+   No global line-height or font-family behavior is changed here.
    -------------------------------------------------------------------------- */
 :root {
-  --color-danger:            var(--ui-destructive);
-  --color-danger-foreground: var(--ui-destructive-foreground);
-  --color-danger-soft:       color-mix(in oklab, var(--ui-destructive) 8%, var(--ui-background));
-  --color-danger-border:     color-mix(in oklab, var(--ui-destructive) 35%, var(--ui-border));
-  --color-success:           var(--ui-success);
-  --color-success-soft:      color-mix(in oklab, var(--ui-success) 8%, var(--ui-background));
+  --font-size-xs:   11px;
+  --font-size-sm:   12px;
+  --font-size-base: 13px;
+  --font-size-md:   14px;
+  --font-size-lg:   16px;
+  --font-size-xl:   18px;
+  --font-size-2xl:  22px;
+  --font-size-3xl:  26px;
+
+  --font-weight-normal:   400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  --line-height-none:    1;
+  --line-height-tight:   1.25;
+  --line-height-snug:    1.375;
+  --line-height-normal:  1.5;
+  --line-height-relaxed: 1.625;
+  --line-height-loose:   2;
 }
 
 /* --------------------------------------------------------------------------
-   Radius & Shadow aliases
+   Neutral color primitives
+   Re-declare the existing Tailwind neutral scale as the single project source.
+   Theme semantic values live in theme.css and reference these primitives.
    -------------------------------------------------------------------------- */
 :root {
-  --radius:      var(--radius-md);
+  --color-neutral-0:    oklch(1 0 0);
+  --color-neutral-50:   oklch(0.985 0 0);
+  --color-neutral-100:  oklch(0.97 0 0);
+  --color-neutral-200:  oklch(0.922 0 0);
+  --color-neutral-300:  oklch(0.87 0 0);
+  --color-neutral-400:  oklch(0.708 0 0);
+  --color-neutral-500:  oklch(0.556 0 0);
+  --color-neutral-600:  oklch(0.439 0 0);
+  --color-neutral-700:  oklch(0.371 0 0);
+  --color-neutral-800:  oklch(0.269 0 0);
+  --color-neutral-900:  oklch(0.205 0 0);
+  --color-neutral-950:  oklch(0.145 0 0);
+  --color-neutral-1000: oklch(0 0 0);
+
+  --color-neutral-alpha-12: oklch(1 0 0 / 12%);
+  --color-neutral-alpha-16: oklch(1 0 0 / 16%);
+}
+
+/* --------------------------------------------------------------------------
+   Z-index
+   The semantic scale is available for new owned styles. Existing Legacy
+   numeric stacking contexts remain untouched until their domain migration.
+   -------------------------------------------------------------------------- */
+:root {
+  --z-index-base:       0;
+  --z-index-raised:     1;
+  --z-index-sticky:     10;
+  --z-index-navigation: 20;
+  --z-index-control:    30;
+  --z-index-flyout:     40;
+  --z-index-popover:    50;
+  --z-index-overlay:    80;
+  --z-index-modal:      100;
+  --z-index-toast:      120;
+  --z-index-floating:   140;
+  --z-index-topmost:    1000;
+}
+
+/* --------------------------------------------------------------------------
+   Layout constants
+   -------------------------------------------------------------------------- */
+:root {
+  --layout-viewport-min-width:      320px;
+  --layout-sidebar-width-collapsed: 80px;
+  --layout-sidebar-width-expanded:  220px;
+  --layout-dialog-width-md:         768px;
+  --layout-dialog-width-lg:         1280px;
+}
+
+/* --------------------------------------------------------------------------
+   Tailwind v4 and shadcn mappings
+   @theme inline is required where a framework entry references another token.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  --spacing: var(--space-1);
+
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  /*
+   * Radius primitives. 2px and 4px remain available for compact controls and
+   * precision surfaces; the existing sm/md/lg/xl values are unchanged.
+   */
+  --radius-2xs:  2px;
+  --radius-xs:   4px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   10px;
+  --radius-xl:   14px;
+
+  /* Theme-aware shadow primitives shared by Tailwind utilities and CSS. */
+  --shadow-xs: 0 1px 2px color-mix(in oklab, var(--ui-shadow-color) 8%, transparent);
+  --shadow-sm: 0 1px 3px color-mix(in oklab, var(--ui-shadow-color) 10%, transparent);
+  --shadow-md: 0 8px 24px color-mix(in oklab, var(--ui-shadow-color) 12%, transparent);
+  --shadow-lg: 0 18px 48px color-mix(in oklab, var(--ui-shadow-color) 16%, transparent);
+
+  /* Tailwind text utility and Legacy CSS compatibility aliases. */
+  /* @deprecated for authored CSS. Use --font-size-xs. */
+  --text-xs: var(--font-size-xs);
+  /* @deprecated for authored CSS. Use --font-size-sm. */
+  --text-sm: var(--font-size-sm);
+  /* @deprecated for authored CSS. Use --font-size-base. */
+  --text-base: var(--font-size-base);
+  /* @deprecated for authored CSS. Use --font-size-md. */
+  --text-md: var(--font-size-md);
+  /* @deprecated for authored CSS. Use --font-size-lg. */
+  --text-lg: var(--font-size-lg);
+  /* @deprecated for authored CSS. Use --font-size-xl. */
+  --text-xl: var(--font-size-xl);
+  /* @deprecated for authored CSS. Use --font-size-2xl. */
+  --text-2xl: var(--font-size-2xl);
+  /* @deprecated for authored CSS. Use --font-size-3xl. */
+  --text-3xl: var(--font-size-3xl);
+
+  /* Tailwind leading utility compatibility aliases. */
+  /* @deprecated for authored CSS. Use --line-height-none. */
+  --leading-none: var(--line-height-none);
+  /* @deprecated for authored CSS. Use --line-height-tight. */
+  --leading-tight: var(--line-height-tight);
+  /* @deprecated for authored CSS. Use --line-height-snug. */
+  --leading-snug: var(--line-height-snug);
+  /* @deprecated for authored CSS. Use --line-height-normal. */
+  --leading-normal: var(--line-height-normal);
+  /* @deprecated for authored CSS. Use --line-height-relaxed. */
+  --leading-relaxed: var(--line-height-relaxed);
+  /* @deprecated for authored CSS. Use --line-height-loose. */
+  --leading-loose: var(--line-height-loose);
+
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-foreground);
+  --color-card: var(--ui-card);
+  --color-card-foreground: var(--ui-card-foreground);
+  --color-popover: var(--ui-popover);
+  --color-popover-foreground: var(--ui-popover-foreground);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-foreground);
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-foreground: var(--ui-secondary-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--ui-muted-foreground);
+  --color-accent: var(--ui-accent);
+  --color-accent-foreground: var(--ui-accent-foreground);
+  --color-destructive: var(--ui-destructive);
+  --color-destructive-foreground: var(--ui-destructive-foreground);
+  --color-success: var(--ui-success);
+  --color-success-foreground: var(--ui-success-foreground);
+  --color-warning: var(--ui-warning);
+  --color-warning-foreground: var(--ui-warning-foreground);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
+  --color-ring: var(--ui-ring);
+  --color-sidebar: var(--ui-sidebar);
+  --color-sidebar-foreground: var(--ui-sidebar-foreground);
+  --color-sidebar-primary: var(--ui-sidebar-primary);
+  --color-sidebar-primary-foreground: var(--ui-sidebar-primary-foreground);
+  --color-sidebar-accent: var(--ui-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--ui-sidebar-accent-foreground);
+  --color-sidebar-border: var(--ui-sidebar-border);
+  --color-sidebar-ring: var(--ui-sidebar-ring);
+}
+
+/* --------------------------------------------------------------------------
+   Extended semantic colors
+   -------------------------------------------------------------------------- */
+:root {
+  --color-destructive-soft:   color-mix(in oklab, var(--ui-destructive) 8%, var(--ui-background));
+  --color-destructive-border: color-mix(in oklab, var(--ui-destructive) 35%, var(--ui-border));
+  --color-success-soft:       color-mix(in oklab, var(--ui-success) 8%, var(--ui-background));
+  --color-muted-strong:       color-mix(in oklab, var(--ui-foreground) 72%, var(--ui-muted-foreground));
+}
+
+/* --------------------------------------------------------------------------
+   Business semantic visual roles
+   Components consume these role names instead of theme values. Color roles
+   resolve through the existing shadcn-compatible --ui-* sources; geometry
+   roles resolve through the canonical radius and shadow foundations.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Application canvas behind the shell, workspaces, and page content. */
+  --surface-app: var(--ui-background);
+  /* Persistent panels such as metadata inspectors and workspace side regions. */
+  --surface-panel: var(--ui-popover);
+  /* Bounded content cards and grouped business sections. */
+  --surface-card: var(--ui-card);
+  /* Interactive controls including inputs, selects, and compact tool fields. */
+  --surface-control: var(--ui-background);
+  /* Pointer or keyboard hover feedback for interactive rows and controls. */
+  --surface-hover: var(--ui-accent);
+  /* Persistent selected state for rows, assets, tabs, and selectable items. */
+  --surface-selected: var(--ui-secondary);
+  /* Translucent control surface placed over dark image, video, or editor media. */
+  --surface-control-on-media: color-mix(in oklab, var(--color-neutral-0) 8%, transparent);
+
+  /* Primary labels, titles, values, and body copy. */
+  --text-primary: var(--ui-foreground);
+  /* Supporting copy that remains stronger than metadata or hints. */
+  --text-secondary: var(--color-muted-strong);
+  /* Metadata, hints, placeholders, and low-emphasis supporting information. */
+  --text-muted: var(--ui-muted-foreground);
+  /* Unavailable actions, disabled controls, and intentionally inactive values. */
+  --text-disabled: var(--ui-disabled-foreground);
+  /* Control text rendered over dark image, video, or editor media. */
+  --text-on-media: var(--color-neutral-0);
+
+  /* Standard component and section boundaries. */
+  --border-default: var(--ui-border);
+  /* Low-emphasis dividers and boundaries inside an already grouped surface. */
+  --border-subtle: var(--ui-border-subtle);
+  /* Selected, focused, or otherwise actively emphasized boundaries. */
+  --border-selected: var(--ui-ring);
+  /* Translucent control boundary rendered over dark image, video, or editor media. */
+  --border-control-on-media: color-mix(in oklab, var(--color-neutral-0) 18%, transparent);
+
+  /* Positive completion, healthy operation, and valid-result emphasis. */
+  --status-success: var(--ui-success);
+  /* Attention-required, degraded, or cautionary emphasis. */
+  --status-warning: var(--ui-warning);
+  /* Failed, destructive, or invalid-result emphasis. */
+  --status-error: var(--ui-destructive);
+  /* Active execution, processing, or in-progress emphasis. */
+  --status-running: var(--ui-primary);
+
+  /* Inputs, buttons, selects, and other compact interactive controls. */
+  --radius-control: var(--radius-md);
+  /* Cards and grouped business sections. */
+  --radius-card: var(--radius-lg);
+  /* Large workspace panels, inspectors, and persistent side regions. */
+  --radius-panel: var(--radius-xl);
+
+  /* Raised persistent panels that remain within the page layout. */
+  --shadow-panel: var(--shadow-md);
+  /* Dialogs, popovers, menus, and other content above an overlay boundary. */
+  --shadow-overlay: var(--shadow-lg);
+}
+
+/* Full radius remains a CSS token without changing Tailwind rounded-full. */
+:root {
   --radius-full: 999px;
-  --shadow:    var(--shadow-md);
 }
 
 /* --------------------------------------------------------------------------
-   Layout Constants
+   Existing shell and motion semantics
+   These values remain unchanged; broader theme migration is out of scope.
    -------------------------------------------------------------------------- */
 :root {
-  --sidebar-collapsed: 80px;
-  --sidebar-expanded:  220px;
-  --dialog-width:      768px;
-  --dialog-wide:       1280px;
+  --fluid-ease: cubic-bezier(0.3, 0, 0, 1);
+
+  --shell-sidebar-bg:     #101114;
+  --shell-sidebar-panel:  #181a1f;
+  --shell-sidebar-border: rgba(255, 255, 255, 0.1);
+  --shell-sidebar-text:   rgba(255, 255, 255, 0.82);
+  --shell-sidebar-muted:  rgba(255, 255, 255, 0.56);
+  --shell-sidebar-active: rgba(255, 255, 255, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+   Deprecated compatibility aliases
+   Do not remove an alias until every reference has been migrated and searched.
+   New code must use the canonical token named in its @deprecated comment.
+   -------------------------------------------------------------------------- */
+:root {
+  /* @deprecated Use --space-1. */
+  --ui-space-half: var(--space-1);
+  /* @deprecated Use --space-2. */
+  --ui-space: var(--space-2);
+
+  /* @deprecated Use --radius-md. */
+  --ui-radius: var(--radius-md);
+  /* @deprecated Use --radius-md. */
+  --radius: var(--radius-md);
+  /* @deprecated Use --shadow-md. */
+  --shadow: var(--shadow-md);
+
+  /* @deprecated Use --color-background. */
+  --bg: var(--color-background);
+  /* @deprecated Use --color-card. */
+  --panel: var(--color-card);
+  /* @deprecated Use --color-muted. */
+  --panel-soft: var(--color-muted);
+  /* @deprecated Use --color-border. */
+  --border: var(--color-border);
+  /* @deprecated Use --color-foreground. */
+  --text: var(--color-foreground);
+  /* @deprecated Use --color-muted-foreground. */
+  --muted: var(--color-muted-foreground);
+  /* @deprecated Use --color-muted-strong. */
+  --muted-strong: var(--color-muted-strong);
+  /* @deprecated Use --color-primary. */
+  --accent: var(--color-primary);
+  /* @deprecated Use --color-accent. */
+  --accent-soft: var(--color-accent);
+  /* @deprecated Use --color-success. */
+  --good: var(--color-success);
+  /* @deprecated Use --color-destructive. */
+  --bad: var(--color-destructive);
+
+  /* @deprecated Use --color-destructive. */
+  --color-danger: var(--color-destructive);
+  /* @deprecated Use --color-destructive-foreground. */
+  --color-danger-foreground: var(--color-destructive-foreground);
+  /* @deprecated Use --color-destructive-soft. */
+  --color-danger-soft: var(--color-destructive-soft);
+  /* @deprecated Use --color-destructive-border. */
+  --color-danger-border: var(--color-destructive-border);
+
+  /* @deprecated Use --layout-sidebar-width-collapsed. */
+  --sidebar-collapsed: var(--layout-sidebar-width-collapsed);
+  /* @deprecated Use --layout-sidebar-width-expanded. */
+  --sidebar-expanded: var(--layout-sidebar-width-expanded);
+  /* @deprecated Use --layout-dialog-width-md. */
+  --dialog-width: var(--layout-dialog-width-md);
+  /* @deprecated Use --layout-dialog-width-lg. */
+  --dialog-wide: var(--layout-dialog-width-lg);
 }

@@ -218,7 +218,7 @@ export function AssetViewer({
       <header className="asset-viewer-header">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={() => requestViewerAction(onClose)} aria-label={i18nText("workspace.closeViewer", {}, "asset-library")}><ChevronLeft /></Button>
+            <Button className="asset-viewer-header-button" variant="ghost" size="icon" onClick={() => requestViewerAction(onClose)} aria-label={i18nText("workspace.closeViewer", {}, "asset-library")}><ChevronLeft /></Button>
           </TooltipTrigger>
           <TooltipContent>{i18nText("workspace.closeViewer", {}, "asset-library")}</TooltipContent>
         </Tooltip>
@@ -240,13 +240,13 @@ export function AssetViewer({
             onClick={() => void download()}
           />
           {markdownSource && canEditMarkdown ? (
-            <Button size="sm" type="button" disabled={editorOpen} onClick={() => setEditorOpen(true)}><FilePenLine />{i18nText("workspace.edit", {}, "asset-library")}</Button>
+            <Button className="asset-viewer-header-button" size="sm" type="button" disabled={editorOpen} onClick={() => setEditorOpen(true)}><FilePenLine />{i18nText("workspace.edit", {}, "asset-library")}</Button>
           ) : (
             <DisabledHeaderAction icon={<FilePenLine />} label={i18nText("workspace.edit", {}, "asset-library")} reason={markdownSource ? i18nText("workspace.markdownEditPermissionRequired", {}, "asset-library") : i18nText("workspace.editingUnavailable", {}, "asset-library")} primary />
           )}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={i18nText("workspace.toggleInfo", {}, "asset-library")} onClick={() => {
+              <Button className="asset-viewer-header-button" variant="ghost" size="icon" aria-label={i18nText("workspace.toggleInfo", {}, "asset-library")} onClick={() => {
                 const nextCollapsed = !viewerPanelCollapsed;
                 setViewerPanelCollapsed(nextCollapsed);
                 setMobilePanelOpen(nextCollapsed);
@@ -412,7 +412,7 @@ function DisabledHeaderAction({ icon, label, reason, primary = false }: { icon: 
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="asset-disabled-action" tabIndex={0}>
-          <Button variant={primary ? "default" : "outline"} size="sm" type="button" disabled aria-disabled="true" aria-label={label}>{icon}{label}</Button>
+          <Button className="asset-viewer-header-button" variant={primary ? "default" : "outline"} size="sm" type="button" disabled aria-disabled="true" aria-label={label}>{icon}{label}</Button>
         </span>
       </TooltipTrigger>
       <TooltipContent>{reason}</TooltipContent>
@@ -423,7 +423,7 @@ function DisabledHeaderAction({ icon, label, reason, primary = false }: { icon: 
 function HeaderDownloadAction({ disabled, reason, onClick }: { disabled: boolean; reason: string; onClick: () => void }) {
   const label = i18nText("workspace.download", {}, "asset-library");
   const button = (
-    <Button variant="outline" size="sm" type="button" disabled={disabled} aria-disabled={disabled || undefined} onClick={onClick} aria-label={label}>
+    <Button className="asset-viewer-header-button" variant="outline" size="sm" type="button" disabled={disabled} aria-disabled={disabled || undefined} onClick={onClick} aria-label={label}>
       <Download />{label}
     </Button>
   );

@@ -1661,7 +1661,7 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
           <FormSection title={i18nText("auto.506ae9c58813", {}, "application-platform")}>
             <FormGrid>
               <FormFieldRow label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} required error={form.formState.errors.name?.message}>
-                <Input {...form.register("name")} aria-label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} />
+                <Input variant="panel" {...form.register("name")} aria-label={i18nText("auto.b7bfb65958b1", {}, "application-platform")} />
               </FormFieldRow>
               <Controller
                 control={form.control}
@@ -1736,7 +1736,7 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
             <FormGrid>
               <FormGridItem fullWidth>
                 <FormFieldRow label={i18nText("auto.6a2221395e50", {}, "application-platform")} error={form.formState.errors.description?.message}>
-                  <Textarea className="!min-h-[72px] font-sans" rows={2} {...form.register("description")} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} />
+                  <Textarea className="min-h-[72px]" rows={2} {...form.register("description")} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} />
                 </FormFieldRow>
               </FormGridItem>
             </FormGrid>
@@ -1900,10 +1900,10 @@ function TemplateApplicationDialog({ template, version, busy, error, onCancel, o
         <FormSection title={i18nText("auto.304d032ea703", {}, "application-platform")}>
           <FormGrid>
             <FormFieldRow label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} required error={form.formState.errors.name?.message}>
-              <Input {...form.register("name")} aria-label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} aria-required="true" />
+              <Input variant="panel" {...form.register("name")} aria-label={i18nText("auto.bfc6b21b7299", {}, "application-platform")} aria-required="true" />
             </FormFieldRow>
             <FormFieldRow label={i18nText("auto.eb850872199a", {}, "application-platform")} required error={form.formState.errors.semantic_version?.message}>
-              <Input {...form.register("semantic_version")} aria-label={i18nText("auto.eb850872199a", {}, "application-platform")} aria-required="true" />
+              <Input variant="panel" {...form.register("semantic_version")} aria-label={i18nText("auto.eb850872199a", {}, "application-platform")} aria-required="true" />
             </FormFieldRow>
           </FormGrid>
         </FormSection>
@@ -1919,7 +1919,7 @@ function TemplateApplicationDialog({ template, version, busy, error, onCancel, o
           values.preset_enabled
         )}>
           <FormGrid>
-            <FormGridItem fullWidth><FormFieldRow label={i18nText("auto.6a2221395e50", {}, "application-platform")}><Textarea {...form.register("description")} className="!min-h-[72px] font-sans" rows={2} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} /></FormFieldRow></FormGridItem>
+            <FormGridItem fullWidth><FormFieldRow label={i18nText("auto.6a2221395e50", {}, "application-platform")}><Textarea {...form.register("description")} className="min-h-[72px]" rows={2} aria-label={i18nText("auto.6a2221395e50", {}, "application-platform")} /></FormFieldRow></FormGridItem>
             <Controller control={form.control} name="visibility" render={({ field }) => <FormSelectField label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={field.value} onChange={field.onChange} options={[["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />} />
             <Controller control={form.control} name="run_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.f0568320601f", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
             <Controller control={form.control} name="canvas_enabled" render={({ field }) => <CheckboxField label={i18nText("auto.345ef8049df7", {}, "application-platform")} checked={field.value} onChange={field.onChange} />} />
@@ -1999,7 +1999,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
                 <FormGridItem fullWidth>
                   <FormFieldRow label={i18nText("providerCapability.engineCapability", {}, "application-platform")} required>
                     <div className="input-with-action">
-                      <Input value={capability ? `${capability.name} / ${capability.revision}` : ""} readOnly placeholder={i18nText("providerCapability.selectEngineCapability", {}, "application-platform")} aria-label={i18nText("providerCapability.engineCapability", {}, "application-platform")} aria-required="true" />
+                      <Input variant="panel" className="flex-1" value={capability ? `${capability.name} / ${capability.revision}` : ""} readOnly placeholder={i18nText("providerCapability.selectEngineCapability", {}, "application-platform")} aria-label={i18nText("providerCapability.engineCapability", {}, "application-platform")} aria-required="true" />
                       <Button variant="outline" type="button" disabled={!engineTypeID} onClick={() => setCapabilitySelectorOpen(true)}>
                         <Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}
                       </Button>
@@ -2123,7 +2123,7 @@ function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engine
     <div className="grid gap-3">
       <FormFieldRow label="ProviderCapability" required>
         <div className="input-with-action">
-          <Input value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder={i18nText("auto.d6ff41a13eca", {}, "application-platform")} />
+          <Input variant="panel" className="flex-1" value={selected ? `${selected.name} / ${selected.revision}` : ""} readOnly placeholder={i18nText("auto.d6ff41a13eca", {}, "application-platform")} />
           <Button variant="outline" type="button" onClick={() => setOpen(true)}><Search size={16} />{i18nText("auto.ebddbae8fde1", {}, "application-platform")}</Button>
         </div>
       </FormFieldRow>
@@ -2185,7 +2185,7 @@ function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, 
 function ModalFrame({ title, error, busy, onCancel, children }: { title: string; error: unknown; busy: boolean; onCancel: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="max-h-[85vh] max-w-[768px] overflow-y-auto sm:max-w-[768px]" aria-busy={busy} aria-describedby={undefined}>
+      <DialogContent variant="panel" aria-busy={busy} aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -2220,7 +2220,7 @@ function CheckboxField({ label, checked, onChange, required = false }: { label: 
 function NumberField({ label, value, onChange, min, required = false }: { label: string; value: number; onChange: (value: number) => void; min?: number; required?: boolean }) {
   return (
     <FormFieldRow label={label} required={required}>
-      <Input type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={label} aria-required={required} />
+      <Input variant="panel" type="number" min={min} value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
@@ -2229,7 +2229,7 @@ function JsonField({ label, value, onChange, required = false, rows = 8 }: { lab
   const validation = jsonObjectTextSchema().safeParse(value);
   return (
     <FormFieldRow label={label} required={required} error={validation.success ? undefined : validation.error.issues[0]?.message}>
-      <Textarea className={rows <= 4 ? "!min-h-[96px]" : undefined} value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} aria-label={label} aria-required={required} aria-invalid={!validation.success} />
+      <Textarea variant="code" className={rows <= 4 ? "min-h-[96px]" : "min-h-[180px]"} value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} aria-label={label} aria-required={required} aria-invalid={!validation.success} />
     </FormFieldRow>
   );
 }
@@ -2237,7 +2237,7 @@ function JsonField({ label, value, onChange, required = false, rows = 8 }: { lab
 function TextField({ label, value, onChange, placeholder, required = false, disabled = false, description, inputType = "text" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; required?: boolean; disabled?: boolean; description?: string; inputType?: "text" | "password" }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
-      <Input type={inputType} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-label={label} aria-required={required} />
+      <Input variant="panel" type={inputType} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} disabled={disabled} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }
@@ -2245,7 +2245,7 @@ function TextField({ label, value, onChange, placeholder, required = false, disa
 function TextareaField({ label, value, onChange, rows = 3, required = false, description }: { label: string; value: string; onChange: (value: string) => void; rows?: number; required?: boolean; description?: string }) {
   return (
     <FormFieldRow label={label} required={required} description={description}>
-      <Textarea className="!min-h-[72px] font-sans" value={value} onChange={(event) => onChange(event.target.value)} rows={rows} aria-label={label} aria-required={required} />
+      <Textarea className="min-h-[72px]" value={value} onChange={(event) => onChange(event.target.value)} rows={rows} aria-label={label} aria-required={required} />
     </FormFieldRow>
   );
 }

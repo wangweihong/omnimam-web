@@ -611,7 +611,7 @@ function renderActions(
     return (
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5339f46fe67f", {
         value0: resourceName(item)
-      }, "task-center")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canRun ? <DropdownMenuItem onSelect={() => onAction("run")}><CirclePlay />{i18nText("manualRun.action", {}, "task-center")}</DropdownMenuItem> : null}{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />{i18nText("auto.f7cf7b66683d", {}, "task-center")}</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />{i18nText("auto.d16ca3a293f5", {}, "task-center")}</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />{i18nText("auto.e077f038b804", {}, "task-center")}</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}><Trash2 />{i18nText("auto.144e8f4e1851", {}, "task-center")}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>
+      }, "task-center")}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canRun ? <DropdownMenuItem onSelect={() => onAction("run")}><CirclePlay />{i18nText("manualRun.action", {}, "task-center")}</DropdownMenuItem> : null}{canEditReconcile ? <DropdownMenuItem onSelect={() => onEditSchedule(schedule)}><Pencil />{i18nText("auto.f7cf7b66683d", {}, "task-center")}</DropdownMenuItem> : null}{status === "ACTIVE" ? <DropdownMenuItem onSelect={() => onAction("pause")}><Pause />{i18nText("auto.d16ca3a293f5", {}, "task-center")}</DropdownMenuItem> : null}{status === "PAUSED" ? <DropdownMenuItem onSelect={() => onAction("resume")}><Play />{i18nText("auto.e077f038b804", {}, "task-center")}</DropdownMenuItem> : null}{!isSystem ? <><DropdownMenuSeparator /><DropdownMenuItem variant="danger" onSelect={() => onAction("delete")}><Trash2 />{i18nText("auto.144e8f4e1851", {}, "task-center")}</DropdownMenuItem></> : null}</DropdownMenuContent></DropdownMenu>
     );
   }
   return (
@@ -822,7 +822,7 @@ function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit
   const frequencyMode = form.watch("frequency_mode");
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="task-schedule-edit-dialog">
+      <DialogContent variant="panel" className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
         <DialogHeader><DialogTitle>{i18nText("auto.64a298585511", {}, "task-center")}</DialogTitle></DialogHeader>
         <form className="task-schedule-edit-form" onSubmit={form.handleSubmit((values) => void onSubmit(values))}>
           <div className="task-schedule-edit-body">

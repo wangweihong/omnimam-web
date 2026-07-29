@@ -9,11 +9,7 @@ import { ThemeProvider } from "./components/theme-provider";
 import { ToastProvider } from "./components/ToastViewport";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { queryClient } from "./shared/query-client";
-import "./styles/theme.css";
-import "./styles/tokens.css";
-import "./styles/layout.css";
-import "./styles/components.css";
-import "./styles/app.css";
+import "./styles/index.css";
 
 function renderApplication() {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

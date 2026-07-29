@@ -1,0 +1,11 @@
+/*
+ * Third-party style boundary.
+ *
+ * shadcn/tailwind.css and tw-animate-css expose Tailwind compiler directives
+ * such as @custom-variant and @utility, which must remain top-level.
+ * Third-party selector rules are explicitly assigned to the vendor layer.
+ */
+@import "shadcn/tailwind.css";
+@import "tw-animate-css";
+@import "@xyflow/react/dist/style.css" layer(vendor);
+@import "video.js/dist/video-js.css" layer(vendor);

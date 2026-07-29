@@ -1,0 +1,16 @@
+@layer theme, base, vendor, legacy, layout, components, pages, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./fonts.css" layer(theme);
+@import "./theme.css" layer(theme);
+@import "./tokens.css" layer(theme);
+
+@import "./base.css" layer(base);
+@import "./vendor.css";
+@import "./legacy/components.css" layer(legacy);
+@import "./legacy/ai-chat.css" layer(legacy);
+@import "./layout/index.css" layer(layout);
+
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:is(.dark *));

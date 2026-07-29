@@ -9,7 +9,134 @@
 - shadcn 组件内部实现使用原生 HTML 标签不视为违规；违规对象是业务页面或业务组件中直接暴露的可见原生控件。
 - 隐藏 `file`、`range`、`color` 等 shadcn 标准组件不直接覆盖的特殊控件，必须通过 `src/components/ui` 或业务封装组件承载；如果确需保留原生控件，必须是隐藏控件或有明确封装边界，不能作为裸露可见业务控件直接使用。
 - 新增或重构表单必须使用 `react-hook-form` + `zod` 承担前端输入校验、错误状态和提交前数据整形。zod 只做用户输入层校验，不得新增、删除或改写 SSOT / API 契约字段。
-- shadcn theme 与全局字体必须使用 `Inter, "Noto Sans SC", ui-sans-serif, system-ui` 字体栈；英文优先 Inter，中文使用 Noto Sans SC。
+- shadcn theme 与全局字体必须通过 `var(--font-ui)`、`var(--font-content)` 或 `var(--font-code)` 使用字体角色；具体 fallback 栈只允许在 `styles/tokens.css` 的语义字体 Token 中维护，不得在组件、页面或 `.dark` 主题中重复声明。
+
+## 前端样式所有权
+
+### 总体原则
+
+- 产品语义、状态、权限、空态、错误场景和业务流程以已 release 的 SSOT S1/S2 为最高依据；样式治理不得改变这些语义，也不得为了重构改变现有视觉效果。
+- 样式实现遵循 OmniMAM 设计系统：优先复用现有资产、组件和变量，默认使用 8px 间距基准；只有确有必要时使用 4px 半单位。页面应支持资产优先、快速扫描和组件复用，不得即兴复制已有组件。
+- `src/styles/index.css` 是唯一全局样式入口，并固定声明 `theme / base / vendor / legacy / layout / components / pages / utilities` 的 Cascade Layer 顺序。除 CSS Module 外，页面和组件不得直接导入全局 CSS。
+- 新选择器最多两层。优先使用单一本地类；确需表达组件内部关系时，最多允许一层父子关系。不得通过复杂父级选择器覆盖 shadcn/ui 或第三方组件。
+
+### 文件和层级所有权
+
+- `styles/fonts.css` 只负责字体资源声明，例如未来专门任务中的 `@font-face`；不得定义语义字体栈，不得放置组件、页面、主题或排版规则。
+- `styles/tokens.css` 负责基础 Token、语义 Token，以及 Tailwind/shadcn 到 Token 的映射。字体角色、颜色、边框、圆角、阴影、间距和其他可复用设计值必须优先从这里消费。
+- `styles/theme.css` 只负责与亮暗主题相关的语义颜色源值；不得定义字体家族，不得承载组件或页面规则。
+- `styles/base.css` 负责 reset、裸标签默认值和基础字体继承；不得加入无作用域的全局业务选择器。
+- `styles/vendor.css` 只负责引入第三方默认样式和必要的第三方样式覆盖。覆盖必须有明确的项目 wrapper，遵守最多两层选择器限制，不得修改 `node_modules`。
+- `styles/layout/` 负责应用壳、全局导航、workspace 和跨页面全局布局；不承载业务组件或页面专属外观。
+- `src/components/ui` 中的 shadcn 基础组件使用 Tailwind 和 CVA 管理样式及变体，优先扩展现有组件，不得复制或分离出功能重复的新基础组件。
+- 业务组件使用同目录 CSS Module；模块内规则必须声明在 `@layer components` 中，并由所属组件直接导入。不得把新业务样式写入全局文件。
+- 页面专属样式使用同目录页面级 CSS Module；模块内规则必须声明在 `@layer pages` 中，并只由所属页面直接导入。能够由共享业务组件承担的样式不得下沉为页面专属规则。
+- 简单、局部、无复用语义的布局可以使用 Tailwind；间距应使用符合 8px 基准的标准 utility，4px 半单位只在必要时使用。
+- `styles/legacy/components.css` 和 `styles/legacy/ai-chat.css` 只为历史兼容保留。Legacy 规则和总行数只允许减少，不允许新增、复制或把已迁移规则长期保留为第二套生效样式。删除旧规则前必须搜索全部引用，并在同一变更中删除已被新实现替代的规则。
+
+### 内联样式、选择器和禁止事项
+
+- 只有运行时产生的动态坐标、进度和尺寸允许使用 React 内联 `style`，例如画布节点坐标、拖拽尺寸或任务完成百分比。
+- 固定颜色、字体、字号、间距、圆角、边框和阴影禁止使用内联 `style`；它们必须由语义 Token、Tailwind/CVA 或所属 CSS Module 表达。
+- 禁止新增全局 `[data-slot]` 业务覆盖。shadcn 基础组件的差异应通过组件变体、属性或局部封装表达。
+- 禁止新增 `!important`。如果现有 Legacy specificity 阻碍迁移，应调整所有权、layer 或组件 API，不得继续叠加优先级。
+- 禁止新增无作用域的全局业务选择器；禁止用三层及以上后代选择器模拟组件作用域。
+
+### 字体角色预留
+
+- 新组件或新样式设置 `font-family` 时，只能使用 `var(--font-ui)`、`var(--font-content)` 或 `var(--font-code)`。
+- 新代码禁止直接出现具体字体名，包括 `Inter`、`Noto Sans SC`、`Arial`、`Helvetica`、`Microsoft YaHei`、`PingFang SC` 及其他具体字体名；唯一例外是 `styles/tokens.css` 中集中维护的语义 fallback 栈，以及未来字体资源任务在 `styles/fonts.css` 中明确需要的资源 family 声明。
+- 普通 `Input` 和 `Textarea` 使用 `var(--font-ui)`，不得默认使用等宽字体。
+- 代码、JSON、日志、ID 和 Hash 使用 `var(--font-code)`；面向阅读的长文本可使用 `var(--font-content)`。
+- 字体家族不得在 `.dark` 中重新定义。当前阶段不得调整字体文件、字体加载策略、`unicode-range`、preload 或 Variable Font 选型。
+
+### 正例
+
+业务组件使用局部 CSS Module、`components` layer 和语义 Token：
+
+```css
+/* AssetSummary.module.css */
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    color: var(--ui-card-foreground);
+    background: var(--ui-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-ui);
+  }
+
+  .codeValue {
+    font-family: var(--font-code);
+  }
+}
+```
+
+页面只导入自己的页面级 CSS Module，简单布局继续使用 Tailwind：
+
+```css
+/* AssetDetail.module.css */
+@layer pages {
+  .root {
+    min-width: 0;
+    font-family: var(--font-content);
+  }
+}
+```
+
+```tsx
+import styles from "./AssetDetail.module.css";
+
+export function AssetDetail() {
+  return (
+    <main className={`${styles.root} grid gap-4 p-4 md:grid-cols-2`}>
+      {/* 复用已有资产预览与元数据组件 */}
+    </main>
+  );
+}
+```
+
+运行时几何数据可以使用内联样式：
+
+```tsx
+<div
+  className={styles.progressBar}
+  style={{ width: `${progress}%` }}
+/>
+```
+
+### 反例
+
+以下写法分别违反全局业务覆盖、选择器深度、内联固定值、字体角色和 Legacy 防增长规则：
+
+```css
+/* 禁止：全局 [data-slot] 业务覆盖和三层父级选择器 */
+.asset-page [data-slot="dialog-content"] .action-button {
+  border-radius: 10px !important;
+}
+
+/* 禁止：在业务代码中直接声明具体字体和硬编码视觉值 */
+.asset-title {
+  color: #ffffff;
+  font-family: Arial, Helvetica, sans-serif;
+}
+```
+
+```tsx
+{/* 禁止：固定颜色、间距和圆角写入内联 style */}
+<Card style={{ color: "#ffffff", padding: "16px", borderRadius: "8px" }} />
+```
+
+```css
+/* 禁止：向 Legacy 文件追加新业务规则 */
+.new-asset-business-panel {
+  display: grid;
+}
+```
+
 ## 架构原则
 
 - Frontend 可见能力必须由 backend 返回的 permission 和 `FeatureFlag` 驱动，入口来自 `/api/v1/me`；frontend hiding 不是安全边界，backend permission check 和 feature gate 始终权威。

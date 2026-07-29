@@ -69,7 +69,6 @@ import {
   X
 } from "lucide-react";
 import { useToast } from "../components/ToastViewport";
-import "./AIChat.css";
 
 import { formatDateTime, getActiveLocale, translate as i18nText } from "@/i18n";
 
@@ -2073,7 +2072,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={closePhraseDialog}>
           <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} onSubmit={savePhrase}>
             <div className="dialog-head"><h3>{editingPhrase ? i18nText("auto.437ef6805ddf", {}, "ai-chat") : i18nText("auto.d65d87657444", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={closePhraseDialog}><X size={18} /></button></div>
-            <div className="settings-form">
+            <div className="settings-form legacy-native-controls">
               <div className="s0-tabs">
                 <button className={phraseKind === "phrase" ? "active" : ""} type="button" onClick={() => setPhraseKind("phrase")}><MessageCirclePlus size={15} />{i18nText("auto.3c1388c4034f", {}, "ai-chat")}</button>
                 <button className={phraseKind === "prompt" ? "active" : ""} type="button" onClick={() => setPhraseKind("prompt")}><Sparkles size={15} />{i18nText("auto.740838382392", {}, "ai-chat")}</button>
@@ -2221,7 +2220,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                 <button className={assistantTab === "mcp" ? "active" : ""} type="button" onClick={() => setAssistantTab("mcp")}>{i18nText("auto.a20a92dd68c9", {}, "ai-chat")}</button>
               </div>
               {assistantTab === "model" ? (
-                <div className="settings-form two-column">
+                <div className="settings-form legacy-native-controls two-column">
                   <label><span>{i18nText("auto.6808c5daed1e", {}, "ai-chat")}</span><input value={activeAssistant.name} readOnly={activeAssistant.system} onChange={(event) => updateAssistantDraft("name", event.target.value)} /></label>
                   <label className="span-two">
                     <span>{i18nText("auto.935d94f9ceac", {}, "ai-chat")}</span>
@@ -2310,7 +2309,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                 </div>
               ) : null}
               {assistantTab === "prompt" ? (
-                <div className="settings-form">
+                <div className="settings-form legacy-native-controls">
                   <label><span>{i18nText("auto.5e7f88c4c64d", {}, "ai-chat")}</span><textarea rows={10} value={activeAssistant.prompt} onChange={(event) => updateAssistantDraft("prompt", event.target.value)} /></label>
                 </div>
               ) : null}

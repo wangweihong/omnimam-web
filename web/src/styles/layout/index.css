@@ -43,7 +43,7 @@
   border-right: 1px solid var(--shell-sidebar-border);
   background: var(--shell-sidebar-bg);
   overflow: visible;
-  z-index: 20;
+  z-index: var(--z-index-navigation);
   transition:
     width 0.46s var(--fluid-ease) 0.35s,
     min-width 0.46s var(--fluid-ease) 0.35s,
@@ -125,7 +125,7 @@
     border-color 0.16s,
     background 0.16s,
     box-shadow 0.16s;
-  z-index: 30;
+  z-index: var(--z-index-control);
 }
 .sidebar.expanded .sidebar-toggle{
   transition-delay: 0s;
@@ -396,7 +396,7 @@
   transition:
     opacity 0.16s ease,
     transform 0.16s ease;
-  z-index: 40;
+  z-index: var(--z-index-flyout);
 }
 .sidebar.expanded .nav-flyout{
   display: none;
@@ -484,7 +484,7 @@
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--panel) 88%, transparent);
   backdrop-filter: blur(18px);
-  z-index: 10;
+  z-index: var(--z-index-sticky);
 }
 .workspace-heading{
   min-width: 0;
@@ -554,7 +554,7 @@
   position: fixed;
   top: 16px;
   right: 16px;
-  z-index: 140;
+  z-index: var(--z-index-floating);
   width: 38px;
   height: 38px;
   display: grid;
@@ -604,17 +604,6 @@
 .toolbar{
   margin-bottom: 16px;
 }
-.toolbar input,
-.toolbar select,
-.compact-form input,
-.compact-form select{
-  min-height: 38px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0 10px;
-  background: var(--panel);
-  color: var(--text);
-}
 .settings-form.two-column{
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -658,11 +647,10 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
-.settings-form input,
-.settings-form select,
-.settings-form textarea,
-.default-model-control select,
-.inline-form input{
+.legacy-native-controls input,
+.legacy-native-controls select,
+.legacy-native-controls textarea,
+.default-model-control select{
   min-height: 38px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -670,14 +658,12 @@
   background: var(--panel);
   color: var(--text);
 }
-.inline-input,
-.inline-form{
+.inline-input{
   display: flex;
   gap: var(--space-2);
   align-items: center;
 }
-.inline-input input,
-.inline-form input{
+.inline-input input{
   flex: 1;
   min-width: 0;
 }

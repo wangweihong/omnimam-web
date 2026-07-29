@@ -12,7 +12,6 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
 import { Checkbox } from "./checkbox";
 
 import { translate as i18nText } from "@/i18n";

@@ -63,14 +63,14 @@ export function DAGNodeEventsPanel({ dagId, nodeKey, atomicTaskId, attemptId }: 
   return <div className="dag-events-panel">
     <div className="dag-observability-toolbar">
       <Select value={eventType} onValueChange={setEventType}>
-        <SelectTrigger size="sm" aria-label={i18nText("dagWorkbench.eventType", {}, "task-center")}><SelectValue /></SelectTrigger>
+        <SelectTrigger size="sm" className="min-w-32 flex-1" aria-label={i18nText("dagWorkbench.eventType", {}, "task-center")}><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">{i18nText("dagWorkbench.allEventTypes", {}, "task-center")}</SelectItem>
           {DAGExecutionEventTypeValues.map((value) => <SelectItem key={value} value={value}>{eventTypeLabel(value)}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as "asc" | "desc")}>
-        <SelectTrigger size="sm" aria-label={i18nText("dagWorkbench.eventOrder", {}, "task-center")}><SelectValue /></SelectTrigger>
+        <SelectTrigger size="sm" className="min-w-32 flex-1" aria-label={i18nText("dagWorkbench.eventOrder", {}, "task-center")}><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="desc">{i18nText("dagWorkbench.newestFirst", {}, "task-center")}</SelectItem>
           <SelectItem value="asc">{i18nText("dagWorkbench.oldestFirst", {}, "task-center")}</SelectItem>
@@ -164,9 +164,9 @@ export function DAGAttemptLogsPanel({ task, attempt }: { task: AtomicTask | null
         <Input value={draftKeyword} onChange={(event) => setDraftKeyword(event.target.value)} onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }} placeholder={i18nText("dagWorkbench.searchLogs", {}, "task-center")} aria-label={i18nText("dagWorkbench.searchLogs", {}, "task-center")} />
         <IconButton label={i18nText("dagWorkbench.searchLogs", {}, "task-center")} onClick={submitSearch}><Search /></IconButton>
       </div>
-      <Select value={level} onValueChange={setLevel}><SelectTrigger size="sm" aria-label={i18nText("dagWorkbench.logLevel", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">{i18nText("dagWorkbench.allLogLevels", {}, "task-center")}</SelectItem><SelectItem value="INFO">INFO</SelectItem><SelectItem value="WARN">WARN</SelectItem><SelectItem value="ERROR">ERROR</SelectItem></SelectContent></Select>
-      <Select value={source} onValueChange={setSource}><SelectTrigger size="sm" aria-label={i18nText("dagWorkbench.logSource", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">{i18nText("dagWorkbench.allLogSources", {}, "task-center")}</SelectItem><SelectItem value="LIFECYCLE">{i18nText("dagWorkbench.lifecycleLog", {}, "task-center")}</SelectItem><SelectItem value="WORKER">Worker</SelectItem></SelectContent></Select>
-      <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as "asc" | "desc")}><SelectTrigger size="sm" aria-label={i18nText("dagWorkbench.logOrder", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="asc">{i18nText("dagWorkbench.oldestFirst", {}, "task-center")}</SelectItem><SelectItem value="desc">{i18nText("dagWorkbench.newestFirst", {}, "task-center")}</SelectItem></SelectContent></Select>
+      <Select value={level} onValueChange={setLevel}><SelectTrigger size="sm" className="min-w-26" aria-label={i18nText("dagWorkbench.logLevel", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">{i18nText("dagWorkbench.allLogLevels", {}, "task-center")}</SelectItem><SelectItem value="INFO">INFO</SelectItem><SelectItem value="WARN">WARN</SelectItem><SelectItem value="ERROR">ERROR</SelectItem></SelectContent></Select>
+      <Select value={source} onValueChange={setSource}><SelectTrigger size="sm" className="min-w-26" aria-label={i18nText("dagWorkbench.logSource", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">{i18nText("dagWorkbench.allLogSources", {}, "task-center")}</SelectItem><SelectItem value="LIFECYCLE">{i18nText("dagWorkbench.lifecycleLog", {}, "task-center")}</SelectItem><SelectItem value="WORKER">Worker</SelectItem></SelectContent></Select>
+      <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as "asc" | "desc")}><SelectTrigger size="sm" className="min-w-26" aria-label={i18nText("dagWorkbench.logOrder", {}, "task-center")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="asc">{i18nText("dagWorkbench.oldestFirst", {}, "task-center")}</SelectItem><SelectItem value="desc">{i18nText("dagWorkbench.newestFirst", {}, "task-center")}</SelectItem></SelectContent></Select>
       <IconButton label={i18nText("dagWorkbench.downloadLogs", {}, "task-center")} disabled={downloading} onClick={() => void downloadLogs()}>{downloading ? <LoaderCircle className="animate-spin" /> : <Download />}</IconButton>
     </div>
     <ApiErrorView error={query.error || downloadError} title={query.error ? i18nText("dagWorkbench.logsLoadError", {}, "task-center") : i18nText("dagWorkbench.logsDownloadError", {}, "task-center")} />

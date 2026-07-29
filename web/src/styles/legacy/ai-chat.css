@@ -1,9 +1,15 @@
+/*
+ * 本文件仅用于历史兼容。
+ * 禁止新增业务样式。
+ * 新样式应使用 CSS Module、CVA 或明确的全局布局文件。
+ * 迁移组件时必须删除对应旧规则。
+ * Legacy 文件总行数不得增长。
+ */
 .s0-chat-page {
   min-height: 100%;
   height: 100%;
   padding: 12px;
 }
-
 .s0-chip {
   display: inline-flex;
   align-items: center;
@@ -16,7 +22,6 @@
   font-size: 12px;
   font-weight: 750;
 }
-
 .s0-chat-shell {
   height: 100%;
   min-height: 0;
@@ -28,7 +33,6 @@
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-
 .s0-chat-topbar {
   min-height: 64px;
   display: grid;
@@ -39,7 +43,6 @@
   border-bottom: 1px solid var(--border);
   background: #ffffff;
 }
-
 .s0-assistant-trigger,
 .s0-model-trigger,
 .s0-topic-title button,
@@ -54,21 +57,18 @@
   color: var(--text);
   font-size: 14px;
 }
-
 .s0-topbar-left {
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(150px, 0.92fr) minmax(170px, 1fr);
   gap: 8px;
 }
-
 .s0-assistant-trigger {
   width: 100%;
   justify-content: flex-start;
   padding: 0 10px;
   cursor: pointer;
 }
-
 .s0-assistant-trigger strong {
   min-width: 0;
   overflow: hidden;

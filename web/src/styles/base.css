@@ -1,0 +1,41 @@
+@reference "tailwindcss";
+
+/* Base layer: document defaults, resets, and inherited typography */
+:root{
+  color-scheme: light;
+}
+html{
+  font-family: var(--font-ui);
+}
+.dark{
+  color-scheme: dark;
+}
+*{
+  box-sizing: border-box;
+}
+body{
+  margin: 0;
+  min-width: var(--layout-viewport-min-width);
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+body,
+button,
+input,
+select{
+  font: inherit;
+}
+textarea{
+  /*
+   * Preserve existing control sizing and line-height while replacing the
+   * browser's default monospace family for ordinary text entry.
+   */
+  font-family: inherit;
+}
+code,
+pre,
+kbd,
+samp{
+  font-family: var(--font-code);
+}

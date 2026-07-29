@@ -14,7 +14,6 @@ import {
   ZoomIn,
 } from "lucide-react";
 import videojs from "video.js";
-import "video.js/dist/video-js.css";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 
 import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
@@ -435,7 +434,7 @@ function ViewerToolButton({ label, onClick, children, dark = false }: { label: s
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button className={dark ? "asset-viewer-dark-button" : undefined} variant="outline" size="icon" type="button" aria-label={label} onClick={onClick}>
+        <Button surface="panel" className={dark ? "asset-viewer-dark-button" : undefined} variant="outline" size="icon" type="button" aria-label={label} onClick={onClick}>
           {children}
         </Button>
       </TooltipTrigger>
@@ -492,7 +491,7 @@ function DisabledMediaEditAction({ label }: { label: string }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="asset-disabled-action asset-media-edit-action" tabIndex={0}>
-          <Button variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
+          <Button surface="panel" className="asset-media-edit-button" variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
             <FilePenLine />
             {label}
           </Button>

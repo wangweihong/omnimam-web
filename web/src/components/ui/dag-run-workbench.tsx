@@ -13,7 +13,6 @@ import {
   type NodeTypes,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
 import {
   AlertCircle,
   Ban,
@@ -399,9 +398,9 @@ function DAGExecutionGraph({ dagId, model, selectedNodeKey, keyword, statusFilte
   return (
     <section className="dag-graph-workspace">
       <div className="dag-graph-toolbar">
-        <div className="dag-graph-search"><Search aria-hidden="true" /><Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder={i18nText("dagWorkbench.searchNodes", {}, "task-center")} aria-label={i18nText("dagWorkbench.searchNodes", {}, "task-center")} /></div>
+        <div className="dag-graph-search"><Search aria-hidden="true" /><Input className="pl-[30px]" value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder={i18nText("dagWorkbench.searchNodes", {}, "task-center")} aria-label={i18nText("dagWorkbench.searchNodes", {}, "task-center")} /></div>
         <Select value={statusFilter} onValueChange={onStatusChange}>
-          <SelectTrigger aria-label={i18nText("dagWorkbench.filterStatus", {}, "task-center")}><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-37 max-[720px]:flex-1" aria-label={i18nText("dagWorkbench.filterStatus", {}, "task-center")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="ALL">{i18nText("dagWorkbench.allStatuses", {}, "task-center")}</SelectItem>{atomicStatusOptions.map((status) => <SelectItem key={status} value={status}>{getStatusLabel(status)}</SelectItem>)}</SelectContent>
         </Select>
         <ToolbarButton active={exceptionOnly} label={i18nText("dagWorkbench.exceptionPath", {}, "task-center")} onClick={() => onExceptionChange(!exceptionOnly)}><AlertCircle /></ToolbarButton>

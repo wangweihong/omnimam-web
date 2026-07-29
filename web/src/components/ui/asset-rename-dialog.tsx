@@ -37,7 +37,7 @@ export function AssetRenameDialog({ asset, onClose, onSaved }: { asset: UserAsse
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent className="asset-selector-dialog">
+      <DialogContent variant="panel" className="overflow-auto">
         <DialogHeader><DialogTitle>{i18nText("workspace.renameAsset", {}, "asset-library")}</DialogTitle></DialogHeader>
         <form className="asset-dialog-form" onSubmit={form.handleSubmit((values) => void submit(values))}>
           <FormSection>

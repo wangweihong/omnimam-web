@@ -329,7 +329,7 @@ function MarkdownCodeBlock({ children }: { children: ReactNode }) {
     <div className="asset-markdown-code-block">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("workspace.markdownCopyCode", {}, "asset-library")} onClick={() => void copy()}>
+          <Button className="asset-markdown-copy-button" variant="ghost" size="icon-sm" type="button" aria-label={i18nText("workspace.markdownCopyCode", {}, "asset-library")} onClick={() => void copy()}>
             {copied ? <Check /> : <Clipboard />}
           </Button>
         </TooltipTrigger>

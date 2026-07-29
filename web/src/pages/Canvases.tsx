@@ -189,7 +189,7 @@ export function Canvases({ permissions }: { permissions: CanvasListPermissions }
       ) : null}
 
       <Dialog open={createOpen} onOpenChange={(open) => !busy && setCreateOpen(open)}>
-        <DialogContent className="workflow-dialog" aria-describedby={undefined}>
+        <DialogContent variant="panel" className="overflow-hidden" aria-describedby={undefined}>
           <DialogHeader><DialogTitle>{canvasText("createCanvas")}</DialogTitle></DialogHeader>
           <form className="workflow-dialog-form" onSubmit={form.handleSubmit(create)}>
             <div className="workflow-form-grid">

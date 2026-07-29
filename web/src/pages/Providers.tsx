@@ -680,7 +680,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     </button>
                   </div>
 
-                  <div className="settings-form">
+                  <div className="settings-form legacy-native-controls">
                     <label>
                       <span>{i18nText("auto.98d0c31562f4", {}, "model-management")}</span>
                       <div className="inline-input">
@@ -1009,7 +1009,7 @@ function AddProviderModal({
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="provider-add-avatar">P</div>
-        <div className="settings-form">
+        <div className="settings-form legacy-native-controls">
           <label>
             <span>{i18nText("auto.45566d126805", {}, "model-management")}</span>
             <input name="name" placeholder={i18nText("auto.bdc9a19f411a", {}, "model-management")} />
@@ -1059,7 +1059,7 @@ function ProviderEditModal({
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="settings-form">
+        <div className="settings-form legacy-native-controls">
           <label>
             <span>{i18nText("auto.d959a4255cef", {}, "model-management")}</span>
             <input
@@ -1119,7 +1119,7 @@ function AddModelModal({
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="settings-form">
+        <div className="settings-form legacy-native-controls">
           <label>
             <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
             <input
@@ -1195,7 +1195,7 @@ function ModelEditModal({
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="settings-form two-column">
+        <div className="settings-form legacy-native-controls two-column">
           <label>
             <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
             <input value={model.model} disabled />
