@@ -2378,7 +2378,6 @@
   background: var(--panel);
   box-shadow: none;
 }
-.list-toolbar,
 .list-pagination{
   display: flex;
   flex-wrap: wrap;
@@ -2389,25 +2388,12 @@
   color: var(--muted);
   font-size: var(--text-base);
 }
-.list-toolbar{
-  border-bottom: 1px solid var(--border);
-}
-.list-toolbar-controls,
 .list-pagination{
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-}
-.list-toolbar-leading{
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  color: var(--text);
-}
-.list-toolbar-leading:empty{
-  display: none;
 }
 .task-table-bulk-actions{
   display: flex;
@@ -2422,44 +2408,9 @@
   visibility: visible;
   opacity: 1;
 }
-.list-toolbar-controls{
-  flex: 1 1 520px;
-  justify-content: flex-end;
-  margin-left: auto;
-}
 .task-selected-count,
 .list-pagination strong{
   color: var(--text);
-}
-.list-search-field{
-  flex: 1 1 280px;
-  position: relative;
-  min-width: min(280px, 100%);
-  max-width: 420px;
-  color: var(--muted);
-}
-.list-search-field > svg{
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  z-index: 1;
-  width: 16px;
-  height: 16px;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.list-select-filter{
-  flex: 0 0 auto;
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: 32px;
-  color: var(--muted);
-}
-.list-select-filter > span{
-  font-size: var(--text-base);
-  font-weight: 700;
-  white-space: nowrap;
 }
 .list-table-viewport{
   width: 100%;
@@ -6012,24 +5963,8 @@
     height: 420px;
   }
 
-  .list-toolbar,
-  .list-toolbar-controls,
   .list-pagination {
     align-items: stretch;
-  }
-
-  .list-toolbar-controls,
-  .list-search-field {
-    width: 100%;
-  }
-
-  .list-search-field {
-    flex-basis: 100%;
-    max-width: none;
-  }
-
-  .list-select-filter {
-    flex: 1 1 140px;
   }
 
   .list-pagination {
@@ -6050,11 +5985,6 @@
 @media (max-width: 560px){
   .provider-capability-key-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 520px){
-  .list-select-filter {
-    flex-basis: 100%;
   }
 }
 .task-detail-panel{

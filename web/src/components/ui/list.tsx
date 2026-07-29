@@ -7,6 +7,7 @@ import { Input } from "./input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 import { useTranslation } from "react-i18next"
+import styles from "./list-toolbar.module.css"
 
 type ListOption = readonly [value: string, label: React.ReactNode]
 
@@ -21,9 +22,9 @@ function ListToolbar({
   ...props
 }: React.ComponentProps<"div"> & { leading?: React.ReactNode }) {
   return (
-    <div data-slot="list-toolbar" className={cn("list-toolbar", className)} {...props}>
-      <div className="list-toolbar-leading">{leading}</div>
-      <div className="list-toolbar-controls">{children}</div>
+    <div data-slot="list-toolbar" className={cn(styles.toolbar, className)} {...props}>
+      <div className={styles.leading}>{leading}</div>
+      <div className={styles.controls}>{children}</div>
     </div>
   )
 }
@@ -37,7 +38,7 @@ function ListSearchField({
 }: React.ComponentProps<typeof Input> & { inputClassName?: string }) {
   const { t } = useTranslation("common")
   return (
-    <div data-slot="list-search-field" className={cn("list-search-field", className)}>
+    <div data-slot="list-search-field" className={cn(styles.searchField, className)}>
       <Search aria-hidden="true" />
       <Input variant={variant} className={cn("pl-8", inputClassName)} aria-label={ariaLabel || t("list.search")} {...props} />
     </div>
@@ -67,7 +68,7 @@ function ListSelectFilter({
   const labelId = `${id || generatedId}-label`
 
   return (
-    <div data-slot="list-select-filter" className={cn("list-select-filter", className)}>
+    <div data-slot="list-select-filter" className={cn(styles.selectFilter, className)}>
       <span id={labelId}>{label}</span>
       <Select value={value} onValueChange={onValueChange} disabled={disabled}>
         <SelectTrigger

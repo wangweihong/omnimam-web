@@ -31,6 +31,18 @@ behavior must remain unchanged.
 5. Committed the previously completed Steps 3–12 work as clean baseline
    `cfafecd` so each Step 14 component can be committed independently.
 
+### Step 14 Toolbar
+
+1. Added `web/src/components/ui/list-toolbar.module.css` in the `components`
+   layer and moved the shared Toolbar, controls, leading, search, select-filter,
+   and 900px/520px responsive rules into it without changing values.
+2. Updated `ListToolbar`, `ListSearchField`, and `ListSelectFilter` to consume
+   their local Module classes.
+3. Added the standard `web/src/vite-env.d.ts` CSS Module type interface.
+4. Removed all `.list-toolbar*`, `.list-search-field*`, and
+   `.list-select-filter*` rules from Legacy; pagination/table rules remain.
+5. Legacy CSS decreased from 10,396 to 10,326 lines (-70).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -70,12 +82,12 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 Toolbar migration is next.
-- Last successful action: generated
-  `docs/style-migration-inventory.md` without runtime-code changes.
-- Exact next action: search all `.list-toolbar*` selectors and callers, add a
-  same-directory CSS Module for `ListToolbar`, replace its global class names,
-  and delete only the superseded Legacy rules.
+- Step 14 Panel migration is next.
+- Last successful action: Toolbar automated validation and production-browser
+  computed-style verification passed.
+- Exact next action: search every exact `.panel` caller, add a shared Panel
+  component that preserves `div/aside/section` semantics, replace callers, and
+  delete `.panel` plus `.panel h2`.
 
 ## Files added, moved, or modified
 
@@ -90,6 +102,12 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/components/ui/primitive-style-variants.test.tsx`
 - `web/tests/style-ownership.test.ts`
 - `web/vitest.config.ts`
+- `web/src/vite-env.d.ts`
+
+### Step 14 shared-component migration
+
+- `web/src/components/ui/list-toolbar.module.css`
+- `web/src/components/ui/list.tsx`
 
 ### Step 12 callers
 
@@ -194,6 +212,16 @@ worktree changes; do not overwrite them without reviewing ownership.
 
 ## Verification performed
 
+- Toolbar `npm run typecheck`: passed after adding the standard Vite CSS Module
+  type declaration.
+- Toolbar `npm test`: 41 files, 181 tests passed.
+- Toolbar `npm run check:i18n`, `check:font-tokens`, `check:base-tokens`, and
+  `check:semantic-tokens`: passed.
+- Toolbar `npm run build`: passed; existing large-chunk warning remains.
+- Toolbar exact Legacy selector search and `git diff --check`: passed.
+- Local production preview on the Canvases list confirmed the Module-owned
+  toolbar computes to the previous flex/wrap, 8px/16px gap, 8px/12px padding,
+  1px semantic border, and 520px flexible controls contract.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -238,9 +266,9 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Migrate the shared `ListToolbar` styles into a same-directory CSS Module,
-replace its global class names, delete only the superseded Legacy rules, run
-the complete available validation suite, and commit Toolbar independently.
+Migrate every exact `.panel` caller to a shared Panel component that preserves
+its semantic HTML element, move `.panel` and `.panel h2` into a same-directory
+CSS Module, run full validation, and commit Panel independently.
 
 Next Prompt:
 
