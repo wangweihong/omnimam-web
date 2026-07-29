@@ -196,17 +196,17 @@ foundation tokens, and business semantic visual tokens.
   component commit.
 - AssetCard implementation and verification are complete and committed as
   `825f67d`.
-- AssetBrowser implementation and verification are complete and ready for its
-  independent Step 15 milestone commit.
+- AssetBrowser implementation and verification are complete and committed as
+  `78d46ed`.
 - The remaining `.asset-browser-state` Legacy rule has exactly three
   `AssetCollections.tsx` callers and must stay until that out-of-scope page is
   migrated.
-- Last successful action: focused ownership/AssetBrowser tests (18 tests),
-  typecheck, exact reference searches, and `git diff --check` passed at the new
-  8,464-line `components.css` budget.
-- Exact next action: rerun final full validation, commit AssetBrowser without
-  `web/tsconfig.tsbuildinfo`, then migrate the Assets page shell and toolbar
-  into `AssetsPage.module.css`.
+- Last successful action: verified the branch and worktree against the handoff;
+  AssetBrowser is already committed and the only unrelated generated change is
+  `web/tsconfig.tsbuildinfo`.
+- Exact next action: audit every `Assets.tsx` Legacy caller, then migrate the
+  Assets page shell and toolbar into `AssetsPage.module.css` without changing
+  product behavior or visible copy.
 
 ## Files added, moved, or modified
 
@@ -434,16 +434,15 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Outstanding tasks
 
-1. Complete and independently commit the AssetBrowser local-style migration.
-2. Migrate the remaining Step 15 Assets page shell, toolbar, states, details
+1. Migrate the remaining Step 15 Assets page shell, toolbar, states, details
    panel, and responsive styles without changing behavior or visible copy.
-3. Remove only Legacy rules whose complete caller set has migrated; preserve
+2. Remove only Legacy rules whose complete caller set has migrated; preserve
    and document any cross-page CollectionWorkspace compatibility rules.
-4. Run the repository's available typecheck, lint/stylelint, tests, build, and
+3. Run the repository's available typecheck, lint/stylelint, tests, build, and
    style-audit commands, then refresh final style metrics and this handoff.
-5. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
+4. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
    gates if they are not already introduced by the time Steps 13–15 complete.
-6. Keep font-resource replacement, unicode ranges, preload, variable-font
+5. Keep font-resource replacement, unicode ranges, preload, variable-font
    selection, and bulk typography changes for a dedicated later task.
 
 ## Known issues and risks
@@ -460,9 +459,9 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated AssetBrowser milestone without
-`web/tsconfig.tsbuildinfo`, then migrate the Assets page shell and toolbar into
-`AssetsPage.module.css`.
+Audit every remaining `Assets.tsx` Legacy class and migrate the Assets page
+shell and toolbar into `AssetsPage.module.css`, preserving all existing values
+and behavior.
 
 Next Prompt:
 
