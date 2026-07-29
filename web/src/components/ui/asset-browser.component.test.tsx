@@ -231,48 +231,48 @@ describe("AssetBrowser hover card", () => {
 
   it("opens after keyboard focus delay and closes immediately on click", () => {
     const view = renderBrowser();
-    const item = view.container.querySelector<HTMLElement>(".asset-browser-item");
+    const item = view.container.querySelector<HTMLElement>('[data-slot="asset-card"]');
     expect(item).not.toBeNull();
     fireEvent.focus(item!);
     act(() => vi.advanceTimersByTime(199));
-    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
-    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).toBeInTheDocument();
     fireEvent.click(item!);
-    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).not.toBeInTheDocument();
   });
 
   it("opens from pointer hover only over the thumbnail area", () => {
     const view = renderBrowser();
-    const copy = view.container.querySelector<HTMLElement>(".asset-small-copy")!;
-    const thumbnail = view.container.querySelector<HTMLElement>(".asset-small-preview")!;
+    const copy = view.container.querySelector<HTMLElement>('[data-slot="asset-card-copy"]')!;
+    const thumbnail = view.container.querySelector<HTMLElement>('[data-slot="asset-card-preview"]')!;
 
     fireEvent.pointerEnter(copy, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(250));
-    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).not.toBeInTheDocument();
 
     fireEvent.pointerEnter(thumbnail, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(200));
-    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).toBeInTheDocument();
   });
 
   it("does not enable the hover surface on coarse or non-hover pointers", () => {
     vi.mocked(window.matchMedia).mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
     const view = renderBrowser();
-    const item = view.container.querySelector<HTMLElement>(".asset-browser-item");
+    const item = view.container.querySelector<HTMLElement>('[data-slot="asset-card"]');
     fireEvent.focus(item!);
     act(() => vi.advanceTimersByTime(250));
-    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).not.toBeInTheDocument();
   });
 
   it("removes the card when its virtual item unmounts", () => {
     const view = renderBrowser();
-    const item = view.container.querySelector<HTMLElement>(".asset-browser-item")!;
+    const item = view.container.querySelector<HTMLElement>('[data-slot="asset-card"]')!;
     fireEvent.focus(item);
     act(() => vi.advanceTimersByTime(200));
-    expect(document.querySelector(".asset-media-hover-card")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).toBeInTheDocument();
     view.unmount();
-    expect(document.querySelector(".asset-media-hover-card")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="asset-hover-preview"]')).not.toBeInTheDocument();
   });
 });
 

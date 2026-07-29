@@ -117,6 +117,19 @@ behavior must remain unchanged.
 4. Legacy CSS decreased from 10,289 to 10,252 lines (-37; cumulative Step 14
    reduction -144).
 
+### Step 15 AssetCard
+
+1. Added `asset-card.module.css` and migrated AssetBrowser item styles for
+   list/small/large cards, focus/selection, thumbnails, warning state, title
+   overlay, fallbacks, and hover-preview framing.
+2. Replaced CSS-class test selectors with stable `data-slot` and
+   `data-view-mode` contracts; all 15 AssetBrowser interaction tests pass.
+3. Deleted the migrated Legacy rules plus unreferenced tile
+   action/copy/format/select rules after exact source search.
+4. Added semantic Asset selection Tokens while preserving exact values.
+5. Legacy CSS decreased from 10,252 to 10,087 lines (-165; cumulative Step 15
+   reduction -165).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -159,16 +172,20 @@ foundation tokens, and business semantic visual tokens.
 - Step 14 EmptyState is committed independently as `4888f45`.
 - Step 14 LoadingState is committed independently as `924d972`.
 - Step 14 ErrorState is committed independently as `3ffaa5d`.
-- Step 14 StatusBadge implementation and verification are complete and ready
-  for its independent commit.
+- Step 14 StatusBadge is committed independently as `687205f`. All seven
+  required Step 14 shared components are now committed in order.
+- Step 15 Asset Library migration is in progress. The pinned released SSOT was
+  reconfirmed as `spec-v1.7.13` / `52fae755…` with no submodule drift.
 - The worktree contains the validation-generated
   `web/tsconfig.tsbuildinfo` change, which must not be included in the
   component commit.
-- Last successful action: production-browser checks confirmed the exact 24px
-  height, 8px horizontal padding, pill radius, 12px type, and tone colors in
-  light/dark themes; light was restored.
-- Exact next action: commit StatusBadge independently, reread the released
-  Asset Library S1/S2, then begin Step 15 with Assets page/AssetCard ownership.
+- AssetCard implementation and verification are complete and ready for an
+  independent Step 15 milestone commit.
+- Last successful action: production-browser checks covered list/small/large,
+  selected, light/dark, and restored light/list state; hover timing remains
+  covered by the existing 15 component tests.
+- Exact next action: commit AssetCard, then migrate AssetBrowser virtual
+  layout/list header/sort/state/footer/marquee styles into its own Module.
 
 ## Files added, moved, or modified
 
@@ -211,6 +228,9 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/pages/ApplicationWorkflows.tsx`
 - `web/src/pages/Assets.tsx`
 - `web/src/components/ui/application-run-artifact-table.tsx`
+- `web/src/components/ui/asset-card.module.css`
+- `web/src/components/ui/asset-browser.component.test.tsx`
+- `web/src/components/ui/asset-browser.tsx`
 - `web/src/components/ui/asset-table.tsx`
 - `web/src/components/ui/comfy-workflow-template-configurator.tsx`
 - `web/src/components/ui/dag-run-workbench.tsx`
@@ -369,6 +389,10 @@ worktree changes; do not overwrite them without reviewing ownership.
   i18n/Token checks, and `npm run build`: passed.
 - StatusBadge production-browser checks confirmed exact Legacy badge geometry
   and light/dark tone colors; light was restored.
+- AssetCard `npm run typecheck`, `npm test` (45 files/188 tests), all
+  i18n/Token checks, and `npm run build`: passed.
+- AssetCard production-browser checks covered all three views, exact small and
+  large dimensions, selection, and light/dark; light/list state was restored.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -413,8 +437,8 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated StatusBadge migration independently, then reread released
-Asset Library S1/S2 and begin Step 15 ownership migration.
+Commit the validated AssetCard milestone, then migrate AssetBrowser virtual
+layout/list styles and continue the Step 15 page ownership migration.
 
 Next Prompt:
 

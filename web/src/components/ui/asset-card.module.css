@@ -1,0 +1,239 @@
+@layer components {
+  .root {
+    min-width: 0;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .list {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .list:hover,
+  .list.focused {
+    background: var(--panel-soft);
+  }
+
+  .list.selected {
+    background: var(--asset-selection-background);
+  }
+
+  .focused {
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+
+  .identity {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  .identity > span {
+    min-width: 0;
+  }
+
+  .identity strong,
+  .identity small {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .identity small {
+    margin-top: 2px;
+    color: var(--muted);
+  }
+
+  .thumbnailTrigger {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--panel-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .thumbnailTrigger > * {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .small,
+  .large {
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .small {
+    display: flex;
+    min-width: 0;
+    height: 72px;
+    padding: var(--space-1);
+  }
+
+  .small:hover,
+  .large:hover,
+  .small.selected,
+  .large.selected {
+    border-color: var(--muted-strong);
+  }
+
+  .small.selected,
+  .large.selected {
+    background: var(--asset-selection-background);
+    border-color: var(--asset-selection-border);
+    box-shadow: inset 0 0 0 1px var(--asset-selection-border);
+  }
+
+  .preview {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--panel-soft);
+  }
+
+  .preview > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .preview > img,
+  .preview > video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 160ms ease;
+  }
+
+  .large.selected .preview {
+    background: var(--asset-selection-background-strong);
+  }
+
+  .large.selected .preview > img,
+  .large.selected .preview > video {
+    opacity: .78;
+  }
+
+  .root:hover .preview > img {
+    transform: scale(1.025);
+  }
+
+  .smallPreview {
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+    aspect-ratio: auto;
+    border-radius: var(--radius-sm);
+  }
+
+  .smallCopy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
+
+  .smallCopy strong,
+  .smallCopy span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .smallCopy strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .smallCopy span {
+    color: var(--muted);
+  }
+
+  .smallCopy .mediaMetadata {
+    font-size: var(--text-xs);
+  }
+
+  .warning {
+    z-index: 1;
+    display: grid;
+    align-self: start;
+    justify-self: end;
+    width: 24px;
+    height: 24px;
+    margin: var(--space-2);
+    color: var(--color-neutral-0);
+    background: var(--bad);
+    border-radius: var(--radius-sm);
+    place-items: center;
+  }
+
+  .warning svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .name {
+    z-index: 1;
+    align-self: end;
+    min-width: 0;
+    margin: 0;
+    padding: 28px var(--space-3) var(--space-3);
+    overflow: hidden;
+    color: var(--color-neutral-0);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--text) 82%, transparent));
+  }
+
+  .mediaFallback {
+    display: grid;
+    color: var(--muted);
+    place-items: center;
+  }
+
+  .mediaFallback svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hoverCard {
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+    padding: 0;
+    pointer-events: none;
+    background: var(--panel-soft);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow);
+    transition: width 120ms ease, height 120ms ease;
+  }
+
+  .hoverCard > img,
+  .hoverCard > :global(.asset-hover-placeholder) {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    place-items: center;
+  }
+}

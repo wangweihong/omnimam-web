@@ -11,6 +11,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "./context-m
 import { AssetHoverPreview, useHoverCapableDevice, useHoverPreviewDimensions } from "./asset-hover-preview";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
+import cardStyles from "./asset-card.module.css";
 
 interface AssetBrowserProps {
   assets: UserAsset[];
@@ -440,7 +441,9 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
   }, [allowControlledPreview, asset.id, closeHoverNow, visible]);
   const abnormal = asset.thumbnail_status === "failed" || asset.preview_status === "failed" || asset.current_version?.status === "failed" || asset.current_version?.status === "ready_with_warnings";
   const itemProps = {
-    className: cn("asset-browser-item", `asset-browser-item-${mode}`, selected && "selected", focused && "focused"),
+    className: cn(cardStyles.root, cardStyles[mode], selected && cardStyles.selected, focused && cardStyles.focused),
+    "data-slot": "asset-card",
+    "data-view-mode": mode,
     "data-asset-id": asset.id,
     role: "button",
     tabIndex: focused || (!focused && index === 0) ? 0 : -1,
@@ -462,7 +465,7 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
         <article {...itemProps} className={cn(itemProps.className, "collection-asset-list-columns")} style={{ minHeight: rowHeight }}>
           <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
           <span className="table-sequence-cell">{displayIndex + 1}</span>
-          <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong><small>{asset.format || "-"}</small></span></span>
+          <span className={cardStyles.identity}><HoverCardTrigger asChild><span className={cardStyles.thumbnailTrigger}><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong><small>{asset.format || "-"}</small></span></span>
           <span>{formatDateTime(asset.updated_at)}</span>
           <span>{formatBytes(asset.size_bytes)}</span>
         </article>
@@ -472,7 +475,7 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
       <article {...itemProps} className={cn(itemProps.className, "asset-list-columns", listMediaType && "asset-list-columns-with-media-metadata")} style={{ minHeight: rowHeight }}>
         <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
         <span className="table-sequence-cell">{displayIndex + 1}</span>
-        <span className="asset-list-identity"><HoverCardTrigger asChild><span className="asset-list-thumbnail-trigger"><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>
+        <span className={cardStyles.identity}><HoverCardTrigger asChild><span className={cardStyles.thumbnailTrigger}><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>
         <span>{getAssetMediaTypeLabel(asset.media_type)}</span>
         <span>{asset.format || "-"}</span>
         <span>{formatBytes(asset.size_bytes)}</span>
@@ -487,13 +490,13 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
   } else if (mode === "small") {
     item = (
       <article {...itemProps}>
-        <HoverCardTrigger asChild><div className="asset-tile-preview asset-small-preview">
+        <HoverCardTrigger asChild><div data-slot="asset-card-preview" className={cn(cardStyles.preview, cardStyles.smallPreview)}>
           <AssetMedia asset={asset} url={thumbnail.data || undefined} />
-          {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
+          {abnormal ? <span className={cardStyles.warning} title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
         </div></HoverCardTrigger>
-        <div className="asset-small-copy">
+        <div data-slot="asset-card-copy" className={cardStyles.smallCopy}>
           <strong title={asset.display_name}>{asset.display_name}</strong>
-          {asset.media_type === "image" || asset.media_type === "video" ? <span className="asset-small-media-metadata">{formatSmallAssetMediaMetadata(asset)}</span> : null}
+          {asset.media_type === "image" || asset.media_type === "video" ? <span className={cardStyles.mediaMetadata}>{formatSmallAssetMediaMetadata(asset)}</span> : null}
           <span>{formatBytes(asset.size_bytes)}</span>
           <span>{formatDateTime(asset.updated_at)}</span>
         </div>
@@ -502,10 +505,10 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
   } else {
     item = (
       <article {...itemProps}>
-        <HoverCardTrigger asChild><div className="asset-tile-preview">
+        <HoverCardTrigger asChild><div data-slot="asset-card-preview" className={cardStyles.preview}>
           <AssetMedia asset={asset} url={thumbnail.data || undefined} />
-          {abnormal ? <span className="asset-tile-warning" title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
-          <span className="asset-tile-name" title={asset.display_name}>{asset.display_name}</span>
+          {abnormal ? <span className={cardStyles.warning} title={i18nText("workspace.previewUnavailable", {}, "asset-library")}><AlertTriangle /></span> : null}
+          <span className={cardStyles.name} title={asset.display_name}>{asset.display_name}</span>
         </div></HoverCardTrigger>
       </article>
     );
@@ -515,7 +518,8 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
     <HoverCard open={hoverCapable && hoverOpen} onOpenChange={(open) => setHoverOpen(hoverCapable && open)} openDelay={200} closeDelay={120}>
       {item}
       <HoverCardContent
-        className="asset-media-hover-card"
+        data-slot="asset-hover-preview"
+        className={cardStyles.hoverCard}
         side={mode === "list" ? "top" : "right"}
         align="center"
         sideOffset={10}
@@ -537,7 +541,7 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
 
 function AssetMedia({ asset, url }: { asset: UserAsset; url?: string }) {
   const [failedUrl, setFailedUrl] = useState<string>();
-  if (!url || failedUrl === url) return <span className="asset-media-fallback">{mediaIcon(asset.media_type)}</span>;
+  if (!url || failedUrl === url) return <span className={cardStyles.mediaFallback}>{mediaIcon(asset.media_type)}</span>;
   return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(url)} />;
 }
 

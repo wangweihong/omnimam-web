@@ -230,6 +230,9 @@
   --feedback-error-detail: #b45309;
   --status-badge-good-background: #ecfdf3;
   --status-badge-bad-background: #fef3f2;
+  --asset-selection-border: #2563eb;
+  --asset-selection-background: rgba(37, 99, 235, .12);
+  --asset-selection-background-strong: rgba(37, 99, 235, .24);
 }
 
 /* --------------------------------------------------------------------------
