@@ -165,14 +165,14 @@ describe("AssetBrowser visibility restoration", () => {
     const measureCountWhileHidden = virtualizerSpies.measure.mock.calls.length;
 
     expect(virtualizerSpies.options.some(({ enabled }) => enabled === false)).toBe(true);
-    expect(view.container.querySelector(".asset-virtual-row")).not.toBeInTheDocument();
+    expect(view.container.querySelector('[data-slot="asset-virtual-row"]')).not.toBeInTheDocument();
 
     fireEvent.click(view.getByRole("button", { name: "Show list" }));
 
-    expect(view.container.querySelector<HTMLElement>(".asset-browser-virtual")?.scrollTop).toBe(140);
+    expect(view.container.querySelector<HTMLElement>('[data-slot="asset-browser"]')?.scrollTop).toBe(140);
     expect(virtualizerSpies.measure.mock.calls.length).toBeGreaterThan(measureCountWhileHidden);
     expect(virtualizerSpies.options[virtualizerSpies.options.length - 1]).toMatchObject({ enabled: true, initialOffset: 140 });
-    expect(view.container.querySelector(".asset-virtual-row")).toBeInTheDocument();
+    expect(view.container.querySelector('[data-slot="asset-virtual-row"]')).toBeInTheDocument();
   });
 });
 
@@ -200,7 +200,7 @@ describe("AssetBrowser collection interaction", () => {
         />
       ),
     });
-    const browser = view.container.querySelector<HTMLElement>(".asset-browser-virtual")!;
+    const browser = view.container.querySelector<HTMLElement>('[data-slot="asset-browser"]')!;
     const folder = view.getByRole("button", { name: /Child collection/ });
     const setPointerCapture = vi.fn();
     Object.defineProperty(browser, "setPointerCapture", { configurable: true, value: setPointerCapture });
@@ -355,7 +355,7 @@ describe("AssetBrowser conditional list columns", () => {
     ["collection", true],
   ])("places the checkbox before the sequence in the %s asset list", (_label, compactHeader) => {
     const view = renderBrowser([asset()], { mode: "list", compactHeader });
-    const header = view.container.querySelector<HTMLElement>(".asset-list-header");
+    const header = view.container.querySelector<HTMLElement>('[data-slot="asset-list-header"]');
     const row = view.container.querySelector<HTMLElement>("[data-asset-id='asset-1']");
 
     expect(header?.children[0].querySelector("[role='checkbox']")).not.toBeNull();

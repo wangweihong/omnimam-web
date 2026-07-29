@@ -12,6 +12,7 @@ import { AssetHoverPreview, useHoverCapableDevice, useHoverPreviewDimensions } f
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
 import cardStyles from "./asset-card.module.css";
+import styles from "./asset-browser.module.css";
 
 interface AssetBrowserProps {
   assets: UserAsset[];
@@ -194,7 +195,7 @@ export function AssetBrowser({
 
   function handleBrowserContextMenu(event: MouseEvent<HTMLDivElement>) {
     const target = event.target as Element;
-    if (target.closest(".asset-list-header, [data-asset-id], [data-collection-id], button")) return;
+    if (target.closest('[data-slot="asset-list-header"], [data-asset-id], [data-collection-id], button')) return;
     setMenu({ batch: false, blank: true, x: event.clientX, y: event.clientY });
   }
 
@@ -261,7 +262,8 @@ export function AssetBrowser({
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild><div
       ref={scrollRef}
-      className={cn("asset-browser-virtual", `asset-browser-${mode}`)}
+      data-slot="asset-browser"
+      className={cn(styles.root, styles[`${mode}Mode`])}
       onScroll={(event) => onScrollTopChange(event.currentTarget.scrollTop)}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -271,17 +273,18 @@ export function AssetBrowser({
       aria-busy={loading || loadingMore}
     >
       <AssetListHeader compact={compactHeader} mode={mode} selectedIds={selectedIds} assets={assets} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} mediaType={listMediaType} onSortChange={onSortChange} onSelectionChange={onSelectionChange} />
-      {loading && !assets.length ? <div className="asset-browser-state">{i18nText("workspace.loading", {}, "asset-library")}</div> : null}
-      {!loading && !assets.length && !hasNonAssetItems ? <div className="asset-browser-state">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
+      {loading && !assets.length ? <div className={styles.state}>{i18nText("workspace.loading", {}, "asset-library")}</div> : null}
+      {!loading && !assets.length && !hasNonAssetItems ? <div className={styles.state}>{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : null}
       {beforeItems}
       {assets.length ? (
-        <div className="asset-virtual-spacer" style={{ height: virtualizer.getTotalSize() }}>
+        <div className={styles.spacer} style={{ height: virtualizer.getTotalSize() }}>
           {virtualRows.map((virtualRow) => {
             const rowAssets = assets.slice(virtualRow.index * columns, virtualRow.index * columns + columns);
             return (
               <div
                 key={virtualRow.key}
-                className="asset-virtual-row"
+                data-slot="asset-virtual-row"
+                className={styles.row}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
                 style={{ transform: `translateY(${virtualRow.start}px)`, gridTemplateColumns: mode === "list" ? "1fr" : `repeat(${columns}, minmax(0, 1fr))` }}
@@ -317,8 +320,8 @@ export function AssetBrowser({
           })}
         </div>
       ) : null}
-      {nextPageError || loadingMore ? <div className="asset-browser-footer">{nextPageError ? <button type="button" className="asset-load-retry" onClick={onRetryLoadMore}>{i18nText("workspace.retryMore", {}, "asset-library")}</button> : <span>{i18nText("workspace.loadingMore", {}, "asset-library")}</span>}</div> : null}
-      {marquee ? <span className="asset-selection-marquee" style={{ left: Math.min(marquee.startX, marquee.x), top: Math.min(marquee.startY, marquee.y), width: Math.abs(marquee.x - marquee.startX), height: Math.abs(marquee.y - marquee.startY) }} aria-hidden="true" /> : null}
+      {nextPageError || loadingMore ? <div className={styles.footer}>{nextPageError ? <button type="button" className={styles.retry} onClick={onRetryLoadMore}>{i18nText("workspace.retryMore", {}, "asset-library")}</button> : <span>{i18nText("workspace.loadingMore", {}, "asset-library")}</span>}</div> : null}
+      {marquee ? <span className={styles.marquee} style={{ left: Math.min(marquee.startX, marquee.x), top: Math.min(marquee.startY, marquee.y), width: Math.abs(marquee.x - marquee.startX), height: Math.abs(marquee.y - marquee.startY) }} aria-hidden="true" /> : null}
     </div></ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={(event) => {
         if (!deferredMenuAction.current) return;
@@ -348,8 +351,8 @@ function AssetListHeader({ compact, mode, selectedIds, assets, sortField, sortOr
   const selection = <Checkbox checked={someSelected && !allSelected ? "indeterminate" : allSelected} onCheckedChange={(checked) => onSelectionChange(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("workspace.selectLoaded", {}, "asset-library")} />;
   if (compact) {
     return (
-      <div className={cn("asset-list-header", mode === "list" ? "collection-asset-list-columns" : "collection-grid-sort-header")} role="row">
-        <span role="columnheader" className="collection-grid-select-all">{selection}</span>
+      <div data-slot="asset-list-header" className={cn(styles.header, mode === "list" ? styles.compactColumns : styles.compactGridHeader)} role="row">
+        <span role="columnheader" className={styles.compactSelectAll}>{selection}</span>
         {mode === "list" ? <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span> : null}
         <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
         <SortableAssetHeader field="updated_at" label={i18nText("auto.e1f31660a02b", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
@@ -358,7 +361,7 @@ function AssetListHeader({ compact, mode, selectedIds, assets, sortField, sortOr
     );
   }
   return (
-    <div className={cn("asset-list-header asset-list-columns", mediaType && "asset-list-columns-with-media-metadata")} role="row">
+    <div data-slot="asset-list-header" className={cn(styles.header, styles.columns, mediaType && styles.withMediaMetadata)} role="row">
       <span role="columnheader">{selection}</span>
       <span role="columnheader">{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>
       <SortableAssetHeader field="display_name" label={i18nText("workspace.nameColumn", {}, "asset-library")} sortField={sortField} sortOrder={sortOrder} sortExplicit={sortExplicit} onSortChange={onSortChange} />
@@ -386,7 +389,7 @@ function SortableAssetHeader({ field, label, sortField, sortOrder, sortExplicit,
   const nextAction = !active ? i18nText("workspace.sortDescending", { field: label }, "asset-library") : sortOrder === "desc" ? i18nText("workspace.sortAscending", { field: label }, "asset-library") : i18nText("workspace.restoreDefaultSort", {}, "asset-library");
   return (
     <span role="columnheader" aria-sort={active ? sortOrder === "desc" ? "descending" : "ascending" : "none"}>
-      <button type="button" className={`asset-sort-button ${active ? "active" : ""}`} onClick={() => onSortChange(field)} aria-label={nextAction} title={nextAction}>{label}<span className="asset-sort-indicator" aria-hidden="true"><ChevronUp className={active && sortOrder === "asc" ? "selected" : ""} /><ChevronDown className={active && sortOrder === "desc" ? "selected" : ""} /></span></button>
+      <button type="button" className={cn(styles.sortButton, active && styles.active)} onClick={() => onSortChange(field)} aria-label={nextAction} title={nextAction}>{label}<span className={styles.sortIndicator} aria-hidden="true"><ChevronUp className={active && sortOrder === "asc" ? styles.selected : undefined} /><ChevronDown className={active && sortOrder === "desc" ? styles.selected : undefined} /></span></button>
     </span>
   );
 }
@@ -462,7 +465,7 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
   if (mode === "list") {
     if (compactHeader) {
       item = (
-        <article {...itemProps} className={cn(itemProps.className, "collection-asset-list-columns")} style={{ minHeight: rowHeight }}>
+        <article {...itemProps} className={cn(itemProps.className, styles.compactColumns)} style={{ minHeight: rowHeight }}>
           <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
           <span className="table-sequence-cell">{displayIndex + 1}</span>
           <span className={cardStyles.identity}><HoverCardTrigger asChild><span className={cardStyles.thumbnailTrigger}><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong><small>{asset.format || "-"}</small></span></span>
@@ -472,7 +475,7 @@ function AssetBrowserItem({ asset, index, displayIndex, mode, selected, focused,
       );
     } else {
     item = (
-      <article {...itemProps} className={cn(itemProps.className, "asset-list-columns", listMediaType && "asset-list-columns-with-media-metadata")} style={{ minHeight: rowHeight }}>
+      <article {...itemProps} className={cn(itemProps.className, styles.columns, listMediaType && styles.withMediaMetadata)} style={{ minHeight: rowHeight }}>
         <span onClick={(event) => { closeHoverNow(); event.stopPropagation(); }}><Checkbox checked={selected} onCheckedChange={(checked) => onToggle(asset, checked === true)} aria-label={i18nText("auto.f3452b96c799", { value0: asset.display_name }, "asset-library")} /></span>
         <span className="table-sequence-cell">{displayIndex + 1}</span>
         <span className={cardStyles.identity}><HoverCardTrigger asChild><span className={cardStyles.thumbnailTrigger}><AssetMedia asset={asset} url={thumbnail.data || undefined} /></span></HoverCardTrigger><span><strong>{asset.display_name}</strong></span></span>

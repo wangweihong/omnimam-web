@@ -1,0 +1,211 @@
+@layer components {
+  .root {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    background: var(--panel);
+    scrollbar-gutter: stable;
+  }
+
+  .spacer {
+    position: relative;
+    width: 100%;
+  }
+
+  .row {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    width: 100%;
+    gap: var(--space-3);
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .listMode .row {
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .smallMode .row,
+  .largeMode .row {
+    align-items: start;
+  }
+
+  .state {
+    display: grid;
+    min-height: 280px;
+    color: var(--muted);
+    place-items: center;
+  }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .retry {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    min-width: 980px;
+    min-height: 38px;
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    background: var(--panel-soft);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sortButton {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    width: fit-content;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 7px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+  }
+
+  .sortButton:hover,
+  .sortButton.active {
+    color: var(--text);
+    border-color: var(--muted-strong);
+  }
+
+  .sortIndicator {
+    display: grid;
+    width: 12px;
+    height: 18px;
+    place-content: center;
+  }
+
+  .sortIndicator svg {
+    grid-area: 1 / 1;
+    width: 12px;
+    height: 12px;
+    color: var(--muted);
+  }
+
+  .sortIndicator svg:first-child {
+    transform: translateY(-3px);
+  }
+
+  .sortIndicator svg:last-child {
+    transform: translateY(3px);
+  }
+
+  .sortIndicator svg.selected {
+    color: var(--text);
+    stroke-width: 2.6;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: 40px 48px minmax(240px, 1.8fr) minmax(105px, .75fr) minmax(90px, .65fr) minmax(105px, .75fr) minmax(125px, .8fr) minmax(155px, 1fr);
+    align-items: center;
+    min-width: 980px;
+  }
+
+  .columns.withMediaMetadata {
+    grid-template-columns: 40px 48px minmax(220px, 1.6fr) minmax(95px, .7fr) minmax(80px, .6fr) minmax(95px, .7fr) minmax(110px, .75fr) minmax(100px, .7fr) minmax(115px, .8fr) minmax(155px, 1fr);
+    min-width: 1160px;
+  }
+
+  .columns > span {
+    min-width: 0;
+    padding: 0 var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .columns > span:nth-child(1),
+  .columns > span:nth-child(2) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .compactColumns {
+    display: grid;
+    grid-template-columns: 44px 56px minmax(260px, 1fr) minmax(160px, .7fr) minmax(100px, .5fr);
+    align-items: center;
+    min-width: 760px;
+  }
+
+  .compactColumns > span {
+    min-width: 0;
+    padding: 0 var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .compactColumns > span:first-child,
+  .compactColumns > span:nth-child(2) {
+    display: flex;
+    justify-content: center;
+  }
+
+  .compactGridHeader {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-width: 0;
+    padding: 0 var(--space-3);
+  }
+
+  .compactGridHeader .compactSelectAll {
+    margin-right: auto;
+  }
+
+  .compactGridHeader .sortButton {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .marquee {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    background: var(--asset-selection-marquee-background);
+    border: 2px solid var(--asset-selection-border);
+    box-shadow: var(--asset-selection-marquee-shadow);
+  }
+
+  @media (max-width: 600px) {
+    .columns {
+      grid-template-columns: 36px 42px minmax(210px, 1fr) 105px 90px 105px 115px 145px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .compactGridHeader {
+      overflow-x: auto;
+    }
+  }
+}

@@ -130,6 +130,24 @@ behavior must remain unchanged.
 5. Legacy CSS decreased from 10,252 to 10,087 lines (-165; cumulative Step 15
    reduction -165).
 
+### Step 15 AssetBrowser
+
+1. Added `asset-browser.module.css` and migrated the virtual scroll container,
+   rows/spacer, list and compact columns, sticky header, sort controls,
+   loading/empty state, incremental-loading footer, retry control, selection
+   marquee, and 600px/640px responsive rules.
+2. Replaced styling-dependent test and context-menu selectors with stable
+   `data-slot` contracts; all 15 AssetBrowser interaction tests pass.
+3. Removed the migrated rules plus the now-unreferenced
+   `.collection-asset-list-columns`, `.collection-grid-sort-header`, and
+   `.collection-grid-select-all` compatibility rules after exact source search.
+4. Preserved `.asset-browser-state` in Legacy because
+   `AssetCollections.tsx` still has three live callers.
+5. Added semantic selection-marquee background/shadow Tokens while preserving
+   the exact existing values.
+6. Legacy CSS decreased from 10,087 to 9,960 lines (-127; cumulative Step 15
+   reduction -292).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -169,23 +187,26 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 EmptyState is committed independently as `4888f45`.
-- Step 14 LoadingState is committed independently as `924d972`.
-- Step 14 ErrorState is committed independently as `3ffaa5d`.
-- Step 14 StatusBadge is committed independently as `687205f`. All seven
-  required Step 14 shared components are now committed in order.
+- All seven required Step 14 shared components are committed independently and
+  in the requested order.
 - Step 15 Asset Library migration is in progress. The pinned released SSOT was
   reconfirmed as `spec-v1.7.13` / `52fae755…` with no submodule drift.
 - The worktree contains the validation-generated
   `web/tsconfig.tsbuildinfo` change, which must not be included in the
   component commit.
-- AssetCard implementation and verification are complete and ready for an
+- AssetCard implementation and verification are complete and committed as
+  `825f67d`.
+- AssetBrowser implementation and verification are complete and ready for its
   independent Step 15 milestone commit.
-- Last successful action: production-browser checks covered list/small/large,
-  selected, light/dark, and restored light/list state; hover timing remains
-  covered by the existing 15 component tests.
-- Exact next action: commit AssetCard, then migrate AssetBrowser virtual
-  layout/list header/sort/state/footer/marquee styles into its own Module.
+- The remaining `.asset-browser-state` Legacy rule has exactly three
+  `AssetCollections.tsx` callers and must stay until that out-of-scope page is
+  migrated.
+- Last successful action: focused ownership/AssetBrowser tests (18 tests),
+  typecheck, exact reference searches, and `git diff --check` passed at the new
+  8,464-line `components.css` budget.
+- Exact next action: rerun final full validation, commit AssetBrowser without
+  `web/tsconfig.tsbuildinfo`, then migrate the Assets page shell and toolbar
+  into `AssetsPage.module.css`.
 
 ## Files added, moved, or modified
 
@@ -413,20 +434,22 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Outstanding tasks
 
-1. Commit EmptyState, then migrate LoadingState, ErrorState, and StatusBadge in
-   the required order with full-reference searches, Legacy deletion,
-   validation, and independent commits.
-2. Migrate the Step 15 Asset Library page and AssetCard styles after reading
-   the released Asset Library S1/S2.
-3. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
+1. Complete and independently commit the AssetBrowser local-style migration.
+2. Migrate the remaining Step 15 Assets page shell, toolbar, states, details
+   panel, and responsive styles without changing behavior or visible copy.
+3. Remove only Legacy rules whose complete caller set has migrated; preserve
+   and document any cross-page CollectionWorkspace compatibility rules.
+4. Run the repository's available typecheck, lint/stylelint, tests, build, and
+   style-audit commands, then refresh final style metrics and this handoff.
+5. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
    gates if they are not already introduced by the time Steps 13–15 complete.
-4. Keep font-resource replacement, unicode ranges, preload, variable-font
+6. Keep font-resource replacement, unicode ranges, preload, variable-font
    selection, and bulk typography changes for a dedicated later task.
 
 ## Known issues and risks
 
-- Legacy still contains 10,396 lines, 32 `!important`, 411 hard-coded colors,
-  and 11 Tabs/Card `[data-slot]` occurrences.
+- Legacy currently contains 9,960 lines and 32 `!important`; final hard-coded
+  color/font and global-slot metrics must be refreshed after Step 15 completes.
 - `legacy/components.css` still mixes shared primitives, multiple domains,
   responsive rules, and third-party overrides.
 - Video.js and react-zoom-pan-pinch retain runtime-injected vendor selectors
@@ -437,8 +460,9 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated AssetCard milestone, then migrate AssetBrowser virtual
-layout/list styles and continue the Step 15 page ownership migration.
+Commit the validated AssetBrowser milestone without
+`web/tsconfig.tsbuildinfo`, then migrate the Assets page shell and toolbar into
+`AssetsPage.module.css`.
 
 Next Prompt:
 
