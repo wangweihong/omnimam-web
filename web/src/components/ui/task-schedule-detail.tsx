@@ -165,7 +165,7 @@ function InfoItemView({ item }: { item: InfoItem }) {
 function LatestExecution({ execution, timeZone, hideSummaryJSON }: { execution: ScheduleExecution; timeZone: string; hideSummaryJSON: boolean }) {
   const baseItems: InfoItem[] = [
     { label: t("executionID"), value: execution.id, mono: true },
-    { label: t("status"), value: <StatusBadge value={execution.status} /> },
+    { label: t("status"), value: <StatusBadge className="w-fit" value={execution.status} /> },
     { label: t("scheduledAt"), value: formatScheduleDateTime(execution.scheduled_at, timeZone) },
     { label: t("triggeredAt"), value: formatScheduleDateTime(execution.triggered_at, timeZone) },
     { label: t("completedAt"), value: formatScheduleDateTime(execution.completed_at, timeZone) },
@@ -237,7 +237,7 @@ function EngineHealthResultRow({ item, index, timeZone }: { item: EngineHealthRe
       <span className="table-sequence-cell">{index + 1}</span>
       <span><strong>{item.name || "-"}</strong></span>
       <span>{item.engineType || "-"}</span>
-      <span><span className={`status ${resultTone}`}>{resultLabel}</span></span>
+      <span><StatusBadge tone={resultTone} label={resultLabel} /></span>
       <span>{item.changed ? <Tooltip><TooltipTrigger asChild><span tabIndex={0}>{healthStatus}</span></TooltipTrigger><TooltipContent>{t("previousHealthStatus", { status: getStatusLabel(item.previousHealthStatus) })}</TooltipContent></Tooltip> : healthStatus}</span>
       <span>{formatScheduleDateTime(item.checkedAt, timeZone)}</span>
       <span className={item.failureSummary ? "task-schedule-instance-failure" : undefined} title={item.failureSummary}>{item.failureSummary || "-"}</span>

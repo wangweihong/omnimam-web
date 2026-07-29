@@ -1,0 +1,26 @@
+@layer components {
+  .root {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 var(--space-2);
+    background: var(--accent-soft);
+    border-radius: var(--radius-full);
+    font-size: var(--text-sm);
+  }
+
+  .muted {
+    color: var(--muted);
+    background: var(--panel-soft);
+  }
+
+  .good {
+    color: var(--good);
+    background: var(--status-badge-good-background);
+  }
+
+  .bad {
+    color: var(--bad);
+    background: var(--status-badge-bad-background);
+  }
+}

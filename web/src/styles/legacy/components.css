@@ -1118,8 +1118,7 @@
 .toast-close:hover{
   background: rgba(17, 24, 39, 0.08);
 }
-.tag,
-.status{
+.tag{
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -1128,18 +1127,9 @@
   font-size: var(--text-sm);
   background: var(--accent-soft);
 }
-.tag.off,
-.status.muted{
+.tag.off{
   color: var(--muted);
   background: var(--panel-soft);
-}
-.status.good{
-  color: var(--good);
-  background: #ecfdf3;
-}
-.status.bad{
-  color: var(--bad);
-  background: #fef3f2;
 }
 .search{
   min-width: min(420px, 100%);
@@ -1623,9 +1613,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-}
-.list-row .status{
-  flex: 0 0 auto;
 }
 .compact-form{
   display: grid;
@@ -5658,27 +5645,6 @@
 .resource-picker-option.selected{
   background: rgba(37, 99, 235, 0.08);
 }
-.status-pill{
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: var(--text-sm);
-  font-weight: 800;
-}
-.status-pill.success{
-  background: #dcfce7;
-  color: var(--good);
-}
-.status-pill.danger{
-  background: #fee2e2;
-  color: var(--bad);
-}
-.status-pill.muted{
-  background: #f1f5f9;
-  color: #475569;
-}
 .nested-form-grid{
   margin: 0;
 }
@@ -6321,9 +6287,6 @@
   font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.task-schedule-info-item strong > .status{
-  width: fit-content;
 }
 .task-schedule-cron-value{
   display: inline-flex;

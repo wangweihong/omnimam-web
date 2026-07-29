@@ -35,6 +35,7 @@ export * from "./provider-capability-selector-dialog";
 export * from "./read-only-code-viewer";
 export * from "./select";
 export * from "./slider";
+export * from "./status-badge";
 export * from "./switch";
 export * from "./tabs";
 export * from "./textarea";

@@ -47,6 +47,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
+import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { EmptyState } from "../components/ui/empty-state";
 import { Panel } from "../components/ui/panel";
@@ -641,7 +642,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     <span>
                       <strong>{provider.name}</strong>
                     </span>
-                    {provider.enabled ? <span className="status good">ON</span> : null}
+                    {provider.enabled ? <StatusBadge className="shrink-0" value="enabled" label="ON" /> : null}
                   </button>
                 ))}
               </div>

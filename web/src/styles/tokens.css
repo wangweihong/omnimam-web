@@ -228,6 +228,8 @@
   --feedback-error-border: #fedf89;
   --feedback-error-foreground: #92400e;
   --feedback-error-detail: #b45309;
+  --status-badge-good-background: #ecfdf3;
+  --status-badge-bad-background: #fef3f2;
 }
 
 /* --------------------------------------------------------------------------

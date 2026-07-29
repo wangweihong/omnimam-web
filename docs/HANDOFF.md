@@ -105,6 +105,18 @@ behavior must remain unchanged.
 4. Legacy CSS decreased from 10,300 to 10,289 lines (-11; cumulative Step 14
    reduction -107).
 
+### Step 14 StatusBadge
+
+1. Added the UI-owned StatusBadge with CVA tones while preserving the complete
+   existing status-to-tone mapping.
+2. Added explicit `label` and `tone` inputs for the historical `ON` label and
+   schedule health result mapping without changing visible copy.
+3. Removed every exact `.status*` dependency plus the unreferenced
+   `.status-pill*` rules; hidden scoped flex/fit-content differences moved to
+   their callers.
+4. Legacy CSS decreased from 10,289 to 10,252 lines (-37; cumulative Step 14
+   reduction -144).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -146,15 +158,17 @@ foundation tokens, and business semantic visual tokens.
 
 - Step 14 EmptyState is committed independently as `4888f45`.
 - Step 14 LoadingState is committed independently as `924d972`.
-- Step 14 ErrorState implementation and verification are complete and ready
+- Step 14 ErrorState is committed independently as `3ffaa5d`.
+- Step 14 StatusBadge implementation and verification are complete and ready
   for its independent commit.
 - The worktree contains the validation-generated
   `web/tsconfig.tsbuildinfo` change, which must not be included in the
   component commit.
-- Last successful action: production-browser checks confirmed exact legacy
-  feedback geometry/colors in light and dark themes; light was restored.
-- Exact next action: commit ErrorState independently, then inventory
-  `StatusBadge`, `.status*`, and `.status-pill*` callers and mappings.
+- Last successful action: production-browser checks confirmed the exact 24px
+  height, 8px horizontal padding, pill radius, 12px type, and tone colors in
+  light/dark themes; light was restored.
+- Exact next action: commit StatusBadge independently, reread the released
+  Asset Library S1/S2, then begin Step 15 with Assets page/AssetCard ownership.
 
 ## Files added, moved, or modified
 
@@ -182,6 +196,9 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/components/ui/loading-state.module.css`
 - `web/src/components/ui/loading-state.test.tsx`
 - `web/src/components/ui/loading-state.tsx`
+- `web/src/components/ui/status-badge.module.css`
+- `web/src/components/ui/status-badge.test.tsx`
+- `web/src/components/ui/status-badge.tsx`
 - `web/src/components/ui/list-toolbar.module.css`
 - `web/src/components/ui/list.tsx`
 - `web/src/components/ui/panel.module.css`
@@ -348,6 +365,10 @@ worktree changes; do not overwrite them without reviewing ownership.
   i18n/Token checks, and `npm run build`: passed.
 - ErrorState production-browser checks confirmed exact historical geometry and
   colors in light and dark themes; light was restored.
+- StatusBadge `npm run typecheck`, `npm test` (45 files/188 tests), all
+  i18n/Token checks, and `npm run build`: passed.
+- StatusBadge production-browser checks confirmed exact Legacy badge geometry
+  and light/dark tone colors; light was restored.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -392,8 +413,8 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated ErrorState migration independently, then inventory
-`StatusBadge`, `.status*`, and `.status-pill*` mappings.
+Commit the validated StatusBadge migration independently, then reread released
+Asset Library S1/S2 and begin Step 15 ownership migration.
 
 Next Prompt:
 
