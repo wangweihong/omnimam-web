@@ -43,6 +43,16 @@ behavior must remain unchanged.
    `.list-select-filter*` rules from Legacy; pagination/table rules remain.
 5. Legacy CSS decreased from 10,396 to 10,326 lines (-70).
 
+### Step 14 Panel
+
+1. Added the polymorphic shared `Panel` with `div`, `aside`, and `section`
+   element support plus `panel.module.css`.
+2. Migrated every exact `.panel` caller in Dashboard, Providers, Provider
+   Capabilities, and Application Platform while preserving semantic elements
+   and all caller-owned business classes.
+3. Removed `.panel` and `.panel h2` from Legacy. Legacy CSS decreased from
+   10,326 to 10,318 lines (-8; cumulative -78).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -82,12 +92,12 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 Panel migration is next.
-- Last successful action: Toolbar automated validation and production-browser
-  computed-style verification passed.
-- Exact next action: search every exact `.panel` caller, add a shared Panel
-  component that preserves `div/aside/section` semantics, replace callers, and
-  delete `.panel` plus `.panel h2`.
+- Step 14 Card migration is next.
+- Last successful action: Panel automated validation and light/dark
+  production-browser computed-style verification passed.
+- Exact next action: audit the remaining Card-owned global rules and callers,
+  express reusable differences through the existing shadcn Card API or
+  caller-owned Module classes, and delete only replaced Card Legacy rules.
 
 ## Files added, moved, or modified
 
@@ -108,6 +118,13 @@ foundation tokens, and business semantic visual tokens.
 
 - `web/src/components/ui/list-toolbar.module.css`
 - `web/src/components/ui/list.tsx`
+- `web/src/components/ui/panel.module.css`
+- `web/src/components/ui/panel.tsx`
+- `web/src/components/ui/index.ts`
+- `web/src/pages/Dashboard.tsx`
+- `web/src/pages/ProviderCapabilities.tsx`
+- `web/src/pages/Providers.tsx`
+- `web/src/pages/ApplicationPlatform.tsx`
 
 ### Step 12 callers
 
@@ -222,6 +239,13 @@ worktree changes; do not overwrite them without reviewing ownership.
 - Local production preview on the Canvases list confirmed the Module-owned
   toolbar computes to the previous flex/wrap, 8px/16px gap, 8px/12px padding,
   1px semantic border, and 520px flexible controls contract.
+- Panel `npm run typecheck`, `npm test` (41 files/181 tests), all token/i18n
+  checks, and `npm run build`: passed.
+- Panel exact selector search and `git diff --check`: passed.
+- Local production preview confirmed the prior 20px padding, semantic
+  background/border, 8px radius, shadow, and 16px heading/14px bottom margin in
+  light theme; dark theme resolved the same component contract through dark
+  semantic tokens. The original light theme preference was restored.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -266,9 +290,9 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Migrate every exact `.panel` caller to a shared Panel component that preserves
-its semantic HTML element, move `.panel` and `.panel h2` into a same-directory
-CSS Module, run full validation, and commit Panel independently.
+Audit the remaining Card-owned global rules and callers, extend the existing
+shadcn Card API or use caller-owned Module classes as appropriate, delete only
+the replaced Legacy rules, run full validation, and commit Card independently.
 
 Next Prompt:
 

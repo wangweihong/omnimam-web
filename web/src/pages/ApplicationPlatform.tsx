@@ -95,6 +95,7 @@ import { ProviderCapabilitySelectorDialog } from "../components/ui/provider-capa
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { Panel } from "../components/ui/panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
@@ -928,11 +929,11 @@ export function ApplicationEngineDetail({
         <main className="provider-capability-detail-main engine-capability-detail-main">
           <ApiErrorView error={bindingsQuery.error} title={i18nText("auto.05c9b721deb1", {}, "application-platform")} />
           <ApiErrorView error={capabilityQuery.error} title={i18nText("engineDetail.capabilityLoadFailed", {}, "application-platform")} />
-          {!canManageBindings ? <div className="panel task-detail-empty">{i18nText("engineDetail.bindingsUnavailable", {}, "application-platform")}</div> : null}
-          {canManageBindings && bindingsQuery.isLoading ? <div className="panel task-detail-empty">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
-          {canManageBindings && !bindingsQuery.isLoading && bindings.length === 0 ? <div className="panel task-detail-empty">{i18nText("engineDetail.noBindings", {}, "application-platform")}</div> : null}
+          {!canManageBindings ? <Panel className="task-detail-empty">{i18nText("engineDetail.bindingsUnavailable", {}, "application-platform")}</Panel> : null}
+          {canManageBindings && bindingsQuery.isLoading ? <Panel className="task-detail-empty">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</Panel> : null}
+          {canManageBindings && !bindingsQuery.isLoading && bindings.length === 0 ? <Panel className="task-detail-empty">{i18nText("engineDetail.noBindings", {}, "application-platform")}</Panel> : null}
           {bindings.length > 1 ? <div className="engine-capability-switcher"><Label>{i18nText("engineDetail.bindings", {}, "application-platform")}</Label><Select value={selectedBinding?.id || ""} onValueChange={setSelectedBindingID}><SelectTrigger aria-label={i18nText("engineDetail.bindings", {}, "application-platform")}><SelectValue /></SelectTrigger><SelectContent>{bindings.map((binding) => <SelectItem key={binding.id} value={binding.id}>{binding.name}</SelectItem>)}</SelectContent></Select></div> : null}
-          {capabilityQuery.isLoading ? <div className="panel task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</div> : null}
+          {capabilityQuery.isLoading ? <Panel className="task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</Panel> : null}
           {capabilityQuery.data ? <ProviderCapabilityDetailPanel capability={capabilityQuery.data} /> : null}
         </main>
       </div> : null}
@@ -1079,10 +1080,10 @@ export function ApplicationTemplateDetail() {
         <button className="button" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} />{i18nText("auto.38cef4e8e218", {}, "application-platform")}</button>
       </div>
       <ApiErrorView error={error} title={i18nText("auto.da06b396d3af", {}, "application-platform")} />
-      {loading && !template ? <div className="panel task-detail-empty">{i18nText("auto.f31a21b23224", {}, "application-platform")}</div> : null}
+      {loading && !template ? <Panel className="task-detail-empty">{i18nText("auto.f31a21b23224", {}, "application-platform")}</Panel> : null}
       {template ? (
         <div className="task-detail-layout" aria-busy={loading}>
-          <aside className="panel task-detail-control">
+          <Panel as="aside" className="task-detail-control">
             <section>
               <h2>{i18nText("auto.f812288aeb67", {}, "application-platform")}</h2>
               <div className="task-control-list">
@@ -1095,7 +1096,7 @@ export function ApplicationTemplateDetail() {
                 <Detail label={i18nText("auto.6014e6470ec8", {}, "application-platform")} value={formatDateTime(template.updated_at)} />
               </div>
             </section>
-          </aside>
+          </Panel>
           <main className="task-detail-main">
             <section className="task-detail-section">
               <div className="task-detail-section-title">
@@ -1110,7 +1111,7 @@ export function ApplicationTemplateDetail() {
             </section>
           </main>
         </div>
-      ) : !loading ? <div className="panel task-detail-empty">{i18nText("auto.81ae26cd63ae", {}, "application-platform")}</div> : null}
+      ) : !loading ? <Panel className="task-detail-empty">{i18nText("auto.81ae26cd63ae", {}, "application-platform")}</Panel> : null}
       {dialog === "version" && template ? <TemplateVersionDialog template={template} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
       {dialog === "application" && selectedVersion && template ? <TemplateApplicationDialog template={template} version={selectedVersion} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitApplication} /> : null}
     </section>

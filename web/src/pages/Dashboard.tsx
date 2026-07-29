@@ -2,6 +2,7 @@ import { Archive, Bot, Network, PanelsTopLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import type { MeResponse } from "@omnimam/shared";
 import { PageHeader } from "../components/PageHeader";
+import { Panel } from "../components/ui/panel";
 import { useTranslation } from "react-i18next";
 
 interface Props {
@@ -19,7 +20,7 @@ export function Dashboard({ me }: Props) {
         <Metric icon={<Network />} label={t("dashboard.asyncTasks")} value={t("dashboard.dbQueue")} />
         <Metric icon={<PanelsTopLeft />} label={t("dashboard.canvas")} value={t("dashboard.canvasWorkflow")} />
       </div>
-      <div className="panel two-col">
+      <Panel className="two-col">
         <div>
           <h2>{t("dashboard.currentUser")}</h2>
           <dl className="info-list">
@@ -40,7 +41,7 @@ export function Dashboard({ me }: Props) {
             {!Object.keys(me?.feature_flags || {}).length ? <span className="muted-text">{t("dashboard.noFeatureFlags")}</span> : null}
           </div>
         </div>
-      </div>
+      </Panel>
     </section>
   );
 }

@@ -1,0 +1,14 @@
+@layer components {
+  .root {
+    padding: var(--space-5);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .root h2 {
+    margin: 0 0 14px;
+    font-size: var(--text-lg);
+  }
+}

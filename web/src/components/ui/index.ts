@@ -25,6 +25,7 @@ export * from "./input";
 export * from "./label";
 export * from "./language-menu";
 export * from "./list";
+export * from "./panel";
 export * from "./provider-capability-detail-panel";
 export * from "./provider-capability-parameter-dialog";
 export * from "./provider-capability-selector-dialog";

@@ -16,6 +16,7 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { Panel } from "../components/ui/panel";
 import { ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 
@@ -249,7 +250,7 @@ export function ProviderCapabilityDetail() {
           <Button variant="outline" type="button" onClick={() => void load()} disabled={loading}><RefreshCw />{i18nText("auto.33a57499644a", {}, "application-platform")}</Button>
         </div>
       ) : null}
-      {loading && !capability ? <div className="panel task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</div> : null}
+      {loading && !capability ? <Panel className="task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</Panel> : null}
       {capability ? (
         <div className="provider-capability-detail-layout" aria-busy={loading}>
           <aside className="provider-capability-detail-sidebar">

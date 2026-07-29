@@ -260,7 +260,6 @@
   width: 34px;
   padding: 0;
 }
-.panel,
 .metric,
 .asset-card,
 .canvas-card{
@@ -957,13 +956,6 @@
 }
 @media (max-width: 520px){
   .workflow-studio-toolbar-fixed .workflow-toolbar-label{ display:none; }
-}
-.panel{
-  padding: var(--space-5);
-}
-.panel h2{
-  margin: 0 0 14px;
-  font-size: var(--text-lg);
 }
 .metric{
   padding: var(--space-4);

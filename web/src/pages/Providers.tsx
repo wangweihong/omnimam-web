@@ -48,6 +48,7 @@ import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/ToastViewport";
+import { Panel } from "../components/ui/panel";
 
 import { translate as i18nText } from "@/i18n";
 
@@ -611,16 +612,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       />
       <ApiErrorView error={pageError} />
       <div className="settings-layout">
-        <aside className="settings-nav panel">
+        <Panel as="aside" className="settings-nav">
           <button className={section === "services" ? "selected" : ""} type="button" onClick={() => setSection("services")}>
             <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "model-management")}</button>
           <button className={section === "defaults" ? "selected" : ""} type="button" onClick={() => setSection("defaults")}>
             <Box size={18} />{i18nText("auto.595971a4b12c", {}, "model-management")}</button>
-        </aside>
+        </Panel>
 
         {section === "services" ? (
           <>
-            <div className="panel provider-list-panel">
+            <Panel className="provider-list-panel">
               <div className="provider-search">
                 <Search size={16} />
                 <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={i18nText("auto.f233a3964993", {}, "model-management")} />
@@ -661,9 +662,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "model-management")}</button>
                 </div>
               ) : null}
-            </div>
+            </Panel>
 
-            <div className="panel provider-detail-panel">
+            <Panel className="provider-detail-panel">
               {selected ? (
                 <>
                   <div className="provider-detail-head">
@@ -777,10 +778,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
               ) : (
                 <div className="empty-state">{i18nText("auto.1124eb5f4c93", {}, "model-management")}</div>
               )}
-            </div>
+            </Panel>
           </>
         ) : (
-          <div className="panel default-model-panel">
+          <Panel className="default-model-panel">
             <div className="default-model-list">
               {defaultPurposes.map((item) => {
                 const Icon = item.icon;
@@ -815,7 +816,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                 );
               })}
             </div>
-          </div>
+          </Panel>
         )}
       </div>
       {addProviderOpen ? (
