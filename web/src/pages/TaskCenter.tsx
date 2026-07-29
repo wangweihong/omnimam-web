@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { ArrowLeft, Ban, CirclePlay, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, CirclePlay, LoaderCircle, MoreHorizontal, Pause, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -252,7 +252,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
             ) : items.map((item, index) => (
               <div className="table-row task-resource-table-row task-run-row" key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
                 <span className="table-sequence-cell">{index + 1}</span>
-                <span><strong>{resourceName(item)}</strong><small>{item.id}</small>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
+                <span><strong>{resourceName(item)}</strong>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
                 <span><StatusBadge value={item.status} /></span>
                 <span className={hasInvalidDAGStructure(view, item) ? "task-structure-anomaly" : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
                 <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
@@ -631,7 +631,7 @@ function normalizePageSize(value: number) { return pageSizeOptions.includes(valu
 function viewLabel(view: TaskView) { return ({ atomic: i18nText("auto.6ecd3456335b", {}, "task-center"), groups: i18nText("auto.24771b1d375d", {}, "task-center"), dags: i18nText("auto.cb31818904e7", {}, "task-center"), schedules: i18nText("auto.158c2975cb88", {}, "task-center") } as const)[view]; }
 function relatedTitle(view: TaskView) { return view === "atomic" ? i18nText("auto.8c3ba1ab5b78", {}, "task-center") : view === "schedules" ? i18nText("auto.a194afa0cf10", {}, "task-center") : i18nText("auto.0fb7ed734b70", {}, "task-center"); }
 function resourceName(item: TaskResource) {
-  return getTaskDisplayName({ name: item.name || item.id, nameI18n: item.name_i18n });
+  return getTaskDisplayName({ name: item.name || ("function_ref" in item ? item.function_ref : "-"), nameI18n: item.name_i18n });
 }
 function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? i18nText("auto.ba0c8099eeba", {}, "task-center") : view === "groups" ? i18nText("auto.90b10d6b98bd", {}, "task-center") : view === "dags" ? i18nText("auto.d6b8d4155b50", {}, "task-center") : i18nText("auto.217105781ac7", {}, "task-center"); }
 function secondaryColumnValue(view: TaskView, item: TaskResource) {
@@ -696,7 +696,7 @@ function resourcePayloads(view: TaskView, item: TaskResource): Array<[string, un
     : [[i18nText("auto.7d01654170ff", {}, "task-center"), schedule.target?.template], [i18nText("auto.cc5328ab36a7", {}, "task-center"), schedule.last_execution]];
 }
 
-function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? i18nText("auto.7adc363c3df3", {}, "task-center") : item.target_summary ? getTaskDisplayName({ name: item.target_summary.name, nameI18n: item.target_summary.name_i18n }) : item.target_id || i18nText("auto.bf8522c63556", {}, "task-center") : getTaskDisplayName({ name: item.name || item.id, nameI18n: item.name_i18n }); }
+function relatedName(item: RelatedResource) { return "atomic_task_id" in item ? `Attempt ${item.attempt_no}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? i18nText("auto.7adc363c3df3", {}, "task-center") : item.target_summary ? getTaskDisplayName({ name: item.target_summary.name, nameI18n: item.target_summary.name_i18n }) : i18nText("auto.bf8522c63556", {}, "task-center") : getTaskDisplayName({ name: item.name || item.function_ref || "-", nameI18n: item.name_i18n }); }
 function relatedTypeValue(item: RelatedResource) { return "atomic_task_id" in item ? `${item.external_job_id || `Attempt ${item.attempt_no}`} · v${item.resource_version}` : "schedule_id" in item ? item.execution_mode === "RECONCILE" ? [reconcileSummaryText(item.reconcile_summary), item.reason].filter(Boolean).join(" · ") : [item.target_summary?.function_ref || item.target_type || i18nText("auto.bf8522c63556", {}, "task-center"), item.reason].filter(Boolean).join(" · ") : item.function_ref; }
 function relatedStartTime(item: RelatedResource) { return formatTime("scheduled_at" in item ? item.scheduled_at : item.started_at || item.created_at); }
 
@@ -737,7 +737,8 @@ function Detail({ label, value }: { label: string; value: ReactNode }) { return 
 function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
 
 function ScheduleSourceLink({ source, navigate }: { source: ScheduleSourceSummary; navigate: ReturnType<typeof useNavigate> }) {
-  return <Button className="task-source-link" variant="link" size="xs" type="button" onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}>{i18nText("auto.7ef169401e24", {}, "task-center")}{getTaskDisplayName({ name: source.schedule_name, nameI18n: source.schedule_name_i18n })}</Button>;
+  const label = `${i18nText("auto.7ef169401e24", {}, "task-center")}${getTaskDisplayName({ name: source.schedule_name, nameI18n: source.schedule_name_i18n })}`;
+  return <Tooltip><TooltipTrigger asChild><Button className="task-source-link" variant="ghost" size="icon-xs" type="button" aria-label={label} onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}><CalendarClock /></Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
 }
 
 function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackID?: string) {
@@ -755,7 +756,9 @@ function RelatedRow({ item, index, selected, navigate }: { item: RelatedResource
   const execution = "schedule_id" in item ? item : null;
   const targetPath = execution?.target_id ? scheduleTargetPath(execution) : null;
   const open = targetPath ? () => navigate(targetPath) : undefined;
-  return <div className={`table-row task-related-table-row${open ? " task-run-row" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong><small>{execution?.target_id || item.id}</small></span><span><StatusBadge value={item.status} /></span><span><strong>{execution ? execution.execution_mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : execution.target_summary?.type || execution.target_type || i18nText("auto.bf8522c63556", {}, "task-center") : relatedTypeValue(item)}</strong>{execution ? <small>{relatedTypeValue(item)}</small> : null}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
+  const type = execution ? execution.execution_mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : execution.target_summary?.type || execution.target_type || i18nText("auto.bf8522c63556", {}, "task-center") : relatedTypeValue(item);
+  const typeDetail = execution ? relatedTypeValue(item) : "";
+  return <div className={`table-row task-related-table-row${open ? " task-run-row" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong></span><span><StatusBadge value={item.status} /></span><span>{[type, typeDetail].filter(Boolean).join(" · ")}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
 }
 
 function scheduleTargetPath(execution: ScheduleExecution) {
@@ -768,7 +771,7 @@ function ScheduleModeAndTarget({ schedule }: { schedule: TaskSchedule }) {
   const subject = schedule.execution_mode === "RECONCILE"
     ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "-"
     : schedule.target_summary ? getTaskDisplayName({ name: schedule.target_summary.name, nameI18n: schedule.target_summary.name_i18n }) : schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
-  return <><strong>{scheduleExecutionModeLabel(schedule.execution_mode)} · {scheduleManagementModeLabel(schedule.management_mode)}</strong><small>{subject}</small></>;
+  return <span>{scheduleExecutionModeLabel(schedule.execution_mode)} · {scheduleManagementModeLabel(schedule.management_mode)} · {subject}</span>;
 }
 
 function reconcileScheduleSchema() { return z.object({

@@ -212,11 +212,12 @@ function DAGLogRow({ log }: { log: TaskAttemptLog }) {
 
 function TimelineRow({ row, domain, onSelect }: { row: DAGTimelineRow; domain: { min: number; max: number }; onSelect: (nodeKey: string, taskId: string) => void }) {
   const range = Math.max(1, domain.max - domain.min);
-  return <button type="button" className="dag-timeline-row" onClick={() => onSelect(row.node_key, row.atomic_task_id)}><span><strong>{getTaskDisplayName({ name: row.atomic_task_name, nameI18n: row.atomic_task_name_i18n })}</strong><small>{getStatusLabel(row.status)}{row.complete ? "" : ` · ${i18nText("dagWorkbench.partialTimeline", {}, "task-center")}`}</small></span><span className="dag-timeline-track">{row.segments.map((segment, index) => {
+  const helper = `${getStatusLabel(row.status)}${row.complete ? "" : ` · ${i18nText("dagWorkbench.partialTimeline", {}, "task-center")}`}`;
+  return <Tooltip><TooltipTrigger asChild><button type="button" className="dag-timeline-row" onClick={() => onSelect(row.node_key, row.atomic_task_id)}><span><strong>{getTaskDisplayName({ name: row.atomic_task_name, nameI18n: row.atomic_task_name_i18n })}</strong></span><span className="dag-timeline-track">{row.segments.map((segment, index) => {
     const start = Date.parse(segment.started_at);
     const end = segment.completed_at ? Date.parse(segment.completed_at) : domain.max;
     return <i key={`${segment.phase}-${segment.attempt_no ?? 0}-${index}`} className={`is-${segment.phase.toLocaleLowerCase().replace(/_/g, "-")}${segment.complete ? "" : " is-incomplete"}`} style={{ left: `${((start - domain.min) / range) * 100}%`, width: `${Math.max(0.8, ((end - start) / range) * 100)}%` }} title={`${timelinePhaseLabel(segment.phase)} · ${formatDateTime(segment.started_at)} - ${formatDateTime(segment.completed_at ?? undefined)}`} />;
-  })}</span></button>;
+  })}</span></button></TooltipTrigger><TooltipContent>{helper}</TooltipContent></Tooltip>;
 }
 
 function timelineDomain(rows: DAGTimelineRow[]) {

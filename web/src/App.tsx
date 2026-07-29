@@ -94,10 +94,10 @@ const navItems: NavEntry[] = [
     permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"],
     basePath: "/task-center",
     children: [
-      { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", icon: Atom, permission: "task.atomic.operate" },
-      { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", icon: Layers3, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", icon: CalendarClock, permission: "task.schedule.manage" },
       { type: "item", path: "/task-center/dags", labelKey: "nav.dagGroups", icon: GitBranch, permission: "task.group.operate" },
-      { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", icon: CalendarClock, permission: "task.schedule.manage" }
+      { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", icon: Layers3, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", icon: Atom, permission: "task.atomic.operate" }
     ]
   },
   { type: "item", path: "/canvases", labelKey: "nav.canvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" },
@@ -439,9 +439,9 @@ function taskCenterLandingPath(me: MeResponse | null, search: string) {
   if (requestedView === "atomic" && hasPermission(me, "task.atomic.operate")) return "/task-center/atomic";
   if ((requestedView === "groups" || requestedView === "dags") && hasPermission(me, "task.group.operate")) return `/task-center/${requestedView}`;
   if (requestedView === "schedules" && hasPermission(me, "task.schedule.manage")) return "/task-center/schedules";
-  if (hasPermission(me, "task.atomic.operate")) return "/task-center/atomic";
-  if (hasPermission(me, "task.group.operate")) return "/task-center/groups";
-  return "/task-center/schedules";
+  if (hasPermission(me, "task.schedule.manage")) return "/task-center/schedules";
+  if (hasPermission(me, "task.group.operate")) return "/task-center/dags";
+  return "/task-center/atomic";
 }
 
 function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {

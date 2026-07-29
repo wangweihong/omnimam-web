@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -100,7 +100,7 @@ describe("DAG run workbench model", () => {
 describe("DAG run workbench task view", () => {
   beforeEach(() => listAttemptsMock.mockResolvedValue({ total: 0, items: [] }));
   afterEach(async () => setLanguagePreference("en-US"));
-  it("renders the structured task table without requiring raw JSON", () => {
+  it("renders the structured task table without requiring raw JSON", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -114,7 +114,9 @@ describe("DAG run workbench task view", () => {
 
     expect(screen.getByRole("tab", { name: /task list|任务列表/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Inspect/ })).toBeInTheDocument();
-    expect(screen.getByText("asset.generate")).toBeInTheDocument();
+    const generateRow = screen.getByRole("button", { name: /Generate/ });
+    fireEvent.focus(generateRow);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("asset.generate");
   });
 
   it("restores a failed node into the log inspector without overriding explicit URL state", async () => {
@@ -159,7 +161,7 @@ describe("DAG run workbench task view", () => {
 describe("DAG execution step list", () => {
   afterEach(async () => setLanguagePreference("en-US"));
 
-  it("renders canonical execution summaries instead of local task aggregation", () => {
+  it("renders canonical execution summaries instead of local task aggregation", async () => {
     const detail: DAGTaskGroupDetail = {
       ...dagDetail,
       nodes: [dag.nodes[1]],
@@ -179,13 +181,16 @@ describe("DAG execution step list", () => {
       }],
     };
 
-    const { container } = render(<DAGExecutionStepList dag={detail} tasks={[task("generate", "RUNNING", { progress: 0.25 })]} />);
+    const { container } = render(<TooltipProvider><DAGExecutionStepList dag={detail} tasks={[task("generate", "RUNNING", { progress: 0.25 })]} /></TooltipProvider>);
     const list = container.querySelector(".dag-execution-step-list");
 
     expect(list).toHaveTextContent("Failed");
     expect(list).toHaveTextContent("75%");
     expect(list).toHaveTextContent("4.2 s");
-    expect(list).toHaveTextContent("provider rejected prompt");
+    const executionRow = container.querySelector<HTMLElement>(".dag-execution-step-row");
+    expect(executionRow).not.toBeNull();
+    fireEvent.focus(executionRow!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("provider rejected prompt");
     expect(list).toHaveTextContent("3");
     expect(list).toHaveTextContent("2");
   });

@@ -4,6 +4,7 @@ export * from "./asset-table";
 export * from "./asset-browser";
 export * from "./asset-storage-details";
 export * from "./asset-viewer";
+export * from "./asset-markdown";
 export * from "./asset-editor-workspace";
 export * from "./asset-media-viewer";
 export * from "./asset-structure-view";

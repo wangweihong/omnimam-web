@@ -134,6 +134,8 @@ function renderViewer(onOpenFullDetails = vi.fn()) {
               canReadReferences
               canReadRepresentations
               canReadStorage={false}
+              canUpdate={false}
+              canUpload={false}
               onLoadMore={vi.fn()}
               onClose={vi.fn()}
               onNavigate={onNavigate}

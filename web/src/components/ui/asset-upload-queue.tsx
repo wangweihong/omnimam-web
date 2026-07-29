@@ -10,6 +10,7 @@ import {
   upload_asset_content,
   type AssetUploadInitResult,
   type AssetUploadSession,
+  type CompleteAssetUploadResponse,
   type UploadedPart,
   type UserAsset
 } from "../../shared/api/generated/asset-library-client";
@@ -40,6 +41,14 @@ interface AssetUploadQueueProps {
 
 export interface AssetUploadQueueHandle {
   openPicker: () => void;
+}
+
+export interface UploadAssetFileVersionOptions {
+  file: File;
+  targetAssetId: string;
+  profileVersion: string;
+  signal?: AbortSignal;
+  onProgress?: (progress: number) => void;
 }
 
 const uploadLimit = pLimit(2);
@@ -142,19 +151,14 @@ async function runUpload(
   controllers.set(entry.key, controller);
   update(entry.key, { status: "uploading", uploadId: initialized.upload.id });
   try {
-    let session = initialized.upload;
-    if (session.upload_mode === "single") {
-      session = await retryUpload(() => upload_asset_content({ upload_id: session.id }, entry.file, { signal: controller.signal }));
-      update(entry.key, { progress: 92 });
-    } else {
-      session = await uploadParts(entry, session, controller, update);
-    }
-    update(entry.key, { status: "processing", progress: 96 });
-    const result = unwrapAsset(await retryUpload(() => complete_asset_upload(
-      { upload_id: session.id },
-      { sha256: entry.sha256, parts: session.upload_mode === "chunked" ? session.uploaded_parts : undefined },
-      { signal: controller.signal }
-    )));
+    const session = initialized.upload;
+    const result = await uploadInitializedAssetFile(
+      entry.file,
+      entry.sha256,
+      session,
+      controller.signal,
+      (progress) => update(entry.key, { progress, status: progress >= 96 ? "processing" : "uploading" }),
+    );
     update(entry.key, { status: result.deduplicated ? "deduplicated" : "completed", progress: 100, asset: result.asset });
   } catch (error) {
     if (controller.signal.aborted) update(entry.key, { status: "cancelled" });
@@ -164,26 +168,88 @@ async function runUpload(
   }
 }
 
-async function uploadParts(entry: UploadEntry & { sha256: string }, initial: AssetUploadSession, controller: AbortController, update: (key: string, value: Partial<UploadEntry>) => void) {
-  const count = Math.ceil(entry.file.size / initial.chunk_size_bytes);
+export async function uploadAssetFileVersion({
+  file,
+  targetAssetId,
+  profileVersion,
+  signal,
+  onProgress,
+}: UploadAssetFileVersionOptions): Promise<CompleteAssetUploadResponse> {
+  const digest = await hashFile(file, (progress) => onProgress?.(Math.round(progress * 10)));
+  const clientUploadKey = createUUID();
+  const initializedResponse = unwrapAsset(await create_asset_uploads({
+    items: [{
+      client_upload_key: clientUploadKey,
+      file_name: file.name,
+      display_name: file.name,
+      size_bytes: file.size,
+      sha256: digest,
+      mime_type: file.type || "text/markdown;charset=UTF-8",
+      target_asset_id: targetAssetId,
+      profile_version: profileVersion,
+    }],
+  }));
+  const initialized = initializedResponse.results.find((result) => result.client_upload_key === clientUploadKey);
+  if (!initialized) throw new Error(i18nText("auto.1e1791bbc17b", {}, "asset-library"));
+  if (initialized.error) throw new ApiError(200, initialized.error);
+  if (initialized.deduplicated || !initialized.upload) {
+    throw new Error(i18nText("workspace.markdownVersionNotCreated", {}, "asset-library"));
+  }
+  if (signal?.aborted) {
+    await cancel_asset_upload({ upload_id: initialized.upload.id }).catch(() => undefined);
+    throw new DOMException("Upload cancelled", "AbortError");
+  }
+
+  try {
+    return await uploadInitializedAssetFile(file, digest, initialized.upload, signal, onProgress);
+  } catch (error) {
+    if (signal?.aborted) await cancel_asset_upload({ upload_id: initialized.upload.id }).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function uploadInitializedAssetFile(
+  file: File,
+  sha256Digest: string,
+  initial: AssetUploadSession,
+  signal?: AbortSignal,
+  onProgress?: (progress: number) => void,
+): Promise<CompleteAssetUploadResponse> {
+  let session = initial;
+  if (session.upload_mode === "single") {
+    session = await retryUpload(() => upload_asset_content({ upload_id: session.id }, file, { signal }));
+    onProgress?.(92);
+  } else {
+    session = await uploadParts(file, session, signal, onProgress);
+  }
+  onProgress?.(96);
+  return unwrapAsset(await retryUpload(() => complete_asset_upload(
+    { upload_id: session.id },
+    { sha256: sha256Digest, parts: session.upload_mode === "chunked" ? session.uploaded_parts : undefined },
+    { signal }
+  )));
+}
+
+async function uploadParts(file: File, initial: AssetUploadSession, signal?: AbortSignal, onProgress?: (progress: number) => void) {
+  const count = Math.ceil(file.size / initial.chunk_size_bytes);
   const completed = new Set(initial.uploaded_parts.map((part) => part.part_number));
   let session = initial;
   for (let index = 0; index < count; index += 1) {
-    if (controller.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
+    if (signal?.aborted) throw new DOMException("Upload cancelled", "AbortError");
     const partNumber = index + 1;
     if (!completed.has(partNumber)) {
       const start = index * initial.chunk_size_bytes;
-      const end = Math.min(entry.file.size, start + initial.chunk_size_bytes);
-      const blob = entry.file.slice(start, end);
+      const end = Math.min(file.size, start + initial.chunk_size_bytes);
+      const blob = file.slice(start, end);
       const partDigest = await sha256(new Uint8Array(await blob.arrayBuffer()));
       session = await retryUpload(() => upload_asset_content({
         upload_id: initial.id,
         part_number: partNumber,
         part_sha256: partDigest,
-        content_range: `bytes ${start}-${end - 1}/${entry.file.size}`
-      }, blob, { signal: controller.signal }));
+        content_range: `bytes ${start}-${end - 1}/${file.size}`
+      }, blob, { signal }));
     }
-    update(entry.key, { progress: 10 + Math.round(((index + 1) / count) * 82) });
+    onProgress?.(10 + Math.round(((index + 1) / count) * 82));
   }
   return session;
 }

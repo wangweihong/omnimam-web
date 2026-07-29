@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Share2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import type { AssetDetail, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import {
@@ -33,8 +33,10 @@ import {
   translate as i18nText,
 } from "@/i18n";
 import { ApiErrorView } from "../ApiErrorView";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { useToast } from "../ToastViewport";
 import { AssetEditorWorkspace } from "./asset-editor-workspace";
+import { getAssetMarkdownSource } from "./asset-markdown";
 import { AssetMediaViewer } from "./asset-media-viewer";
 import { selectAssetRepresentation, useAssetMediaUrl } from "./asset-browser";
 import { AssetStructureView } from "./asset-structure-view";
@@ -42,6 +44,8 @@ import { useAssetWorkspaceStore } from "./asset-workspace-state";
 import { Button } from "./button";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+
+const LazyAssetMarkdownWorkspace = lazy(() => import("./asset-markdown-workspace").then((module) => ({ default: module.AssetMarkdownWorkspace })));
 
 interface AssetViewerProps {
   assetId: string;
@@ -53,6 +57,8 @@ interface AssetViewerProps {
   canReadReferences: boolean;
   canReadRepresentations: boolean;
   canReadStorage: boolean;
+  canUpdate: boolean;
+  canUpload: boolean;
   onLoadMore: () => void;
   onClose: () => void;
   onNavigate: (asset: UserAsset) => void;
@@ -71,6 +77,8 @@ export function AssetViewer({
   canReadReferences,
   canReadRepresentations,
   canReadStorage,
+  canUpdate,
+  canUpload,
   onLoadMore,
   onClose,
   onNavigate,
@@ -79,7 +87,10 @@ export function AssetViewer({
   const toast = useToast();
   const [mode, setMode] = useState<ViewerMode>("preview");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [discardEditorOpen, setDiscardEditorOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const pendingViewerActionRef = useRef<(() => void)>();
   const viewerPanelWidth = useAssetWorkspaceStore((state) => state.viewerPanelWidth);
   const viewerPanelCollapsed = useAssetWorkspaceStore((state) => state.viewerPanelCollapsed);
   const setViewerPanelWidth = useAssetWorkspaceStore((state) => state.setViewerPanelWidth);
@@ -91,13 +102,17 @@ export function AssetViewer({
   });
   const detail = detailQuery.data;
   const asset = detail?.asset;
+  const markdownSource = detail ? getAssetMarkdownSource(detail) : undefined;
   const representation = asset && canReadRepresentations && canReadContent
     ? selectAssetRepresentation(detail.representations, asset.media_type)
     : undefined;
+  const downloadRepresentation = markdownSource?.kind === "representation"
+    ? markdownSource.representation
+    : representation;
   const access = useQuery({
     queryKey: ["asset-representations", representation?.id, "access", "inline"],
     queryFn: async ({ signal }) => unwrap(await get_asset_representation_access_url({ representation_id: representation?.id || "", disposition: "inline" }, { signal })),
-    enabled: Boolean(representation?.id && canReadContent),
+    enabled: !markdownSource && Boolean(representation?.id && canReadContent),
     staleTime: 5 * 60_000,
   });
   const relations = useQuery({
@@ -123,10 +138,25 @@ export function AssetViewer({
   const currentIndex = contextAvailable ? contextAssets.findIndex((item) => item.id === assetId) : -1;
   const previous = currentIndex > 0 ? contextAssets[currentIndex - 1] : undefined;
   const next = currentIndex >= 0 && currentIndex < contextAssets.length - 1 ? contextAssets[currentIndex + 1] : undefined;
+  const canEditMarkdown = markdownSource?.kind === "canonical" ? canUpdate : Boolean(markdownSource && canUpload);
+
+  const requestViewerAction = useCallback((action: () => void) => {
+    if (!editorDirty) {
+      action();
+      return;
+    }
+    pendingViewerActionRef.current = action;
+    setDiscardEditorOpen(true);
+  }, [editorDirty]);
+
+  const requestNavigate = useCallback((target: UserAsset) => {
+    requestViewerAction(() => onNavigate(target));
+  }, [onNavigate, requestViewerAction]);
 
   useEffect(() => {
     setMode("preview");
     setEditorOpen(false);
+    setEditorDirty(false);
     setMobilePanelOpen(false);
   }, [assetId]);
 
@@ -137,23 +167,23 @@ export function AssetViewer({
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
-        if (editorOpen) setEditorOpen(false);
+        if (editorOpen) requestViewerAction(() => setEditorOpen(false));
         else if (mobilePanelOpen) setMobilePanelOpen(false);
-        else onClose();
+        else requestViewerAction(onClose);
         return;
       }
       if (editorOpen || mode !== "preview" || isInteractiveTarget(event.target)) return;
-      if (event.key === "ArrowLeft" && previous) onNavigate(previous);
-      if (event.key === "ArrowRight" && next) onNavigate(next);
+      if (event.key === "ArrowLeft" && previous) requestNavigate(previous);
+      if (event.key === "ArrowRight" && next) requestNavigate(next);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [asset?.media_type, editorOpen, mobilePanelOpen, mode, next, onClose, onNavigate, previous]);
+  }, [asset?.media_type, editorOpen, mobilePanelOpen, mode, next, onClose, previous, requestNavigate, requestViewerAction]);
 
   async function download() {
-    if (!representation || !canReadContent || !asset) return;
+    if (!downloadRepresentation || !canReadContent || !asset) return;
     try {
-      const response = unwrap(await get_asset_representation_access_url({ representation_id: representation.id, disposition: "attachment" }));
+      const response = unwrap(await get_asset_representation_access_url({ representation_id: downloadRepresentation.id, disposition: "attachment" }));
       triggerDownload(response.access_url, asset.display_name);
     } catch (error) {
       toast.error(i18nText("workspace.downloadFailed", {}, "asset-library"), error);
@@ -178,16 +208,17 @@ export function AssetViewer({
       relationCount={canReadReferences ? (relations.data?.items.length || 0) + (lineage.data?.edges.length || 0) : undefined}
       usageCount={canReadReferences ? (references.data?.items.length || 0) + (usages.data?.items.length || 0) : undefined}
       onCollapse={() => { setViewerPanelCollapsed(true); setMobilePanelOpen(false); }}
-      onOpenFullDetails={() => onOpenFullDetails(detail)}
+      onOpenFullDetails={() => requestViewerAction(() => onOpenFullDetails(detail))}
     />
   );
 
   return (
+    <>
     <section className="asset-viewer" aria-label={i18nText("workspace.viewer", {}, "asset-library")}>
       <header className="asset-viewer-header">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label={i18nText("workspace.closeViewer", {}, "asset-library")}><ChevronLeft /></Button>
+            <Button variant="ghost" size="icon" onClick={() => requestViewerAction(onClose)} aria-label={i18nText("workspace.closeViewer", {}, "asset-library")}><ChevronLeft /></Button>
           </TooltipTrigger>
           <TooltipContent>{i18nText("workspace.closeViewer", {}, "asset-library")}</TooltipContent>
         </Tooltip>
@@ -196,7 +227,7 @@ export function AssetViewer({
           <span className={`asset-viewer-media-badge asset-viewer-media-badge-${asset.media_type}`}>{getAssetMediaTypeLabel(asset.media_type)}</span>
         </div>
         <div className="asset-viewer-header-actions">
-          <Tabs value={mode} onValueChange={(value) => { setEditorOpen(false); setMode(value as ViewerMode); }}>
+          <Tabs value={mode} onValueChange={(value) => requestViewerAction(() => { setEditorOpen(false); setMode(value as ViewerMode); })}>
             <TabsList className="asset-viewer-mode-tabs">
               <TabsTrigger value="preview">{i18nText("workspace.previewView", {}, "asset-library")}</TabsTrigger>
               <TabsTrigger value="structure">{i18nText("workspace.structureView", {}, "asset-library")}</TabsTrigger>
@@ -204,11 +235,15 @@ export function AssetViewer({
           </Tabs>
           <DisabledHeaderAction icon={<Share2 />} label={i18nText("workspace.share", {}, "asset-library")} reason={i18nText("workspace.shareUnavailable", {}, "asset-library")} />
           <HeaderDownloadAction
-            disabled={!representation || !canReadContent}
+            disabled={!downloadRepresentation || !canReadContent}
             reason={canReadContent ? i18nText("workspace.previewUnavailable", {}, "asset-library") : i18nText("workspace.contentPermissionRequired", {}, "asset-library")}
             onClick={() => void download()}
           />
-          <DisabledHeaderAction icon={<FilePenLine />} label={i18nText("workspace.edit", {}, "asset-library")} reason={i18nText("workspace.editingUnavailable", {}, "asset-library")} primary />
+          {markdownSource && canEditMarkdown ? (
+            <Button size="sm" type="button" disabled={editorOpen} onClick={() => setEditorOpen(true)}><FilePenLine />{i18nText("workspace.edit", {}, "asset-library")}</Button>
+          ) : (
+            <DisabledHeaderAction icon={<FilePenLine />} label={i18nText("workspace.edit", {}, "asset-library")} reason={markdownSource ? i18nText("workspace.markdownEditPermissionRequired", {}, "asset-library") : i18nText("workspace.editingUnavailable", {}, "asset-library")} primary />
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={i18nText("workspace.toggleInfo", {}, "asset-library")} onClick={() => {
@@ -237,7 +272,22 @@ export function AssetViewer({
             <Group orientation="horizontal" className="asset-viewer-panels">
               <Panel id="media" minSize="45%" className="asset-viewer-media-panel">
                 <div className="asset-viewer-stage">
-                  {editorOpen ? (
+                  {markdownSource ? (
+                    <Suspense fallback={<ViewerMediaState loading title={i18nText("workspace.markdownLoading", {}, "asset-library")} />}>
+                      <LazyAssetMarkdownWorkspace
+                        detail={detail}
+                        source={markdownSource}
+                        canReadContent={canReadContent}
+                        canReadRepresentations={canReadRepresentations}
+                        canUpdate={canUpdate}
+                        canUpload={canUpload}
+                        editing={editorOpen}
+                        onEditingChange={setEditorOpen}
+                        onDirtyChange={setEditorDirty}
+                        onRequestExit={() => requestViewerAction(() => setEditorOpen(false))}
+                      />
+                    </Suspense>
+                  ) : editorOpen ? (
                     <AssetEditorWorkspace detail={detail} url={access.data?.access_url} onClose={() => setEditorOpen(false)} />
                   ) : access.isLoading && representation ? (
                     <ViewerMediaState loading title={i18nText("workspace.loadingPreview", {}, "asset-library")} />
@@ -254,13 +304,13 @@ export function AssetViewer({
                       onEnterEdit={asset.media_type === "image" || asset.media_type === "video" ? () => setEditorOpen(true) : undefined}
                     />
                   )}
-                  {!editorOpen && isEditorMediaType(asset.media_type) && (!["image", "video"].includes(asset.media_type) || !access.data?.access_url) ? (
+                  {!markdownSource && !editorOpen && isEditorMediaType(asset.media_type) && (!["image", "video"].includes(asset.media_type) || !access.data?.access_url) ? (
                     <Button className={`asset-viewer-enter-editor ${asset.media_type === "video" ? "asset-viewer-enter-editor-video" : ""}`} variant="outline" size="sm" type="button" onClick={() => setEditorOpen(true)}>
                       <FilePenLine />{i18nText("workspace.enterEditorMode", {}, "asset-library")}
                     </Button>
                   ) : null}
-                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="previous" asset={previous} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
-                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="next" asset={next} contextAvailable={contextAvailable} onNavigate={onNavigate} /> : null}
+                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="previous" asset={previous} contextAvailable={contextAvailable} onNavigate={requestNavigate} /> : null}
+                  {!editorOpen && asset.media_type !== "video" ? <ViewerNavigationButton direction="next" asset={next} contextAvailable={contextAvailable} onNavigate={requestNavigate} /> : null}
                   {!editorOpen && viewerPanelCollapsed ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -290,10 +340,18 @@ export function AssetViewer({
             </Group>
             <aside className={`asset-viewer-mobile-panel ${mobilePanelOpen ? "open" : ""}`}>{panel}</aside>
           </div>
-          <AssetFilmstrip assets={contextAvailable ? contextAssets : [asset]} currentId={asset.id} disabled={editorOpen} onNavigate={onNavigate} />
+          <AssetFilmstrip assets={contextAvailable ? contextAssets : [asset]} currentId={asset.id} disabled={editorOpen} onNavigate={requestNavigate} />
         </>
       )}
     </section>
+    {discardEditorOpen ? <ConfirmDialog title={i18nText("workspace.markdownDiscardTitle", {}, "asset-library")} description={i18nText("workspace.markdownDiscardDescription", {}, "asset-library")} confirmLabel={i18nText("workspace.markdownDiscard", {}, "asset-library")} tone="danger" onCancel={() => { pendingViewerActionRef.current = undefined; setDiscardEditorOpen(false); }} onConfirm={() => {
+      const action = pendingViewerActionRef.current;
+      pendingViewerActionRef.current = undefined;
+      setDiscardEditorOpen(false);
+      setEditorDirty(false);
+      action?.();
+    }} /> : null}
+    </>
   );
 }
 

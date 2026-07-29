@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
@@ -50,9 +50,10 @@ describe("DAG observability panels", () => {
     await setLanguagePreference("zh-CN");
     mocks.timeline.mockResolvedValue({ total: 1, items: [{ node_key: "generate", atomic_task_id: "task-1", atomic_task_name: "Generate", atomic_task_name_i18n: { "zh-CN": "生成素材", "en-US": "Generate" }, status: "RUNNING", complete: false, segments: [{ phase: "QUEUE_WAIT", started_at: "2026-07-22T08:00:00Z", completed_at: "2026-07-22T08:00:01Z", complete: true }, { phase: "RUNNING", attempt_no: 1, started_at: "2026-07-22T08:00:01Z", complete: false }] }] });
     renderPanel(<DAGExactTimeline dagId="dag-1" active onSelect={() => undefined} />);
-    expect(await screen.findByRole("button", { name: /生成素材/ })).toBeInTheDocument();
+    const timelineRow = await screen.findByRole("button", { name: /生成素材/ });
     expect(screen.queryByRole("button", { name: /Generate/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Partial history|历史不完整/i)).toBeInTheDocument();
+    fireEvent.focus(timelineRow);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/Partial history|历史不完整/i);
   });
 });
 

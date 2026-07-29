@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
-import type { AtomicTask, ScheduleExecution, ScheduleReconcileState, TaskSchedule } from "@/shared/api/generated/task-center-client";
+import type { AtomicTask, ScheduleExecution, ScheduleReconcileState, TaskAttempt, TaskSchedule } from "@/shared/api/generated/task-center-client";
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { TaskCenter, TaskResourceDetail } from "./TaskCenter";
@@ -132,6 +132,17 @@ const scheduleExecution: ScheduleExecution = {
   created_at: "2026-07-23T03:00:00Z",
 };
 
+const taskAttempt: TaskAttempt = {
+  id: "25a9c73c-6fe3-49d8-8d88-80a3c6692569",
+  atomic_task_id: atomicTask.id,
+  attempt_no: 1,
+  status: "RUNNING",
+  retryable: true,
+  resource_version: 1,
+  created_at: "2026-07-23T01:00:00Z",
+  updated_at: "2026-07-23T01:01:00Z",
+};
+
 const reconcileState: ScheduleReconcileState = {
   schedule_id: "schedule-1",
   last_started_at: "2026-07-23T03:00:00Z",
@@ -167,17 +178,24 @@ describe("Task Center localized resource names", () => {
     renderTaskPage(<TaskCenter view="atomic" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
 
     expect(await screen.findByText("生成系统预览")).toBeInTheDocument();
-    expect(screen.getByText(/素材派生补全巡检/)).toBeInTheDocument();
+    const sourceButton = screen.getByRole("button", { name: /素材派生补全巡检/ });
+    fireEvent.focus(sourceButton);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("素材派生补全巡检");
     expect(screen.getByText("用户自定义 application.execute")).toBeInTheDocument();
     expect(screen.queryByText("Generate system preview")).not.toBeInTheDocument();
+    const resourceRow = screen.getByText("生成系统预览").closest<HTMLElement>(".task-resource-table-row");
+    expect(resourceRow).not.toBeNull();
+    expect(within(resourceRow!).queryByText(atomicTask.id)).not.toBeInTheDocument();
   });
 
   it("renders localized schedule and target summary names", async () => {
     api.listTaskSchedules.mockResolvedValue({ total: 1, items: [schedule] });
     renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
 
-    expect(await screen.findByText("素材派生补全巡检")).toBeInTheDocument();
-    expect(screen.getByText("生成素材派生")).toBeInTheDocument();
+    const scheduleName = await screen.findByText("素材派生补全巡检");
+    const scheduleRow = scheduleName.closest<HTMLElement>(".task-resource-table-row");
+    expect(scheduleRow).not.toBeNull();
+    expect(scheduleRow).toHaveTextContent("生成素材派生");
   });
 
   it("runs an active schedule with a stable request idempotency key", async () => {
@@ -262,7 +280,7 @@ describe("Task Center localized resource names", () => {
 
   it("renders localized owner, retry, and root summaries on task details", async () => {
     api.getAtomicTask.mockResolvedValue(atomicTask);
-    api.listAtomicTaskAttempts.mockResolvedValue({ total: 0, items: [] });
+    api.listAtomicTaskAttempts.mockResolvedValue({ total: 1, items: [taskAttempt] });
     renderTaskPage(
       <Routes>
         <Route path="/task-center/:resourceType/:resourceId" element={<TaskResourceDetail canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />} />
@@ -272,6 +290,8 @@ describe("Task Center localized resource names", () => {
 
     expect(await screen.findByText(/素材派生 DAG · RUNNING/)).toBeInTheDocument();
     expect(screen.getAllByText(/原始生成任务 · FAILED/)).toHaveLength(2);
+    expect(screen.getByText("Attempt 1")).toBeInTheDocument();
+    expect(screen.queryByText(taskAttempt.id)).not.toBeInTheDocument();
   });
 
   it("renders the schedule dashboard and a standards-compliant execution history table", async () => {
@@ -315,9 +335,16 @@ describe("Task Center localized resource names", () => {
     expect(screen.getByText("实例巡检结果")).toBeInTheDocument();
     expect(screen.getByText("Primary ComfyUI")).toBeInTheDocument();
     expect(screen.getByText("ModelArk")).toBeInTheDocument();
+    expect(screen.queryByText("engine-1")).not.toBeInTheDocument();
+    expect(screen.queryByText("engine-2")).not.toBeInTheDocument();
     expect(screen.getByText("provider request timed out")).toBeInTheDocument();
     expect(screen.getByText("检测失败")).toBeInTheDocument();
-    expect(screen.getByText("原状态：在线")).toBeInTheDocument();
+    const changedEngineRow = screen.getByText("ModelArk").closest<HTMLElement>(".task-schedule-instance-row");
+    expect(changedEngineRow).not.toBeNull();
+    const healthStatusTrigger = changedEngineRow!.querySelector<HTMLElement>('[tabindex="0"]');
+    expect(healthStatusTrigger).not.toBeNull();
+    fireEvent.focus(healthStatusTrigger!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("原状态：在线");
     expect(screen.queryByText("执行摘要")).not.toBeInTheDocument();
     const firstHeader = view.container.querySelector(".task-schedule-history-table .table-head > span");
     expect(firstHeader).toHaveTextContent("序号");

@@ -2,62 +2,79 @@
 
 ## Current project goal
 
-Fix the Asset Library list returning from asset details with a large blank area at the top after the list was hidden with `display:none`.
+Commit the current local uncommitted OmniMAM Web changes as one coherent local checkpoint.
 
 ## Completed work in this session
 
-1. Read the required SSOT product workflow and Web implementation rules and confirmed the fix is Web-only with no product or API contract changes.
-2. Continued from the existing uncommitted `AssetBrowser.active` restoration work.
-3. Passed list visibility into the virtualizer through `enabled`, so opening asset details detaches its scroll/resize observers and clears hidden zero-size measurements instead of measuring the `display:none` list.
-4. Passed the saved query scroll position as `initialOffset`.
-5. On returning to the list, synchronously restored the DOM `scrollTop`, dispatched the scroll event so the virtualizer receives the real offset, and then remeasured; the same restoration is repeated on the next animation frame after layout settles.
-6. Kept the query-key restoration marker invalidated while the list is inactive so the same query can restore again after returning from details.
-7. Strengthened the component regression test to verify that hidden virtualization is disabled, hidden rows are not rendered, and returning re-enables virtualization with the saved offset and a fresh measurement.
-8. Verified the exact live flow against the current source: refresh Asset Library, open an asset, click the top-left close/back button, and inspect the virtual list after return.
+1. Reviewed the working tree and confirmed modified and untracked files across Asset Library, Task Center, Web rules, dependency metadata, and handoff documentation.
+2. Prepared this handoff refresh so the repository state can be understood from `docs/HANDOFF.md` after the commit.
+3. Preserved all existing local code changes and documentation changes for staging and commit.
 
 ## Files modified
 
 - `docs/HANDOFF.md`
-- `web/src/components/ui/asset-browser.tsx`
-- `web/src/components/ui/asset-browser.component.test.tsx`
+- `docs/AGENTS.md.bk`
+- `web/AGENTS.md`
+- `web/package.json`
+- `web/package-lock.json`
+- `web/tsconfig.tsbuildinfo`
+- `web/src/App.tsx`
 - `web/src/pages/Assets.tsx`
-- `web/tsconfig.tsbuildinfo` (updated by TypeScript verification)
+- `web/src/pages/TaskCenter.tsx`
+- `web/src/pages/TaskCenter.test.tsx`
+- `web/src/components/ui/asset-markdown.ts`
+- `web/src/components/ui/asset-markdown.test.ts`
+- `web/src/components/ui/asset-markdown-editor.tsx`
+- `web/src/components/ui/asset-markdown-workspace.tsx`
+- `web/src/components/ui/asset-markdown-workspace.test.tsx`
+- `web/src/components/ui/asset-upload-queue.tsx`
+- `web/src/components/ui/asset-upload-queue.test.ts`
+- `web/src/components/ui/asset-viewer.tsx`
+- `web/src/components/ui/asset-viewer.test.tsx`
+- `web/src/components/ui/dag-run-observability.tsx`
+- `web/src/components/ui/dag-run-observability.test.tsx`
+- `web/src/components/ui/dag-run-workbench.tsx`
+- `web/src/components/ui/dag-run-workbench.test.tsx`
+- `web/src/components/ui/index.ts`
+- `web/src/components/ui/task-schedule-detail.tsx`
+- `web/src/i18n/locales/en-US/asset-library.json`
+- `web/src/i18n/locales/zh-CN/asset-library.json`
+- `web/src/styles/components.css`
 
 ## Key architectural and design decisions
 
-- `AssetBrowser.active` is the single visibility lifecycle signal shared by the page and the virtualizer.
-- Hidden lists disable the virtualizer instead of allowing `ResizeObserver` and row measurement to cache a zero-size viewport.
-- Scroll restoration remains keyed by the serialized Asset Library query, but hiding the list resets the one-time restoration guard so the same query is restored on every detail-to-list transition.
-- The DOM scroll offset is synchronized before measuring so the virtualizer cannot recalculate from a stale internal row offset.
-- The existing `display:none` detail/list workspace structure remains unchanged; the fix is contained in the virtual list lifecycle.
+- Asset Library work adds Markdown-oriented UI modules, tests, i18n strings, and styling while keeping exports centralized through `web/src/components/ui/index.ts`.
+- Task Center list presentation keeps resource IDs out of persistent auxiliary rows and uses accessible Tooltip-based context where auxiliary information is still needed.
+- Web implementation rules now explicitly prohibit visible list subtitles, descriptions, auxiliary rows, and ID-like filler in scanned list surfaces.
+- The repository's existing local changes are being committed together; no API contract, schema, or permission changes were introduced by this commit step.
 
 ## API, schema, or configuration changes
 
-- None.
+- `web/package.json` and `web/package-lock.json` changed, indicating frontend dependency or script metadata updates.
+- No SSOT API, schema, permission, error-code, or business-state changes were made as part of this commit step.
 
 ## Verification completed
 
-- `npm test -- --run src/components/ui/asset-browser.component.test.tsx src/pages/Assets.test.tsx`: 17/17 tests passed.
-- `npm run typecheck`: passed.
-- `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- Live browser verification on the current Vite source passed:
-  - detail open: virtualizer disabled, zero rendered virtual rows;
-  - return to list: `scrollTop = 0`;
-  - first rendered row: index `0`, `translateY(0px)`;
-  - no blank area above the first row.
+- Working tree status and diff summary were reviewed before staging.
+- Earlier local verification recorded for the Task Center work:
+  - targeted Task Center and DAG tests passed;
+  - `npm run typecheck` passed;
+  - `npm run check:i18n` passed;
+  - `git diff --check` passed.
 
 ## Remaining work
 
-- No implementation work remains for this fix.
+- Create the local git commit for all current uncommitted files.
 
 ## Known issues and risks
 
-- The live dataset contained 10 assets, so the browser verification covered the reported refresh/open/back lifecycle at the top of the list. The component regression separately covers restoring a non-zero saved offset (`140px`).
-- Untracked `docs/AGENTS.md.bk` predates this session and remains intentionally untouched.
+- Current branch `master` is already ahead of `origin/master` by 3 commits before this new commit.
+- `docs/AGENTS.md.bk` is an untracked backup-style file and will be included because the request is to commit local uncommitted code.
+- Asset Library changes were not re-tested in this commit-only session.
 
 ## Recommended next task
 
-Run the same refresh/open/back check on a dataset with enough assets to scroll beyond the first viewport, confirming the saved non-zero position is restored visually.
+Review the new local commit and decide whether to push the accumulated `master` commits to `origin/master`.
 
 Next Prompt:
 

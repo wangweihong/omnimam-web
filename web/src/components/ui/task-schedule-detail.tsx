@@ -67,7 +67,6 @@ export function TaskScheduleDetail({
         <div className="task-schedule-identity-copy">
           <h2 id="task-schedule-name">{scheduleName(schedule)}</h2>
           {schedule.description ? <p>{schedule.description}</p> : null}
-          <small title={schedule.id}>{schedule.id}</small>
         </div>
         <div className="task-schedule-identity-badges">
           <StatusBadge value={schedule.status} />
@@ -217,7 +216,7 @@ function EngineHealthResults({ execution, results, timeZone }: { execution: Sche
     : t("instanceResultsCount", { count: results.total });
   return (
     <ListShell className="task-schedule-instance-shell">
-      <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("instanceResults")}</strong><span>{countText}</span><span className="is-mono">{execution.id}</span></div>} />
+      <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("instanceResults")}</strong><span>{countText}</span></div>} />
       <ListTableViewport>
         <div className="table task-schedule-instance-table">
           <div className="table-head task-schedule-instance-row"><span>{t("sequence")}</span><span>{t("instance")}</span><span>{t("engineType")}</span><span>{t("checkResult")}</span><span>{t("healthStatus")}</span><span>{t("checkedAt")}</span><span>{t("failureReason")}</span></div>
@@ -231,13 +230,14 @@ function EngineHealthResults({ execution, results, timeZone }: { execution: Sche
 function EngineHealthResultRow({ item, index, timeZone }: { item: EngineHealthResult; index: number; timeZone: string }) {
   const resultTone = item.result === "FAILED" ? "bad" : item.result === "SUCCESS" ? "good" : "muted";
   const resultLabel = item.result === "FAILED" ? t("checkFailed") : item.result === "SUCCESS" ? t("checkSucceeded") : t("checkDeferred");
+  const healthStatus = <StatusBadge value={item.healthStatus} />;
   return (
     <div className="table-row task-schedule-instance-row">
       <span className="table-sequence-cell">{index + 1}</span>
-      <span><strong>{item.name || item.id || "-"}</strong><small title={item.id}>{item.id || "-"}</small></span>
+      <span><strong>{item.name || "-"}</strong></span>
       <span>{item.engineType || "-"}</span>
       <span><span className={`status ${resultTone}`}>{resultLabel}</span></span>
-      <span><StatusBadge value={item.healthStatus} />{item.changed ? <small>{t("previousHealthStatus", { status: getStatusLabel(item.previousHealthStatus) })}</small> : null}</span>
+      <span>{item.changed ? <Tooltip><TooltipTrigger asChild><span tabIndex={0}>{healthStatus}</span></TooltipTrigger><TooltipContent>{t("previousHealthStatus", { status: getStatusLabel(item.previousHealthStatus) })}</TooltipContent></Tooltip> : healthStatus}</span>
       <span>{formatScheduleDateTime(item.checkedAt, timeZone)}</span>
       <span className={item.failureSummary ? "task-schedule-instance-failure" : undefined} title={item.failureSummary}>{item.failureSummary || "-"}</span>
     </div>
@@ -344,7 +344,7 @@ function MaterializedHistoryRow({ execution, index, selected, timeZone }: { exec
       <ExecutionIdentity execution={execution} />
       <span><StatusBadge value={execution.status} /></span>
       <span>{formatScheduleDateTime(execution.scheduled_at, timeZone)}</span>
-      <span><strong>{targetName(execution)}</strong><small>{execution.target_summary?.type || execution.target_type || t("targetUnavailable")}</small></span>
+      <span><strong>{targetName(execution)}</strong></span>
       <span>{formatScheduleDateTime(execution.triggered_at, timeZone)}</span>
       <span>{formatScheduleDateTime(execution.completed_at, timeZone)}</span>
       <ReasonCell reason={execution.reason} />
@@ -353,7 +353,7 @@ function MaterializedHistoryRow({ execution, index, selected, timeZone }: { exec
 }
 
 function ExecutionIdentity({ execution }: { execution: ScheduleExecution }) {
-  return <span title={execution.id}><strong className="is-mono">{execution.id}</strong><small>{execution.execution_mode}</small></span>;
+  return <span><strong className="is-mono">{execution.id}</strong></span>;
 }
 
 function ReasonCell({ reason }: { reason?: string }) {
@@ -449,13 +449,13 @@ function scheduleTargetPath(execution: ScheduleExecution) {
 }
 
 function scheduleName(schedule: TaskSchedule) {
-  return getTaskDisplayName({ name: schedule.name || schedule.id, nameI18n: schedule.name_i18n });
+  return getTaskDisplayName({ name: schedule.name || "-", nameI18n: schedule.name_i18n });
 }
 
 function targetName(execution: ScheduleExecution) {
   return execution.target_summary
     ? getTaskDisplayName({ name: execution.target_summary.name, nameI18n: execution.target_summary.name_i18n })
-    : execution.target_id || t("targetUnavailable");
+    : t("targetUnavailable");
 }
 
 function executionModeLabel(mode: TaskSchedule["execution_mode"]) {

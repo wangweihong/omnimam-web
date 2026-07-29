@@ -150,18 +150,16 @@ export function DAGExecutionStepList({ dag, tasks, loading = false }: { dag: DAG
     </div>
     {model.nodes.map((node, index) => {
       const detail = node.latestError?.message || node.latestError?.detail;
-      return <div className="dag-execution-step-row" key={node.definition.key}>
-        <span>{index + 1}</span>
-        <span><strong>{taskTemplateDisplayName(node.definition)}</strong><small>{node.definition.task.function_ref}</small></span>
-        <span><StatusBadge value={node.status} /></span>
-        <span>{formatPercent(node.progress)}</span>
-        <span>{node.attemptCount}</span>
-        <span>{node.retryCount}</span>
-        <span>{formatMilliseconds(node.durationMs)}</span>
-        {detail ? <small className="dag-execution-step-detail">
-          {detail ? <span>{detail}</span> : null}
-        </small> : null}
-      </div>;
+      const helper = [node.definition.task.function_ref, detail].filter(Boolean).join(" · ");
+      return <Tooltip key={node.definition.key}><TooltipTrigger asChild><div className="dag-execution-step-row" tabIndex={0}>
+          <span>{index + 1}</span>
+          <span><strong>{taskTemplateDisplayName(node.definition)}</strong></span>
+          <span><StatusBadge value={node.status} /></span>
+          <span>{formatPercent(node.progress)}</span>
+          <span>{node.attemptCount}</span>
+          <span>{node.retryCount}</span>
+          <span>{formatMilliseconds(node.durationMs)}</span>
+        </div></TooltipTrigger><TooltipContent>{helper}</TooltipContent></Tooltip>;
     })}
   </div>;
 }
@@ -243,7 +241,6 @@ export function DAGRunWorkbench({ dag, tasks, loading = false }: { dag: DAGTaskG
         <div className="dag-run-identity-main">
           <StatusBadge value={dag.status} />
           <span>{source}</span>
-          <span className="dag-run-id">{shortID(dag.id)}</span>
           <span>{formatDateTime(dag.started_at || dag.trigger_summary.triggered_at)}</span>
         </div>
         <RunInformationMenu dag={dag} tasks={tasks} />
@@ -523,7 +520,11 @@ function InspectorOverview({ node, task }: { node: DAGExecutionNodeModel; task: 
 function AttemptList({ attempts, loading, selectedAttemptID, onSelect }: { attempts: TaskAttempt[]; loading: boolean; selectedAttemptID?: string; onSelect: (attemptID: string) => void }) {
   if (loading && !attempts.length) return <div className="dag-inspector-loading"><LoaderCircle className="animate-spin" />{i18nText("dagWorkbench.loadingAttempts", {}, "task-center")}</div>;
   if (!attempts.length) return <div className="dag-inspector-empty compact"><RotateCw />{i18nText("dagWorkbench.noAttempts", {}, "task-center")}</div>;
-  return <div className="dag-attempt-list">{attempts.map((attempt, index) => <button type="button" className={`dag-attempt-row${selectedAttemptID === attempt.id ? " is-selected" : ""}`} key={attempt.id} onClick={() => onSelect(attempt.id)}><span>{index + 1}</span><strong>{i18nText("dagWorkbench.attemptNumber", { count: attempt.attempt_no }, "task-center")}</strong><StatusBadge value={attempt.status} /><span>{formatMilliseconds(attempt.duration_ms)}</span><small>{attempt.executor?.display_name || attempt.error?.code || attempt.logs_ref || "-"}</small></button>)}</div>;
+  return <div className="dag-attempt-list">{attempts.map((attempt, index) => {
+    const helper = attempt.executor?.display_name || attempt.error?.code;
+    const row = <button key={attempt.id} type="button" className={`dag-attempt-row${selectedAttemptID === attempt.id ? " is-selected" : ""}`} onClick={() => onSelect(attempt.id)}><span>{index + 1}</span><strong>{i18nText("dagWorkbench.attemptNumber", { count: attempt.attempt_no }, "task-center")}</strong><StatusBadge value={attempt.status} /><span>{formatMilliseconds(attempt.duration_ms)}</span></button>;
+    return helper ? <Tooltip key={attempt.id}><TooltipTrigger asChild>{row}</TooltipTrigger><TooltipContent>{helper}</TooltipContent></Tooltip> : row;
+  })}</div>;
 }
 
 function OutputReferences({ task }: { task: AtomicTask | null }) {
@@ -531,8 +532,12 @@ function OutputReferences({ task }: { task: AtomicTask | null }) {
   const representations = task?.output?.representation_refs ?? [];
   if (!artifacts.length && !representations.length) return <div className="dag-inspector-empty compact"><PackageOpen />{i18nText("dagWorkbench.noOutputs", {}, "task-center")}</div>;
   return <div className="dag-output-references">
-    {artifacts.map((artifact, index) => <div key={artifact.artifact_id}><PackageOpen /><span><strong>{artifact.artifact?.asset?.display_name || artifact.artifact?.output_key || artifact.output_key}</strong><small>{artifact.artifact ? `${artifact.artifact.media_type} · ${artifact.artifact.processing_status} · ${artifact.artifact.registration_status}` : artifact.artifact_id}</small></span><em>{artifact.artifact?.preview_available ? i18nText("dagWorkbench.previewReady", {}, "task-center") : `#${index + 1}`}</em></div>)}
-    {representations.map((representation) => <div key={representation.representation_id}><PackageOpen /><span><strong>{getAssetRepresentationTypeLabel(representation.representation_type)}</strong><small>{representation.representation_id}</small></span><em>{representation.profile || `v${representation.profile_version}`}</em></div>)}
+    {artifacts.map((artifact, index) => {
+      const helper = artifact.artifact ? `${artifact.artifact.media_type} · ${artifact.artifact.processing_status} · ${artifact.artifact.registration_status}` : "";
+      const row = <div tabIndex={helper ? 0 : undefined}><PackageOpen /><span><strong>{artifact.artifact?.asset?.display_name || artifact.artifact?.output_key || artifact.output_key}</strong></span><em>{artifact.artifact?.preview_available ? i18nText("dagWorkbench.previewReady", {}, "task-center") : `#${index + 1}`}</em></div>;
+      return helper ? <Tooltip key={artifact.artifact_id}><TooltipTrigger asChild>{row}</TooltipTrigger><TooltipContent>{helper}</TooltipContent></Tooltip> : <div key={artifact.artifact_id}><PackageOpen /><span><strong>{artifact.output_key}</strong></span><em>#{index + 1}</em></div>;
+    })}
+    {representations.map((representation) => <div key={representation.representation_id}><PackageOpen /><span><strong>{getAssetRepresentationTypeLabel(representation.representation_type)}</strong></span><em>{representation.profile || `v${representation.profile_version}`}</em></div>)}
   </div>;
 }
 
@@ -541,7 +546,7 @@ function DAGTaskTable({ model, page, onPageChange, onSelect }: { model: DAGWorkb
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = rows.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
-  return <section className="dag-task-list-view"><ListTableViewport><div className="table dag-task-table"><div className="table-head dag-task-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.node", {}, "task-center")}</span><span>{i18nText("dagWorkbench.status", {}, "task-center")}</span><span>{i18nText("dagWorkbench.dependencies", {}, "task-center")}</span><span>{i18nText("dagWorkbench.progress", {}, "task-center")}</span><span>{i18nText("dagWorkbench.attempts", {}, "task-center")}</span><span>{i18nText("dagWorkbench.duration", {}, "task-center")}</span><span>{i18nText("dagWorkbench.outputs", {}, "task-center")}</span></div>{visible.map(({ node, task }, index) => <button className="table-row dag-task-table-row" type="button" key={task?.id || node.definition.key} onClick={() => onSelect(node.definition.key, task?.id)}><span>{index + 1}</span><span><strong>{taskTemplateDisplayName(node.definition)}</strong><small>{node.definition.task.function_ref}</small></span><span><StatusBadge value={task?.status || node.status} /></span><span>{(model.incoming.get(node.definition.key) ?? []).join(", ") || "-"}</span><span>{formatPercent(task?.progress ?? node.progress)}</span><span>{task?.current_attempt ?? node.attemptCount}</span><span>{formatMilliseconds(task ? taskDurationMs(task) : node.durationMs)}</span><span>{(task?.output?.artifact_refs?.length ?? node.artifactCount) + (task?.output?.representation_refs?.length ?? node.representationCount)}</span></button>)}</div></ListTableViewport><ListPagination total={rows.length} itemCount={visible.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={false} pageSizeOptions={[pageSize]} onPageChange={onPageChange} onPageSizeChange={() => undefined} /></section>;
+  return <section className="dag-task-list-view"><ListTableViewport><div className="table dag-task-table"><div className="table-head dag-task-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.node", {}, "task-center")}</span><span>{i18nText("dagWorkbench.status", {}, "task-center")}</span><span>{i18nText("dagWorkbench.dependencies", {}, "task-center")}</span><span>{i18nText("dagWorkbench.progress", {}, "task-center")}</span><span>{i18nText("dagWorkbench.attempts", {}, "task-center")}</span><span>{i18nText("dagWorkbench.duration", {}, "task-center")}</span><span>{i18nText("dagWorkbench.outputs", {}, "task-center")}</span></div>{visible.map(({ node, task }, index) => <Tooltip key={task?.id || node.definition.key}><TooltipTrigger asChild><button className="table-row dag-task-table-row" type="button" onClick={() => onSelect(node.definition.key, task?.id)}><span>{index + 1}</span><span><strong>{taskTemplateDisplayName(node.definition)}</strong></span><span><StatusBadge value={task?.status || node.status} /></span><span>{(model.incoming.get(node.definition.key) ?? []).join(", ") || "-"}</span><span>{formatPercent(task?.progress ?? node.progress)}</span><span>{task?.current_attempt ?? node.attemptCount}</span><span>{formatMilliseconds(task ? taskDurationMs(task) : node.durationMs)}</span><span>{(task?.output?.artifact_refs?.length ?? node.artifactCount) + (task?.output?.representation_refs?.length ?? node.representationCount)}</span></button></TooltipTrigger><TooltipContent>{node.definition.task.function_ref}</TooltipContent></Tooltip>)}</div></ListTableViewport><ListPagination total={rows.length} itemCount={visible.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={false} pageSizeOptions={[pageSize]} onPageChange={onPageChange} onPageSizeChange={() => undefined} /></section>;
 }
 
 function DAGRunData({ dag }: { dag: DAGTaskGroupDetail }) {
@@ -561,7 +566,7 @@ function RunMetric({ label, value, tone }: { label: string; value: ReactNode; to
 function InspectorField({ label, value }: { label: string; value: ReactNode }) { return <div className="dag-inspector-field"><span>{label}</span><strong>{value}</strong></div>; }
 function ToolbarButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) { return <Tooltip><TooltipTrigger asChild><Button variant={active ? "secondary" : "ghost"} size="icon-sm" type="button" aria-label={label} onClick={onClick}>{children}</Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>; }
 function taskTemplateDisplayName(node: DAGNode) { return getTaskDisplayName({ name: node.task.name || node.key, nameI18n: node.task.name_i18n }); }
-function atomicTaskDisplayName(task: AtomicTask | null | undefined) { return task ? getTaskDisplayName({ name: task.name || task.id, nameI18n: task.name_i18n }) : "-"; }
+function atomicTaskDisplayName(task: AtomicTask | null | undefined) { return task ? getTaskDisplayName({ name: task.name || task.function_ref || "-", nameI18n: task.name_i18n }) : "-"; }
 
 function useDAGLayout(keys: string[], edges: DAGEdge[], direction: DAGLayoutDirection) {
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});
@@ -586,7 +591,6 @@ function parseView(value: string | null): DAGWorkbenchView { return value === "t
 function parseInspectorTab(value: string | null): DAGInspectorTab { return value === "events" || value === "logs" || value === "input" || value === "output" || value === "attempts" || value === "artifacts" ? value : "overview"; }
 function parseDirection(value: string | null): DAGLayoutDirection { return value === "DOWN" ? "DOWN" : "RIGHT"; }
 function updateParams(setter: ReturnType<typeof useSearchParams>[1], updates: Record<string, string | null | undefined>, replace = false) { setter((current) => { const next = new URLSearchParams(current); for (const [key, value] of Object.entries(updates)) { if (value) next.set(key, value); else next.delete(key); } return next; }, { replace }); }
-function shortID(value: string) { return value.length > 14 ? `${value.slice(0, 8)}...${value.slice(-4)}` : value; }
 function formatPercent(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value ?? 0)) * 100)}%`; }
 function formatMilliseconds(value?: number) { if (value === undefined || !Number.isFinite(value)) return "-"; if (value < 1000) return `${Math.round(value)} ms`; const seconds = value / 1000; if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`; const minutes = Math.floor(seconds / 60); return `${minutes} m ${Math.round(seconds % 60)} s`; }
 function earliestTaskTime(tasks: AtomicTask[]) { return tasks.map((task) => task.started_at || task.created_at).filter(Boolean).sort()[0]; }
