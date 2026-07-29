@@ -14,6 +14,7 @@ import { translate as i18nText } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ListPagination, ListSearchField, ListShell, ListTableViewport, ListToolbar } from "@/components/ui/list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -148,8 +149,8 @@ function ProviderCapabilitySelectorDialog({
                   </div>
                 );
               })}
-              {loading ? <div className="table-row task-empty-row">{i18nText("auto.e62d54a8a125", {}, "application-platform")}</div> : null}
-              {!loading && pageItems.length === 0 ? <div className="table-row task-empty-row">{i18nText("providerCapability.noBindableCapabilities", {}, "application-platform")}</div> : null}
+              {loading ? <EmptyState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</EmptyState> : null}
+              {!loading && pageItems.length === 0 ? <EmptyState variant="row" inTable>{i18nText("providerCapability.noBindableCapabilities", {}, "application-platform")}</EmptyState> : null}
             </div>
           </ListTableViewport>
           <ListPagination

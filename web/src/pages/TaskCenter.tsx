@@ -55,6 +55,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { DAGRunWorkbench } from "../components/ui/dag-run-workbench";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { EmptyState } from "../components/ui/empty-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -246,9 +247,9 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
               <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
             </div>
             {loading && items.length === 0 ? (
-              <div className="table-row task-empty-row task-loading-row"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</div>
+              <EmptyState variant="row" inTable className="task-loading-row"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</EmptyState>
             ) : items.length === 0 ? (
-              <div className="table-row task-empty-row">{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</div>
+              <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
             ) : items.map((item, index) => (
               <div className="table-row task-resource-table-row task-run-row" key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
                 <span className="table-sequence-cell">{index + 1}</span>
@@ -439,7 +440,7 @@ export function TaskResourceDetail(props: TaskPermissions) {
               <ListTableViewport>
                 <div className="table task-related-table">
                   <div className="table-head task-related-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{view === "schedules" ? i18nText("auto.9c3d465b9a6e", {}, "task-center") : i18nText("auto.5518a5fec928", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{view === "atomic" ? i18nText("auto.673174ac5564", {}, "task-center") : view === "schedules" ? i18nText("auto.17ee10c91cdc", {}, "task-center") : i18nText("auto.4081364146ca", {}, "task-center")}</span><span>{i18nText("auto.d7ea8f7a7dba", {}, "task-center")}</span><span>{i18nText("auto.85af4fe76c2a", {}, "task-center")}</span></div>
-                  {related.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.534fe8082a82", {}, "task-center")}{relatedTitle(view)}</div> : related.map((item, index) => <RelatedRow key={item.id} item={item} index={index} selected={"schedule_id" in item && item.id === requestedExecutionID} navigate={navigate} />)}
+                  {related.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{relatedTitle(view)}</EmptyState> : related.map((item, index) => <RelatedRow key={item.id} item={item} index={index} selected={"schedule_id" in item && item.id === requestedExecutionID} navigate={navigate} />)}
                 </div>
               </ListTableViewport>
               <ListPagination total={relatedTotal} itemCount={related.length} pageIndex={Math.min(pageNum, pageCount - 1)} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
@@ -564,7 +565,7 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
         </ListTableViewport>
       ) : null}
       {output.result ? <div className="task-output-result"><h4>{i18nText("auto.840671df953f", {}, "task-center")}</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
-      {!artifacts.length && !representations.length && !output.result ? <div className="task-empty-row">{i18nText("auto.9a05c6938f11", {}, "task-center")}</div> : null}
+      {!artifacts.length && !representations.length && !output.result ? <EmptyState variant="row">{i18nText("auto.9a05c6938f11", {}, "task-center")}</EmptyState> : null}
     </Card>
   );
 }

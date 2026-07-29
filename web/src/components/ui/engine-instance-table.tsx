@@ -6,6 +6,7 @@ import { StatusBadge } from "../StatusBadge";
 import { useToast } from "../ToastViewport";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
+import { EmptyState } from "./empty-state";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { useTranslation } from "react-i18next";
 
@@ -166,8 +167,8 @@ function EngineInstanceTable({
           </div>
         );
       })}
-      {loading ? <div className="table-row task-empty-row">{t("engine.loading")}</div> : null}
-      {!loading && engines.length === 0 ? <div className="table-row task-empty-row">{emptyText || t("engine.empty")}</div> : null}
+      {loading ? <EmptyState variant="row" inTable>{t("engine.loading")}</EmptyState> : null}
+      {!loading && engines.length === 0 ? <EmptyState variant="row" inTable>{emptyText || t("engine.empty")}</EmptyState> : null}
     </div>
   );
 }

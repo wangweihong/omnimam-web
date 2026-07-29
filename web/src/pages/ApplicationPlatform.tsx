@@ -86,6 +86,7 @@ import { createUUID } from "../shared/uuid";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { EmptyState } from "../components/ui/empty-state";
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
 import { EngineInstanceTable } from "../components/ui/engine-instance-table";
@@ -965,7 +966,7 @@ function ObjectInfoDialog({
           <StatusBadge value={value.stale ? "stale" : "available"} />
           <span>{Object.keys(value.object_info).length}{i18nText("auto.6c781b9d3315", {}, "application-platform")}</span>
         </div> : null}
-        {loading ? <div className="empty-state">{i18nText("auto.6b52c38255e1", {}, "application-platform")}</div> : null}
+        {loading ? <EmptyState>{i18nText("auto.6b52c38255e1", {}, "application-platform")}</EmptyState> : null}
         <ApiErrorView error={error} title={i18nText("auto.c67c35f4c0fb", {}, "application-platform")} />
         {value ? <pre className="object-info-raw">{raw}</pre> : null}
         <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
@@ -1122,7 +1123,7 @@ function ApplicationTable({ applications, onOpen, onRun }: { applications: Appli
   return (
     <div className="table application-platform-table" aria-label={i18nText("auto.daa40dc3a3e3", {}, "application-platform")}>
       <div className="table-head application-platform-app-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8ee24dd8d818", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.f2db1ff21a81", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>{i18nText("auto.6a86bd8b9925", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-      {applications.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.fe732503cfe7", {}, "application-platform")}</div> : applications.map((application, index) => (
+      {applications.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.fe732503cfe7", {}, "application-platform")}</EmptyState> : applications.map((application, index) => (
         <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(application); } }} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{application.name}</strong><small>{application.id}</small></span>
@@ -1144,7 +1145,7 @@ function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]
   return (
     <div className="table application-platform-table" aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}>
       <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.11885009a3bf", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-      {templates.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.10c6063a00b9", {}, "application-platform")}</div> : templates.map((template, index) => (
+      {templates.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.10c6063a00b9", {}, "application-platform")}</EmptyState> : templates.map((template, index) => (
         <div className="table-row application-platform-template-row clickable" key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{template.name}</strong><small>{template.id}</small></span>
@@ -1218,7 +1219,7 @@ function EngineBindingPanel({ engine, bindings, loading, onSelect, onRefresh, on
       </div>
       <div className="table application-platform-table">
         <div className="table-head engine-binding-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.c480d5d836dc", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.36828815c2b5", {}, "application-platform")}</span><span>{i18nText("auto.b0a8daba70af", {}, "application-platform")}</span><span>{i18nText("auto.87825ace411f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-        {bindings.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.84b85d75c1e9", {}, "application-platform")}</div> : bindings.map((binding, index) => (
+        {bindings.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.84b85d75c1e9", {}, "application-platform")}</EmptyState> : bindings.map((binding, index) => (
           <div className="table-row engine-binding-row" key={binding.id} role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined} onClick={() => onSelect?.(binding)} onKeyDown={(event) => { if (onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelect(binding); } }}>
             <span className="table-sequence-cell">{index + 1}</span>
             <span><strong>{binding.name}</strong><small>{binding.id}</small></span>
@@ -1244,7 +1245,7 @@ function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersi
   return (
     <div className="table application-run-table">
       <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.7ae9c1afc100", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span></div>
-      {versions.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.002ebefd51ee", {}, "application-platform")}</div> : versions.map((version, index) => (
+      {versions.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.002ebefd51ee", {}, "application-platform")}</EmptyState> : versions.map((version, index) => (
         <div className="table-row application-run-row" key={version.id}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>{version.semantic_version}</strong><small>{version.id}</small></span>
@@ -1263,7 +1264,7 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
   return (
     <div className="table application-run-table">
       <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>AtomicTask</span><span>{i18nText("auto.cb7ec3573cd5", {}, "application-platform")}</span><span>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</span><span>{i18nText("auto.aac98cb12b51", {}, "application-platform")}</span><span>{i18nText("auto.23e790e91c40", {}, "application-platform")}</span></div>
-      {runs.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.6edec5a382e1", {}, "application-platform")}</div> : runs.map((run, index) => {
+      {runs.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.6edec5a382e1", {}, "application-platform")}</EmptyState> : runs.map((run, index) => {
         const artifacts = run.artifacts ?? [];
         return (
         <div className="table-row application-run-row" key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
@@ -1285,7 +1286,7 @@ function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: 
   return (
     <div className="table application-platform-table">
       <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.9ef37aed5fef", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-      {versions.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.7e7218d7bd78", {}, "application-platform")}</div> : versions.map((version, index) => (
+      {versions.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.7e7218d7bd78", {}, "application-platform")}</EmptyState> : versions.map((version, index) => (
         <div className="table-row application-platform-template-row" key={version.id}>
           <span className="table-sequence-cell">{index + 1}</span>
           <span><strong>v{version.version}</strong><small>{version.id}</small></span>
@@ -1520,7 +1521,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
             <FormGridItem fullWidth><FormSelectField label={i18nText("auto.31846a975015", {}, "application-platform")} value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${getStatusLabel(version.status)}`] as [string, string])} /></FormGridItem>
           </FormGrid>
         </FormSection>
-        {loading ? <div className="task-empty-row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</div> : null}
+        {loading ? <EmptyState variant="row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</EmptyState> : null}
         {formSchema ? (
           <>
             <InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), formSchema.capability_source_type], ["Revision", formSchema.source_revision], [i18nText("auto.f8ac48fdf176", {}, "application-platform"), formSchema.compatible_engine_instance_ids.length]]} />

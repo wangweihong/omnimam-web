@@ -27,6 +27,7 @@ import { Card } from "../components/ui/card";
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from "../components/ui/context-menu";
 import { Dialog, DialogContent, DialogFooter as DialogActions, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
+import { EmptyState } from "../components/ui/empty-state";
 import { FormGrid, FormGridItem, FormSection } from "../components/ui/form-layout";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -530,7 +531,7 @@ export function ArtifactsPage({ permissions }: { permissions: AssetPermissions }
                 </span>
               </div>
             )) : (
-              <div className="table-row task-empty-row">{i18nText("auto.bc21f53d8f96", {}, "asset-library")}</div>
+              <EmptyState variant="row" inTable>{i18nText("auto.bc21f53d8f96", {}, "asset-library")}</EmptyState>
             )}
           </div>
         </ListTableViewport>
@@ -724,7 +725,7 @@ function AssetPreview({
   if (asset.media_type === "pdf" || asset.media_type === "document") return <iframe className="asset-detail-document" src={accessUrl} title={asset.display_name} />;
   return <div className="asset-preview-download"><Button type="button" onClick={() => triggerDownload(accessUrl, asset.display_name)}><Download />{i18nText("auto.1853ba125268", {}, "asset-library")}</Button></div>;
 }
-function SimpleDataTable({ title, items }: { title: string; items: unknown[] }) { return <Card className="task-detail-section"><h3>{title}</h3>{items.length ? <pre>{JSON.stringify(items, null, 2)}</pre> : <div className="task-empty-row">{i18nText("auto.4aced54927ba", {}, "asset-library")}</div>}</Card>; }
+function SimpleDataTable({ title, items }: { title: string; items: unknown[] }) { return <Card className="task-detail-section"><h3>{title}</h3>{items.length ? <pre>{JSON.stringify(items, null, 2)}</pre> : <EmptyState variant="row">{i18nText("auto.4aced54927ba", {}, "asset-library")}</EmptyState>}</Card>; }
 function AssetDetailField({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
 function FormField({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) { return <div className="form-field"><Label>{label}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</Label>{children}{error ? <span className="form-error">{error}</span> : null}</div>; }
 function unwrap<T>(value: T | BusinessError): T { if (value && typeof value === "object" && "code" in value) throw new Error(getLocalizedErrorMessage(value)); return value as T; }

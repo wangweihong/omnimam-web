@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 const stylesRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/styles")
 const legacyBudgets = {
-  "components.css": 8817,
+  "components.css": 8810,
   "ai-chat.css": 1496,
 } as const
 
@@ -29,6 +29,13 @@ describe("style ownership", () => {
       .map((file) => readFileSync(file, "utf8").match(/!important/g)?.length ?? 0)
       .reduce((total, count) => total + count, 0)
     expect(importantCount).toBeLessThanOrEqual(32)
+  })
+
+  it("keeps migrated shared EmptyState selectors out of Legacy", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+
+    expect(legacy).not.toMatch(/\.task-empty-row\b/)
+    expect(legacy).not.toMatch(/\.empty-state\.compact\b/)
   })
 })
 

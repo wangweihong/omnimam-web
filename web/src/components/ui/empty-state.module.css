@@ -1,0 +1,17 @@
+@layer components {
+  .compact {
+    min-height: 0;
+    padding: var(--space-5);
+  }
+
+  .row {
+    display: block;
+    padding: 28px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .tableRow {
+    border-top: 1px solid var(--border);
+  }
+}

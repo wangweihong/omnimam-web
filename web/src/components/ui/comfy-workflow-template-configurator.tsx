@@ -6,6 +6,7 @@ import type {
 } from "../../shared/api/generated/application-platform-client";
 import { translate as i18nText } from "@/i18n";
 import { ComfyWorkflowGraph, type ComfyWorkflowGraphHandle } from "./comfy-workflow-graph";
+import { EmptyState } from "./empty-state";
 import { Input } from "./input";
 import { Label } from "./label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
@@ -190,7 +191,7 @@ function ParameterSection({
         <strong>{title}{required ? <span className="required-mark" aria-hidden="true">*</span> : null}</strong>
         <span>{i18nText("workflow.selectedCount", { count }, "application-platform")}</span>
       </div>
-      {count ? <div className="workflow-template-parameters">{children}</div> : <div className="empty-state compact">{emptyText}</div>}
+      {count ? <div className="workflow-template-parameters">{children}</div> : <EmptyState variant="compact">{emptyText}</EmptyState>}
     </section>
   );
 }

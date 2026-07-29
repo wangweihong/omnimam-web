@@ -65,6 +65,24 @@ behavior must remain unchanged.
 5. Left `.asset-card`, `.canvas-card`, and other domain-specific Card prefixes
    for their owning domain migrations.
 
+### Step 14 EmptyState
+
+1. Added the shared `EmptyState` with explicit `section`, `compact`, and `row`
+   variants plus an `inTable` border contract in
+   `web/src/components/ui/empty-state.tsx` and its local CSS Module.
+2. Replaced every `.task-empty-row`, `.empty-state`, and
+   `.empty-state.compact` caller without changing its condition, text, or
+   surrounding business flow.
+3. Removed `.task-empty-row` and `.empty-state.compact` from Legacy and added
+   ownership regression coverage. `.empty` remains because its only live
+   source caller is an AI Chat button modifier, not a shared empty state.
+4. Browser verification caught a utilities-layer collision when the historical
+   `table-row` class was initially retained. The final API uses `inTable`
+   instead and preserves the old block display, 28px padding, centered text,
+   and semantic top border without `!important`.
+5. Legacy CSS decreased from 10,313 to 10,306 lines (-7; cumulative Step 14
+   reduction -90).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -104,12 +122,16 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 EmptyState migration is next.
-- Last successful action: Card automated validation and production-browser
-  computed-style verification passed.
-- Exact next action: inventory `.task-empty-row`, `.empty-state.compact`, and
-  `.empty` callers; establish explicit row/section/compact EmptyState variants,
-  replace callers without changing copy, and delete only equivalent Legacy.
+- Step 14 EmptyState implementation and validation are complete and ready for
+  its independent commit.
+- The worktree also contains the validation-generated
+  `web/tsconfig.tsbuildinfo` change, which must not be included in the
+  component commit.
+- Last successful action: full tests and all available i18n/Token checks
+  passed after production-browser light/dark verification.
+- Exact next action: commit EmptyState independently, then inventory
+  `.task-loading-row` and loading callers that currently share EmptyState
+  geometry and migrate LoadingState without changing request timing or copy.
 
 ## Files added, moved, or modified
 
@@ -128,6 +150,9 @@ foundation tokens, and business semantic visual tokens.
 
 ### Step 14 shared-component migration
 
+- `web/src/components/ui/empty-state.module.css`
+- `web/src/components/ui/empty-state.test.tsx`
+- `web/src/components/ui/empty-state.tsx`
 - `web/src/components/ui/list-toolbar.module.css`
 - `web/src/components/ui/list.tsx`
 - `web/src/components/ui/panel.module.css`
@@ -136,6 +161,16 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/pages/Dashboard.tsx`
 - `web/src/pages/ProviderCapabilities.tsx`
 - `web/src/pages/Providers.tsx`
+- `web/src/pages/TaskCenter.tsx`
+- `web/src/pages/ApplicationWorkflows.tsx`
+- `web/src/pages/Assets.tsx`
+- `web/src/components/ui/application-run-artifact-table.tsx`
+- `web/src/components/ui/asset-table.tsx`
+- `web/src/components/ui/comfy-workflow-template-configurator.tsx`
+- `web/src/components/ui/dag-run-workbench.tsx`
+- `web/src/components/ui/engine-instance-table.tsx`
+- `web/src/components/ui/provider-capability-selector-dialog.tsx`
+- `web/src/components/ui/task-schedule-detail.tsx`
 - `web/src/pages/ApplicationPlatform.tsx`
 - `web/src/components/ui/provider-capability-detail-panel.tsx`
 - `web/tests/style-ownership.test.ts`
@@ -266,6 +301,15 @@ worktree changes; do not overwrite them without reviewing ownership.
 - Provider Capability production preview confirmed the owning CardTitle still
   computes to flex, centered items, and an 8px gap; typography remains owned by
   the existing Card size contract.
+- EmptyState `npm run typecheck`: passed.
+- EmptyState `npm test`: 42 files, 184 tests passed.
+- EmptyState `npm run check:i18n`, `check:font-tokens`,
+  `check:base-tokens`, and `check:semantic-tokens`: passed.
+- EmptyState `npm run build`: passed; existing large-chunk warning remains.
+- EmptyState exact Legacy selector search and `git diff --check`: passed.
+- Production-browser checks confirmed table row empty state computes to block,
+  28px padding, centered text, and a 1px semantic top border in light and dark
+  themes. The original light theme preference was restored.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -286,9 +330,9 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Outstanding tasks
 
-1. Migrate the seven Step 14 shared business components in the required order,
-   with full-reference searches, Legacy deletion, validation, and independent
-   commits.
+1. Commit EmptyState, then migrate LoadingState, ErrorState, and StatusBadge in
+   the required order with full-reference searches, Legacy deletion,
+   validation, and independent commits.
 2. Migrate the Step 15 Asset Library page and AssetCard styles after reading
    the released Asset Library S1/S2.
 3. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
@@ -310,10 +354,8 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Inventory `.task-empty-row`, `.empty-state.compact`, and `.empty` callers,
-establish explicit EmptyState variants that preserve table/section geometry,
-delete only equivalent Legacy rules, run full validation, and commit
-EmptyState independently.
+Commit the validated EmptyState migration independently, then inventory
+`.task-loading-row` and loading callers that share EmptyState geometry.
 
 Next Prompt:
 

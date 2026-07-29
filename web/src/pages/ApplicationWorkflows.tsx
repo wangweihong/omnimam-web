@@ -71,6 +71,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
+import { EmptyState } from "../components/ui/empty-state";
 import {
   FormGrid,
   FormGridItem,
@@ -293,7 +294,7 @@ export function ApplicationWorkflows({
                 </div>
               ))}
               {!loading && workflows.length === 0 ? (
-                <div className="table-row task-empty-row">{i18nText("auto.340051daa4f1", {}, "application-platform")}</div>
+                <EmptyState variant="row" inTable>{i18nText("auto.340051daa4f1", {}, "application-platform")}</EmptyState>
               ) : null}
             </div>
           </ListTableViewport>
@@ -528,7 +529,7 @@ export function ApplicationWorkflowDetail({
           </main>
         </div>
       ) : loading ? (
-        <div className="empty-state">{i18nText("auto.73e590bac328", {}, "application-platform")}</div>
+        <EmptyState>{i18nText("auto.73e590bac328", {}, "application-platform")}</EmptyState>
       ) : null}
       {dialog === "edit" && workflow ? (
         <MetadataDialog
@@ -909,7 +910,7 @@ function WorkflowCanvasDetail({
             className="workflow-detail-canvas"
           />
         ) : (
-          <div className="empty-state">{i18nText("auto.a441a62bdeb9", {}, "application-platform")}</div>
+          <EmptyState>{i18nText("auto.a441a62bdeb9", {}, "application-platform")}</EmptyState>
         )}
       </FormSection>
       {api && canTest ? (
@@ -942,7 +943,7 @@ function WorkflowCanvasDetail({
                 </div>
               );
             })}
-            {!runsLoading && runs.length === 0 ? <div className="empty-state">{i18nText("auto.a463a5728684", {}, "application-platform")}</div> : null}
+            {!runsLoading && runs.length === 0 ? <EmptyState>{i18nText("auto.a463a5728684", {}, "application-platform")}</EmptyState> : null}
           </ListTableViewport>
           <ListPagination total={runTotal} itemCount={runs.length} pageIndex={runPage} pageSize={runPageSize} pageCount={runPageCount} loading={runsLoading} pageSizeOptions={pageSizes} onPageChange={setRunPage} onPageSizeChange={(size) => { setRunPageSize(size); setRunPage(0); }} />
         </ListShell>
@@ -1156,9 +1157,9 @@ function WorkflowTestRunDialog({
                 <span>{i18nText("auto.944ee6ab9428", {}, "application-platform")}</span>
               </div>
               {!engineID ? (
-                <div className="empty-state">{i18nText("auto.f38635ae792d", {}, "application-platform")}</div>
+                <EmptyState>{i18nText("auto.f38635ae792d", {}, "application-platform")}</EmptyState>
               ) : loading ? (
-                <div className="empty-state">{i18nText("auto.0cd924ff1ccf", {}, "application-platform")}</div>
+                <EmptyState>{i18nText("auto.0cd924ff1ccf", {}, "application-platform")}</EmptyState>
               ) : (
                 <ComfyWorkflowGraph
                   ref={graphRef}
@@ -1271,7 +1272,7 @@ function WorkflowTestRunDialog({
                   })}
                 </div>
               ) : (
-                <div className="empty-state compact">{i18nText("auto.2007cbfde0cd", {}, "application-platform")}</div>
+                <EmptyState variant="compact">{i18nText("auto.2007cbfde0cd", {}, "application-platform")}</EmptyState>
               )}
               {missingPresetParameters.map((item) => <div className="workflow-run-invalid-parameter" key={inputID(item)}>
                 <div><strong>{item.input_name}</strong><span>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{item.node_id}</span><small>{i18nText("auto.c0022827de3e", {}, "application-platform")}</small></div>
@@ -1386,13 +1387,13 @@ function WorkflowTestRunDetailDialog({
               <div className="workflow-test-section-title"><strong>{i18nText("auto.d6cb669f91aa", {}, "application-platform")}</strong><span>{parameters.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
               {parameters.length ? <><p className="workflow-run-default-note">{i18nText("auto.9e51ec86751b", {}, "application-platform")}</p><div className="workflow-run-parameter-snapshot">
                 {parameters.map((parameter, index) => <div key={`${inputID(parameter)}:${index}`}><span>{index + 1}</span><strong>{parameter.input_name}</strong><small>{i18nText("auto.6df12c76f5a0", {}, "application-platform")}{parameter.node_id}</small><code>{formatSnapshotValue(parameter.value)}</code></div>)}
-              </div></> : <div className="empty-state compact">{i18nText("auto.1070642fdb5c", {}, "application-platform")}</div>}
+              </div></> : <EmptyState variant="compact">{i18nText("auto.1070642fdb5c", {}, "application-platform")}</EmptyState>}
             </section>
             <section className="workflow-run-detail-section">
               <div className="workflow-test-section-title"><strong>{i18nText("workflowTest.outputParameters", {}, "application-platform")}</strong><span>{outputSelections.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
               {outputSelections.length ? <div className="workflow-run-output-selections">
                 {outputSelections.map((output) => <div key={outputID(output)}><strong>{i18nText("workflowTest.outputIndex", { index: output.output_index }, "application-platform")}</strong><span>{i18nText("workflowTest.node", { nodeId: output.node_id }, "application-platform")}</span></div>)}
-              </div> : <div className="empty-state compact">{i18nText("workflowTest.legacyOutputs", {}, "application-platform")}</div>}
+              </div> : <EmptyState variant="compact">{i18nText("workflowTest.legacyOutputs", {}, "application-platform")}</EmptyState>}
             </section>
             {hasPreview ? <section className="workflow-run-detail-section">
               <div className="workflow-test-section-title"><strong>{i18nText("auto.adc73e72eda8", {}, "application-platform")}</strong><span>{renderableOutputs.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
@@ -1406,13 +1407,13 @@ function WorkflowTestRunDetailDialog({
             </section> : null}
             {failureSummary ? <div className="field-error">{failureSummary}</div> : null}
             <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{dag?.execution_nodes.length ?? steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
-              {dag ? <DAGExecutionStepList dag={dag} tasks={dagTasks} /> : dagQuery.isFetching ? <div className="empty-state compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</div> : <div className="workflow-run-steps">
+              {dag ? <DAGExecutionStepList dag={dag} tasks={dagTasks} /> : dagQuery.isFetching ? <EmptyState variant="compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</EmptyState> : <div className="workflow-run-steps">
                 {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : i18nText("auto.45dcfc737ab2", {
                   value0: step.queue_position
                 }, "application-platform")}</small><small>{step.error || step.provider_state || ""}</small></div>)}
               </div>}
             </section>
-            {runQuery.isFetching ? <div className="empty-state compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</div> : null}
+            {runQuery.isFetching ? <EmptyState variant="compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</EmptyState> : null}
             {runQuery.error ? <ApiErrorView error={runQuery.error} title={i18nText("auto.ac89fc61d58e", {}, "application-platform")} /> : null}
           </div>
         </div>
@@ -1740,7 +1741,7 @@ function ConvertDialog({
             {validationEngineID ? (
             <FormSection title={i18nText("workflow.parameterConfiguration", {}, "application-platform")}>
               {candidatesLoading ? (
-                <div className="empty-state">{i18nText("auto.c96f662c2358", {}, "application-platform")}</div>
+                <EmptyState>{i18nText("auto.c96f662c2358", {}, "application-platform")}</EmptyState>
               ) : workflow.api_workflow && Object.keys(workflow.api_workflow).length > 0 ? (
                 <ComfyWorkflowTemplateConfigurator
                   workflow={workflow.api_workflow}
@@ -1759,11 +1760,11 @@ function ConvertDialog({
                   onInputDefaultValueChange={(id, value) => setInputDefaultValues((current) => ({ ...current, [id]: value }))}
                 />
               ) : (
-                <div className="empty-state">{i18nText("workflow.apiWorkflowUnavailable", {}, "application-platform")}</div>
+                <EmptyState>{i18nText("workflow.apiWorkflowUnavailable", {}, "application-platform")}</EmptyState>
               )}
             </FormSection>
             ) : (
-              <div className="empty-state workflow-template-engine-prompt">{i18nText("workflow.selectEngineToConfigure", {}, "application-platform")}</div>
+              <EmptyState className="workflow-template-engine-prompt">{i18nText("workflow.selectEngineToConfigure", {}, "application-platform")}</EmptyState>
             )}
             <MoreSettings
             configuredCount={
@@ -1941,7 +1942,7 @@ function DataSection({
     <FormSection title={title}>
       <div className="workflow-section-table">
         {children}
-        {values.length <= 1 ? <div className="empty-state">{empty}</div> : null}
+        {values.length <= 1 ? <EmptyState>{empty}</EmptyState> : null}
       </div>
     </FormSection>
   );

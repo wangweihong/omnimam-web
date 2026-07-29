@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { UserAsset } from "../../shared/api/generated/asset-library-client";
 import { StatusBadge } from "../StatusBadge";
 import { Checkbox } from "./checkbox";
+import { EmptyState } from "./empty-state";
 import { ListTableViewport } from "./list";
 
 import { formatDateTime, getAssetMediaTypeLabel, getStatusLabel, translate as i18nText } from "@/i18n";
@@ -35,14 +36,14 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
           <div className="asset-grid-copy"><strong>{asset.display_name}</strong><small>{asset.format || getAssetMediaTypeLabel(asset.media_type)} · {formatBytes(asset.size_bytes)}</small></div>
           <StatusBadge value={asset.status} />
         </article>
-      )) : <div className="task-empty-row">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div>}</div>
+      )) : <EmptyState variant="row">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</EmptyState>}</div>
     );
   }
   return (
     <ListTableViewport>
       <div className="table asset-library-table">
         <div className={`table-head ${rowClassName}`}><span>{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>{selectable ? <span><Checkbox checked={assets.some((asset) => selectedIds.has(asset.id)) && !assets.every((asset) => selectedIds.has(asset.id)) ? "indeterminate" : assets.length > 0 && assets.every((asset) => selectedIds.has(asset.id))} onCheckedChange={(checked) => onSelectionChange?.(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("auto.cb70fd366d4b", {}, "asset-library")} /></span> : null}<span>{i18nText("auto.49300f58097c", {}, "asset-library")}</span><span>{i18nText("auto.8c6d7bf6dd88", {}, "asset-library")}</span><span>{i18nText("auto.7cbaa0975c90", {}, "asset-library")}</span><span>{i18nText("auto.35f4d7e8bded", {}, "asset-library")}</span><span>{i18nText("auto.d7b4df1af76d", {}, "asset-library")}</span><span>{i18nText("auto.e1f31660a02b", {}, "asset-library")}</span>{actions ? <span>{i18nText("auto.b0e7cb527d96", {}, "asset-library")}</span> : null}</div>
-        {assets.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.40aafc8628a1", {}, "asset-library")}</div> : assets.map((asset, index) => (
+        {assets.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.40aafc8628a1", {}, "asset-library")}</EmptyState> : assets.map((asset, index) => (
           <div className={`table-row ${rowClassName}`} key={asset.id} role="button" tabIndex={0} onClick={() => onOpen(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(asset); } }}>
             <span className="table-sequence-cell">{index + 1}</span>
             {selectable ? <span onClick={(event) => event.stopPropagation()}><Checkbox checked={selectedIds.has(asset.id)} onCheckedChange={(checked) => toggle(asset.id, checked === true)} aria-label={i18nText("auto.f3452b96c799", {

@@ -9,6 +9,7 @@ import { getActiveLocale, getStatusLabel, getTaskDisplayName, translate as i18nT
 import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { Card } from "./card";
+import { EmptyState } from "./empty-state";
 import { ListPagination, ListShell, ListTableViewport, ListToolbar } from "./list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
@@ -259,7 +260,7 @@ function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, disp
   return (
     <div className={className}>
       {isReconcile ? <ReconcileHistoryHeader /> : <MaterializedHistoryHeader />}
-      {executions.length === 0 ? <div className="table-row task-empty-row">{t("noHistory")}</div> : executions.map((execution, index) => (
+      {executions.length === 0 ? <EmptyState variant="row" inTable>{t("noHistory")}</EmptyState> : executions.map((execution, index) => (
         isReconcile
           ? <ReconcileHistoryRow key={execution.id} execution={execution} index={index} selected={execution.id === selectedExecutionID} timeZone={displayTimeZone} onSelect={() => onSelectExecution(execution.id)} />
           : <MaterializedHistoryRow key={execution.id} execution={execution} index={index} selected={execution.id === selectedExecutionID} timeZone={displayTimeZone} />

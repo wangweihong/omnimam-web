@@ -58,6 +58,7 @@ import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { DAGAttemptLogsPanel, DAGExactTimeline, DAGNodeEventsPanel, DAGNodeHoverEvents } from "./dag-run-observability";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
+import { EmptyState } from "./empty-state";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { Input } from "./input";
 import { ListPagination, ListTableViewport } from "./list";
@@ -135,8 +136,8 @@ export function buildDAGWorkbenchModel(dag: DAGTaskGroup | DAGTaskGroupDetail, t
 
 export function DAGExecutionStepList({ dag, tasks, loading = false }: { dag: DAGTaskGroupDetail; tasks: AtomicTask[]; loading?: boolean }) {
   const model = useMemo(() => buildDAGWorkbenchModel(dag, tasks), [dag, tasks]);
-  if (loading) return <div className="empty-state compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</div>;
-  if (!model.nodes.length) return <div className="empty-state compact">{i18nText("dagWorkbench.noExecutionNodes", {}, "task-center")}</div>;
+  if (loading) return <EmptyState variant="compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</EmptyState>;
+  if (!model.nodes.length) return <EmptyState variant="compact">{i18nText("dagWorkbench.noExecutionNodes", {}, "task-center")}</EmptyState>;
   return <div className="dag-execution-step-list">
     <div className="dag-execution-step-head">
       <span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span>

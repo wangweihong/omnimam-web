@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import type { ApplicationArtifactRef } from "../../shared/api/generated/application-platform-client";
 import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
+import { EmptyState } from "./empty-state";
 import { ListTableViewport } from "./list";
 
 import { getAssetMediaTypeLabel, translate as i18nText } from "@/i18n";
@@ -17,7 +18,7 @@ export function ApplicationRunArtifactTable({ refs }: ApplicationRunArtifactTabl
     <ListTableViewport>
       <div className="table application-run-artifact-table">
         <div className="table-head application-run-artifact-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8983b59084a3", {}, "application-platform")}</span><span>{i18nText("auto.2728073460a8", {}, "application-platform")}</span><span>{i18nText("auto.33247bb54073", {}, "application-platform")}</span><span>{i18nText("auto.a2664b767297", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.035b16f0f5eb", {}, "application-platform")}</span><span>{i18nText("auto.147d833e89ae", {}, "application-platform")}</span></div>
-        {refs.length === 0 ? <div className="table-row task-empty-row">{i18nText("auto.fa2ab7a03ce2", {}, "application-platform")}</div> : refs.map((ref, index) => {
+        {refs.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.fa2ab7a03ce2", {}, "application-platform")}</EmptyState> : refs.map((ref, index) => {
           return (
             <div className="table-row application-run-artifact-row" key={ref.id}>
               <span className="table-sequence-cell">{index + 1}</span>

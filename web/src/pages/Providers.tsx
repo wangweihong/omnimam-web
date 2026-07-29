@@ -48,6 +48,7 @@ import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/ToastViewport";
+import { EmptyState } from "../components/ui/empty-state";
 import { Panel } from "../components/ui/panel";
 
 import { translate as i18nText } from "@/i18n";
@@ -776,7 +777,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   </div>
                 </>
               ) : (
-                <div className="empty-state">{i18nText("auto.1124eb5f4c93", {}, "model-management")}</div>
+                <EmptyState>{i18nText("auto.1124eb5f4c93", {}, "model-management")}</EmptyState>
               )}
             </Panel>
           </>
