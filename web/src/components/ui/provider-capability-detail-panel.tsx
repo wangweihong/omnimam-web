@@ -140,7 +140,7 @@ function ProviderCapabilityDetailPanel({ capability, className }: { capability: 
     <div className={cn("provider-capability-panel-stack", className)}>
       <Card size="sm" className="provider-capability-panel">
         <CardHeader className="provider-capability-panel-header">
-          <CardTitle><Settings2 aria-hidden="true" />{i18nText("providerCapability.capabilitiesAndParameters", {}, "application-platform")}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Settings2 aria-hidden="true" />{i18nText("providerCapability.capabilitiesAndParameters", {}, "application-platform")}</CardTitle>
         </CardHeader>
         <CardContent className="provider-capability-panel-content">
           <ModelOverview models={capability.models} />

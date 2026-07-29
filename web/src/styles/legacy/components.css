@@ -2806,11 +2806,6 @@
   border-bottom: 1px solid var(--border);
   background: var(--panel-soft);
 }
-.provider-capability-panel-header [data-slot="card-title"]{
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
 .provider-capability-panel-header svg{
   width: 17px;
   height: 17px;

@@ -53,6 +53,18 @@ behavior must remain unchanged.
 3. Removed `.panel` and `.panel h2` from Legacy. Legacy CSS decreased from
    10,326 to 10,318 lines (-8; cumulative -78).
 
+### Step 14 Card
+
+1. Audited the existing shadcn Card and all historical Card-like prefixes.
+2. Moved the sole remaining global Card slot difference into the owning
+   `CardTitle` call as an explicit local flex/gap class.
+3. Removed the Provider Card title slot override from Legacy and extended the
+   ownership test to reject every global Card slot override.
+4. Lowered the committed Legacy components budget to 8,817 lines. Total Legacy
+   is now 10,313 lines (Card -5; cumulative -83).
+5. Left `.asset-card`, `.canvas-card`, and other domain-specific Card prefixes
+   for their owning domain migrations.
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -92,12 +104,12 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 Card migration is next.
-- Last successful action: Panel automated validation and light/dark
-  production-browser computed-style verification passed.
-- Exact next action: audit the remaining Card-owned global rules and callers,
-  express reusable differences through the existing shadcn Card API or
-  caller-owned Module classes, and delete only replaced Card Legacy rules.
+- Step 14 EmptyState migration is next.
+- Last successful action: Card automated validation and production-browser
+  computed-style verification passed.
+- Exact next action: inventory `.task-empty-row`, `.empty-state.compact`, and
+  `.empty` callers; establish explicit row/section/compact EmptyState variants,
+  replace callers without changing copy, and delete only equivalent Legacy.
 
 ## Files added, moved, or modified
 
@@ -125,6 +137,8 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/pages/ProviderCapabilities.tsx`
 - `web/src/pages/Providers.tsx`
 - `web/src/pages/ApplicationPlatform.tsx`
+- `web/src/components/ui/provider-capability-detail-panel.tsx`
+- `web/tests/style-ownership.test.ts`
 
 ### Step 12 callers
 
@@ -246,6 +260,12 @@ worktree changes; do not overwrite them without reviewing ownership.
   background/border, 8px radius, shadow, and 16px heading/14px bottom margin in
   light theme; dark theme resolved the same component contract through dark
   semantic tokens. The original light theme preference was restored.
+- Card `npm run typecheck`, `npm test` (41 files/181 tests), all token/i18n
+  checks, and `npm run build`: passed.
+- Card global slot search and `git diff --check`: passed.
+- Provider Capability production preview confirmed the owning CardTitle still
+  computes to flex, centered items, and an 8px gap; typography remains owned by
+  the existing Card size contract.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -290,9 +310,10 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Audit the remaining Card-owned global rules and callers, extend the existing
-shadcn Card API or use caller-owned Module classes as appropriate, delete only
-the replaced Legacy rules, run full validation, and commit Card independently.
+Inventory `.task-empty-row`, `.empty-state.compact`, and `.empty` callers,
+establish explicit EmptyState variants that preserve table/section geometry,
+delete only equivalent Legacy rules, run full validation, and commit
+EmptyState independently.
 
 Next Prompt:
 
