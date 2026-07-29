@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ToastProvider } from "../ToastViewport";
 import { setLanguagePreference } from "@/i18n";
 import type { BatchDeleteAssetsResponse } from "@/shared/api/generated/asset-library-client";
 import { AssetDeleteDialog } from "./asset-delete-dialog";
@@ -37,12 +38,14 @@ describe("AssetDeleteDialog", () => {
     const onCompleted = vi.fn();
 
     render(
-      <AssetDeleteDialog
-        items={[{ id: "asset-1", name: "One" }, { id: "asset-2", name: "Two" }]}
-        onClose={() => undefined}
-        onDelete={onDelete}
-        onCompleted={onCompleted}
-      />,
+      <ToastProvider>
+        <AssetDeleteDialog
+          items={[{ id: "asset-1", name: "One" }, { id: "asset-2", name: "Two" }]}
+          onClose={() => undefined}
+          onDelete={onDelete}
+          onCompleted={onCompleted}
+        />
+      </ToastProvider>,
     );
 
     fireEvent.click(screen.getByRole("switch", { name: "Delete permanently" }));
@@ -69,12 +72,14 @@ describe("AssetDeleteDialog", () => {
     const onCompleted = vi.fn();
 
     render(
-      <AssetDeleteDialog
-        items={[{ id: "asset-1", name: "One" }]}
-        onClose={onClose}
-        onDelete={() => Promise.resolve(response)}
-        onCompleted={onCompleted}
-      />,
+      <ToastProvider>
+        <AssetDeleteDialog
+          items={[{ id: "asset-1", name: "One" }]}
+          onClose={onClose}
+          onDelete={() => Promise.resolve(response)}
+          onCompleted={onCompleted}
+        />
+      </ToastProvider>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Move to recycle bin" }));
@@ -87,11 +92,13 @@ describe("AssetDeleteDialog", () => {
     await setLanguagePreference("en-US");
     const onDelete = vi.fn();
     render(
-      <AssetDeleteDialog
-        items={Array.from({ length: 201 }, (_, index) => ({ id: `asset-${index}`, name: `Asset ${index}` }))}
-        onClose={() => undefined}
-        onDelete={onDelete}
-      />,
+      <ToastProvider>
+        <AssetDeleteDialog
+          items={Array.from({ length: 201 }, (_, index) => ({ id: `asset-${index}`, name: `Asset ${index}` }))}
+          onClose={() => undefined}
+          onDelete={onDelete}
+        />
+      </ToastProvider>,
     );
 
     expect(screen.getByText("A batch can contain at most 200 assets. Reduce the selection and try again.")).toBeInTheDocument();
@@ -102,16 +109,49 @@ describe("AssetDeleteDialog", () => {
   it("uses permanent-only copy for recycle-bin items", async () => {
     await setLanguagePreference("en-US");
     render(
-      <AssetDeleteDialog
-        items={[{ id: "asset-1", name: "One" }]}
-        permanent
-        onClose={() => undefined}
-        onDelete={() => Promise.resolve({ total: 0, success: 0, fail: 0, results: [] })}
-      />,
+      <ToastProvider>
+        <AssetDeleteDialog
+          items={[{ id: "asset-1", name: "One" }]}
+          permanent
+          onClose={() => undefined}
+          onDelete={() => Promise.resolve({ total: 0, success: 0, fail: 0, results: [] })}
+        />
+      </ToastProvider>,
     );
 
     expect(screen.getByRole("heading", { name: "Permanently delete asset" })).toBeInTheDocument();
     expect(screen.getByText("Permanently delete “One” and any blobs no longer referenced.")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("keeps the request error in the dialog and also shows a global error toast", async () => {
+    await setLanguagePreference("en-US");
+    const error = {
+      code: 150607,
+      message: "asset has blocking references",
+      messages: {
+        "zh-CN": "素材仍被强引用，不能永久删除",
+        "en-US": "The asset is still strongly referenced and cannot be permanently deleted",
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <AssetDeleteDialog
+          items={[{ id: "asset-1", name: "One" }]}
+          onClose={() => undefined}
+          onDelete={() => Promise.reject(error)}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("switch", { name: "Delete permanently" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+
+    const dialogError = await screen.findByRole("alert");
+    expect(dialogError).toHaveTextContent("The asset is still strongly referenced and cannot be permanently deleted");
+    const toast = await screen.findByRole("status", { hidden: true });
+    expect(within(toast).getByText("Unable to delete asset")).toBeInTheDocument();
+    expect(within(toast).getByText("The asset is still strongly referenced and cannot be permanently deleted")).toBeInTheDocument();
   });
 });

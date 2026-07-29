@@ -3804,8 +3804,7 @@
   min-height: 0;
 }
 .asset-workspace.viewer-open .asset-workspace-browser{ display: none; }
-.asset-workspace-primary-toolbar,
-.asset-workspace-secondary-toolbar{
+.asset-workspace-primary-toolbar{
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -3815,8 +3814,6 @@
   border-bottom: 1px solid var(--border);
 }
 .asset-workspace-primary-toolbar{ justify-content: space-between; }
-.asset-workspace-secondary-toolbar{ min-height: 52px; }
-.asset-workspace-secondary-toolbar{ justify-content: flex-end; }
 .asset-search-control{
   display: flex;
   flex: 1 1 440px;
@@ -3848,7 +3845,6 @@
 .asset-type-tabs .asset-type-filter.is-active:hover,
 .collection-filter-group .asset-type-filter.is-active:hover{ background: rgba(37, 99, 235, .16); color: #1d4ed8; }
 .asset-type-tabs .asset-view-cycle{ margin-left: auto; }
-.asset-workspace-secondary-toolbar .asset-batch-actions,
 .asset-result-count{ margin-right: auto; }
 .asset-result-count{ color: var(--muted-strong); font-size: var(--text-sm); }
 .asset-workspace-footer{
@@ -4916,14 +4912,11 @@
 .asset-batch-collection-row small{ margin-top: 3px; color: var(--muted); }
 
 @media (max-width: 900px){
-  .asset-workspace-primary-toolbar,
-  .asset-workspace-secondary-toolbar{ padding: var(--space-2); }
+  .asset-workspace-primary-toolbar{ padding: var(--space-2); }
   .asset-search-control{ flex-basis: 100%; order: 2; max-width: none; }
   .asset-workspace-create-actions{ width: 100%; justify-content: flex-end; }
-  .asset-workspace-secondary-toolbar .asset-batch-actions,
   .asset-result-count{ flex-basis: 100%; }
   .asset-type-tabs .asset-view-cycle{ margin-left: auto; margin-right: 0; }
-  .asset-workspace-secondary-toolbar [data-slot="select-trigger"]{ max-width: 160px; }
   .asset-viewer-panels > #info,
   .asset-viewer-resize-handle{ display: none !important; }
   .asset-viewer-panels > #media{ flex: 1 1 100% !important; }
@@ -4965,8 +4958,6 @@
 @media (max-width: 600px){
   .asset-type-tabs{ flex-wrap: nowrap; overflow-x: auto; }
   .asset-type-tabs button{ flex: 0 0 auto; }
-  .asset-workspace-secondary-toolbar{ row-gap: var(--space-2); }
-  .asset-workspace-secondary-toolbar .asset-result-count{ flex-basis: auto; }
   .asset-grid-sort-header{ gap: var(--space-2); overflow-x: auto; }
   .asset-size-control .ui-slider{ width: min(190px, 48vw); }
   .asset-list-columns{ grid-template-columns: 36px 42px minmax(210px, 1fr) 105px 90px 105px 115px 145px; }

@@ -45,7 +45,7 @@
     "singleDescription": "确定删除“{{name}}”吗？默认会移入回收站。", "batchDescription": "确定删除选中的 {{count}} 项素材吗？本次操作对整批使用同一种删除方式。", "permanentDescription": "永久删除“{{name}}”及不再被引用的 Blob。", "permanentBatchDescription": "永久删除选中的 {{count}} 项素材及不再被引用的 Blob。", "emptyTrashDescription": "永久删除回收站中的全部素材。被强引用或删除失败的素材会继续保留。",
     "hardDeleteLabel": "永久删除", "hardDeleteDescription": "绕过回收站并直接执行引用检查与永久删除。", "permanentWarning": "此操作不可撤销。存在强引用时服务端会保留对应素材并返回失败原因。",
     "limitExceeded": "单次最多删除 200 项素材，请减少选择后重试。", "resultSummary": "共 {{total}} 项，成功 {{success}} 项，失败 {{fail}} 项", "movedToTrash": "已移入回收站", "permanentlyDeleted": "已永久删除",
-    "cancel": "取消", "close": "关闭", "deleting": "正在删除…", "moveToTrash": "移入回收站", "deletePermanently": "永久删除"
+    "cancel": "取消", "close": "关闭", "deleting": "正在删除…", "moveToTrash": "移入回收站", "deletePermanently": "永久删除", "deleteFailed": "删除素材失败"
   },
   "recycleBin": {
     "selectedCount": "已选择 {{count}} 项", "batchDelete": "批量永久删除", "emptyTrash": "清空回收站", "emptyTrashDisabled": "回收站为空", "restoreSuccess": "素材已恢复", "restoreFailed": "恢复素材失败", "deleteSuccess": "素材已永久删除", "deletePartial": "{{success}} 项删除成功，{{fail}} 项删除失败", "emptySuccess": "回收站已清空", "refresh": "刷新回收站"

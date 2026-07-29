@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 
+import { useToast } from "../ToastViewport";
 import { getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import type { BatchDeleteAssetsResponse, PermanentDeleteResult, UserAsset } from "@/shared/api/generated/asset-library-client";
 import { Button } from "./button";
@@ -43,6 +44,7 @@ export function AssetDeleteDialog({
   onDelete: (hardDelete: boolean) => Promise<BatchDeleteAssetsResponse>;
   onCompleted?: (result: BatchDeleteAssetsResponse, hardDelete: boolean) => void | Promise<void>;
 }) {
+  const toast = useToast();
   const [hardDelete, setHardDelete] = useState(permanent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -62,6 +64,11 @@ export function AssetDeleteDialog({
       if (!isBatch && response.fail === 0) onClose();
     } catch (caught) {
       setError(caught);
+      toast.show(
+        "error",
+        i18nText("deleteDialog.deleteFailed", {}, "asset-library"),
+        getLocalizedErrorMessage(caught),
+      );
     } finally {
       setBusy(false);
     }
