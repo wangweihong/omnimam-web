@@ -1,80 +1,246 @@
 # Project Handoff
 
-## Current project goal
+## Current goal and status
 
-Create a coherent local checkpoint for the completed Asset Library interaction, delete-failure feedback, documentation, and style-audit work.
+Style-governance Steps 13–15 are in progress on
+`codex/style-legacy-migration-13-15`. The current task is to produce an
+actionable inventory for both Legacy stylesheets, then migrate the shared
+Toolbar, Panel, Card, EmptyState, LoadingState, ErrorState, and StatusBadge
+styles one component per commit, followed by the Asset Library page and
+AssetCard styles.
 
-## Completed work in this session
+The mandatory SSOT workflow, `web/AGENTS.md`, OmniMAM design-system rules, and
+the pinned released SSOT `spec-v1.7.13` have been read. Product semantics,
+permissions, states, API/data contracts, user-visible copy, and existing visual
+behavior must remain unchanged.
 
-1. Preserved the existing Asset Library workspace change that removes the selection-only secondary batch toolbar while retaining multi-selection, footer selection count, and context-menu batch actions.
-2. Preserved the associated presentation specification and CSS cleanup.
-3. Reproduced the current Asset Library page in the local browser without issuing another delete request.
-4. Confirmed from API and nginx logs that the browser sent `DELETE /api/v1/assets/ce906276-d34d-464b-9d5f-5b10da5c11e9?hard_delete=true` twice and the query parameter reached the backend.
-5. Confirmed both requests were rejected in the synchronous hard-delete path with `asset_permanent_delete_blocked` (`150607`), despite HTTP status 200 as required by the JSON business-error convention.
-6. Confirmed the database still contains active Artifact `cd440ea6-2b24-4d87-b28f-94508fd1ece1`, produced by application run `5f3d2f31-015a-4fc2-af9c-460048e3e03d`, referencing the asset. The hard-delete store correctly treats this as a blocking reference.
-7. Confirmed hard deletion is synchronous and does not create a Task, so the absence of a Task Center failure is expected.
-8. Traced the frontend request path: the API client recognizes the HTTP 200 business-error body and throws; `AssetDeleteDialog` catches it and renders the error only inside the dialog. Request timing shows no post-delete list invalidation, so the success callback was not executed.
-9. Updated the shared `AssetDeleteDialog` failure branch to show a localized global error toast in addition to the existing dialog-local error.
-10. Added a component regression test covering both feedback surfaces for `asset_permanent_delete_blocked`-style failures.
-11. Added localized toast titles for English and Simplified Chinese.
-12. Audited the frontend style stack and confirmed that documented SSOT/Web/design-system rules are implemented through a mixed Tailwind v4 + shadcn + global CSS architecture.
-13. Traced the effective CSS inputs: `theme.css`, `tokens.css`, `layout.css`, `components.css`, `app.css`, page-level `AIChat.css`, third-party React Flow/video.js styles, Tailwind utilities, component variants, inline styles, responsive media queries, and the runtime `.dark` class.
-14. Reviewed the complete working-tree diff and created one local Asset Library checkpoint commit from all nine tracked files; no untracked files were included.
+## Work completed in this session
 
-## Files modified
+### Step 13 Legacy inventory
 
-- `web/src/pages/Assets.tsx` (existing toolbar removal)
-- `web/src/styles/components.css` (existing toolbar style cleanup)
-- `docs/asset-browser-presentation-spec.md` (existing interaction specification update)
+1. Read the released Asset Library S1 product spec, OpenAPI, errors,
+   permissions, and architecture reference from pinned SSOT `spec-v1.7.13`.
+2. Audited both Legacy stylesheets by selector ownership, current caller,
+   migration target, risk, priority, `!important`, hard-coded colors,
+   radius/shadow, concrete font family, typography, and cross-page scope.
+3. Added `docs/style-migration-inventory.md` with the executable Step 14 order,
+   the Step 15 Assets ownership split, font-role handling, and deletion safety
+   gates.
+4. Created the repository-compliant branch
+   `feature/style-legacy-migration-13-15`.
+5. Committed the previously completed Steps 3–12 work as clean baseline
+   `cfafecd` so each Step 14 component can be committed independently.
+
+1. Audited every global first-batch `[data-slot]` rule and active scoped
+   `button`, `input`, and `textarea` override against its real callers.
+2. Added explicit CVA differences while preserving all default variants:
+   - Button: `danger`; `panel` media surface.
+   - Input: `toolbar`, `compact`, `panel`.
+   - Textarea: `code`; `compact` size. Default remains `--font-ui`.
+   - SelectTrigger: `toolbar`; `compact` size.
+   - DialogContent: `panel`.
+   - DropdownMenuItem: `danger`.
+   - Tooltip: no global business override existed, so no variant was added.
+3. Migrated shared list controls, workflow inline controls, Application
+   Platform settings, Asset Library viewer/search controls, Task Center DAG
+   filters, standard 768px dialogs, and dangerous actions to the explicit API
+   or caller-owned utilities.
+4. Scoped the remaining Provider/AI Chat native setting controls with
+   `legacy-native-controls`, preventing shadcn Input/Textarea from inheriting
+   the historical native-control rules.
+5. Added three semantic dark-media control roles for surface, text, and border.
+   No new hard-coded font family or font resource/loading change was made.
+6. Removed all 24 first-batch global `[data-slot]` occurrences. The 11 remaining
+   global occurrences belong only to out-of-scope Tabs/Card primitives.
+7. Added CVA/default-font contract tests and a filesystem-backed ownership test
+   that rejects first-batch global slot overrides, Legacy line growth, and
+   `!important` growth.
+8. Kept the Node-only ownership test outside the browser TypeScript project at
+   `web/tests/style-ownership.test.ts`; Vitest now discovers both `src/` and
+   `tests/` test files.
+9. Updated the style audit and migration plan with the final Step 12 metrics.
+10. Verified representative production rendering in the local browser:
+    default controls keep their prior size/UI font; panel Input is 38px;
+    panel Dialog is 768px/85vh; danger Button keeps the prior danger surface.
+
+The same worktree also contains the previously completed style-governance
+Steps 3–11: the single global entry and cascade layers, Legacy relocation,
+ownership documentation, font-role reservation, Tailwind font mapping,
+foundation tokens, and business semantic visual tokens.
+
+## Current in-progress work
+
+- Step 14 Toolbar migration is next.
+- Last successful action: generated
+  `docs/style-migration-inventory.md` without runtime-code changes.
+- Exact next action: search all `.list-toolbar*` selectors and callers, add a
+  same-directory CSS Module for `ListToolbar`, replace its global class names,
+  and delete only the superseded Legacy rules.
+
+## Files added, moved, or modified
+
+### Step 12 primitive contracts and tests
+
+- `web/src/components/ui/button.tsx`
+- `web/src/components/ui/input.tsx`
+- `web/src/components/ui/textarea.tsx`
+- `web/src/components/ui/select.tsx`
+- `web/src/components/ui/dialog.tsx`
+- `web/src/components/ui/dropdown-menu.tsx`
+- `web/src/components/ui/primitive-style-variants.test.tsx`
+- `web/tests/style-ownership.test.ts`
+- `web/vitest.config.ts`
+
+### Step 12 callers
+
+- `web/src/components/ui/asset-batch-collection-dialog.tsx`
 - `web/src/components/ui/asset-delete-dialog.tsx`
-- `web/src/components/ui/asset-delete-dialog.test.tsx`
-- `web/src/i18n/locales/en-US/asset-library.json`
-- `web/src/i18n/locales/zh-CN/asset-library.json`
-- `web/tsconfig.tsbuildinfo` (updated TypeScript incremental build metadata)
-- `docs/HANDOFF.md` (merged current implementation state and diagnostic findings)
+- `web/src/components/ui/asset-editor-workspace.tsx`
+- `web/src/components/ui/asset-markdown-workspace.tsx`
+- `web/src/components/ui/asset-media-viewer.tsx`
+- `web/src/components/ui/asset-rename-dialog.tsx`
+- `web/src/components/ui/asset-viewer.tsx`
+- `web/src/components/ui/collection-workspace.tsx`
+- `web/src/components/ui/dag-run-observability.tsx`
+- `web/src/components/ui/dag-run-workbench.tsx`
+- `web/src/components/ui/list.tsx`
+- `web/src/components/ui/provider-capability-detail-panel.tsx`
+- `web/src/components/ui/workflow-canvas.tsx`
+- `web/src/pages/AIChat.tsx`
+- `web/src/pages/ApplicationPlatform.tsx`
+- `web/src/pages/ApplicationWorkflows.tsx`
+- `web/src/pages/AssetCollections.tsx`
+- `web/src/pages/Assets.tsx`
+- `web/src/pages/CanvasEditor.tsx`
+- `web/src/pages/Canvases.tsx`
+- `web/src/pages/Providers.tsx`
+- `web/src/pages/TaskCenter.tsx`
+
+### Style system and documentation in the current worktree
+
+- `web/src/styles/index.css`
+- `web/src/styles/fonts.css`
+- `web/src/styles/tokens.css`
+- `web/src/styles/theme.css`
+- `web/src/styles/base.css`
+- `web/src/styles/vendor.css`
+- `web/src/styles/layout/index.css`
+- `web/src/styles/legacy/components.css`
+- `web/src/styles/legacy/ai-chat.css`
+- `web/src/styles/README.md`
+- `web/src/main.tsx`
+- `web/src/components/ui/asset-structure-view.tsx`
+- `web/src/components/ui/comfy-workflow-graph.tsx`
+- `web/scripts/check-base-tokens.mjs`
+- `web/scripts/check-semantic-visual-tokens.mjs`
+- `web/scripts/check-tailwind-font-tokens.mjs`
+- `web/package.json`
+- `web/AGENTS.md`
+- `docs/style-system-audit.md`
+- `docs/style-migration-inventory.md`
+- `docs/frontend-ui-migration-plan.md`
+- `docs/HANDOFF.md`
+
+Historical paths removed or moved in the current worktree:
+
+- `web/src/styles/app.css`
+- `web/src/styles/components.css`
+- `web/src/styles/layout.css`
+- `web/src/pages/AIChat.css`
+
+`AGENTS.md` and `web/tsconfig.tsbuildinfo` also have pre-existing/current
+worktree changes; do not overwrite them without reviewing ownership.
 
 ## Key architectural and design decisions
 
-- Asset selection no longer inserts a secondary toolbar or changes the workspace's vertical layout; batch actions remain in the selected-assets context menu.
-- The backend is behaving according to the released contract: permanent deletion must be blocked while an active Artifact references the asset.
-- Request-level delete failures are handled centrally in `AssetDeleteDialog`, so list, detail, Collection, and recycle-bin entry points receive the same global error toast behavior.
-- The dialog-local error remains authoritative for persistent modal feedback; the toast adds transient global visibility.
-- Toast details use `getLocalizedErrorMessage` before display so HTTP 200 business errors retain their localized SSOT message.
-- `reference_count=0` in Asset detail is only a lightweight summary and is not authoritative for permanent deletion; the store performs its own strong-reference checks.
-- Styling authority is ordered conceptually as released SSOT product semantics, then `web/AGENTS.md` UI rules, then the OmniMAM design-system principles where SSOT is silent. Runtime CSS still resolves by the browser cascade, specificity, source order, CSS layers, and `!important`.
-- `web/src/styles/theme.css` is the shadcn/Tailwind theme entry and semantic color source; `tokens.css` adds spacing, typography, radius, shadow, and layout aliases; `layout.css` owns the shell/navigation; `components.css` owns most business UI styling; `app.css` supplies resets and legacy aliases.
+- `web/src/styles/index.css` remains the only application-level global CSS
+  import and owns the fixed
+  `theme/base/vendor/legacy/layout/components/pages/utilities` order.
+- `components.css` and AI Chat CSS remain compatibility-only Legacy assets.
+  Legacy lines and rules may only decrease.
+- Reusable primitive differences use CVA. Page/business-only geometry stays at
+  the caller and is not added to shared primitive defaults.
+- `danger` is the explicit dangerous-action name for Button and
+  DropdownMenuItem in this batch.
+- `panel` Dialog preserves the existing 768px/85vh form-dialog contract.
+- Ordinary Input/Textarea/Select use the UI font role. Only explicit
+  machine-readable Textarea callers use `code`/`--font-code`.
+- Tooltip received no unnecessary variant because no global Tooltip business
+  override was found.
 
-## API, schema, or configuration changes
+## API, schema, dependency, configuration, and visual changes
 
-- None.
+- API/schema/data/permission/status/business-flow changes: none.
+- User-visible copy changes: none.
+- New runtime dependency: none.
+- Test configuration: Vitest additionally includes
+  `tests/**/*.test.{ts,tsx}`.
+- Step 12 visual changes: none intended or observed in representative
+  production-browser checks.
+- Font resources, `unicode-range`, preload, variable-font selection, sizes,
+  weights, and line heights: unchanged.
 
-## Remaining work
+## Final Step 12 metrics
 
-- No remaining implementation work for the selection-toolbar removal.
-- Decide whether the UI should expose readable blocking-reference details, which may require a released SSOT/API contract change if the current error payload is insufficient.
-- If the asset truly needs removal, delete or detach the owning Artifact through its supported lifecycle before retrying hard deletion; do not bypass the strong-reference check.
+- Legacy CSS: 10,480 → 10,396 lines (-84).
+  - `legacy/components.css`: 8,984 → 8,900.
+  - `legacy/ai-chat.css`: 1,496 → 1,496.
+- CSS `!important`: 35 → 32 (-3).
+- Hard-coded CSS color declarations: 471 → 463 (-8).
+  - Legacy hard-coded colors: 419 → 411.
+- Direct concrete `font-family` declarations: 8 → 8 (0).
+- Global `[data-slot]` occurrences: 35 → 11 (-24).
+- First-batch global `[data-slot]` occurrences: 24 → 0.
 
-## Known issues and technical debt
+## Verification performed
 
-- The Asset detail reports `reference_count=0` while permanent deletion is blocked by an active Artifact, which can mislead users even though the summary is intentionally non-authoritative.
-- While a modal Dialog is open, Radix marks external toast DOM as `aria-hidden`; the dialog-local `role=alert` remains the accessible error announcement while the toast provides visual global feedback.
-- The style system has two parallel authoring modes: Tailwind/shadcn utility classes and roughly 9,000 lines of unlayered global business CSS. High-specificity selectors and 32 `!important` declarations can override component defaults, making local impact difficult to predict.
-- `components.css` is a broad cross-domain file rather than domain-scoped styles. `AIChat.css` adds another 1,496-line page stylesheet, while React Flow and video.js inject third-party defaults.
-- Token usage is incomplete: several shell, workflow, asset, and collection rules still use hard-coded colors, radii, spacing, and breakpoints. Inline styles are mostly used for runtime geometry/progress/color values, but they have the highest normal author priority for those properties.
+- `npm run typecheck`: passed.
+- Focused Step 12 tests: 2 files, 4 tests passed.
+- `npm test`: 41 files, 181 tests passed.
+- `npm run check:i18n`: passed for 7 namespaces and 2 locales.
+- `npm run check:font-tokens`: passed.
+- `npm run check:base-tokens`: passed (73 canonical tokens, 38 aliases).
+- `npm run check:semantic-tokens`: passed (25 documented roles).
+- `npm run build`: passed; the existing large-chunk warning remains.
+- Task-scoped `git diff --check`: passed.
+- Read-only AST audit confirmed the final line, selector, `!important`, color,
+  and font-family metrics above.
+- Local production preview confirmed default, `panel`, and `danger` computed
+  styles and logged no application errors. Only the Codex Electron
+  development CSP warning was present.
 
-## Verification completed
+The repository currently has no ESLint command, Stylelint command, or general
+style-audit command/configuration, so those commands were not available to run.
 
-- `npm run typecheck` (passed)
-- `npm test` (39 files, 177 tests passed)
-- `npm run check:i18n` (7 namespaces and 2 locales passed)
-- `npm run build` (passed; Vite retained the existing large-chunk warning)
-- `git diff --check` (passed)
-- The package currently defines no ESLint, Stylelint, or style-audit script, so none was available to execute for this checkpoint.
-- Local Vite page loaded successfully at `http://127.0.0.1:4175/assets/library`; no real delete request was issued during UI verification.
+## Outstanding tasks
 
-## Recommended next task
+1. Migrate the seven Step 14 shared business components in the required order,
+   with full-reference searches, Legacy deletion, validation, and independent
+   commits.
+2. Migrate the Step 15 Asset Library page and AssetCard styles after reading
+   the released Asset Library S1/S2.
+3. Add Stylelint, reproducible style-audit commands, Legacy anti-growth, and CI
+   gates if they are not already introduced by the time Steps 13–15 complete.
+4. Keep font-resource replacement, unicode ranges, preload, variable-font
+   selection, and bulk typography changes for a dedicated later task.
 
-Define and execute a scoped style consolidation plan: split `components.css` by domain, move reusable values to semantic tokens, and document the intended cascade/layer order before changing visual behavior. The previously identified SSOT/API extension for readable permanent-delete blocking references remains outstanding.
+## Known issues and risks
+
+- Legacy still contains 10,396 lines, 32 `!important`, 411 hard-coded colors,
+  and 11 Tabs/Card `[data-slot]` occurrences.
+- `legacy/components.css` still mixes shared primitives, multiple domains,
+  responsive rules, and third-party overrides.
+- Video.js and react-zoom-pan-pinch retain runtime-injected vendor selectors
+  outside the static layer pipeline.
+- Production build still reports the pre-existing large-chunk warning.
+- `web/tsconfig.tsbuildinfo` is modified by TypeScript/build validation and
+  should be reviewed according to repository policy before commit.
+
+## Exact recommended next step
+
+Migrate the shared `ListToolbar` styles into a same-directory CSS Module,
+replace its global class names, delete only the superseded Legacy rules, run
+the complete available validation suite, and commit Toolbar independently.
 
 Next Prompt:
 
