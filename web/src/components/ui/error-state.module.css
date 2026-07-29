@@ -1,0 +1,21 @@
+@layer components {
+  .root {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: var(--space-3) 14px;
+    margin-bottom: 16px;
+    color: var(--feedback-error-foreground);
+    background: var(--feedback-error-background);
+    border: 1px solid var(--feedback-error-border);
+    border-radius: var(--radius);
+  }
+
+  .message {
+    margin: 4px 0;
+  }
+
+  .detail {
+    color: var(--feedback-error-detail);
+  }
+}

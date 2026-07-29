@@ -94,6 +94,17 @@ behavior must remain unchanged.
 4. Legacy CSS decreased from 10,306 to 10,300 lines (-6; cumulative Step 14
    reduction -96).
 
+### Step 14 ErrorState
+
+1. Added shared ErrorState and moved the exact historical feedback colors into
+   semantic feedback Tokens without changing values.
+2. Kept `ApiErrorView` as the compatibility API and preserved every caller's
+   error condition, title, message, technical detail, and placement.
+3. Replaced the Provider complex parent override with explicit caller layout
+   utilities and removed all `.error-box*` Legacy rules.
+4. Legacy CSS decreased from 10,300 to 10,289 lines (-11; cumulative Step 14
+   reduction -107).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -134,15 +145,16 @@ foundation tokens, and business semantic visual tokens.
 ## Current in-progress work
 
 - Step 14 EmptyState is committed independently as `4888f45`.
-- Step 14 LoadingState implementation and verification are complete and ready
+- Step 14 LoadingState is committed independently as `924d972`.
+- Step 14 ErrorState implementation and verification are complete and ready
   for its independent commit.
 - The worktree contains the validation-generated
   `web/tsconfig.tsbuildinfo` change, which must not be included in the
   component commit.
-- Last successful action: production-browser transient loading check confirmed
-  flex centering, 8px gap, and inherited 28px row padding in light theme.
-- Exact next action: commit LoadingState independently, then inventory
-  `ApiErrorView`, `.error-box*`, and direct error callers for ErrorState.
+- Last successful action: production-browser checks confirmed exact legacy
+  feedback geometry/colors in light and dark themes; light was restored.
+- Exact next action: commit ErrorState independently, then inventory
+  `StatusBadge`, `.status*`, and `.status-pill*` callers and mappings.
 
 ## Files added, moved, or modified
 
@@ -164,6 +176,9 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/components/ui/empty-state.module.css`
 - `web/src/components/ui/empty-state.test.tsx`
 - `web/src/components/ui/empty-state.tsx`
+- `web/src/components/ui/error-state.module.css`
+- `web/src/components/ui/error-state.test.tsx`
+- `web/src/components/ui/error-state.tsx`
 - `web/src/components/ui/loading-state.module.css`
 - `web/src/components/ui/loading-state.test.tsx`
 - `web/src/components/ui/loading-state.tsx`
@@ -329,6 +344,10 @@ worktree changes; do not overwrite them without reviewing ownership.
 - LoadingState all i18n/Token checks and `npm run build`: passed.
 - Production-browser transient loading check confirmed display flex, centered
   alignment, 8px gap, and inherited 28px row padding.
+- ErrorState `npm run typecheck`, `npm test` (44 files/186 tests), all
+  i18n/Token checks, and `npm run build`: passed.
+- ErrorState production-browser checks confirmed exact historical geometry and
+  colors in light and dark themes; light was restored.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -373,8 +392,8 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated LoadingState migration independently, then inventory
-`ApiErrorView`, `.error-box*`, and direct error callers for ErrorState.
+Commit the validated ErrorState migration independently, then inventory
+`StatusBadge`, `.status*`, and `.status-pill*` mappings.
 
 Next Prompt:
 

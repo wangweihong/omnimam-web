@@ -94,7 +94,7 @@ export function ProviderCapabilities() {
       {registryStatus === "degraded" ? <RegistryDegradedNotice /> : null}
       {error ? (
         <div className="provider-capability-error">
-          <ApiErrorView error={error} title={i18nText("auto.730e5249a19e", {}, "application-platform")} />
+          <ApiErrorView className="mb-0 flex-[1_1_520px]" error={error} title={i18nText("auto.730e5249a19e", {}, "application-platform")} />
           <Button variant="outline" type="button" onClick={() => void load(currentPage)} disabled={loading}>
             <RefreshCw />{i18nText("auto.33a57499644a", {}, "application-platform")}</Button>
         </div>
@@ -248,7 +248,7 @@ export function ProviderCapabilityDetail() {
       </div>
       {error ? (
         <div className="provider-capability-error">
-          <ApiErrorView error={error} title={i18nText("auto.7a48361bc712", {}, "application-platform")} />
+          <ApiErrorView className="mb-0 flex-[1_1_520px]" error={error} title={i18nText("auto.7a48361bc712", {}, "application-platform")} />
           <Button variant="outline" type="button" onClick={() => void load()} disabled={loading}><RefreshCw />{i18nText("auto.33a57499644a", {}, "application-platform")}</Button>
         </div>
       ) : null}

@@ -2644,10 +2644,6 @@
   gap: 10px;
   align-items: flex-start;
 }
-.provider-capability-error .error-box{
-  flex: 1 1 520px;
-  margin-bottom: 0;
-}
 .provider-capability-registry-warning{
   display: flex;
   gap: 10px;
@@ -8581,7 +8577,6 @@ button.dag-task-table-row:hover{ background: var(--panel-soft); }
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.error-box,
 .empty{
   display: flex;
   gap: 10px;
@@ -8592,12 +8587,6 @@ button.dag-task-table-row:hover{ background: var(--panel-soft); }
   border: 1px solid #fedf89;
   background: #fffbeb;
   color: #92400e;
-}
-.error-box p{
-  margin: 4px 0;
-}
-.error-box small{
-  color: #b45309;
 }
 .empty{
   display: grid;

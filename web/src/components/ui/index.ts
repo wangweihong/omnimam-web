@@ -19,6 +19,7 @@ export * from "./dag-run-workbench";
 export * from "./dag-run-observability";
 export * from "./dropdown-menu";
 export * from "./empty-state";
+export * from "./error-state";
 export * from "./error-boundary";
 export * from "./form-layout";
 export * from "./hover-card";
