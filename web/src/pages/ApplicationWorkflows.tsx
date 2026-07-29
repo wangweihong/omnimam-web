@@ -72,6 +72,7 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { EmptyState } from "../components/ui/empty-state";
+import { LoadingState } from "../components/ui/loading-state";
 import {
   FormGrid,
   FormGridItem,
@@ -529,7 +530,7 @@ export function ApplicationWorkflowDetail({
           </main>
         </div>
       ) : loading ? (
-        <EmptyState>{i18nText("auto.73e590bac328", {}, "application-platform")}</EmptyState>
+        <LoadingState>{i18nText("auto.73e590bac328", {}, "application-platform")}</LoadingState>
       ) : null}
       {dialog === "edit" && workflow ? (
         <MetadataDialog
@@ -1407,13 +1408,13 @@ function WorkflowTestRunDetailDialog({
             </section> : null}
             {failureSummary ? <div className="field-error">{failureSummary}</div> : null}
             <section className="workflow-run-detail-section"><div className="workflow-test-section-title"><strong>{i18nText("auto.a42040220b80", {}, "application-platform")}</strong><span>{dag?.execution_nodes.length ?? steps.length}{i18nText("auto.b358dab41b28", {}, "application-platform")}</span></div>
-              {dag ? <DAGExecutionStepList dag={dag} tasks={dagTasks} /> : dagQuery.isFetching ? <EmptyState variant="compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</EmptyState> : <div className="workflow-run-steps">
+              {dag ? <DAGExecutionStepList dag={dag} tasks={dagTasks} /> : dagQuery.isFetching ? <LoadingState variant="compact">{i18nText("dagWorkbench.loading", {}, "task-center")}</LoadingState> : <div className="workflow-run-steps">
                 {steps.map((step, index) => <div key={step.key}><span>{index + 1}</span><strong>{step.label}</strong><StatusBadge value={step.status} /><span>{formatRunProgress(step.progress)}</span><small>{step.queue_position == null ? "" : i18nText("auto.45dcfc737ab2", {
                   value0: step.queue_position
                 }, "application-platform")}</small><small>{step.error || step.provider_state || ""}</small></div>)}
               </div>}
             </section>
-            {runQuery.isFetching ? <EmptyState variant="compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</EmptyState> : null}
+            {runQuery.isFetching ? <LoadingState variant="compact">{i18nText("auto.acfd21b35bbf", {}, "application-platform")}</LoadingState> : null}
             {runQuery.error ? <ApiErrorView error={runQuery.error} title={i18nText("auto.ac89fc61d58e", {}, "application-platform")} /> : null}
           </div>
         </div>
@@ -1741,7 +1742,7 @@ function ConvertDialog({
             {validationEngineID ? (
             <FormSection title={i18nText("workflow.parameterConfiguration", {}, "application-platform")}>
               {candidatesLoading ? (
-                <EmptyState>{i18nText("auto.c96f662c2358", {}, "application-platform")}</EmptyState>
+                <LoadingState>{i18nText("auto.c96f662c2358", {}, "application-platform")}</LoadingState>
               ) : workflow.api_workflow && Object.keys(workflow.api_workflow).length > 0 ? (
                 <ComfyWorkflowTemplateConfigurator
                   workflow={workflow.api_workflow}

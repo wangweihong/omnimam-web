@@ -16,6 +16,7 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { EmptyState } from "../components/ui/empty-state";
+import { LoadingState } from "../components/ui/loading-state";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { Panel } from "../components/ui/panel";
 import { ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
@@ -144,7 +145,7 @@ export function ProviderCapabilities() {
             <div className="table-head provider-capability-catalog-row">
               <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>Revision</span><span>{i18nText("auto.073d368bea8d", {}, "application-platform")}</span><span>{i18nText("providerCapability.kind", {}, "application-platform")}</span><span>{i18nText("providerCapability.origin", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.74643f80158b", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span>
             </div>
-            {loading && items.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</EmptyState> : null}
+            {loading && items.length === 0 ? <LoadingState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</LoadingState> : null}
             {!loading && !error && items.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.1a123665dcb1", {}, "application-platform")}</EmptyState> : null}
             {items.map((capability, index) => (
               <div

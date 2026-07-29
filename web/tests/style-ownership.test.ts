@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 const stylesRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/styles")
 const legacyBudgets = {
-  "components.css": 8810,
+  "components.css": 8804,
   "ai-chat.css": 1496,
 } as const
 
@@ -35,6 +35,7 @@ describe("style ownership", () => {
     const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
 
     expect(legacy).not.toMatch(/\.task-empty-row\b/)
+    expect(legacy).not.toMatch(/\.task-loading-row\b/)
     expect(legacy).not.toMatch(/\.empty-state\.compact\b/)
   })
 })

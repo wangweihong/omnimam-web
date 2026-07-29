@@ -87,6 +87,7 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { EmptyState } from "../components/ui/empty-state";
+import { LoadingState } from "../components/ui/loading-state";
 import { FormGrid, FormGridItem, FormSection, MoreSettings } from "../components/ui/form-layout";
 import { EngineInstanceSelectorDialog } from "../components/ui/engine-instance-selector-dialog";
 import { EngineInstanceTable } from "../components/ui/engine-instance-table";
@@ -966,7 +967,7 @@ function ObjectInfoDialog({
           <StatusBadge value={value.stale ? "stale" : "available"} />
           <span>{Object.keys(value.object_info).length}{i18nText("auto.6c781b9d3315", {}, "application-platform")}</span>
         </div> : null}
-        {loading ? <EmptyState>{i18nText("auto.6b52c38255e1", {}, "application-platform")}</EmptyState> : null}
+        {loading ? <LoadingState>{i18nText("auto.6b52c38255e1", {}, "application-platform")}</LoadingState> : null}
         <ApiErrorView error={error} title={i18nText("auto.c67c35f4c0fb", {}, "application-platform")} />
         {value ? <pre className="object-info-raw">{raw}</pre> : null}
         <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
@@ -1521,7 +1522,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
             <FormGridItem fullWidth><FormSelectField label={i18nText("auto.31846a975015", {}, "application-platform")} value={versionID} onChange={(value) => { setEngineID(""); setSelectedEngine(null); setVersionID(value); }} required options={versions.map((version) => [version.id, `${version.semantic_version} / ${getStatusLabel(version.status)}`] as [string, string])} /></FormGridItem>
           </FormGrid>
         </FormSection>
-        {loading ? <EmptyState variant="row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</EmptyState> : null}
+        {loading ? <LoadingState variant="row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</LoadingState> : null}
         {formSchema ? (
           <>
             <InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), formSchema.capability_source_type], ["Revision", formSchema.source_revision], [i18nText("auto.f8ac48fdf176", {}, "application-platform"), formSchema.compatible_engine_instance_ids.length]]} />

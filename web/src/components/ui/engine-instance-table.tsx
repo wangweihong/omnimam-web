@@ -7,6 +7,7 @@ import { useToast } from "../ToastViewport";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { EmptyState } from "./empty-state";
+import { LoadingState } from "./loading-state";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { useTranslation } from "react-i18next";
 
@@ -167,7 +168,7 @@ function EngineInstanceTable({
           </div>
         );
       })}
-      {loading ? <EmptyState variant="row" inTable>{t("engine.loading")}</EmptyState> : null}
+      {loading ? <LoadingState variant="row" inTable>{t("engine.loading")}</LoadingState> : null}
       {!loading && engines.length === 0 ? <EmptyState variant="row" inTable>{emptyText || t("engine.empty")}</EmptyState> : null}
     </div>
   );

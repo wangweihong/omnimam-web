@@ -56,6 +56,7 @@ import { Card } from "../components/ui/card";
 import { DAGRunWorkbench } from "../components/ui/dag-run-workbench";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { EmptyState } from "../components/ui/empty-state";
+import { LoadingState } from "../components/ui/loading-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -247,7 +248,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
               <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
             </div>
             {loading && items.length === 0 ? (
-              <EmptyState variant="row" inTable className="task-loading-row"><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</EmptyState>
+              <LoadingState variant="row" inTable withIndicator><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</LoadingState>
             ) : items.length === 0 ? (
               <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
             ) : items.map((item, index) => (

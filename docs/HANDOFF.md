@@ -83,6 +83,17 @@ behavior must remain unchanged.
 5. Legacy CSS decreased from 10,313 to 10,306 lines (-7; cumulative Step 14
    reduction -90).
 
+### Step 14 LoadingState
+
+1. Added `LoadingState` as a composition of EmptyState so section, compact,
+   row, and table geometry remain single-owned.
+2. Migrated all loading-specific EmptyState branches in the shared tables and
+   Application Platform/Workflows callers without changing conditions or text.
+3. Replaced `.task-loading-row` with the explicit `withIndicator` Module
+   contract and removed the Legacy rule.
+4. Legacy CSS decreased from 10,306 to 10,300 lines (-6; cumulative Step 14
+   reduction -96).
+
 1. Audited every global first-batch `[data-slot]` rule and active scoped
    `button`, `input`, and `textarea` override against its real callers.
 2. Added explicit CVA differences while preserving all default variants:
@@ -122,16 +133,16 @@ foundation tokens, and business semantic visual tokens.
 
 ## Current in-progress work
 
-- Step 14 EmptyState implementation and validation are complete and ready for
-  its independent commit.
-- The worktree also contains the validation-generated
+- Step 14 EmptyState is committed independently as `4888f45`.
+- Step 14 LoadingState implementation and verification are complete and ready
+  for its independent commit.
+- The worktree contains the validation-generated
   `web/tsconfig.tsbuildinfo` change, which must not be included in the
   component commit.
-- Last successful action: full tests and all available i18n/Token checks
-  passed after production-browser light/dark verification.
-- Exact next action: commit EmptyState independently, then inventory
-  `.task-loading-row` and loading callers that currently share EmptyState
-  geometry and migrate LoadingState without changing request timing or copy.
+- Last successful action: production-browser transient loading check confirmed
+  flex centering, 8px gap, and inherited 28px row padding in light theme.
+- Exact next action: commit LoadingState independently, then inventory
+  `ApiErrorView`, `.error-box*`, and direct error callers for ErrorState.
 
 ## Files added, moved, or modified
 
@@ -153,6 +164,9 @@ foundation tokens, and business semantic visual tokens.
 - `web/src/components/ui/empty-state.module.css`
 - `web/src/components/ui/empty-state.test.tsx`
 - `web/src/components/ui/empty-state.tsx`
+- `web/src/components/ui/loading-state.module.css`
+- `web/src/components/ui/loading-state.test.tsx`
+- `web/src/components/ui/loading-state.tsx`
 - `web/src/components/ui/list-toolbar.module.css`
 - `web/src/components/ui/list.tsx`
 - `web/src/components/ui/panel.module.css`
@@ -310,6 +324,11 @@ worktree changes; do not overwrite them without reviewing ownership.
 - Production-browser checks confirmed table row empty state computes to block,
   28px padding, centered text, and a 1px semantic top border in light and dark
   themes. The original light theme preference was restored.
+- LoadingState `npm run typecheck`: passed.
+- LoadingState `npm test`: 43 files, 185 tests passed.
+- LoadingState all i18n/Token checks and `npm run build`: passed.
+- Production-browser transient loading check confirmed display flex, centered
+  alignment, 8px gap, and inherited 28px row padding.
 - `npm run typecheck`: passed.
 - Focused Step 12 tests: 2 files, 4 tests passed.
 - `npm test`: 41 files, 181 tests passed.
@@ -354,8 +373,8 @@ style-audit command/configuration, so those commands were not available to run.
 
 ## Exact recommended next step
 
-Commit the validated EmptyState migration independently, then inventory
-`.task-loading-row` and loading callers that share EmptyState geometry.
+Commit the validated LoadingState migration independently, then inventory
+`ApiErrorView`, `.error-box*`, and direct error callers for ErrorState.
 
 Next Prompt:
 

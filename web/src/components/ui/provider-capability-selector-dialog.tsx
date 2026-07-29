@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
 import { ListPagination, ListSearchField, ListShell, ListTableViewport, ListToolbar } from "@/components/ui/list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -149,7 +150,7 @@ function ProviderCapabilitySelectorDialog({
                   </div>
                 );
               })}
-              {loading ? <EmptyState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</EmptyState> : null}
+              {loading ? <LoadingState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</LoadingState> : null}
               {!loading && pageItems.length === 0 ? <EmptyState variant="row" inTable>{i18nText("providerCapability.noBindableCapabilities", {}, "application-platform")}</EmptyState> : null}
             </div>
           </ListTableViewport>

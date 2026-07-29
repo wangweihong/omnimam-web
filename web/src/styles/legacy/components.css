@@ -2512,12 +2512,6 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.task-loading-row{
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: center;
-}
 .task-actions{
   display: flex;
   gap: 6px;
