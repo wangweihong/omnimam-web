@@ -412,7 +412,7 @@ function TaskCenterRouteBoundary({ children, resetKey }: { children: ReactNode; 
     <ErrorBoundary
       key={resetKey}
       fallback={({ error, reset }) => (
-        <section className="task-center-page">
+        <section className="grid gap-4">
           <PageHeader title={`${translate("nav.taskCenter")} / ${translate("shell.pageError")}`} />
           <ApiErrorView error={error} title={translate("shell.pageUnavailable")} />
           <div>

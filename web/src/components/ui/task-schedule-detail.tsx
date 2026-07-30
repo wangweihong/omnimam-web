@@ -6,12 +6,14 @@ import "cronstrue/locales/zh_CN";
 
 import type { ScheduleExecution, ScheduleReconcileState, TaskSchedule } from "@omnimam/shared";
 import { getActiveLocale, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { StatusBadge } from "../StatusBadge";
 import { Button } from "./button";
 import { Card } from "./card";
 import { EmptyState } from "./empty-state";
 import { ListPagination, ListShell, ListTableViewport, ListToolbar } from "./list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import styles from "./task-schedule-detail.module.css";
 
 interface TaskScheduleDetailProps {
   schedule: TaskSchedule;
@@ -62,21 +64,21 @@ export function TaskScheduleDetail({
   };
 
   return (
-    <div className="task-schedule-detail">
-      <section className="task-schedule-identity" aria-labelledby="task-schedule-name">
-        <div className="task-schedule-identity-icon" aria-hidden="true"><CalendarClock /></div>
-        <div className="task-schedule-identity-copy">
-          <h2 id="task-schedule-name">{scheduleName(schedule)}</h2>
-          {schedule.description ? <p>{schedule.description}</p> : null}
+    <div className={styles.root}>
+      <section className={styles.identity} aria-labelledby="task-schedule-name">
+        <div className={styles.identityIcon} aria-hidden="true"><CalendarClock /></div>
+        <div className={styles.identityCopy}>
+          <h2 className={styles.identityTitle} id="task-schedule-name">{scheduleName(schedule)}</h2>
+          {schedule.description ? <p className={styles.identityDescription}>{schedule.description}</p> : null}
         </div>
-        <div className="task-schedule-identity-badges">
+        <div className={styles.identityBadges}>
           <StatusBadge value={schedule.status} />
-          <span className="task-schedule-mode-badge">{executionModeLabel(schedule.execution_mode)}</span>
-          <span className="task-schedule-mode-badge">{managementModeLabel(schedule.management_mode)}</span>
+          <span className={styles.modeBadge}>{executionModeLabel(schedule.execution_mode)}</span>
+          <span className={styles.modeBadge}>{managementModeLabel(schedule.management_mode)}</span>
         </div>
       </section>
 
-      <section className="task-schedule-summary-strip" aria-label={t("summaryTitle")}>
+      <section className={styles.summaryStrip} aria-label={t("summaryTitle")}>
         <SummaryMetric label={t("totalTriggered")} value={summary.total_triggered ?? 0} sublabel={t("historicalTotal")} tone="total" />
         <SummaryMetric label={t("success")} value={summary.success ?? 0} sublabel={(summary.failed ?? 0) > 0 ? t("successWithFailures") : t("runningNormally")} tone="good" />
         <SummaryMetric label={t("failed")} value={summary.failed ?? 0} sublabel={(summary.failed ?? 0) > 0 ? t("needsAttention") : t("noFailures")} tone="bad" />
@@ -85,9 +87,9 @@ export function TaskScheduleDetail({
         <SummaryMetric label={t("canceled")} value={summary.canceled ?? 0} sublabel={t("historicalTotal")} />
       </section>
 
-      <div className="task-schedule-primary-grid">
-        <Card className="task-schedule-panel task-schedule-config-panel">
-          <h3>{t("configuration")}</h3>
+      <div className={styles.primaryGrid}>
+        <Card className={styles.panel}>
+          <h3 className={styles.panelTitle}>{t("configuration")}</h3>
           <InfoSection title={t("scheduleSettings")} items={scheduleSettingItems(schedule, displayTimeZone)} />
           <InfoSection title={isReconcile ? t("reconcileSpec") : t("targetSettings")} items={executionSettingItems(schedule)} />
           <InfoSection title={t("retentionPolicy")} items={retentionItems(schedule)} />
@@ -98,14 +100,14 @@ export function TaskScheduleDetail({
           />
         </Card>
 
-        <Card className="task-schedule-panel task-schedule-latest-panel">
-          <h3>{t("latestExecution")}</h3>
+        <Card className={styles.panel}>
+          <h3 className={cn(styles.panelTitle, styles.latestPanelTitle)}>{t("latestExecution")}</h3>
           {latestExecution ? <LatestExecution execution={latestExecution} timeZone={displayTimeZone} hideSummaryJSON={engineHealthResults !== null} /> : <EmptyLatestExecution />}
           {isReconcile ? (
-            <section className="task-schedule-panel-section">
-              <h4>{t("reconcileState")}</h4>
-              {reconcileLoading && !reconcileState ? <div className="task-schedule-inline-state">{t("loadingReconcileState")}</div> : null}
-              {reconcileError && !reconcileState ? <div className="task-schedule-inline-error" role="status">{t("reconcileStateUnavailable")}</div> : null}
+            <section className={styles.panelSection}>
+              <h4 className={cn(styles.panelSectionTitle, styles.latestSectionTitle)}>{t("reconcileState")}</h4>
+              {reconcileLoading && !reconcileState ? <div className={styles.inlineState}>{t("loadingReconcileState")}</div> : null}
+              {reconcileError && !reconcileState ? <div className={styles.inlineError} role="status">{t("reconcileStateUnavailable")}</div> : null}
               {reconcileState ? <InfoGrid items={reconcileStateItems(reconcileState, displayTimeZone)} /> : null}
             </section>
           ) : null}
@@ -114,8 +116,8 @@ export function TaskScheduleDetail({
 
       {engineHealthResults ? <EngineHealthResults execution={latestExecution!} results={engineHealthResults} timeZone={displayTimeZone} /> : null}
 
-      <ListShell className="task-schedule-history-shell">
-        <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("executionHistory")}</strong><span>{t("historyCount", { count: executionTotal })}</span></div>}>
+      <ListShell>
+        <ListToolbar leading={<div className={styles.historyTitle}><strong>{t("executionHistory")}</strong><span className={styles.historyCount}>{t("historyCount", { count: executionTotal })}</span></div>}>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" type="button" aria-label={t("refreshHistory")} disabled={historyLoading} onClick={onRefreshHistory}>
@@ -145,21 +147,22 @@ export function TaskScheduleDetail({
 }
 
 function SummaryMetric({ label, value, sublabel, tone = "neutral" }: { label: string; value: number; sublabel: string; tone?: "neutral" | "total" | "good" | "bad" | "warning" | "active" }) {
-  return <div className={`task-schedule-summary-metric is-${tone}${value === 0 ? " is-zero" : ""}`}><span className="task-schedule-summary-label">{label}</span><strong>{value}</strong><span className="task-schedule-summary-sublabel">{sublabel}</span></div>;
+  const toneClass = { neutral: undefined, total: styles.toneTotal, good: styles.toneGood, bad: styles.toneBad, warning: styles.toneWarning, active: styles.toneActive }[tone];
+  return <div className={cn(styles.summaryMetric, toneClass, value === 0 && styles.zeroValue)}><span className={styles.summaryLabel}>{label}</span><strong>{value}</strong><span className={styles.summarySublabel}>{sublabel}</span></div>;
 }
 
 function InfoSection({ title, items }: { title: string; items: InfoItem[] }) {
-  return <section className="task-schedule-panel-section"><h4>{title}</h4><InfoGrid items={items} /></section>;
+  return <section className={styles.panelSection}><h4 className={styles.panelSectionTitle}>{title}</h4><InfoGrid items={items} /></section>;
 }
 
 function InfoGrid({ items, className }: { items: InfoItem[]; className?: string }) {
-  return <div className={`task-schedule-info-grid${className ? ` ${className}` : ""}`}>{items.map((item) => <InfoItemView key={item.label} item={item} />)}</div>;
+  return <div className={cn(styles.infoGrid, className)}>{items.map((item) => <InfoItemView key={item.label} item={item} />)}</div>;
 }
 
 interface InfoItem { label: string; value: ReactNode; mono?: boolean; }
 
 function InfoItemView({ item }: { item: InfoItem }) {
-  return <div className="task-schedule-info-item"><span>{item.label}</span><strong className={item.mono ? "is-mono" : undefined} title={typeof item.value === "string" ? item.value : undefined}>{item.value}</strong></div>;
+  return <div className={styles.infoItem}><span className={styles.infoLabel}>{item.label}</span><strong className={cn(styles.infoValue, item.mono && styles.monoValue)} title={typeof item.value === "string" ? item.value : undefined}>{item.value}</strong></div>;
 }
 
 function LatestExecution({ execution, timeZone, hideSummaryJSON }: { execution: ScheduleExecution; timeZone: string; hideSummaryJSON: boolean }) {
@@ -186,8 +189,8 @@ function LatestExecution({ execution, timeZone, hideSummaryJSON }: { execution: 
   ];
 
   return <>
-    <section className="task-schedule-panel-section task-schedule-latest-section">
-      <InfoGrid className="task-schedule-latest-grid" items={[...baseItems, ...targetItems, { label: t("reason"), value: execution.reason || "-" }]} />
+    <section className={cn(styles.panelSection, styles.latestSection)}>
+      <InfoGrid className={styles.latestGrid} items={[...baseItems, ...targetItems, { label: t("reason"), value: execution.reason || "-" }]} />
     </section>
     {hideSummaryJSON ? null : <JsonDetails title={t("executionSummary")} value={summary?.summary} />}
   </>;
@@ -216,11 +219,11 @@ function EngineHealthResults({ execution, results, timeZone }: { execution: Sche
     ? t("instanceResultsVisibleCount", { visible: results.items.length, total: results.total })
     : t("instanceResultsCount", { count: results.total });
   return (
-    <ListShell className="task-schedule-instance-shell">
-      <ListToolbar leading={<div className="task-schedule-history-title"><strong>{t("instanceResults")}</strong><span>{countText}</span></div>} />
+    <ListShell>
+      <ListToolbar leading={<div className={styles.historyTitle}><strong>{t("instanceResults")}</strong><span className={styles.historyCount}>{countText}</span></div>} />
       <ListTableViewport>
-        <div className="table task-schedule-instance-table">
-          <div className="table-head task-schedule-instance-row"><span>{t("sequence")}</span><span>{t("instance")}</span><span>{t("engineType")}</span><span>{t("checkResult")}</span><span>{t("healthStatus")}</span><span>{t("checkedAt")}</span><span>{t("failureReason")}</span></div>
+        <div className={styles.instanceTable}>
+          <div className={cn("table-head", styles.instanceRow)}><span>{t("sequence")}</span><span>{t("instance")}</span><span>{t("engineType")}</span><span>{t("checkResult")}</span><span>{t("healthStatus")}</span><span>{t("checkedAt")}</span><span>{t("failureReason")}</span></div>
           {results.items.map((item, index) => <EngineHealthResultRow key={item.id || `${item.name}-${index}`} item={item} index={index} timeZone={timeZone} />)}
         </div>
       </ListTableViewport>
@@ -233,30 +236,30 @@ function EngineHealthResultRow({ item, index, timeZone }: { item: EngineHealthRe
   const resultLabel = item.result === "FAILED" ? t("checkFailed") : item.result === "SUCCESS" ? t("checkSucceeded") : t("checkDeferred");
   const healthStatus = <StatusBadge value={item.healthStatus} />;
   return (
-    <div className="table-row task-schedule-instance-row">
+    <div className={cn(styles.dataRow, styles.instanceRow)}>
       <span className="table-sequence-cell">{index + 1}</span>
       <span><strong>{item.name || "-"}</strong></span>
       <span>{item.engineType || "-"}</span>
       <span><StatusBadge tone={resultTone} label={resultLabel} /></span>
       <span>{item.changed ? <Tooltip><TooltipTrigger asChild><span tabIndex={0}>{healthStatus}</span></TooltipTrigger><TooltipContent>{t("previousHealthStatus", { status: getStatusLabel(item.previousHealthStatus) })}</TooltipContent></Tooltip> : healthStatus}</span>
       <span>{formatScheduleDateTime(item.checkedAt, timeZone)}</span>
-      <span className={item.failureSummary ? "task-schedule-instance-failure" : undefined} title={item.failureSummary}>{item.failureSummary || "-"}</span>
+      <span className={item.failureSummary ? styles.instanceFailure : undefined} title={item.failureSummary}>{item.failureSummary || "-"}</span>
     </div>
   );
 }
 
 function EmptyLatestExecution() {
-  return <div className="task-schedule-empty"><CalendarClock aria-hidden="true" /><strong>{t("noLatestExecution")}</strong></div>;
+  return <div className={styles.empty}><CalendarClock aria-hidden="true" /><strong>{t("noLatestExecution")}</strong></div>;
 }
 
 function JsonDetails({ title, value }: { title: string; value: unknown }) {
   if (!isVisibleJSON(value)) return null;
-  return <details className="task-schedule-json"><summary>{title}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>;
+  return <details className={styles.jsonDetails}><summary>{title}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>;
 }
 
 function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, displayTimeZone, onSelectExecution }: { schedule: TaskSchedule; executions: ScheduleExecution[]; selectedExecutionID?: string | null; displayTimeZone: string; onSelectExecution: (executionID: string) => void }) {
   const isReconcile = schedule.execution_mode === "RECONCILE";
-  const className = `table task-schedule-history-table ${isReconcile ? "is-reconcile" : "is-materialized"}`;
+  const className = cn(styles.historyTable, isReconcile ? styles.reconcileTable : styles.materializedTable);
   return (
     <div className={className}>
       {isReconcile ? <ReconcileHistoryHeader /> : <MaterializedHistoryHeader />}
@@ -270,7 +273,7 @@ function ExecutionHistoryTable({ schedule, executions, selectedExecutionID, disp
 }
 
 function ReconcileHistoryHeader() {
-  return <div className="table-head task-schedule-history-row"><span>{t("sequence")}</span><span>{t("executionID")}</span><span>{t("status")}</span><span>{t("scheduledAt")}</span><span>{t("scanned")}</span><span>{t("findings")}</span><span>{t("actionsCreated")}</span><span>{t("duration")}</span><span>{t("checkpointAdvanced")}</span><span>{t("cycleCompleted")}</span><span>{t("completedAt")}</span><span>{t("reason")}</span></div>;
+  return <div className={cn("table-head", styles.historyRow)}><span>{t("sequence")}</span><span>{t("executionID")}</span><span>{t("status")}</span><span>{t("scheduledAt")}</span><span>{t("scanned")}</span><span>{t("findings")}</span><span>{t("actionsCreated")}</span><span>{t("duration")}</span><span>{t("checkpointAdvanced")}</span><span>{t("cycleCompleted")}</span><span>{t("completedAt")}</span><span>{t("reason")}</span></div>;
 }
 
 function ReconcileHistoryRow({ execution, index, selected, timeZone, onSelect }: { execution: ScheduleExecution; index: number; selected: boolean; timeZone: string; onSelect: () => void }) {
@@ -279,7 +282,7 @@ function ReconcileHistoryRow({ execution, index, selected, timeZone, onSelect }:
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(); }
   };
   return (
-    <div className={`table-row task-schedule-history-row clickable${selected ? " selected" : ""}`} role="button" tabIndex={0} onClick={onSelect} onKeyDown={onKeyDown}>
+    <div className={cn(styles.dataRow, styles.historyRow, styles.interactiveRow, selected && styles.selectedRow)} role="button" tabIndex={0} onClick={onSelect} onKeyDown={onKeyDown}>
       <span className="table-sequence-cell">{index + 1}</span>
       <ExecutionIdentity execution={execution} />
       <span><StatusBadge value={execution.status} /></span>
@@ -329,7 +332,7 @@ function stringValue(value: unknown) {
 }
 
 function MaterializedHistoryHeader() {
-  return <div className="table-head task-schedule-history-row"><span>{t("sequence")}</span><span>{t("executionID")}</span><span>{t("status")}</span><span>{t("scheduledAt")}</span><span>{t("target")}</span><span>{t("triggeredAt")}</span><span>{t("completedAt")}</span><span>{t("reason")}</span></div>;
+  return <div className={cn("table-head", styles.historyRow)}><span>{t("sequence")}</span><span>{t("executionID")}</span><span>{t("status")}</span><span>{t("scheduledAt")}</span><span>{t("target")}</span><span>{t("triggeredAt")}</span><span>{t("completedAt")}</span><span>{t("reason")}</span></div>;
 }
 
 function MaterializedHistoryRow({ execution, index, selected, timeZone }: { execution: ScheduleExecution; index: number; selected: boolean; timeZone: string }) {
@@ -340,7 +343,7 @@ function MaterializedHistoryRow({ execution, index, selected, timeZone }: { exec
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
   } : undefined;
   return (
-    <div className={`table-row task-schedule-history-row${open ? " clickable" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={onKeyDown}>
+    <div className={cn(styles.dataRow, styles.historyRow, open && styles.interactiveRow, selected && styles.selectedRow)} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={onKeyDown}>
       <span className="table-sequence-cell">{index + 1}</span>
       <ExecutionIdentity execution={execution} />
       <span><StatusBadge value={execution.status} /></span>
@@ -354,11 +357,11 @@ function MaterializedHistoryRow({ execution, index, selected, timeZone }: { exec
 }
 
 function ExecutionIdentity({ execution }: { execution: ScheduleExecution }) {
-  return <span><strong className="is-mono">{execution.id}</strong></span>;
+  return <span><strong className={styles.monoValue}>{execution.id}</strong></span>;
 }
 
 function ReasonCell({ reason }: { reason?: string }) {
-  return <span className={reason ? "task-schedule-history-reason" : undefined} title={reason}>{reason || "-"}</span>;
+  return <span className={reason ? styles.historyReason : undefined} title={reason}>{reason || "-"}</span>;
 }
 
 function scheduleSettingItems(schedule: TaskSchedule, displayTimeZone: string): InfoItem[] {
@@ -381,9 +384,9 @@ function scheduleSettingItems(schedule: TaskSchedule, displayTimeZone: string): 
 function CronExpressionValue({ expression, scheduleTimeZone }: { expression?: string; scheduleTimeZone: string }) {
   if (!expression) return <>-</>;
   return (
-    <span className="task-schedule-cron-value">
-      <code>{expression}</code>
-      <small className="task-schedule-cron-description">（{describeCron(expression)} · {scheduleTimeZone || "UTC"}）</small>
+    <span className={styles.cronValue}>
+      <code className={styles.cronCode}>{expression}</code>
+      <small className={styles.cronDescription}>（{describeCron(expression)} · {scheduleTimeZone || "UTC"}）</small>
     </span>
   );
 }

@@ -2,131 +2,140 @@
 
 ## Current goal and status
 
-Migrate the Asset Library workspace at `/assets/library` together with its
-Collections workspace at `/assets/collections` from global Legacy CSS
-ownership to an Asset Library page-family CSS Module while preserving behavior
-and visual output. Asset detail, Artifacts, Recycle Bin, and other modules are
-out of scope.
+Migrate the complete Task Center page family from global Legacy CSS ownership
+to scoped CSS Modules without changing released product semantics, API
+contracts, typography metrics, or font resources. Unrelated modules remain out
+of scope.
 
-Status: complete. The scoped implementation, full automated verification, and
-requested desktop browser verification are complete.
+Status: complete. Implementation, automated verification, and requested
+desktop browser verification are complete. Mobile verification was excluded by
+the user's latest instruction.
 
 ## Work completed in this session
 
-- Read `skills/ssot-product-workflow/SKILL.md`, `web/AGENTS.md`, and the
-  OmniMAM design-system skill.
-- Confirmed the pinned SSOT commit matches `SSOT_VERSION` at
-  `d941878d9d32c023e4e1b6fa06693a57bf48afc3` (`spec-v1.8.1`).
-- Read `ssot/GLOBAL_CONTEXT.md`, `ssot/CONTEXT_MAP.md`, the Asset Library
-  domain context, and relevant Asset Library S1 sections for statuses,
-  search/filtering, deletion, frontend behavior, and stable business rules.
-- Classified the task as a behavior-preserving page style migration. No API,
-  permission, business-state, data-flow, or font-resource change is allowed.
-- Inspected both page implementations, their rendered component boundaries,
-  every relevant Legacy selector, and all call sites.
-- Added `AssetLibrary.module.css` for the two allowed workspaces and replaced
-  their page-owned global class names.
-- Added an explicit reusable `Button` selected CVA variant for the shared
-  Asset Library filter state.
-- Moved narrow-screen shell integration to the layout owner and removed the
-  two Legacy `:has(...)` page probes.
-- Deleted 274 Legacy CSS lines and lowered only the affected style-audit
-  baseline budgets.
+- Read the repository SSOT workflow, Web rules, OmniMAM design-system skill,
+  matching pinned SSOT (`spec-v1.8.1`, commit `d941878d9d32c023e4e1b6fa06693a57bf48afc3`),
+  Global/Context Map, Task Center context, and complete released Task Center S1.
+- Read `TaskCenter.tsx`, `TaskScheduleDetail`, their tests, all relevant Legacy
+  selectors, and every TSX call site before deciding ownership.
+- Added a page Module for Task Center and a component Module for the dedicated
+  schedule detail; shared DAG workbench internals remain outside this migration.
+- Replaced Task Center-owned global class names and updated tests to use stable
+  roles, slots, and visible content instead of removed Legacy classes.
+- Deleted 624 Legacy lines and changed one remaining shared focus declaration
+  to a Token, for a net Legacy reduction of 623 lines.
+- Replaced three concrete monospace fallback stacks with `var(--font-code)`.
+- Removed the migrated schedule `!important` and lowered only improved style
+  audit budgets.
+- Corrected the existing Tailwind `.table-row` collision by making Task Center
+  Module data rows own their grid layout instead of consuming the colliding
+  global utility class.
 
 ## Current in-progress work
 
-- None for this task.
+- None for this migration.
 
-Last successful action: desktop light/dark browser verification passed for the
-Asset Library and Collections workspaces, including loading, empty, selected,
-disabled/read-only, and collection-not-visible states.
+Last successful action: final typecheck, lint/style governance, all tests,
+production build, diff checks, metrics, and desktop browser checks passed.
 
 ## Files added, modified, renamed, or removed
 
-- Added: `web/src/pages/AssetLibrary.module.css`.
-- Modified: `web/src/pages/Assets.tsx`,
-  `web/src/pages/AssetCollections.tsx`, `web/src/components/ui/button.tsx`,
-  `web/src/App.tsx`, `web/src/styles/layout/index.css`,
-  `web/src/styles/legacy/components.css`, `web/src/styles/tokens.css`,
-  `web/src/styles/theme.css`, `web/scripts/style-audit-baseline.json`, and
-  `docs/HANDOFF.md`.
-- No file was renamed or removed. Generated `tsconfig.tsbuildinfo` churn from
-  verification was restored after the successful checks.
+- Added: `web/src/pages/TaskCenter.module.css`.
+- Added: `web/src/components/ui/task-schedule-detail.module.css`.
+- Modified: `web/src/pages/TaskCenter.tsx`.
+- Modified: `web/src/components/ui/task-schedule-detail.tsx`.
+- Modified: `web/src/pages/TaskCenter.test.tsx`.
+- Modified: `web/src/App.tsx`.
+- Modified: `web/src/styles/legacy/components.css`.
+- Modified: `web/src/styles/tokens.css`.
+- Modified: `web/scripts/style-audit-baseline.json`.
+- Modified: `docs/HANDOFF.md`.
+- No file was renamed or removed. Generated `tsconfig.tsbuildinfo` churn was
+  removed after verification.
 
 ## Key architectural or design decisions
 
-- Scope is the `Assets` component in `web/src/pages/Assets.tsx` and
-  `AssetCollectionsPage` in `web/src/pages/AssetCollections.tsx`, per the
-  user's explicit addition of Collections. Other exports from `Assets.tsx`
-  remain out of scope.
-- Use one shared page-family Module for the two allowed workspaces because they
-  share filter, footer, summary, and card-size styles. Do not duplicate those
-  declarations in separate page Modules.
-- Keep `collection-workspace.tsx` component-owned browser, tree, dialog, and
-  quick-detail selectors out of this migration.
-- Move only the route-aware narrow-screen shell integration to the existing
-  layout owner; remove the Legacy `:has(...)` page probes it replaces.
-- Preserve all existing font sizes, weights, line heights, UI states,
-  responsive behavior, and light/dark appearance.
-- Reuse existing semantic Tokens. Add a Token only if no semantically correct
-  existing Token can preserve the current value.
+- Treat the four Task Center list routes, generic resource details, schedule
+  details, edit dialog, and route error boundary as one Task Center page family.
+- Give page-owned rules to `TaskCenter.module.css` under `@layer pages` and the
+  dedicated schedule component rules to its colocated Module under
+  `@layer components`.
+- Keep generic `task-detail-*`, `task-actions`, table/state/form primitives, and
+  DAG workbench rules in Legacy because unrelated pages still call them.
+- Preserve all existing font sizes, weights, and line heights. Use semantic
+  font roles only.
+- Add four narrowly scoped Tokens to preserve exact zero-radius, no-shadow,
+  selected-row shadow, and focus-outline values without moving hardcoded debt
+  into business CSS.
 
 ## API, schema, dependency, or configuration changes
 
-- No API, schema, dependency, permission, feature flag,
-  generated client, business status, or font resource/loading change.
-- Added Asset Library semantic style Tokens for selected filter foreground,
-  selected hover surface, selected underline shadow, workspace footer shadow,
-  breadcrumb radius, and light/dark breadcrumb link foreground.
-- Lowered only the improved Legacy budgets in
-  `web/scripts/style-audit-baseline.json`.
+- No API, schema, generated client, dependency, permission, feature flag,
+  business state, or i18n contract change.
+- Added CSS Tokens: `--radius-none`, `--shadow-none`,
+  `--shadow-task-schedule-history-selected`, and
+  `--table-row-focus-outline-color`.
+- No theme source color changed; the shared table-row focus selector consumes
+  the new Token with the same computed value.
+- No font resource, `@font-face`, preload, URL, or font loading change.
 
 ## Verification performed and remaining checks
 
 - `npm run typecheck`: passed.
 - `npm run lint`: passed, including Stylelint, Token checks, ownership tests,
   parser audit tests, and the lowered increase-only style audit.
+- ESLint is unavailable: the package has no ESLint executable, dependency,
+  configuration, or script.
 - `npm test`: passed, 46 files and 195 tests.
 - `npm run build`: passed; existing large chunk warnings remain.
-- ESLint could not be run because the package has no ESLint executable,
-  dependency, configuration, or script.
-- Desktop browser verification at `http://127.0.0.1:4176` passed for both
-  workspaces in light/dark themes. Loading, empty, selected filter,
-  disabled/read-only permission, hidden collection-management action, and
-  collection-not-visible states were exercised. The existing error component
-  and error branches were inspected but no live network failure was forced.
-- Breadcrumb hover/focus rules and Button selected/disabled rules were
-  inspected; selected and disabled computed states were verified live.
-- Mobile/responsive browser verification was intentionally skipped per the
-  user's latest instruction. Existing responsive declarations were preserved.
 - `git diff --check`: passed.
-- Metrics: Legacy CSS 8,162 -> 7,888 (-274); `!important` 32 -> 32 (0);
-  hard-coded CSS colors 338 -> 334 (-4); concrete `font-family` 12 -> 12 (0).
-  Legacy radius debt 191 -> 190 and shadow debt 49 -> 47; business debt did
-  not increase.
-- Font resources remain unchanged: zero `@font-face` and zero font resource
-  URLs before and after. No desktop visual difference was observed.
+- Desktop browser checks passed for light/dark Atomic Task lists, Task Group,
+  DAG Group, Schedule lists, schedule detail, loading, empty, blocking error,
+  selected, focus-visible, and disabled states.
+- Desktop rows computed as `display: grid`; selected schedule history computed
+  with the expected background/inset shadow and focus-visible outline.
+- Live DAG detail follow-up inspection was blocked by the in-app browser URL
+  policy; existing DAG workbench automated tests passed in the full suite.
+- Mobile layout was not included in final verification per user instruction.
+- Metrics: Legacy CSS `7888 -> 7265` (-623); `!important 32 -> 31` (-1);
+  hardcoded hex colors `259 -> 259` (0); color functions `75 -> 75` (0);
+  concrete/hardcoded `font-family 12 -> 9` (-3).
+- Font resources remain unchanged at zero `@font-face` and zero font URLs.
+
+## Deleted Legacy selectors
+
+- Task Center page/list: `.task-center-page*`, `.task-resource-table*`,
+  `.task-source-link`, `.task-run-row*`, and `.task-detail-actions`.
+- Schedule edit/detail: `.task-schedule-edit-*` and all migrated
+  `.task-schedule-*` identity, summary, panel, info, cron, JSON, state,
+  instance, history, selected, and responsive selectors.
+- Resource detail: `.task-structure-warning*`, `.task-related-table*`,
+  `.task-output-*`, `.task-representation-*`, and `.task-dag-detail-page`.
+- Shared generic selectors with external callers were intentionally retained.
 
 ## Outstanding tasks
 
-- None for this task.
+- None for the requested style migration.
+- A separate permission task should decide whether direct Task Center routes
+  must show a dedicated permission-denied state before calling list APIs.
 
 ## Known issues and risks
 
-- Asset Library-looking selectors owned by nested shared Asset/Collection
-  components remain Legacy and cannot be deleted in this page migration.
-- The existing `AssetBrowser` emits a React `flushSync`-inside-lifecycle
-  development warning on both workspace routes. It predates and is unrelated
-  to this style migration.
-- Existing Electron CSP and React Router future-flag warnings remain.
+- Pre-existing permission gap: with no Task Center permissions, navigation is
+  hidden, but direct Atomic/Group list URLs still render cancel/retry actions
+  because the list branch does not check `canOperateAtomic` or
+  `canOperateGroups`. Backend authorization remains authoritative. This was
+  observed and intentionally not changed in the style-only migration.
+- The row layout now visually differs from the pre-migration broken state:
+  Task Center data rows are correctly aligned to their grid headers instead of
+  being overridden by Tailwind's `.table-row` display utility. Typography and
+  all business behavior remain unchanged.
 - Production build still reports existing large chunk warnings.
-- Mobile layout was not visually checked at the user's request.
 
 ## Exact recommended next step
 
-Review the scoped diff and commit it. Any migration of nested Asset Browser,
-Collection Folder Browser, tree dialog, quick-detail, Asset Viewer, detail,
-Artifacts, or Recycle Bin styles must be a separate task.
+Review and commit the scoped migration. Handle the direct-route permission gap
+as a separate behavior task with Task Center S1/S2 permission verification.
 
 Next Prompt:
 

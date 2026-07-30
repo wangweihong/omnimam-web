@@ -75,6 +75,8 @@ import { queryKeys } from "../shared/query-keys";
 import { createUUID } from "../shared/uuid";
 
 import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import styles from "./TaskCenter.module.css";
 import { buildScheduleCron, parseScheduleFrequency, type ScheduleFrequency } from "./task-schedule-frequency";
 
 const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNNING", "RETRYING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"];
@@ -197,7 +199,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const statuses = view === "atomic" ? atomicStatuses : view === "schedules" ? scheduleStatuses : groupStatuses;
 
   return (
-    <section className="task-center-page">
+    <section className={styles.root}>
       <PageHeader title={i18nText("auto.b910b62fc86e", {
         value0: viewLabel(view)
       }, "task-center")} />
@@ -243,8 +245,8 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
           </Tooltip>
         </ListToolbar>
         <ListTableViewport>
-          <div className={`table task-resource-table task-resource-${view}`} aria-busy={loading}>
-            <div className="table-head task-resource-table-row">
+          <div className={styles.resourceTable} aria-busy={loading}>
+            <div className={cn("table-head", styles.resourceRow)}>
               <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
             </div>
             {loading && items.length === 0 ? (
@@ -252,14 +254,14 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
             ) : items.length === 0 ? (
               <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
             ) : items.map((item, index) => (
-              <div className="table-row task-resource-table-row task-run-row" key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
+              <div className={cn(styles.dataRow, styles.resourceRow, styles.interactiveRow)} key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
                 <span className="table-sequence-cell">{index + 1}</span>
                 <span><strong>{resourceName(item)}</strong>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
                 <span><StatusBadge value={item.status} /></span>
-                <span className={hasInvalidDAGStructure(view, item) ? "task-structure-anomaly" : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
+                <span className={hasInvalidDAGStructure(view, item) ? styles.structureAnomaly : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
                 <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
                 <span>{formatTime(item.created_at)}</span>
-                <span className="task-actions" onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
+                <span className={styles.actions} onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
               </div>
             ))}
           </div>
@@ -367,25 +369,25 @@ export function TaskResourceDetail(props: TaskPermissions) {
   const confirmCopy = confirm ? confirmationCopy(confirm) : null;
   const canOperate = view === "atomic" ? props.canOperateAtomic : view === "schedules" ? props.canManageSchedules : props.canOperateGroups;
   const headerActions = useMemo(() => resource ? (
-    <div className="task-detail-actions">
+    <div className={styles.detailActions}>
       <Button variant="outline" type="button" onClick={() => navigate(`/task-center/${view}${location.search}`)}><ArrowLeft />{i18nText("auto.c5fa86d789d3", {}, "task-center")}</Button>
       {canOperate ? renderActions(view, resource, (action) => { setActionError(null); setConfirm(confirmState(action, view, resource)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}
     </div>
   ) : null, [canOperate, location.search, navigate, props.canAdministerSystemSchedules, resource, view]);
 
   return (
-    <section className={`task-center-page${useDAGWorkbench ? " is-dag-workbench" : ""}`}>
+    <section className={cn(styles.root, useDAGWorkbench && styles.dagWorkbenchRoot)}>
       <PageHeader title={useDAGWorkbench && resource ? i18nText("dagWorkbench.pageTitle", { name: resourceName(resource) }, "task-center") : i18nText("auto.25e6348fde82", {
         value0: viewLabel(view)
       }, "task-center")} actions={headerActions} />
       <ApiErrorView error={error} title={i18nText("auto.02800ac9daf8", {
         value0: viewLabel(view)
       }, "task-center")} />
-      {loading && !resource ? <div className="task-detail-loading"><LoaderCircle className="animate-spin" />{i18nText("auto.ca09512c9586", {}, "task-center")}</div> : null}
+      {loading && !resource ? <div className={styles.detailLoading}><LoaderCircle className="animate-spin" />{i18nText("auto.ca09512c9586", {}, "task-center")}</div> : null}
       {resource && useDAGWorkbench ? (
-        <div className="task-dag-detail-page">
+        <div className={styles.dagDetailPage}>
           {hasInvalidDAGStructure(view, resource) ? (
-            <div className="task-structure-warning" role="alert">
+            <div className={styles.structureWarning} role="alert">
               <strong>{i18nText("auto.565b6e87aeaa", {}, "task-center")}</strong>
               <span>{i18nText("auto.2e4dffdc91dd", {}, "task-center")}{resource.id}</span>
             </div>
@@ -415,8 +417,8 @@ export function TaskResourceDetail(props: TaskPermissions) {
           onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }}
         />
       ) : resource ? (
-        <div className="task-detail-layout">
-          <Card className="task-detail-control">
+        <div className={styles.detailLayout}>
+          <Card className={styles.detailControl}>
             <h3>{resourceName(resource)}</h3>
             <StatusBadge value={resource.status} />
             <Detail label="ID" value={resource.id} />
@@ -425,22 +427,22 @@ export function TaskResourceDetail(props: TaskPermissions) {
             <Detail label={i18nText("auto.d07d0744b393", {}, "task-center")} value={formatTime(resource.created_at)} />
             <Detail label={i18nText("auto.fb943f9f0ebe", {}, "task-center")} value={formatTime(resource.updated_at)} />
           </Card>
-          <div className="task-detail-main">
-            <Card className="task-detail-section">
+          <div className={styles.detailMain}>
+            <Card className={styles.detailSection}>
               <h3>{i18nText("auto.27f33ee19dfa", {}, "task-center")}</h3>
               {hasInvalidDAGStructure(view, resource) ? (
-                <div className="task-structure-warning" role="alert">
+                <div className={styles.structureWarning} role="alert">
                   <strong>{i18nText("auto.565b6e87aeaa", {}, "task-center")}</strong>
                   <span>{i18nText("auto.2e4dffdc91dd", {}, "task-center")}{resource.id}</span>
                 </div>
               ) : null}
-              <div className="task-detail-grid">{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
+              <div className={styles.detailGrid}>{detailFields(view, resource).map(([label, value]) => <Detail key={label} label={label} value={value} />)}</div>
             </Card>
-            <Card className="task-detail-section">
+            <Card className={styles.detailSection}>
               <h3>{relatedTitle(view)}</h3>
               <ListTableViewport>
-                <div className="table task-related-table">
-                  <div className="table-head task-related-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{view === "schedules" ? i18nText("auto.9c3d465b9a6e", {}, "task-center") : i18nText("auto.5518a5fec928", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{view === "atomic" ? i18nText("auto.673174ac5564", {}, "task-center") : view === "schedules" ? i18nText("auto.17ee10c91cdc", {}, "task-center") : i18nText("auto.4081364146ca", {}, "task-center")}</span><span>{i18nText("auto.d7ea8f7a7dba", {}, "task-center")}</span><span>{i18nText("auto.85af4fe76c2a", {}, "task-center")}</span></div>
+                <div className={styles.relatedTable}>
+                  <div className={cn("table-head", styles.relatedRow)}><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{view === "schedules" ? i18nText("auto.9c3d465b9a6e", {}, "task-center") : i18nText("auto.5518a5fec928", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{view === "atomic" ? i18nText("auto.673174ac5564", {}, "task-center") : view === "schedules" ? i18nText("auto.17ee10c91cdc", {}, "task-center") : i18nText("auto.4081364146ca", {}, "task-center")}</span><span>{i18nText("auto.d7ea8f7a7dba", {}, "task-center")}</span><span>{i18nText("auto.85af4fe76c2a", {}, "task-center")}</span></div>
                   {related.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{relatedTitle(view)}</EmptyState> : related.map((item, index) => <RelatedRow key={item.id} item={item} index={index} selected={"schedule_id" in item && item.id === requestedExecutionID} navigate={navigate} />)}
                 </div>
               </ListTableViewport>
@@ -538,14 +540,14 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
   const artifacts = output.artifact_refs ?? [];
   const representations = output.representation_refs ?? [];
   return (
-    <Card className="task-detail-section">
+    <Card className={styles.detailSection}>
       <h3>{i18nText("auto.7b64572ec710", {}, "task-center")}</h3>
       {artifacts.length ? (
         <ListTableViewport>
-          <div className="table task-output-table">
-            <div className="table-head task-output-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.artifact", {}, "task-center")}</span><span>{i18nText("auto.281b1920c02b", {}, "task-center")}</span><span>{i18nText("auto.9f577a8cc31b", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span></div>
+          <div className={styles.outputTable}>
+            <div className={cn("table-head", styles.outputRow)}><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.artifact", {}, "task-center")}</span><span>{i18nText("auto.281b1920c02b", {}, "task-center")}</span><span>{i18nText("auto.9f577a8cc31b", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span></div>
             {artifacts.map((artifact, index) => (
-              <div className="table-row task-output-table-row" key={artifact.artifact_id}>
+              <div className={cn(styles.dataRow, styles.outputRow)} key={artifact.artifact_id}>
                 <span className="table-sequence-cell">{index + 1}</span><span>{artifact.artifact_id}</span><span>{artifact.output_key}</span><span>{artifact.sequence}</span>
                 <span><Button variant="link" size="xs" type="button" onClick={() => navigate(`/assets/artifacts?keyword=${encodeURIComponent(artifact.artifact_id)}`)}>{i18nText("auto.e2bac5ca2c76", {}, "task-center")}</Button></span>
               </div>
@@ -555,17 +557,17 @@ function TaskOutputSection({ output }: { output?: TaskOutput }) {
       ) : null}
       {representations.length ? (
         <ListTableViewport>
-          <div className="table task-representation-table">
-            <div className="table-head task-representation-table-row"><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.representation", {}, "task-center")}</span><span>{i18nText("auto.13acf57effe1", {}, "task-center")}</span><span>{i18nText("auto.3535c2f30d90", {}, "task-center")}</span><span>{i18nText("terminology.profile", {}, "task-center")}</span></div>
+          <div className={styles.representationTable}>
+            <div className={cn("table-head", styles.representationRow)}><span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("terminology.representation", {}, "task-center")}</span><span>{i18nText("auto.13acf57effe1", {}, "task-center")}</span><span>{i18nText("auto.3535c2f30d90", {}, "task-center")}</span><span>{i18nText("terminology.profile", {}, "task-center")}</span></div>
             {representations.map((representation, index) => (
-              <div className="table-row task-representation-table-row" key={representation.representation_id}>
+              <div className={cn(styles.dataRow, styles.representationRow)} key={representation.representation_id}>
                 <span className="table-sequence-cell">{index + 1}</span><span>{representation.representation_id}</span><span>{representation.asset_version_id}</span><span>{getAssetRepresentationTypeLabel(representation.representation_type)}</span><span>{representation.profile || "-"} · v{representation.profile_version}</span>
               </div>
             ))}
           </div>
         </ListTableViewport>
       ) : null}
-      {output.result ? <div className="task-output-result"><h4>{i18nText("auto.840671df953f", {}, "task-center")}</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
+      {output.result ? <div className={styles.outputResult}><h4>{i18nText("auto.840671df953f", {}, "task-center")}</h4><pre>{JSON.stringify(output.result, null, 2)}</pre></div> : null}
       {!artifacts.length && !representations.length && !output.result ? <EmptyState variant="row">{i18nText("auto.9a05c6938f11", {}, "task-center")}</EmptyState> : null}
     </Card>
   );
@@ -735,12 +737,12 @@ function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }
 function formatTime(value?: string) { return formatDateTime(value); }
 
-function Detail({ label, value }: { label: string; value: ReactNode }) { return <div className="task-detail-item"><span>{label}</span><strong>{value}</strong></div>; }
-function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className="task-detail-section"><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
+function Detail({ label, value }: { label: string; value: ReactNode }) { return <div className={styles.detailItem}><span>{label}</span><strong>{value}</strong></div>; }
+function JsonBlock({ title, value }: { title: string; value: unknown }) { if (value === undefined || value === null) return null; return <Card className={styles.detailSection}><h3>{title}</h3><pre>{JSON.stringify(value, null, 2)}</pre></Card>; }
 
 function ScheduleSourceLink({ source, navigate }: { source: ScheduleSourceSummary; navigate: ReturnType<typeof useNavigate> }) {
   const label = `${i18nText("auto.7ef169401e24", {}, "task-center")}${getTaskDisplayName({ name: source.schedule_name, nameI18n: source.schedule_name_i18n })}`;
-  return <Tooltip><TooltipTrigger asChild><Button className="task-source-link" variant="ghost" size="icon-xs" type="button" aria-label={label} onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}><CalendarClock /></Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
+  return <Tooltip><TooltipTrigger asChild><Button className={styles.sourceLink} variant="ghost" size="icon-xs" type="button" aria-label={label} onClick={(event) => { event.stopPropagation(); navigate(`/task-center/schedules/${encodeURIComponent(source.schedule_id)}?execution_id=${encodeURIComponent(source.schedule_execution_id)}`); }}><CalendarClock /></Button></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
 }
 
 function atomicTaskLink(summary: AtomicTaskSummary | null | undefined, fallbackID?: string) {
@@ -760,7 +762,7 @@ function RelatedRow({ item, index, selected, navigate }: { item: RelatedResource
   const open = targetPath ? () => navigate(targetPath) : undefined;
   const type = execution ? execution.execution_mode === "RECONCILE" ? i18nText("auto.841c708f26c1", {}, "task-center") : execution.target_summary?.type || execution.target_type || i18nText("auto.bf8522c63556", {}, "task-center") : relatedTypeValue(item);
   const typeDetail = execution ? relatedTypeValue(item) : "";
-  return <div className={`table-row task-related-table-row${open ? " task-run-row" : ""}${selected ? " selected" : ""}`} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong></span><span><StatusBadge value={item.status} /></span><span>{[type, typeDetail].filter(Boolean).join(" · ")}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
+  return <div className={cn(styles.dataRow, styles.relatedRow, open && styles.interactiveRow, selected && styles.selected)} role={open ? "button" : undefined} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={open ? (event) => handleRowKeyDown(event, open) : undefined}><span>{index + 1}</span><span><strong>{relatedName(item)}</strong></span><span><StatusBadge value={item.status} /></span><span>{[type, typeDetail].filter(Boolean).join(" · ")}</span><span>{relatedStartTime(item)}</span><span>{formatTime(item.completed_at)}</span></div>;
 }
 
 function scheduleTargetPath(execution: ScheduleExecution) {
@@ -826,8 +828,8 @@ function ReconcileScheduleEditDialog({ schedule, busy, error, onCancel, onSubmit
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent variant="panel" className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
         <DialogHeader><DialogTitle>{i18nText("auto.64a298585511", {}, "task-center")}</DialogTitle></DialogHeader>
-        <form className="task-schedule-edit-form" onSubmit={form.handleSubmit((values) => void onSubmit(values))}>
-          <div className="task-schedule-edit-body">
+        <form className={styles.scheduleEditForm} onSubmit={form.handleSubmit((values) => void onSubmit(values))}>
+          <div className={styles.scheduleEditBody}>
             <ApiErrorView error={error} title={i18nText("auto.18f966be6754", {}, "task-center")} />
             <FormSection title={i18nText("scheduleEdit.frequencySection", {}, "task-center")}>
               <FormGrid>

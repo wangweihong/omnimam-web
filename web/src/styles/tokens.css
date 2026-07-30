@@ -138,6 +138,7 @@
    * Radius primitives. 2px and 4px remain available for compact controls and
    * precision surfaces; the existing sm/md/lg/xl values are unchanged.
    */
+  --radius-none: 0;
   --radius-2xs:  2px;
   --radius-xs:   4px;
   --radius-sm:   6px;
@@ -146,6 +147,7 @@
   --radius-xl:   14px;
 
   /* Theme-aware shadow primitives shared by Tailwind utilities and CSS. */
+  --shadow-none: none;
   --shadow-xs: 0 1px 2px color-mix(in oklab, var(--ui-shadow-color) 8%, transparent);
   --shadow-sm: 0 1px 3px color-mix(in oklab, var(--ui-shadow-color) 10%, transparent);
   --shadow-md: 0 8px 24px color-mix(in oklab, var(--ui-shadow-color) 12%, transparent);
@@ -239,6 +241,8 @@
   --asset-selection-marquee-shadow: 0 0 0 1px rgba(255, 255, 255, .55), 0 4px 12px rgba(37, 99, 235, .18);
   --asset-selection-underline-shadow: inset 0 -2px 0 var(--asset-selection-border);
   --shadow-asset-workspace-footer: 0 -4px 12px color-mix(in oklab, var(--ui-foreground) 5%, transparent);
+  --shadow-task-schedule-history-selected: inset 3px 0 0 var(--accent);
+  --table-row-focus-outline-color: rgba(37, 99, 235, 0.18);
 
   /* Model-management capability and action roles. */
   --provider-control-border-hover: #c7cdd7;

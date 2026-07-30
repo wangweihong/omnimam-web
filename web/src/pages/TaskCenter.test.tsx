@@ -183,7 +183,7 @@ describe("Task Center localized resource names", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("素材派生补全巡检");
     expect(screen.getByText("用户自定义 application.execute")).toBeInTheDocument();
     expect(screen.queryByText("Generate system preview")).not.toBeInTheDocument();
-    const resourceRow = screen.getByText("生成系统预览").closest<HTMLElement>(".task-resource-table-row");
+    const resourceRow = screen.getByText("生成系统预览").closest<HTMLElement>('[role="button"]');
     expect(resourceRow).not.toBeNull();
     expect(within(resourceRow!).queryByText(atomicTask.id)).not.toBeInTheDocument();
   });
@@ -193,7 +193,7 @@ describe("Task Center localized resource names", () => {
     renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
 
     const scheduleName = await screen.findByText("素材派生补全巡检");
-    const scheduleRow = scheduleName.closest<HTMLElement>(".task-resource-table-row");
+    const scheduleRow = scheduleName.closest<HTMLElement>('[role="button"]');
     expect(scheduleRow).not.toBeNull();
     expect(scheduleRow).toHaveTextContent("生成素材派生");
   });
@@ -247,7 +247,7 @@ describe("Task Center localized resource names", () => {
       ["/task-center/schedules"]);
 
     const reconcileLabels = await screen.findAllByText(/轻量巡检/);
-    const scheduleRow = reconcileLabels[reconcileLabels.length - 1].closest<HTMLElement>(".task-resource-table-row");
+    const scheduleRow = reconcileLabels[reconcileLabels.length - 1].closest<HTMLElement>('[role="button"]');
     expect(scheduleRow).not.toBeNull();
     const actions = within(scheduleRow!).getByRole("button", { name: "操作调度计划 素材派生补全巡检" });
     fireEvent.pointerDown(actions, { button: 0, ctrlKey: false });
@@ -307,7 +307,7 @@ describe("Task Center localized resource names", () => {
     api.listTaskScheduleExecutions.mockResolvedValue({ total: 1, items: [scheduleExecution] });
     api.getTaskScheduleReconcileState.mockResolvedValue(reconcileState);
 
-    const view = renderTaskPage(
+    renderTaskPage(
       <Routes>
         <Route path="/task-center/:resourceType/:resourceId" element={<TaskResourceDetail canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />} />
       </Routes>,
@@ -322,13 +322,12 @@ describe("Task Center localized resource names", () => {
     expect(screen.getByText("调度时区")).toBeInTheDocument();
     expect(screen.getByText("显示时区")).toBeInTheDocument();
     expect(screen.getAllByText(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC").length).toBeGreaterThan(0);
-    const cronDescription = view.container.querySelector(".task-schedule-cron-description");
+    const cronDescription = screen.getByText(/每天 03:30.*UTC/);
     expect(cronDescription).toHaveTextContent("每天 03:30");
     expect(cronDescription).toHaveTextContent("UTC");
     expect(screen.getByText("执行历史")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "刷新执行历史" })).toBeInTheDocument();
-    expect(view.container.querySelector(".task-schedule-latest-grid")).toBeInTheDocument();
-    const latestPanel = view.container.querySelector<HTMLElement>(".task-schedule-latest-panel");
+    const latestPanel = screen.getByText("最近执行详情").closest<HTMLElement>('[data-slot="card"]');
     expect(latestPanel).not.toBeNull();
     expect(within(latestPanel!).getByText("execution-1")).toBeInTheDocument();
     expect(within(latestPanel!).queryByText("execution-older")).not.toBeInTheDocument();
@@ -339,16 +338,18 @@ describe("Task Center localized resource names", () => {
     expect(screen.queryByText("engine-2")).not.toBeInTheDocument();
     expect(screen.getByText("provider request timed out")).toBeInTheDocument();
     expect(screen.getByText("检测失败")).toBeInTheDocument();
-    const changedEngineRow = screen.getByText("ModelArk").closest<HTMLElement>(".task-schedule-instance-row");
-    expect(changedEngineRow).not.toBeNull();
-    const healthStatusTrigger = changedEngineRow!.querySelector<HTMLElement>('[tabindex="0"]');
+    const changedEngineTable = screen.getByText("ModelArk").closest<HTMLElement>('[data-slot="list-table-viewport"]');
+    expect(changedEngineTable).not.toBeNull();
+    const healthStatusTrigger = changedEngineTable!.querySelector<HTMLElement>('[tabindex="0"]');
     expect(healthStatusTrigger).not.toBeNull();
     fireEvent.focus(healthStatusTrigger!);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("原状态：在线");
     expect(screen.queryByText("执行摘要")).not.toBeInTheDocument();
-    const firstHeader = view.container.querySelector(".task-schedule-history-table .table-head > span");
+    const historyShell = screen.getByText("执行历史").closest<HTMLElement>('[data-slot="list-shell"]');
+    expect(historyShell).not.toBeNull();
+    const firstHeader = historyShell!.querySelector(".table-head > span");
     expect(firstHeader).toHaveTextContent("序号");
-    expect(view.container.querySelector(".task-schedule-history-table .table-sequence-cell")).toHaveTextContent("1");
+    expect(historyShell!.querySelector(".table-sequence-cell")).toHaveTextContent("1");
   });
 });
 
