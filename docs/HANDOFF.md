@@ -2,127 +2,131 @@
 
 ## Current goal and status
 
-Create the parser-backed OmniMAM Web style audit CLI with terminal and JSON
-reports, increase-only debt enforcement, and package-script integration.
+Migrate the Asset Library workspace at `/assets/library` together with its
+Collections workspace at `/assets/collections` from global Legacy CSS
+ownership to an Asset Library page-family CSS Module while preserving behavior
+and visual output. Asset detail, Artifacts, Recycle Bin, and other modules are
+out of scope.
 
-Status: complete. The audit CLI, tests, baseline, package integration,
-documentation, and full project verification are complete.
+Status: complete. The scoped implementation, full automated verification, and
+requested desktop browser verification are complete.
 
 ## Work completed in this session
 
-- Read all mandatory workflow and implementation rules and classified this as
-  behavior-preserving style infrastructure with no business-domain contract.
+- Read `skills/ssot-product-workflow/SKILL.md`, `web/AGENTS.md`, and the
+  OmniMAM design-system skill.
 - Confirmed the pinned SSOT commit matches `SSOT_VERSION` at
   `d941878d9d32c023e4e1b6fa06693a57bf48afc3` (`spec-v1.8.1`).
-- Inspected the existing Stylelint setup, style ownership tests, package
-  scripts, style documentation, and current dirty worktree.
-- Preserved the completed Step 20 Stylelint work as the foundation for this
-  task; no unrelated existing change will be reverted.
-- Added a PostCSS/value/selector parser audit and TypeScript-AST inline-style
-  scanner with terminal and JSON output.
-- Added six ownership categories, font resource reporting, informational
-  typography metrics, and a committed increase-only debt baseline.
-- Added focused parser tests and retained all pre-existing governance checks in
-  the aggregate lint gate.
+- Read `ssot/GLOBAL_CONTEXT.md`, `ssot/CONTEXT_MAP.md`, the Asset Library
+  domain context, and relevant Asset Library S1 sections for statuses,
+  search/filtering, deletion, frontend behavior, and stable business rules.
+- Classified the task as a behavior-preserving page style migration. No API,
+  permission, business-state, data-flow, or font-resource change is allowed.
+- Inspected both page implementations, their rendered component boundaries,
+  every relevant Legacy selector, and all call sites.
+- Added `AssetLibrary.module.css` for the two allowed workspaces and replaced
+  their page-owned global class names.
+- Added an explicit reusable `Button` selected CVA variant for the shared
+  Asset Library filter state.
+- Moved narrow-screen shell integration to the layout owner and removed the
+  two Legacy `:has(...)` page probes.
+- Deleted 274 Legacy CSS lines and lowered only the affected style-audit
+  baseline budgets.
 
 ## Current in-progress work
 
-None for this task.
+- None for this task.
 
-Last successful action: the complete validation matrix and final metric/diff
-reconciliation passed.
+Last successful action: desktop light/dark browser verification passed for the
+Asset Library and Collections workspaces, including loading, empty, selected,
+disabled/read-only, and collection-not-visible states.
 
 ## Files added, modified, renamed, or removed
 
-- Added: `web/scripts/style-audit.mjs`,
-  `web/scripts/style-audit-baseline.json`, `web/tests/style-audit.test.ts`.
-- Modified: `web/package.json`, `web/package-lock.json`,
-  `web/src/styles/README.md`, `docs/style-system-audit.md`,
+- Added: `web/src/pages/AssetLibrary.module.css`.
+- Modified: `web/src/pages/Assets.tsx`,
+  `web/src/pages/AssetCollections.tsx`, `web/src/components/ui/button.tsx`,
+  `web/src/App.tsx`, `web/src/styles/layout/index.css`,
+  `web/src/styles/legacy/components.css`, `web/src/styles/tokens.css`,
+  `web/src/styles/theme.css`, `web/scripts/style-audit-baseline.json`, and
   `docs/HANDOFF.md`.
-- No CSS rule file, runtime source, font resource, API, or generated client was
-  changed by this task. No file was renamed or removed.
-- Preserve unrelated pre-existing dirty-worktree changes in SSOT, AI Chat,
-  Canvas, Providers, Applications, earlier style governance, Docker, and
-  generated build info.
+- No file was renamed or removed. Generated `tsconfig.tsbuildinfo` churn from
+  verification was restored after the successful checks.
 
 ## Key architectural or design decisions
 
-- Use PostCSS plus dedicated selector/value parsers so comments, selector IDs,
-  and URL fragments do not create obvious metric false positives.
-- Use the TypeScript AST for explicit JSX/TSX `style` attributes; inline style
-  remains informational and is not rejected by the audit.
-- Classify CSS into `legacy`, `vendor`, `fonts`, `tokens`, `base`, and
-  `business`; non-Module `[data-slot]` selectors are the global-slot metric.
-- Guard existing Legacy and business debt per ownership category. Global
-  `!important` and `[data-slot]` totals are also guarded; Token/vendor/font
-  ownership and informational metrics are reported without automatic failure.
-- Treat declarations mixing a semantic radius/shadow Token with a literal as
-  hard-coded debt. A declaration is semantic only when all visual values are
-  the expected Token role.
-- Preserve previous Stylelint/Token/ownership checks under `style:governance`;
-  `lint` runs those checks and the new increase-only audit.
+- Scope is the `Assets` component in `web/src/pages/Assets.tsx` and
+  `AssetCollectionsPage` in `web/src/pages/AssetCollections.tsx`, per the
+  user's explicit addition of Collections. Other exports from `Assets.tsx`
+  remain out of scope.
+- Use one shared page-family Module for the two allowed workspaces because they
+  share filter, footer, summary, and card-size styles. Do not duplicate those
+  declarations in separate page Modules.
+- Keep `collection-workspace.tsx` component-owned browser, tree, dialog, and
+  quick-detail selectors out of this migration.
+- Move only the route-aware narrow-screen shell integration to the existing
+  layout owner; remove the Legacy `:has(...)` page probes it replaces.
+- Preserve all existing font sizes, weights, line heights, UI states,
+  responsive behavior, and light/dark appearance.
+- Reuse existing semantic Tokens. Add a Token only if no semantically correct
+  existing Token can preserve the current value.
 
 ## API, schema, dependency, or configuration changes
 
-- No API, schema, permission, state, data structure, business flow, visible
-  copy, runtime dependency, or font resource/loading change.
-- Direct development dependencies added for the audit:
-  `postcss@8.5.25`, `postcss-selector-parser@7.1.4`, and
-  `postcss-value-parser@4.2.0`.
-- Added `style:governance`, changed `style:audit` to the terminal increase
-  gate, and added `style:audit:json`; aggregate `lint` still runs every style
-  governance check.
+- No API, schema, dependency, permission, feature flag,
+  generated client, business status, or font resource/loading change.
+- Added Asset Library semantic style Tokens for selected filter foreground,
+  selected hover surface, selected underline shadow, workspace footer shadow,
+  breadcrumb radius, and light/dark breadcrumb link foreground.
+- Lowered only the improved Legacy budgets in
+  `web/scripts/style-audit-baseline.json`.
 
 ## Verification performed and remaining checks
 
 - `npm run typecheck`: passed.
-- `npm run lint`: passed, including Stylelint, configuration negative tests,
-  base/font/semantic Token checks, 8 ownership tests, 2 parser audit tests, and
-  the increase-only audit.
+- `npm run lint`: passed, including Stylelint, Token checks, ownership tests,
+  parser audit tests, and the lowered increase-only style audit.
 - `npm test`: passed, 46 files and 195 tests.
 - `npm run build`: passed; existing large chunk warnings remain.
-- `npm run check:i18n`: passed for 7 namespaces and 2 locales.
-- `npm run style:audit`: passed against the committed baseline.
-- `npm run --silent style:audit:json`: emitted valid JSON.
-- `git diff --check`: passed after the final documentation refresh.
-- ESLint was not run because the Web package has no ESLint dependency, config,
-  or script.
-- Final status and metric reconciliation completed.
-
-## Metrics
-
-- Legacy CSS: 8,162 → 8,162 lines (0); no Legacy rule deleted.
-- CSS `!important`: 32 → 32 (0).
-- Parser-backed hard-coded CSS colors: 338 → 338 (0), comprising 262 hex and
-  76 rgb/rgba/hsl/hsla occurrences.
-- Hard-coded border radius: 215 → 215 (0); box shadow: 70 → 70 (0).
-- Deep selectors: 104 → 104 (0); global `[data-slot]`: 8 → 8 (0).
-- Concrete/non-role `font-family`: 12 → 12 (0).
-- Business CSS concrete names: Inter 0, Noto Sans SC 0, Arial/Helvetica/
-  PingFang SC/Microsoft YaHei 0; non-semantic business `font-family` 0.
-- `@font-face`: 0; font resource URLs: 0. No font resource governance was
-  performed.
-- CSS inventory: 28 files and 13,029 lines. Informational-only counts: 23
-  inline style attributes, 319 `font-size`, and 40 `line-height` declarations.
-- Visual change: none; tooling and documentation do not alter emitted CSS.
+- ESLint could not be run because the package has no ESLint executable,
+  dependency, configuration, or script.
+- Desktop browser verification at `http://127.0.0.1:4176` passed for both
+  workspaces in light/dark themes. Loading, empty, selected filter,
+  disabled/read-only permission, hidden collection-management action, and
+  collection-not-visible states were exercised. The existing error component
+  and error branches were inspected but no live network failure was forced.
+- Breadcrumb hover/focus rules and Button selected/disabled rules were
+  inspected; selected and disabled computed states were verified live.
+- Mobile/responsive browser verification was intentionally skipped per the
+  user's latest instruction. Existing responsive declarations were preserved.
+- `git diff --check`: passed.
+- Metrics: Legacy CSS 8,162 -> 7,888 (-274); `!important` 32 -> 32 (0);
+  hard-coded CSS colors 338 -> 334 (-4); concrete `font-family` 12 -> 12 (0).
+  Legacy radius debt 191 -> 190 and shadow debt 49 -> 47; business debt did
+  not increase.
+- Font resources remain unchanged: zero `@font-face` and zero font resource
+  URLs before and after. No desktop visual difference was observed.
 
 ## Outstanding tasks
 
-None for this task.
+- None for this task.
 
 ## Known issues and risks
 
-- Six npm audit findings remain in the existing dependency graph (4 moderate,
-  2 high); no automatic dependency upgrade was attempted in this scoped task.
-- Existing large production chunks still trigger Vite warnings.
-- Inline Stylelint baselines mark existing selector debt in layout, Providers,
-  and AssetCard; remove each only with its owning component/domain migration.
+- Asset Library-looking selectors owned by nested shared Asset/Collection
+  components remain Legacy and cannot be deleted in this page migration.
+- The existing `AssetBrowser` emits a React `flushSync`-inside-lifecycle
+  development warning on both workspace routes. It predates and is unrelated
+  to this style migration.
+- Existing Electron CSP and React Router future-flag warnings remain.
+- Production build still reports existing large chunk warnings.
+- Mobile layout was not visually checked at the user's request.
 
 ## Exact recommended next step
 
-Create a separate scoped migration for one shared component or one business
-domain, remove its replaced Legacy rules after searching all references, then
-lower only the affected values in `web/scripts/style-audit-baseline.json`.
+Review the scoped diff and commit it. Any migration of nested Asset Browser,
+Collection Folder Browser, tree dialog, quick-detail, Asset Viewer, detail,
+Artifacts, or Recycle Bin styles must be a separate task.
 
 Next Prompt:
 

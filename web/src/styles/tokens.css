@@ -232,9 +232,13 @@
   --status-badge-bad-background: #fef3f2;
   --asset-selection-border: #2563eb;
   --asset-selection-background: rgba(37, 99, 235, .12);
+  --asset-selection-background-hover: rgba(37, 99, 235, .16);
   --asset-selection-background-strong: rgba(37, 99, 235, .24);
+  --asset-selection-foreground: #1d4ed8;
   --asset-selection-marquee-background: rgba(37, 99, 235, .14);
   --asset-selection-marquee-shadow: 0 0 0 1px rgba(255, 255, 255, .55), 0 4px 12px rgba(37, 99, 235, .18);
+  --asset-selection-underline-shadow: inset 0 -2px 0 var(--asset-selection-border);
+  --shadow-asset-workspace-footer: 0 -4px 12px color-mix(in oklab, var(--ui-foreground) 5%, transparent);
 
   /* Model-management capability and action roles. */
   --provider-control-border-hover: #c7cdd7;
@@ -365,8 +369,9 @@
   --canvas-shadow-empty: 0 18px 48px rgba(15, 23, 42, 0.1);
 }
 
-/* Full radius remains a CSS token without changing Tailwind rounded-full. */
+/* Additional component radii remain centralized without changing Tailwind. */
 :root {
+  --radius-asset-breadcrumb: 5px;
   --radius-full: 999px;
 }
 

@@ -50,6 +50,7 @@ import {
 } from "../shared/api/generated/asset-library-client";
 import { getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import { queryKeys } from "../shared/query-keys";
+import pageStyles from "./AssetLibrary.module.css";
 
 type CollectionDialogState =
   | { mode: "create"; parentId: string | null }
@@ -277,26 +278,25 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
   );
 
   if (collectionsQuery.error && !collectionsQuery.data) {
-    return <section className="asset-library-page collection-workspace-state"><PageHeader title={i18nText("collections.pageTitle", {}, "asset-library")} actions={headerActions} /><CollectionWorkspaceError title={i18nText("collections.loadFailed", {}, "asset-library")} onRetry={() => void collectionsQuery.refetch()} /></section>;
+    return <section className={pageStyles.collectionState}><PageHeader title={i18nText("collections.pageTitle", {}, "asset-library")} actions={headerActions} /><CollectionWorkspaceError title={i18nText("collections.loadFailed", {}, "asset-library")} onRetry={() => void collectionsQuery.refetch()} /></section>;
   }
 
   if (collectionId && !currentCollection && !collectionsQuery.isLoading) {
-    return <section className="asset-library-page collection-workspace-state"><PageHeader title={i18nText("collections.pageTitle", {}, "asset-library")} actions={headerActions} /><div className="asset-browser-state">{i18nText("collections.notFound", {}, "asset-library")}</div></section>;
+    return <section className={pageStyles.collectionState}><PageHeader title={i18nText("collections.pageTitle", {}, "asset-library")} actions={headerActions} /><div className={pageStyles.browserState}>{i18nText("collections.notFound", {}, "asset-library")}</div></section>;
   }
 
   return (
-    <section className={`collection-workspace ${quickAsset ? "detail-open" : ""}`}>
+    <section className={`${pageStyles.collectionWorkspace} ${quickAsset ? pageStyles.detailOpen : ""}`}>
       <PageHeader title={i18nText("collections.pageTitle", {}, "asset-library")} actions={headerActions} />
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="collection-workspace-main">
-            <nav className="collection-breadcrumb" aria-label={i18nText("collections.breadcrumb", {}, "asset-library")}>
-              <button className="collection-breadcrumb-link" type="button" onClick={() => goToCollection()}>{i18nText("collections.libraryRoot", {}, "asset-library")}</button>
-              {path.map((collection, index) => <span key={collection.id}><ChevronRight className="collection-breadcrumb-separator" aria-hidden="true" /><button className="collection-breadcrumb-link" type="button" aria-current={index === path.length - 1 ? "page" : undefined} onClick={() => goToCollection(collection)}>{collection.name}</button></span>)}
+          <div className={pageStyles.collectionMain}>
+            <nav className={pageStyles.breadcrumb} aria-label={i18nText("collections.breadcrumb", {}, "asset-library")}>
+              <button className={pageStyles.breadcrumbLink} type="button" onClick={() => goToCollection()}>{i18nText("collections.libraryRoot", {}, "asset-library")}</button>
+              {path.map((collection, index) => <span key={collection.id}><ChevronRight className={pageStyles.breadcrumbSeparator} aria-hidden="true" /><button className={pageStyles.breadcrumbLink} type="button" aria-current={index === path.length - 1 ? "page" : undefined} onClick={() => goToCollection(collection)}>{collection.name}</button></span>)}
               {currentCollection ? <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    className="collection-breadcrumb-back"
                     variant="ghost"
                     size="icon-sm"
                     type="button"
@@ -309,24 +309,25 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
                 <TooltipContent>{i18nText("collections.backToParent", {}, "asset-library")}</TooltipContent>
               </Tooltip> : null}
             </nav>
-            {currentCollection ? <div className="collection-current-header">
-              <span className="collection-current-color" style={{ background: currentCollection.color || "var(--muted-strong)" }} />
+            {currentCollection ? <div className={pageStyles.currentHeader}>
+              <span className={pageStyles.currentColor} style={{ background: currentCollection.color || "var(--text-secondary)" }} />
               <div><h2>{currentCollection.name}</h2><small>{i18nText("collections.childAndAssetCount", { children: directChildren.length, assets: collectionItems.length }, "asset-library")}</small></div>
             </div> : null}
-            <div className="collection-toolbar">
-              {selectedIds.size ? <div className="collection-batch-actions">
+            <div className={pageStyles.collectionToolbar}>
+              {selectedIds.size ? <div className={pageStyles.batchActions}>
                 <strong>{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</strong>
                 <Tooltip><TooltipTrigger asChild><span><Button variant="outline" disabled><Download />{i18nText("collections.batchDownload", {}, "asset-library")}</Button></span></TooltipTrigger><TooltipContent>{i18nText("workspace.serverCapabilityPending", {}, "asset-library")}</TooltipContent></Tooltip>
                 <Tooltip><TooltipTrigger asChild><span><Button variant="outline" disabled><Archive />{i18nText("collections.batchMove", {}, "asset-library")}</Button></span></TooltipTrigger><TooltipContent>{i18nText("workspace.serverCapabilityPending", {}, "asset-library")}</TooltipContent></Tooltip>
                 <Tooltip><TooltipTrigger asChild><span><Button variant="danger" disabled><Trash2 />{i18nText("collections.batchDelete", {}, "asset-library")}</Button></span></TooltipTrigger><TooltipContent>{i18nText("workspace.serverCapabilityPending", {}, "asset-library")}</TooltipContent></Tooltip>
                 <Button variant="ghost" size="icon-sm" aria-label={i18nText("collections.clearSelection", {}, "asset-library")} onClick={() => setSelectedIds(new Set())}><X /></Button>
-              </div> : collectionId ? <div className="collection-filter-group" role="group" aria-label={i18nText("collections.contentFilter", {}, "asset-library")}>
+              </div> : collectionId ? <div className={pageStyles.filterGroup} role="group" aria-label={i18nText("collections.contentFilter", {}, "asset-library")}>
                 {(["collections", "assets"] as const).map((value) => (
                   <Button
                     key={value}
-                    className={filter === value ? "asset-type-filter is-active" : "asset-type-filter"}
+                    className={pageStyles.typeFilter}
                     variant="ghost"
                     size="sm"
+                    selected={filter === value}
                     aria-pressed={filter === value}
                     onClick={() => {
                       const nextFilter = toggleCollectionContentFilter(filter, value);
@@ -342,9 +343,9 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
               <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={i18nText("auto.32f799ec4eb6", {}, "asset-library")} disabled={collectionsQuery.isFetching || detailQuery.isFetching} onClick={() => { void collectionsQuery.refetch(); if (collectionId) void detailQuery.refetch(); }}><RefreshCw className={collectionsQuery.isFetching || detailQuery.isFetching ? "animate-spin" : ""} /></Button></TooltipTrigger><TooltipContent>{i18nText("auto.32f799ec4eb6", {}, "asset-library")}</TooltipContent></Tooltip>
             </div>
             {!collectionId ? (
-              <div className="collection-root-scroll">
-                {collectionsQuery.isLoading ? <div className="asset-browser-state">{i18nText("collections.loading", {}, "asset-library")}</div> : null}
-                {!collectionsQuery.isLoading && !visibleFolders.length ? <div className="asset-browser-state">{i18nText("collections.empty", {}, "asset-library")}</div> : null}
+              <div className={pageStyles.rootScroll}>
+                {collectionsQuery.isLoading ? <div className={pageStyles.browserState}>{i18nText("collections.loading", {}, "asset-library")}</div> : null}
+                {!collectionsQuery.isLoading && !visibleFolders.length ? <div className={pageStyles.browserState}>{i18nText("collections.empty", {}, "asset-library")}</div> : null}
                 <CollectionFolderBrowser collections={visibleFolders} allCollections={collections} mode="large" root canManage={permissions.canManageCollections} onOpen={goToCollection} onCreateChild={(collection) => openCreateDialog(collection.id)} onRename={openRenameDialog} onDelete={requestDeleteCollection} />
               </div>
             ) : detailQuery.error && !detailQuery.data ? (
@@ -383,11 +384,11 @@ export function AssetCollectionsPage({ permissions }: { permissions: AssetPermis
                 blankMenu={permissions.canManageCollections ? <ContextMenuItem onSelect={() => openCreateDialog(collectionId)}><FolderPlus />{i18nText("collections.createChild", {}, "asset-library")}</ContextMenuItem> : null}
               />
             )}
-            <footer className="asset-workspace-footer">
-              <span className="asset-loaded-summary"><span>{i18nText("collections.loadedCount", { count: totalItems }, "asset-library")}</span>{selectedIds.size ? <span className="asset-selected-summary">{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</span> : null}</span>
-              {collectionId && viewMode !== "list" ? <div className="asset-size-control">
+            <footer className={pageStyles.workspaceFooter}>
+              <span className={pageStyles.loadedSummary}><span>{i18nText("collections.loadedCount", { count: totalItems }, "asset-library")}</span>{selectedIds.size ? <span className={pageStyles.selectedSummary}>{i18nText("workspace.selectedCount", { count: selectedIds.size }, "asset-library")}</span> : null}</span>
+              {collectionId && viewMode !== "list" ? <div className={pageStyles.sizeControl}>
                 <Button variant="ghost" size="icon-sm" aria-label={i18nText("workspace.smallerCards", {}, "asset-library")} disabled={cardSize <= 96} onClick={() => { const next = Math.max(96, cardSize - 16); setStoredCardSize(next); updateQuery({ size: next === 180 ? undefined : String(next) }); }}><Minus /></Button>
-                <Slider min={96} max={480} step={4} value={cardSize} onValueChange={(value) => { setStoredCardSize(value); updateQuery({ size: value === 180 ? undefined : String(value) }); }} aria-label={i18nText("workspace.cardSize", {}, "asset-library")} />
+                <Slider className={pageStyles.sizeSlider} min={96} max={480} step={4} value={cardSize} onValueChange={(value) => { setStoredCardSize(value); updateQuery({ size: value === 180 ? undefined : String(value) }); }} aria-label={i18nText("workspace.cardSize", {}, "asset-library")} />
                 <Button variant="ghost" size="icon-sm" aria-label={i18nText("workspace.largerCards", {}, "asset-library")} disabled={cardSize >= 480} onClick={() => { const next = Math.min(480, cardSize + 16); setStoredCardSize(next); updateQuery({ size: next === 180 ? undefined : String(next) }); }}><Plus /></Button>
                 <output>{cardSize}px</output>
               </div> : null}

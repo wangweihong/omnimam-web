@@ -171,6 +171,7 @@ function AuthenticatedApp() {
   const layoutMode = workspaceHeader.layoutMode || "management";
   const canFullscreen = Boolean(workspaceHeader.fullscreenAvailable);
   const assetViewerOpen = /^\/assets\/library\/[^/]+$/.test(location.pathname);
+  const assetLibraryWorkspaceShell = location.pathname.startsWith("/assets/library") || location.pathname.startsWith("/assets/collections");
   const assetPermissions: AssetPermissions = {
     canCreate: hasPermission(me, "asset.create"),
     canUpload: hasPermission(me, "asset.upload"),
@@ -223,7 +224,7 @@ function AuthenticatedApp() {
 
   return (
     <RealtimeProvider enabled={hasPermission(me, "sse.stream.read")} userId={me?.user.id || "anonymous"}>
-    <div className={`app-shell shell-${layoutMode} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
+    <div className={`app-shell shell-${layoutMode} ${assetLibraryWorkspaceShell ? "asset-library-workspace-shell" : ""} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
       <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="brand">
           <div className="brand-mark">O</div>

@@ -38,11 +38,16 @@ const buttonVariants = cva(
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
       },
+      selected: {
+        true: "border-[var(--asset-selection-border)] bg-[var(--asset-selection-background)] text-[var(--asset-selection-foreground)] shadow-[var(--asset-selection-underline-shadow)] hover:bg-[var(--asset-selection-background-hover)] hover:text-[var(--asset-selection-foreground)]",
+        false: "",
+      },
     },
     defaultVariants: {
       variant: "default",
       surface: "default",
       size: "default",
+      selected: false,
     },
   }
 )
@@ -57,6 +62,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   variant = "default",
   surface = "default",
   size = "default",
+  selected = false,
   asChild = false,
   ...props
 }, ref) {
@@ -69,7 +75,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
       data-variant={variant}
       data-surface={surface}
       data-size={size}
-      className={cn(buttonVariants({ variant, surface, size, className }))}
+      className={cn(buttonVariants({ variant, surface, size, selected, className }))}
       {...props}
     />
   )

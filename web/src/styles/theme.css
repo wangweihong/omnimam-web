@@ -33,6 +33,7 @@
   --ui-sidebar-border: var(--color-neutral-200);
   --ui-sidebar-ring: var(--color-neutral-400);
   --ui-shadow-color: var(--color-neutral-950);
+  --asset-link-foreground: #2563eb;
   --canvas-editor-surface: #f6f8fa;
   --canvas-edge: #4f6574;
   --canvas-accent: #0f8a83;
@@ -81,6 +82,7 @@
   --ui-sidebar-border: var(--color-neutral-alpha-12);
   --ui-sidebar-ring: var(--color-neutral-500);
   --ui-shadow-color: var(--color-neutral-1000);
+  --asset-link-foreground: #60a5fa;
   --canvas-editor-surface: #11161c;
   --canvas-node-icon-background: #183c3a;
   --canvas-node-icon-foreground: #75d5ce;
