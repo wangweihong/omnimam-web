@@ -20,6 +20,7 @@ import {
 import type { AssetDetail } from "../../shared/api/generated/asset-library-client";
 import { getAssetMediaTypeLabel, translate as i18nText } from "@/i18n";
 import { Button } from "./button";
+import styles from "./asset-editor-workspace.module.css";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 interface AssetEditorWorkspaceProps {
@@ -43,32 +44,33 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
 
   return (
     <section
-      className={`asset-editor-workspace ${usesFloatingToolrail ? "asset-editor-workspace-floating-tools" : ""}`}
+      className={styles.workspace}
+      data-toolrail-layout={usesFloatingToolrail ? "floating" : "fixed"}
       aria-label={i18nText("workspace.editorMode", {}, "asset-library")}
     >
-      <header className="asset-editor-topbar">
-        <div className="asset-editor-primary-actions">
+      <header className={styles.topbar}>
+        <div className={styles.primaryActions}>
           <DisabledEditorAction icon={<Save />} label={i18nText("workspace.editorSave", {}, "asset-library")} />
-          <Button className="asset-editor-topbar-button" variant="outline" size="sm" type="button" onClick={onClose}>
+          <Button className={styles.mediaButton} variant="outline" size="sm" type="button" onClick={onClose}>
             <ChevronLeft />{i18nText("workspace.editorClose", {}, "asset-library")}
           </Button>
         </div>
-        <div className="asset-editor-meta">
+        <div className={styles.meta}>
           <strong>{detail.asset.display_name}</strong>
           <span>{formatEditorMetadata(detail)}</span>
         </div>
-        <div className="asset-editor-history-actions">
+        <div className={styles.historyActions}>
           <DisabledEditorAction icon={<RotateCcw />} label={i18nText("workspace.editorReset", {}, "asset-library")} compact />
           <DisabledEditorAction icon={<Undo2 />} label={i18nText("workspace.editorUndo", {}, "asset-library")} compact />
           <DisabledEditorAction icon={<Redo2 />} label={i18nText("workspace.editorRedo", {}, "asset-library")} compact />
         </div>
       </header>
 
-      <nav className="asset-editor-toolrail" aria-label={i18nText("workspace.editorTools", {}, "asset-library")} aria-orientation="vertical">
+      <nav className={`${styles.toolrail} ${usesFloatingToolrail ? styles.floatingToolrail : ""}`} aria-label={i18nText("workspace.editorTools", {}, "asset-library")} aria-orientation="vertical">
         {groups.map((group) => (
           <button
             key={group.id}
-            className={`asset-editor-tool-category ${group.id === activeGroup?.id ? "active" : ""}`}
+            className={styles.toolCategory}
             type="button"
             aria-pressed={group.id === activeGroup?.id}
             onClick={() => setActiveGroupID(group.id)}
@@ -79,21 +81,21 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
         ))}
       </nav>
 
-      <div className="asset-editor-canvas">
+      <div className={styles.canvas}>
         <EditorMedia detail={detail} url={url} />
-        <div className="asset-editor-unavailable-note">
+        <div className={styles.unavailableNote}>
           <FilePenLine />
           <strong>{i18nText("workspace.editorUnavailableTitle", {}, "asset-library")}</strong>
           <span>{i18nText("workspace.editingUnavailable", {}, "asset-library")}</span>
         </div>
       </div>
 
-      <div className="asset-editor-subtools" aria-label={activeGroup?.label}>
+      <div className={styles.subtools} aria-label={activeGroup?.label}>
         {(activeGroup?.actions || []).map((label) => (
           <Tooltip key={label}>
             <TooltipTrigger asChild>
               <span className="asset-disabled-action" tabIndex={0}>
-                <Button className="asset-editor-subtool-button" variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
+                <Button className={styles.subtoolButton} variant="outline" size="sm" type="button" disabled aria-disabled="true" aria-label={label}>
                   <SlidersHorizontal />{label}
                 </Button>
               </span>
@@ -109,13 +111,13 @@ export function AssetEditorWorkspace({ detail, url, onClose }: AssetEditorWorksp
 function EditorMedia({ detail, url }: { detail: AssetDetail; url?: string }) {
   const asset = detail.asset;
   if (!url) {
-    return <div className="asset-editor-media-empty">{i18nText("workspace.previewUnavailable", {}, "asset-library")}</div>;
+    return <div className={styles.mediaEmpty}>{i18nText("workspace.previewUnavailable", {}, "asset-library")}</div>;
   }
-  if (asset.media_type === "image") return <img className="asset-editor-image" src={url} alt={asset.display_name} />;
-  if (asset.media_type === "video") return <video className="asset-editor-video" src={url} controls />;
-  if (asset.media_type === "audio") return <div className="asset-editor-audio"><Volume2 /><strong>{asset.display_name}</strong><audio src={url} controls /></div>;
-  if (asset.media_type === "document" || asset.media_type === "pdf") return <iframe className="asset-editor-document" src={url} title={asset.display_name} />;
-  return <div className="asset-editor-media-empty">{getAssetMediaTypeLabel(asset.media_type)}</div>;
+  if (asset.media_type === "image") return <img className={styles.image} src={url} alt={asset.display_name} />;
+  if (asset.media_type === "video") return <video className={styles.video} src={url} controls />;
+  if (asset.media_type === "audio") return <div className={styles.audio}><Volume2 /><strong>{asset.display_name}</strong><audio src={url} controls /></div>;
+  if (asset.media_type === "document" || asset.media_type === "pdf") return <iframe className={styles.document} src={url} title={asset.display_name} />;
+  return <div className={styles.mediaEmpty}>{getAssetMediaTypeLabel(asset.media_type)}</div>;
 }
 
 function DisabledEditorAction({ icon, label, compact = false }: { icon: React.ReactNode; label: string; compact?: boolean }) {
@@ -123,7 +125,7 @@ function DisabledEditorAction({ icon, label, compact = false }: { icon: React.Re
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="asset-disabled-action" tabIndex={0}>
-          <Button className="asset-editor-topbar-button" variant="outline" size={compact ? "icon-sm" : "sm"} type="button" disabled aria-disabled="true" aria-label={label}>
+          <Button className={styles.mediaButton} variant="outline" size={compact ? "icon-sm" : "sm"} type="button" disabled aria-disabled="true" aria-label={label}>
             {icon}{compact ? null : label}
           </Button>
         </span>

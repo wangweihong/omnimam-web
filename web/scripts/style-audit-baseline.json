@@ -4,9 +4,9 @@
   "budgets": {
     "summary.important": 31,
     "summary.globalDataSlot": 8,
-    "categories.legacy.cssLines": 7198,
+    "categories.legacy.cssLines": 6999,
     "categories.legacy.important": 31,
-    "categories.legacy.hexColors": 176,
+    "categories.legacy.hexColors": 167,
     "categories.legacy.colorFunctions.total": 38,
     "categories.legacy.hardcodedBorderRadius": 177,
     "categories.legacy.hardcodedBoxShadow": 46,

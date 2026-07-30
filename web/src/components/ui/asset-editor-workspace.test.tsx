@@ -41,7 +41,7 @@ describe("AssetEditorWorkspace", () => {
       </TooltipProvider>,
     );
 
-    expect(container.querySelector(".asset-editor-workspace")).toHaveClass("asset-editor-workspace-floating-tools");
+    expect(container.firstElementChild).toHaveAttribute("data-toolrail-layout", "floating");
     expect(screen.getByRole("navigation", { name: "Editing tools" })).toHaveAttribute("aria-orientation", "vertical");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Brightness" })).toBeDisabled();
@@ -67,9 +67,9 @@ describe("AssetEditorWorkspace", () => {
     );
 
     if (mediaType === "video") {
-      expect(container.querySelector(".asset-editor-workspace")).toHaveClass("asset-editor-workspace-floating-tools");
+      expect(container.firstElementChild).toHaveAttribute("data-toolrail-layout", "floating");
     } else {
-      expect(container.querySelector(".asset-editor-workspace")).not.toHaveClass("asset-editor-workspace-floating-tools");
+      expect(container.firstElementChild).toHaveAttribute("data-toolrail-layout", "fixed");
     }
     fireEvent.click(screen.getByRole("button", { name: category }));
     expect(screen.getByRole("button", { name: category })).toHaveAttribute("aria-pressed", "true");

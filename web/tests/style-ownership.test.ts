@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 const stylesRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/styles")
 const legacyBudgets = {
-  "components.css": 7463,
+  "components.css": 6300,
   "ai-chat.css": 699,
 } as const
 
@@ -53,6 +53,12 @@ describe("style ownership", () => {
     expect(legacy).not.toMatch(/\.asset-virtual-(?:spacer|row)\b/)
     expect(legacy).not.toMatch(/\.asset-(?:browser-footer|load-retry|list-header|sort-button|sort-indicator|list-columns|selection-marquee)\b/)
     expect(legacy).not.toMatch(/\.collection-(?:asset-list-columns|grid-sort-header|grid-select-all)\b/)
+  })
+
+  it("keeps migrated Asset editor workspace selectors out of Legacy", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+
+    expect(legacy).not.toMatch(/\.asset-editor-(?:workspace|topbar|primary-actions|history-actions|meta|toolrail|tool-category|canvas|image|video|document|audio|media-empty|unavailable-note|subtools|subtool-button)\b/)
   })
 
   it("keeps migrated Providers selectors out of global styles", () => {

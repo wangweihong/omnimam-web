@@ -3074,181 +3074,6 @@
 .asset-structure-record dd{ min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .asset-structure-record pre{ max-height: 240px; overflow: auto; margin: 0; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--panel-soft); font-size: var(--text-xs); white-space: pre-wrap; }
 
-.asset-editor-workspace{
-  z-index: 8;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  grid-template-rows: 50px minmax(0, 1fr) 58px;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: #090b12;
-  color: white;
-}
-.asset-editor-topbar{
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(180px, auto) minmax(150px, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid color-mix(in oklab, white 12%, transparent);
-  background: color-mix(in oklab, #111827 92%, transparent);
-}
-.asset-editor-primary-actions,
-.asset-editor-history-actions{
-  display: flex;
-  min-width: 0;
-  gap: var(--space-1);
-  align-items: center;
-}
-.asset-editor-history-actions{ justify-content: flex-end; }
-.asset-editor-topbar-button{
-  border-color: color-mix(in oklab, white 18%, transparent);
-  background: color-mix(in oklab, white 7%, transparent);
-  color: white;
-}
-.asset-editor-meta{
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-  justify-items: center;
-  font-size: var(--text-xs);
-}
-.asset-editor-meta strong,
-.asset-editor-meta span{
-  max-width: min(340px, 34vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.asset-editor-meta span{ color: color-mix(in oklab, white 60%, transparent); }
-.asset-editor-toolrail{
-  grid-row: 2;
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: var(--space-1);
-  overflow-y: auto;
-  padding: var(--space-2);
-  border-right: 1px solid color-mix(in oklab, white 12%, transparent);
-  background: color-mix(in oklab, #111827 88%, transparent);
-}
-.asset-editor-workspace-floating-tools{
-  grid-template-columns: minmax(0, 1fr);
-}
-.asset-editor-workspace-floating-tools .asset-editor-toolrail{
-  z-index: 3;
-  grid-column: 1;
-  grid-row: 2;
-  width: 52px;
-  max-height: calc(100% - 32px);
-  align-self: center;
-  justify-self: start;
-  margin-left: var(--space-3);
-  overscroll-behavior-y: contain;
-  padding: var(--space-1);
-  border: 1px solid color-mix(in oklab, white 16%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in oklab, #111827 90%, transparent);
-  box-shadow: var(--shadow-md);
-  scrollbar-color: color-mix(in oklab, white 28%, transparent) transparent;
-  scrollbar-width: thin;
-}
-.asset-editor-workspace-floating-tools .asset-editor-toolrail::-webkit-scrollbar{ width: 5px; }
-.asset-editor-workspace-floating-tools .asset-editor-toolrail::-webkit-scrollbar-track{ background: transparent; }
-.asset-editor-workspace-floating-tools .asset-editor-toolrail::-webkit-scrollbar-thumb{
-  border-radius: var(--radius-full);
-  background: color-mix(in oklab, white 28%, transparent);
-}
-.asset-editor-workspace-floating-tools .asset-editor-canvas{ grid-column: 1; }
-.asset-editor-tool-category{
-  display: grid;
-  min-height: 54px;
-  place-items: center;
-  gap: 3px;
-  padding: 6px 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: color-mix(in oklab, white 66%, transparent);
-  font-size: 10px;
-  cursor: pointer;
-}
-.asset-editor-tool-category svg{ width: 17px; height: 17px; }
-.asset-editor-tool-category:hover,
-.asset-editor-tool-category:focus-visible{ background: color-mix(in oklab, white 10%, transparent); color: white; }
-.asset-editor-tool-category.active{ background: #2563eb; color: white; }
-.asset-editor-canvas{
-  grid-column: 2;
-  grid-row: 2;
-  display: grid;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: radial-gradient(circle at center, #1b2236 0%, #090b12 72%);
-}
-.asset-editor-canvas > *{ grid-area: 1 / 1; }
-.asset-editor-image,
-.asset-editor-video{
-  align-self: center;
-  justify-self: center;
-  max-width: 88%;
-  max-height: 78%;
-  object-fit: contain;
-}
-.asset-editor-video{ width: min(900px, 88%); }
-.asset-editor-document{ width: 82%; height: 82%; align-self: center; justify-self: center; border: 0; background: white; }
-.asset-editor-audio{
-  display: grid;
-  width: min(640px, 80%);
-  gap: var(--space-4);
-  place-items: center;
-  align-self: center;
-  justify-self: center;
-}
-.asset-editor-audio > svg{ width: 56px; height: 56px; color: color-mix(in oklab, white 70%, transparent); }
-.asset-editor-audio audio{ width: 100%; }
-.asset-editor-media-empty{ display: grid; place-items: center; color: color-mix(in oklab, white 54%, transparent); }
-.asset-editor-unavailable-note{
-  z-index: 2;
-  align-self: start;
-  justify-self: center;
-  display: flex;
-  max-width: calc(100% - 24px);
-  gap: var(--space-2);
-  align-items: center;
-  margin: var(--space-3);
-  padding: 7px 11px;
-  border: 1px solid color-mix(in oklab, white 15%, transparent);
-  border-radius: var(--radius-full);
-  background: color-mix(in oklab, #111827 88%, transparent);
-  color: color-mix(in oklab, white 68%, transparent);
-  font-size: var(--text-xs);
-}
-.asset-editor-unavailable-note svg{ width: 14px; height: 14px; }
-.asset-editor-unavailable-note strong{ color: white; }
-.asset-editor-subtools{
-  grid-column: 1 / -1;
-  grid-row: 3;
-  display: flex;
-  min-width: 0;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: center;
-  overflow-x: auto;
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid color-mix(in oklab, white 12%, transparent);
-  background: color-mix(in oklab, #111827 90%, transparent);
-}
-.asset-editor-subtool-button{
-  border-color: color-mix(in oklab, white 16%, transparent);
-  background: color-mix(in oklab, white 6%, transparent);
-  color: white;
-}
-
 .asset-batch-collection-list{ max-height: 420px; }
 .asset-batch-collection-table{ min-width: 560px; border: 0; }
 .asset-batch-collection-row{ grid-template-columns: 56px minmax(280px, 1fr) 100px; width: 100%; text-align: left; }
@@ -3279,11 +3104,6 @@
   .asset-video-secondary-controls .asset-disabled-action{ display: none; }
   .asset-structure-header{ align-items: stretch; flex-direction: column; justify-content: center; padding-block: var(--space-2); }
   .asset-structure-view{ grid-template-rows: auto minmax(0, 1fr); }
-  .asset-editor-workspace{ grid-template-columns: 60px minmax(0, 1fr); }
-  .asset-editor-workspace.asset-editor-workspace-floating-tools{ grid-template-columns: minmax(0, 1fr); }
-  .asset-editor-topbar{ grid-template-columns: auto minmax(0, 1fr) auto; }
-  .asset-editor-topbar-button{ width: 30px; padding: 0; overflow: hidden; font-size: 0; }
-  .asset-editor-unavailable-note span{ display: none; }
 }
 
 @media (max-width: 1100px){
@@ -3307,27 +3127,8 @@
   .asset-filmstrip-spacer{ height: 72px; }
   .asset-filmstrip-item{ top: 6px; width: 72px; height: 60px; }
   .asset-video-secondary-controls{ margin-right: 116px; }
-  .asset-editor-workspace{ grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: 86px minmax(0, 1fr) 54px; }
-  .asset-editor-workspace.asset-editor-workspace-floating-tools{ grid-template-columns: minmax(0, 1fr); }
-  .asset-editor-topbar{ grid-template-columns: 1fr auto; grid-template-rows: 40px 38px; padding-inline: var(--space-2); }
-  .asset-editor-meta{ grid-column: 1 / -1; grid-row: 2; }
-  .asset-editor-history-actions{ display: none; }
-  .asset-editor-primary-actions{ grid-column: 1 / -1; justify-content: flex-end; }
-  .asset-editor-unavailable-note span{ display: none; }
-  .asset-editor-subtools{ justify-content: flex-start; }
   .asset-structure-header [data-slot="tabs-list"]{ max-width: 100%; overflow-x: auto; }
   .asset-structure-record > div{ grid-template-columns: 1fr; gap: var(--space-1); }
-  .asset-editor-workspace{ grid-template-rows: 44px minmax(0, 1fr) 52px; }
-  .asset-editor-topbar{ gap: var(--space-1); padding-inline: var(--space-2); }
-  .asset-editor-meta strong{ max-width: 32vw; }
-  .asset-editor-toolrail{ padding: var(--space-1); }
-  .asset-editor-workspace-floating-tools .asset-editor-toolrail{
-    width: 48px;
-    max-height: calc(100% - 16px);
-    margin-left: var(--space-2);
-  }
-  .asset-editor-tool-category{ min-height: 48px; }
-  .asset-editor-subtools{ justify-content: flex-start; }
 }
 .asset-library-table{
   min-width: 1080px;

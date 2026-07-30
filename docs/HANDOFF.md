@@ -2,133 +2,128 @@
 
 ## Current goal and status
 
-Migrate only the styles directly owned by `web/src/pages/ApplicationPlatform.tsx`
-from global Legacy CSS to its page CSS Module without changing released product
-semantics, API contracts, typography metrics, font resources, or unrelated
-Application Platform pages/components.
+Migrate only the styles owned by `web/src/components/ui/asset-editor-workspace.tsx`
+from global Legacy CSS to a colocated CSS Module while preserving released Asset
+Library semantics, behavior, typography metrics, font resources, themes, and
+unrelated modules.
 
-Status: complete. Implementation, automated verification, metrics, and the
-available desktop browser inspection are complete. Mobile verification was
-excluded by the user.
+Status: complete. Implementation, automated verification, metrics, and desktop
+light/dark browser verification are complete. Mobile and narrow-screen testing were
+explicitly excluded by the user.
 
 ## Work completed in this session
 
 - Read the repository SSOT workflow, complete Web rules, OmniMAM design-system
   skill, matching pinned SSOT (`spec-v1.8.1`, commit
-  `d941878d9d32c023e4e1b6fa06693a57bf48afc3`), Global/Context Map,
-  Application Platform context, and relevant released S1 sections.
-- Read `ApplicationPlatform.tsx`, its existing Module, every related Legacy
-  selector, and all repository call sites before deciding ownership.
-- Kept shared `application-platform-page/shell/table`,
-  `provider-capability-*`, `task-*`, `table-*`, and button primitives in Legacy
-  because callers remain outside this page file.
-- Added page-owned Module rules for template/binding tables, object-info UI,
-  engine-detail modifiers, the capability preview dialog, template parameter
-  configuration, the application detail panel, and readonly summaries.
-- Replaced all direct calls to the migrated selectors and deleted their Legacy
-  rules, including responsive rules and grouped-selector entries.
-- Replaced the object-info concrete monospace stack with `var(--font-code)`
-  while preserving its 12px size, inherited weight, and 1.6 line height.
-- Added `--form-required-indicator`; the existing Canvas token now aliases it
-  with the same source value. Removed the page's fixed-color inline style.
-- Corrected the existing Tailwind `.table/.table-row` collision by giving the
-  migrated template and binding tables full Module layout ownership.
-- Lowered only improved increase-only style audit budgets.
+  `d941878d9d32c023e4e1b6fa06693a57bf48afc3`), Global/Context Map, Asset Library
+  context, and relevant released S1 rules.
+- Confirmed that content edits create a new immutable `AssetVersion`; kept save,
+  reset, undo, redo, and all backend editing actions disabled as before.
+- Read the component, its tests, its sole production caller in `AssetViewer`, all
+  related Legacy selectors, and every shared selector caller before deciding style
+  ownership.
+- Added `asset-editor-workspace.module.css`, replaced all 18 component-owned
+  `asset-editor-*` class names, used `aria-pressed` for selected state, and used
+  `data-toolrail-layout` plus a local class for floating toolrail layout.
+- Added three exact-value Asset Editor color Tokens and explicitly consumed
+  `var(--font-ui)` without changing font size, weight, or line height.
+- Deleted the superseded Legacy base and responsive rules. Kept the shared
+  `asset-disabled-action` Legacy rule because three other components call it.
+- Added style-ownership regression coverage and lowered only the improved Legacy
+  line and hardcoded-color budgets.
+- Removed generated `tsconfig.tsbuildinfo` verification churn.
 
 ## Current in-progress work
 
 - None.
 
-Last successful action: final diff, metrics, typecheck, lint/style governance,
-all tests, and production build passed.
+Last successful action: desktop browser verification completed and the original
+light theme was restored.
 
 ## Files added, modified, renamed, or removed
 
-- Modified: `web/src/pages/ApplicationPlatform.tsx`.
-- Modified: `web/src/pages/Applications.module.css`.
+- Added: `web/src/components/ui/asset-editor-workspace.module.css`.
+- Modified: `web/src/components/ui/asset-editor-workspace.tsx`.
+- Modified: `web/src/components/ui/asset-editor-workspace.test.tsx`.
 - Modified: `web/src/styles/legacy/components.css`.
-- Modified: `web/src/styles/theme.css`.
+- Modified: `web/src/styles/tokens.css`.
+- Modified: `web/tests/style-ownership.test.ts`.
 - Modified: `web/scripts/style-audit-baseline.json`.
 - Modified: `docs/HANDOFF.md`.
-- No file was added, renamed, or removed. Generated `tsconfig.tsbuildinfo` churn
-  was removed after verification.
+- No file was renamed or removed.
 
 ## Key architectural or design decisions
 
-- Treat only styles called directly by `ApplicationPlatform.tsx` and having no
-  external caller as page ownership candidates.
-- Preserve imported child-component and cross-page shared styling in Legacy for
-  later, separately scoped migrations.
-- Use existing semantic color, surface, radius, spacing, and font Tokens in the
-  page Module; add only the missing generic required-indicator color role.
-- Preserve responsive breakpoints and declarations, but do not run mobile
-  viewport tests per the user's instruction.
+- The migration unit is `AssetEditorWorkspace`, not the full Asset Library page,
+  `AssetViewer`, Markdown workspace, media viewer, or Canvas editor.
+- `asset-disabled-action` remains shared global styling; all `asset-editor-*`
+  selectors were component-owned and were migrated.
+- The editor surface intentionally stays dark in both themes. The new Token values
+  exactly match the deleted Legacy literals, so no visual change was introduced.
+- Existing responsive rules were migrated source-for-source, but their runtime
+  behavior was not tested by explicit user instruction.
 
 ## API, schema, dependency, or configuration changes
 
-- No API, schema, generated client, dependency, permission, business state,
-  feature flag, or i18n contract change.
-- Added CSS Token `--form-required-indicator`; existing
-  `--canvas-required-indicator` now aliases it with the same `#ff3838` value.
-- No font resource, `@font-face`, preload, URL, or loading-strategy change.
+- No API, schema, dependency, permission, business-state, or runtime configuration
+  changes.
+- Added CSS Tokens: `--asset-editor-workspace-background`,
+  `--asset-editor-panel-background`, and `--asset-editor-canvas-highlight`.
+- No font file, `@font-face`, font URL, preload, or loading strategy change.
 
 ## Verification performed and remaining checks
 
-- `npm run typecheck`: passed.
-- `npm run lint`: passed, including Stylelint, Token checks, ownership tests,
-  parser audit tests, and style audit.
-- ESLint is unavailable: no executable, dependency, configuration, or script is
-  present in the package.
-- `npm test`: passed, 46 files and 195 tests.
-- `npm run build`: passed; existing large-chunk warnings remain.
-- `git diff --check`: passed.
-- Desktop light-theme browser inspection covered loading, normal application
-  and template data, disabled pagination, computed grid layout, and typography.
-- The first template screenshot exposed the pre-existing Tailwind row collision;
-  it was corrected in the final implementation.
-- Post-fix live browser follow-up and live dark-theme verification were blocked
-  by the in-app browser localhost URL policy. Static theme/state inspection and
-  semantic Token governance passed; no alternate browser workaround was used.
-- Loading, empty, blocking error, permission-gated, hover, focus-visible,
-  disabled, and non-applicable selected branches were inspected in code. The
-  migrated UI introduces no new product state.
-- Responsive rules were statically preserved; mobile layout testing was
-  explicitly excluded by the user.
-- Metrics: Legacy CSS `7265 -> 7198` (-67); `!important 31 -> 31` (0);
-  hex colors `259 -> 259` (0); color functions `75 -> 75` (0);
-  hardcoded `font-family 9 -> 9` (0); concrete object-info font stack
-  occurrences `1 -> 0` (-1); inline styles `23 -> 22` (-1).
-- Font resources remain unchanged at zero `@font-face` and zero font URLs.
+- Passed `npm run typecheck`.
+- ESLint was not runnable: the repository has no ESLint dependency, configuration,
+  or script. No dependency was introduced for this migration.
+- Passed `npm run stylelint`.
+- Passed `npm run style:governance` including 11 ownership/audit tests.
+- Passed `npm run style:audit` against the tightened baseline.
+- Passed component tests: 4/4.
+- Passed full tests: 46 files, 196/196 tests.
+- Passed `npm run build`; only the existing large-chunk warning remains.
+- Desktop browser: verified light/dark themes, selected, focus-visible, disabled,
+  empty preview, fixed dimensions, and no component overflow. Hover rules were
+  inspected in the local Module. Loading/error/permission-denied branches remain
+  caller-owned and unchanged; the read-only/disabled permission presentation was
+  visible in `AssetViewer`.
+- Browser console showed an existing `AssetBrowser` `flushSync` lifecycle warning;
+  it is outside this component and was not changed.
+- Excluded: mobile and narrow-screen testing, per user instruction.
 
-## Deleted Legacy selectors
+## Migration metrics
 
-- `.application-platform-template-row` and its grouped cell/text rules.
-- `.engine-binding-row` and its grouped cell/text rules.
-- `.object-info-dialog`, `.object-info-meta`, `.object-info-raw`.
-- `.engine-detail-sidebar`, `.engine-capability-detail-main`,
-  `.engine-capability-switcher` and its responsive rule.
-- `.provider-capability-preview-dialog` and its responsive grouped entry.
-- `.template-parameter-configuration`, its child rules, and its responsive rule.
-- `.application-detail-panel`.
-- `.application-readonly-card` from its grouped Legacy rule.
+- Deleted Legacy selectors: 18 (`asset-editor-workspace`, `topbar`,
+  `primary-actions`, `history-actions`, `topbar-button`, `meta`, `toolrail`,
+  `workspace-floating-tools`, `tool-category`, `canvas`, `image`, `video`,
+  `document`, `audio`, `media-empty`, `unavailable-note`, `subtools`, and
+  `subtool-button`, all with the `asset-editor-` prefix).
+- `components.css`: 6499 to 6300 lines; total Legacy CSS: 7198 to 6999 lines
+  (`-199`).
+- `!important`: 31 to 31 (`0`).
+- Hardcoded hex colors: total 259 to 253 (`-6`); Legacy 176 to 167 (`-9`);
+  Tokens 71 to 74 (`+3`, the exact-value semantic replacements).
+- Hardcoded font-family declarations: 9 to 9 globally; this component remained
+  0 concrete font families and now explicitly uses `var(--font-ui)`.
+- Font-size declarations: 323 to 323; line-height declarations: 41 to 41.
+- Visual difference: none intended or observed on desktop.
+- Font resources: unchanged (`@font-face` 0 to 0; font resource URLs 0 to 0).
 
 ## Outstanding tasks
 
-- None for this page migration.
+- None for this migration.
 
 ## Known issues and risks
 
-- Template and binding rows visually differ from the pre-migration broken
-  state: they now align with their grid headers instead of being overridden by
-  Tailwind display utilities. Typography and business behavior are unchanged.
-- Live dark-theme and post-fix desktop browser verification could not be
-  completed because of the browser URL policy; automated and static checks pass.
-- Production build still reports existing large-chunk warnings.
+- Mobile and narrow-screen behavior retains source-equivalent CSS but was not
+  runtime-tested by user instruction.
+- ESLint remains unavailable in the repository toolchain.
+- Existing build chunk-size and `AssetBrowser` `flushSync` warnings remain outside
+  this migration's scope.
 
 ## Exact recommended next step
 
-Review and commit this scoped Application Platform page migration. Choose the
-next page or independently owned UI component as a separate migration task.
+Review the scoped diff and, if accepted, commit this single-component migration.
 
 Next Prompt:
 
