@@ -57,6 +57,7 @@ import { Textarea } from "./textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { translate as i18nText } from "@/i18n";
 import { createUUID } from "@/shared/uuid";
+import styles from "./workflow-canvas.module.css";
 
 export interface WorkflowNodeOutputPreview {
   artifactId?: string;
@@ -147,6 +148,7 @@ export function graphToFlow(
     })),
     edges: graph.edges.map((edge) => ({
       id: edge.edge_id,
+      className: "omnimam-canvas-edge",
       source: edge.source_node_id,
       sourceHandle: edge.source_port_key,
       target: edge.target_node_id,
@@ -262,16 +264,16 @@ export function NodeConfigInspector({
     onChange(next);
   }
 
-  if (!definition) return <p className="workflow-inspector-empty">{canvasText("definitionUnavailable")}</p>;
-  if (!properties.length) return <p className="workflow-inspector-empty">{canvasText("noEditableConfig")}</p>;
+  if (!definition) return <p className={styles.inspectorEmpty}>{canvasText("definitionUnavailable")}</p>;
+  if (!properties.length) return <p className={styles.inspectorEmpty}>{canvasText("noEditableConfig")}</p>;
 
   return (
-    <form className="workflow-node-config-form nodrag nowheel" onSubmit={(event) => event.preventDefault()}>
+    <form className={`${styles.configForm} nodrag nowheel`} onSubmit={(event) => event.preventDefault()}>
       {properties.map(([key, property]) => (
-        <div className="workflow-config-field" key={key}>
+        <div className={styles.configField} key={key}>
           <Label htmlFor={`workflow-config-${node.node_id}-${key}`}>
             {property.title || key}
-            {required.has(key) ? <span className="required-mark" aria-hidden="true">*</span> : null}
+            {required.has(key) ? <span className={styles.requiredMark} aria-hidden="true">*</span> : null}
           </Label>
           <Controller
             control={form.control}
@@ -299,12 +301,16 @@ function WorkflowCanvasNodeCard({ data, selected }: NodeProps<WorkflowCanvasNode
   const preview = data.outputs?.find((output) => output.previewRef);
   const configEntries = Object.entries(data.instance.config).slice(0, 3);
   return (
-    <article className={`workflow-node-card${selected ? " is-selected" : ""}${data.run ? ` is-${data.run.status.toLowerCase()}` : ""}`}>
-      <header className="workflow-node-card-head">
-        <span className="workflow-node-kind-icon"><Icon /></span>
-        <div>
-          <strong>{definition?.title || data.instance.node_type}</strong>
-          <span>{data.instance.node_type} · {data.instance.definition_version}</span>
+    <article
+      className={styles.nodeCard}
+      data-selected={selected ? "true" : "false"}
+      data-status={data.run?.status ?? "IDLE"}
+    >
+      <header className={styles.nodeHeader}>
+        <span className={styles.nodeKindIcon}><Icon /></span>
+        <div className={styles.nodeIdentity}>
+          <strong className={styles.nodeTitle}>{definition?.title || data.instance.node_type}</strong>
+          <span className={styles.nodeTechnicalId}>{data.instance.node_type} · {data.instance.definition_version}</span>
         </div>
         {data.run ? <StatusBadge value={data.run.status} /> : null}
         <DropdownMenu>
@@ -324,14 +330,14 @@ function WorkflowCanvasNodeCard({ data, selected }: NodeProps<WorkflowCanvasNode
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <div className="workflow-node-card-body">
+      <div className={styles.nodeBody}>
         {inputs.map((port) => <PortRow key={`input-${port.key}`} port={port} side="input" />)}
         {preview ? (
-          <div className="workflow-node-preview">
+          <div className={styles.nodePreview}>
             {preview.mediaType?.startsWith("video") ? <video src={preview.previewRef || undefined} muted /> : <img src={preview.previewRef || undefined} alt={preview.name || definition?.title || canvasText("nodeOutput")} />}
           </div>
         ) : definition && data.onConfigChange ? (
-          <div className="workflow-node-inline-config">
+          <div className={styles.inlineConfig}>
             <NodeConfigInspector
               node={data.instance}
               definition={definition}
@@ -340,13 +346,13 @@ function WorkflowCanvasNodeCard({ data, selected }: NodeProps<WorkflowCanvasNode
             />
           </div>
         ) : configEntries.length ? (
-          <dl className="workflow-node-config-summary">
-            {configEntries.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{previewValue(value)}</dd></div>)}
+          <dl className={styles.configSummary}>
+            {configEntries.map(([key, value]) => <div className={styles.configSummaryRow} key={key}><dt>{key}</dt><dd>{previewValue(value)}</dd></div>)}
           </dl>
-        ) : <div className="workflow-node-empty"><Braces />{canvasText("waitingConfig")}</div>}
+        ) : <div className={styles.nodeEmpty}><Braces />{canvasText("waitingConfig")}</div>}
         {outputs.map((port) => <PortRow key={`output-${port.key}`} port={port} side="output" />)}
       </div>
-      {data.run ? <footer><span>{Math.round(data.run.progress * 100)}%</span><div><i style={{ width: `${Math.max(0, Math.min(100, data.run.progress * 100))}%` }} /></div><span>{canvasText("outputCount", { count: data.run.output_count })}</span></footer> : null}
+      {data.run ? <footer className={styles.nodeFooter}><span>{Math.round(data.run.progress * 100)}%</span><div className={styles.progressTrack}><i className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, data.run.progress * 100))}%` }} /></div><span>{canvasText("outputCount", { count: data.run.output_count })}</span></footer> : null}
     </article>
   );
 }
@@ -354,11 +360,11 @@ function WorkflowCanvasNodeCard({ data, selected }: NodeProps<WorkflowCanvasNode
 function PortRow({ port, side }: { port: PortDefinition; side: "input" | "output" }) {
   const target = side === "input";
   return (
-    <div className={`workflow-node-port-row is-${side}`}>
-      <Handle id={port.key} type={target ? "target" : "source"} position={target ? Position.Left : Position.Right} />
-      <span>{port.label}</span>
-      <code>{port.data_type}</code>
-      {port.required ? <b title={canvasText("required")}>*</b> : null}
+    <div className={styles.portRow} data-side={side}>
+      <Handle className={styles.portHandle} id={port.key} type={target ? "target" : "source"} position={target ? Position.Left : Position.Right} />
+      <span className={styles.portLabel}>{port.label}</span>
+      <code className={styles.portType}>{port.data_type}</code>
+      {port.required ? <b className={styles.requiredMark} title={canvasText("required")}>*</b> : null}
     </div>
   );
 }

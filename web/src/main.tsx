@@ -1,3 +1,4 @@
+import "./styles/index.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import { ThemeProvider } from "./components/theme-provider";
 import { ToastProvider } from "./components/ToastViewport";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { queryClient } from "./shared/query-client";
-import "./styles/index.css";
 
 function renderApplication() {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

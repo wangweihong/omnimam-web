@@ -34,7 +34,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Search,
   SlidersHorizontal,
   Sparkles,
   StickyNote,
@@ -50,9 +49,13 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { EmptyState } from "../components/ui/empty-state";
+import { Card } from "../components/ui/card";
+import { ListSearchField, ListToolbar } from "../components/ui/list";
 import { Panel } from "../components/ui/panel";
 
 import { translate as i18nText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import styles from "./Providers.module.css";
 
 const defaultPurposes = [
   {
@@ -607,48 +610,61 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   ), []);
 
   return (
-    <section onClick={() => setContextMenu(null)}>
+    <section className={styles.root} onClick={() => setContextMenu(null)}>
       <PageHeader
         title={i18nText("auto.a0995fc3200c", {}, "model-management")}
         actions={headerActions}
       />
       <ApiErrorView error={pageError} />
-      <div className="settings-layout">
-        <Panel as="aside" className="settings-nav">
-          <button className={section === "services" ? "selected" : ""} type="button" onClick={() => setSection("services")}>
+      <div className={styles.layout}>
+        <Panel as="aside" className={styles.navigation}>
+          <button className={cn(styles.navigationButton, section === "services" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("services")}>
             <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "model-management")}</button>
-          <button className={section === "defaults" ? "selected" : ""} type="button" onClick={() => setSection("defaults")}>
+          <button className={cn(styles.navigationButton, section === "defaults" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("defaults")}>
             <Box size={18} />{i18nText("auto.595971a4b12c", {}, "model-management")}</button>
         </Panel>
 
         {section === "services" ? (
           <>
-            <Panel className="provider-list-panel">
-              <div className="provider-search">
-                <Search size={16} />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={i18nText("auto.f233a3964993", {}, "model-management")} />
+            <Panel className={styles.listPanel}>
+              <ListToolbar className={styles.providerToolbar} controlsClassName={styles.toolbarControls}>
+                <ListSearchField
+                  className={styles.providerSearch}
+                  inputClassName={cn("h-9 rounded-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0", styles.providerSearchInput)}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={i18nText("auto.f233a3964993", {}, "model-management")}
+                />
                 <Filter size={16} />
-              </div>
-              <div className="list">
+              </ListToolbar>
+              <div className={styles.providerList}>
                 {/* 每个云提供商渲染成一个button */}
                 {filteredProviders.map((provider) => (
-                  <button
-                    className={`list-row ${selectedProvider === provider.id ? "selected" : ""}`}
+                  <Card
+                    className={cn(
+                      "gap-0 overflow-hidden rounded-lg border bg-card py-0 text-base ring-0",
+                      selectedProvider === provider.id ? "border-primary" : "border-border",
+                      styles.providerCard
+                    )}
                     key={provider.id}
-                    onClick={() => setSelectedProvider(provider.id)}
-                    onContextMenu={(event) => openProviderContextMenu(event, provider)}
-                    type="button"
                   >
-                    <span>
-                      <strong>{provider.name}</strong>
-                    </span>
-                    {provider.enabled ? <StatusBadge className="shrink-0" value="enabled" label="ON" /> : null}
-                  </button>
+                    <button
+                      className={styles.providerCardButton}
+                      onClick={() => setSelectedProvider(provider.id)}
+                      onContextMenu={(event) => openProviderContextMenu(event, provider)}
+                      type="button"
+                    >
+                      <span>
+                        <strong>{provider.name}</strong>
+                      </span>
+                      {provider.enabled ? <StatusBadge className="shrink-0" value="enabled" label="ON" /> : null}
+                    </button>
+                  </Card>
                 ))}
               </div>
               {canWrite ? (
                 <button
-                  className="button primary add-provider-button"
+                  className={cn("button primary", styles.addButton)}
                   type="button"
                   onClick={() => {
                     setAddProviderError(null);
@@ -658,7 +674,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   <Plus size={16} />{i18nText("auto.a76024c1657a", {}, "model-management")}</button>
               ) : null}
               {contextMenu ? (
-                <div className="provider-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
+                <div className={styles.contextMenu} style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
                   <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} />{i18nText("auto.92bf3d8dead0", {}, "model-management")}</button>
                   <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} />{i18nText("auto.3ab3119a5841", {}, "model-management")}</button>
                   <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "model-management")}</button>
@@ -666,15 +682,15 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
               ) : null}
             </Panel>
 
-            <Panel className="provider-detail-panel">
+            <Panel className={styles.detailPanel}>
               {selected ? (
                 <>
-                  <div className="provider-detail-head">
+                  <div className={styles.detailHead}>
                     <div>
                       <h2>{selected.name}</h2>
                     </div>
                     <button
-                      className={`toggle ${draft.enabled ? "on" : ""}`}
+                      className={cn(styles.toggle, draft.enabled && styles.toggleOn)}
                       type="button"
                       disabled={!canWrite}
                       onClick={() => setDraft((current) => ({ ...current, enabled: !current.enabled }))}
@@ -686,7 +702,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   <div className="settings-form legacy-native-controls">
                     <label>
                       <span>{i18nText("auto.98d0c31562f4", {}, "model-management")}</span>
-                      <div className="inline-input">
+                      <div className={styles.inlineInput}>
                         <input
                           type={showKey ? "text" : "password"}
                           value={apiKey}
@@ -717,9 +733,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     </div>
                   </div>
 
-                  <div className="provider-model-head">
+                  <div className={styles.modelHead}>
                     <h2>{i18nText("auto.2c9e007deb50", {}, "model-management")}<span className="tag">{providerModels.length}</span></h2>
-                    <div className="model-head-actions">
+                    <div className={styles.modelHeadActions}>
                       <button className="button" type="button" disabled={!canWrite || busy === "sync-models"} onClick={() => void syncModels()}>
                         <RefreshCw size={16} />{i18nText("auto.6364367e8486", {}, "model-management")}</button>
                       {canWrite ? (
@@ -737,20 +753,20 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                       ) : null}
                     </div>
                   </div>
-                  <div className="list model-list">
+                  <div className={styles.modelList}>
                     {providerModels.map((model) => (
-                      <div className="list-row model-row" key={model.id}>
+                      <Card className={cn("flex-row gap-2.5 overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5 text-base ring-0", styles.modelCard)} key={model.id}>
                         <span>
                           <strong>
                             <ModelHealthIcon model={model} />
                             {model.name || model.model}
                           </strong>
                           <small>{model.model} · {model.group_name || i18nText("auto.edc6f39b341c", {}, "model-management")}</small>
-                          <span className="capability-list">
+                          <span className={styles.capabilityList}>
                             <ModelTypeIcons types={model.model_types || []} />
                           </span>
                         </span>
-                        <span className="model-row-actions">
+                        <span className={styles.modelRowActions}>
                           <button
                             className="icon-button button"
                             type="button"
@@ -764,7 +780,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             <Pencil size={16} />
                           </button>
                           <button
-                            className="icon-button button model-delete-button"
+                            className={cn("icon-button button", styles.modelDeleteButton)}
                             type="button"
                             disabled={!canWrite || busy === "delete-model"}
                             onClick={() => setDeleteModelTarget(model)}
@@ -773,7 +789,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             <Trash2 size={16} />
                           </button>
                         </span>
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 </>
@@ -783,21 +799,21 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
             </Panel>
           </>
         ) : (
-          <Panel className="default-model-panel">
-            <div className="default-model-list">
+          <Panel className={styles.defaultPanel}>
+            <div className={styles.defaultModelList}>
               {defaultPurposes.map((item) => {
                 const Icon = item.icon;
                 const current = configs.find((config) => config.purpose === item.purpose);
                 return (
-                  <div className="default-model-card" key={item.purpose}>
-                    <div className="default-model-title">
+                  <Card className={cn("grid gap-3.5 rounded-lg border border-border bg-card p-4.5 text-base ring-0", styles.defaultModelCard)} key={item.purpose}>
+                    <div className={styles.defaultModelTitle}>
                       <Icon size={18} />
                       <div>
                         <strong>{i18nText(item.titleKey, {}, "model-management")}</strong>
                         <small>{i18nText(item.descriptionKey, {}, "model-management")}</small>
                       </div>
                     </div>
-                    <div className="default-model-control">
+                    <div className={styles.defaultModelControl}>
                       <select
                         value={current?.model_id || ""}
                         disabled={!canWrite || busy === item.purpose}
@@ -814,7 +830,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                         <SlidersHorizontal size={16} />
                       </button>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
@@ -880,16 +896,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         />
       ) : null}
       {remarkState ? (
-        <div className="provider-remark-backdrop">
-          <div className="provider-remark-dialog" onClick={(event) => event.stopPropagation()}>
+        <div className={styles.remarkBackdrop}>
+          <div className={styles.remarkDialog} onClick={(event) => event.stopPropagation()}>
             <h3>{i18nText("auto.150815ae2406", {}, "model-management")}{remarkState.provider.name}</h3>
             <textarea
-              className="provider-remark-textarea"
+              className={styles.remarkTextarea}
               placeholder={i18nText("auto.2c755f06d7b4", {}, "model-management")}
               value={remarkState.value}
               onChange={(event) => setRemarkState((current) => (current ? { ...current, value: event.target.value } : current))}
             />
-            <div className="provider-remark-actions">
+            <div className={styles.remarkActions}>
               <button className="button" type="button" onClick={() => setRemarkState(null)}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
               <button
                 className="button primary"
@@ -961,15 +977,15 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
 function ModelTypeIcons({ types }: { types: string[] }) {
   if (types.length === 0) {
-    return <span className="model-type-muted">{i18nText("auto.fddbc2248d7d", {}, "model-management")}</span>;
+    return <span className={styles.modelTypeMuted}>{i18nText("auto.fddbc2248d7d", {}, "model-management")}</span>;
   }
   return (
-    <span className="model-type-icons">
+    <span className={styles.modelTypeIcons}>
       {types.map((type) => {
         const option = modelTypeOptions.find((item) => item.key === type);
         const Icon = option?.icon || Sparkles;
         return (
-          <span className="model-type-icon" data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "model-management") : type} key={type}>
+          <span className={styles.modelTypeIcon} data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "model-management") : type} key={type}>
             <Icon size={14} />
           </span>
         );
@@ -982,12 +998,12 @@ function ModelHealthIcon({ model }: { model: ProviderModel }) {
   const status = model.health_status || "unknown";
   const reason = model.health_reason || (status === "healthy" ? i18nText("auto.9181db657143", {}, "model-management") : i18nText("auto.9bc4dcc4d724", {}, "model-management"));
   if (status === "healthy") {
-    return <span className="model-health-wrap" title={reason}><CircleCheck className="model-health-icon healthy" size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "model-management")} /></span>;
+    return <span title={reason}><CircleCheck className={cn(styles.modelHealthIcon, styles.healthHealthy)} size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "model-management")} /></span>;
   }
   if (status === "unhealthy") {
-    return <span className="model-health-wrap" title={reason}><CircleAlert className="model-health-icon unhealthy" size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "model-management")} /></span>;
+    return <span title={reason}><CircleAlert className={cn(styles.modelHealthIcon, styles.healthUnhealthy)} size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "model-management")} /></span>;
   }
-  return <span className="model-health-wrap" title={reason}><CircleHelp className="model-health-icon unknown" size={15} aria-label={i18nText("auto.af55d33df726", {}, "model-management")} /></span>;
+  return <span title={reason}><CircleHelp className={cn(styles.modelHealthIcon, styles.healthUnknown)} size={15} aria-label={i18nText("auto.af55d33df726", {}, "model-management")} /></span>;
 }
 
 function AddProviderModal({
@@ -1003,7 +1019,7 @@ function AddProviderModal({
 }) {
   return (
     <div className="asset-modal-backdrop" role="presentation">
-      <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
+      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
         <div className="dialog-head">
           <div>
             <h3>{i18nText("auto.210c6fa959d0", {}, "model-management")}</h3>
@@ -1011,7 +1027,7 @@ function AddProviderModal({
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="provider-add-avatar">P</div>
+        <div className={styles.providerAddAvatar}>P</div>
         <div className="settings-form legacy-native-controls">
           <label>
             <span>{i18nText("auto.45566d126805", {}, "model-management")}</span>
@@ -1054,7 +1070,7 @@ function ProviderEditModal({
 }) {
   return (
     <div className="asset-modal-backdrop" role="presentation">
-      <div className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+      <div className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
             <h3>{i18nText("auto.acfbb7a7bfd4", {}, "model-management")}</h3>
@@ -1114,7 +1130,7 @@ function AddModelModal({
 }) {
   return (
     <div className="asset-modal-backdrop" role="presentation">
-      <form className="settings-dialog provider-add-dialog" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
+      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
         <div className="dialog-head">
           <div>
             <h3>{i18nText("auto.3c70361b71f4", {}, "model-management")}</h3>
@@ -1211,14 +1227,14 @@ function ModelEditModal({
             <span>{i18nText("auto.7fe38732a8a4", {}, "model-management")}</span>
             <input value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
           </label>
-          <div className="span-two model-type-picker">
+          <div className={cn("span-two", styles.typePicker)}>
             <span>{i18nText("auto.90891e773eb4", {}, "model-management")}</span>
             <div>
               {modelTypeOptions.map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
-                    className={draft.model_types.includes(item.key) ? "selected" : ""}
+                    className={draft.model_types.includes(item.key) ? styles.typeSelected : undefined}
                     data-model-type={item.key}
                     disabled={!canWrite}
                     key={item.key}
@@ -1234,7 +1250,7 @@ function ModelEditModal({
           <label>
             <span>{i18nText("auto.6d8c2dfb5ad0", {}, "model-management")}</span>
             <button
-              className={`toggle model-stream-toggle ${draft.supports_stream ? "on" : ""}`}
+              className={cn(styles.toggle, styles.modelStreamToggle, draft.supports_stream && styles.toggleOn)}
               disabled={!canWrite}
               type="button"
               onClick={() => onChange({ ...draft, supports_stream: !draft.supports_stream })}

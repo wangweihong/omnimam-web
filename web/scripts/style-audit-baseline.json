@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "description": "Increase-only budgets for existing Legacy and authored business CSS debt. Informational metrics are intentionally omitted.",
+  "budgets": {
+    "summary.important": 32,
+    "summary.globalDataSlot": 8,
+    "categories.legacy.cssLines": 8162,
+    "categories.legacy.important": 32,
+    "categories.legacy.hexColors": 182,
+    "categories.legacy.colorFunctions.total": 41,
+    "categories.legacy.hardcodedBorderRadius": 191,
+    "categories.legacy.hardcodedBoxShadow": 49,
+    "categories.legacy.deepSelectors": 78,
+    "categories.legacy.globalDataSlot": 8,
+    "categories.legacy.hardcodedFontFamily": 12,
+    "categories.business.important": 0,
+    "categories.business.hexColors": 12,
+    "categories.business.colorFunctions.total": 13,
+    "categories.business.hardcodedBorderRadius": 24,
+    "categories.business.hardcodedBoxShadow": 20,
+    "categories.business.deepSelectors": 26,
+    "categories.business.globalDataSlot": 0,
+    "categories.business.hardcodedFontFamily": 0,
+    "categories.business.nonSemanticFontFamily": 0,
+    "categories.business.fontNames.inter": 0,
+    "categories.business.fontNames.notoSansSC": 0,
+    "categories.business.fontNames.fallbackTotal": 0
+  }
+}

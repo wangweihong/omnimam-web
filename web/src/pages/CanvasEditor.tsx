@@ -111,6 +111,7 @@ import {
 import { ApiError } from "../shared/api/client";
 import { useRealtime } from "../shared/realtime/realtime-provider";
 import { translate as i18nText } from "@/i18n";
+import styles from "./CanvasEditor.module.css";
 
 export interface CanvasPermissions {
   canRead: boolean;
@@ -599,13 +600,14 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
   }
 
   if (!permissions.canRead) return <ApiErrorView error={new Error(canvasText("noReadPermission"))} title={canvasText("cannotAccess")} />;
-  if (loading) return <div className="workflow-canvas-loading"><LoaderCircle className="spin" />{canvasText("loading")}</div>;
+  if (loading) return <div className={styles.loading}><LoaderCircle className="spin" />{canvasText("loading")}</div>;
   if (!canvas) return <ApiErrorView error={error || new Error(canvasText("notFound"))} title={canvasText("cannotOpen")} />;
 
   return (
-    <section className="workflow-canvas-page workflow-canvas-studio">
-      <main className="workflow-canvas-stage" onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}>
+    <section className={styles.root}>
+      <main className={styles.stage} onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}>
         <ReactFlow<WorkflowCanvasNode, WorkflowCanvasEdge>
+          className="omnimam-canvas-flow"
           nodes={nodes}
           edges={edges}
           nodeTypes={workflowCanvasNodeTypes}
@@ -634,11 +636,11 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
           <Controls showInteractive={false} position="bottom-left" />
-          {nodes.length ? <MiniMap pannable zoomable nodeColor={(node) => runColor(String((node.data as WorkflowCanvasNode["data"]).run?.status || "PENDING"))} maskColor="color-mix(in oklab, var(--background) 72%, transparent)" /> : null}
-          {connectionError ? <Panel position="bottom-center"><div className="workflow-connection-error" role="alert">{connectionError}</div></Panel> : null}
+          {nodes.length ? <MiniMap pannable zoomable nodeColor={(node) => runColor(String((node.data as WorkflowCanvasNode["data"]).run?.status || "PENDING"))} /> : null}
+          {connectionError ? <Panel position="bottom-center"><div className={styles.connectionError} role="alert">{connectionError}</div></Panel> : null}
         </ReactFlow>
         {!nodes.length && definitions.size ? (
-          <div className="workflow-canvas-empty-state">
+          <div className={styles.emptyState}>
             <CircleDot />
             <strong>{canvasText("emptyCanvasTitle")}</strong>
             <p>{canvasText("emptyCanvasDescription")}</p>
@@ -647,23 +649,23 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
         ) : null}
       </main>
 
-      <div className="workflow-studio-topbar">
-        <div className="workflow-studio-panel workflow-studio-nav">
+      <div className={styles.topbar}>
+        <div className={`${styles.studioPanel} ${styles.navigation}`}>
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={canvasText("backToList")} onClick={() => navigate("/canvases")}><ArrowLeft /></Button></TooltipTrigger><TooltipContent>{canvasText("backToList")}</TooltipContent></Tooltip>
-          <div>
+          <div className={styles.navigationIdentity}>
             <strong>{canvas.name}</strong>
-            <span>Draft r{canvas.draft_revision} · Published v{canvas.latest_version}</span>
+            <span className={styles.technicalId}>Draft r{canvas.draft_revision} · Published v{canvas.latest_version}</span>
           </div>
-          <div className={`workflow-save-state is-${saveState}`} role="status">
+          <div className={styles.saveState} data-status={saveState} role="status">
             {saveState === "saving" ? <LoaderCircle className="spin" /> : saveState === "saved" ? <CheckCircle2 /> : saveState === "conflict" ? <ShieldAlert /> : <CircleDot />}
             {saveState === "saving" ? canvasText("saving") : saveState === "saved" ? canvasText("draftSaved") : saveState === "conflict" ? canvasText("revisionConflict") : canvasText("unsaved")}
           </div>
         </div>
 
-        <div className={`workflow-studio-panel workflow-studio-toolbar${toolbarExpanded ? " is-expanded" : ""}`}>
+        <div className={`${styles.studioPanel} ${styles.toolbar}`}>
           <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={canvasText(toolbarExpanded ? "collapseTools" : "expandTools")} onClick={() => setToolbarExpanded((expanded) => !expanded)}>{toolbarExpanded ? <ChevronRight /> : <ChevronLeft />}</Button></TooltipTrigger><TooltipContent>{canvasText(toolbarExpanded ? "collapseTools" : "expandTools")}</TooltipContent></Tooltip>
           {toolbarExpanded ? (
-            <div className="workflow-studio-toolbar-items">
+            <div className={styles.toolbarItems}>
               {[...definitions.values()].map((definition) => (
                 <Button className="shrink-0" key={definitionKey(definition.node_type, definition.definition_version)} variant="ghost" size="sm" disabled={!permissions.canEdit} onClick={() => addDefinition(definition)}>
                   <CircleDot />{definition.title}
@@ -672,45 +674,45 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
               {!definitions.size ? <span>{canvasText("catalogEmptyShort")}</span> : null}
             </div>
           ) : null}
-          <div className="workflow-studio-toolbar-fixed">
-            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("nodeCatalog")} onClick={() => { setInspectorOpen(false); setPaletteOpen((open) => !open); }}><Plus /><span className="workflow-toolbar-label">{canvasText("nodeCatalog")}</span></Button>
-            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("runRecords")} onClick={() => { setPaletteOpen(false); setInspectorTab("runs"); setInspectorOpen(true); }}><History /><span className="workflow-toolbar-label">{canvasText("runRecords")}</span></Button>
-            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("validate")} disabled={busy === "validate"} onClick={() => void validateDraft()}><CheckCircle2 /><span className="workflow-toolbar-label">{canvasText("validate")}</span></Button>
+          <div className={styles.toolbarFixed}>
+            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("nodeCatalog")} onClick={() => { setInspectorOpen(false); setPaletteOpen((open) => !open); }}><Plus /><span className={styles.toolbarLabel}>{canvasText("nodeCatalog")}</span></Button>
+            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("runRecords")} onClick={() => { setPaletteOpen(false); setInspectorTab("runs"); setInspectorOpen(true); }}><History /><span className={styles.toolbarLabel}>{canvasText("runRecords")}</span></Button>
+            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="sm" aria-label={canvasText("validate")} disabled={busy === "validate"} onClick={() => void validateDraft()}><CheckCircle2 /><span className={styles.toolbarLabel}>{canvasText("validate")}</span></Button>
             <Tooltip><TooltipTrigger asChild><Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="icon-sm" aria-label={canvasText("canvasSettings")} disabled={!permissions.canEdit} onClick={() => { setDialogError(null); setMetadataOpen(true); }}><Settings2 /></Button></TooltipTrigger><TooltipContent>{canvasText("canvasSettings")}</TooltipContent></Tooltip>
             <Tooltip><TooltipTrigger asChild><Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="ghost" size="icon-sm" aria-label={canvasText("save")} disabled={!permissions.canEdit || saveState === "saved" || saveState === "saving" || saveState === "conflict"} onClick={() => void saveDraft(true).catch(() => undefined)}><Save /></Button></TooltipTrigger><TooltipContent>{canvasText("save")}</TooltipContent></Tooltip>
-            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="outline" size="sm" aria-label={canvasText("publish")} disabled={!permissions.canPublish || busy === "publish" || saveState === "conflict"} onClick={() => { setDialogError(null); setPublishConfirm(true); }}><Send /><span className="workflow-toolbar-label">{canvasText("publish")}</span></Button>
-            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" size="sm" aria-label={canvasText("run")} disabled={!permissions.canRun || !canvas.latest_published_version_id} onClick={() => { runForm.reset({ scopeMode: "all", flowIds: [], nodeIds: [], reusePolicy: "reuse_valid_outputs", failurePolicy: "continue_independent_flows" }); setDialogError(null); setRunDialogOpen(true); }}><Play /><span className="workflow-toolbar-label">{canvasText("run")}</span></Button>
+            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" variant="outline" size="sm" aria-label={canvasText("publish")} disabled={!permissions.canPublish || busy === "publish" || saveState === "conflict"} onClick={() => { setDialogError(null); setPublishConfirm(true); }}><Send /><span className={styles.toolbarLabel}>{canvasText("publish")}</span></Button>
+            <Button className="max-[520px]:w-8 max-[520px]:min-w-8 max-[520px]:px-0" size="sm" aria-label={canvasText("run")} disabled={!permissions.canRun || !canvas.latest_published_version_id} onClick={() => { runForm.reset({ scopeMode: "all", flowIds: [], nodeIds: [], reusePolicy: "reuse_valid_outputs", failurePolicy: "continue_independent_flows" }); setDialogError(null); setRunDialogOpen(true); }}><Play /><span className={styles.toolbarLabel}>{canvasText("run")}</span></Button>
           </div>
         </div>
       </div>
 
-      {saveState === "conflict" ? <div className="workflow-canvas-conflict" role="alert"><ShieldAlert /><span>{canvasText("conflictMessage")}</span><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw />{canvasText("reload")}</Button></div> : null}
-      {error ? <div className="workflow-canvas-error"><ApiErrorView error={error} title={canvasText("operationFailed")} /></div> : null}
+      {saveState === "conflict" ? <div className={styles.conflict} role="alert"><ShieldAlert /><span>{canvasText("conflictMessage")}</span><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw />{canvasText("reload")}</Button></div> : null}
+      {error ? <div className={styles.canvasError}><ApiErrorView error={error} title={canvasText("operationFailed")} /></div> : null}
 
       {paletteOpen ? (
-        <aside className="workflow-studio-drawer is-left">
-          <div className="workflow-panel-head"><div><strong>{canvasText("nodeCatalog")}</strong><span>{canvasText("availableDefinitions", { count: definitions.size })}</span></div><Button variant="ghost" size="icon-sm" aria-label={canvasText("closeCatalog")} onClick={() => setPaletteOpen(false)}><X /></Button></div>
-          <div className="workflow-palette-search"><Search /><Input className="pl-[30px]" value={paletteSearch} onChange={(event) => setPaletteSearch(event.target.value)} placeholder={canvasText("searchNode")} aria-label={canvasText("searchNode")} /></div>
-          <div className="workflow-palette-groups">
-            {catalog.map(([category, items]) => <section key={category}><h3>{category}</h3>{items.map((definition) => <button key={definitionKey(definition.node_type, definition.definition_version)} type="button" draggable={permissions.canEdit} disabled={!permissions.canEdit} onDragStart={(event) => { event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-omnimam-node-definition", definitionKey(definition.node_type, definition.definition_version)); }} onClick={() => addDefinition(definition)}><span><CircleDot /></span><div><strong>{definition.title}</strong><small>{definition.node_type} · {definition.node_kind}</small></div><Plus /></button>)}</section>)}
-            {!catalog.length ? <div className="workflow-drawer-empty"><strong>{canvasText("catalogEmptyTitle")}</strong><p>{canvasText("catalogEmptyDescription")}</p><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw />{canvasText("refreshDefinitions")}</Button></div> : null}
+        <aside className={`${styles.drawer} ${styles.drawerLeft}`}>
+          <div className={styles.panelHead}><div className={styles.panelIdentity}><strong>{canvasText("nodeCatalog")}</strong><span>{canvasText("availableDefinitions", { count: definitions.size })}</span></div><Button variant="ghost" size="icon-sm" aria-label={canvasText("closeCatalog")} onClick={() => setPaletteOpen(false)}><X /></Button></div>
+          <div className={styles.paletteSearch}><Search /><Input className="pl-[30px]" value={paletteSearch} onChange={(event) => setPaletteSearch(event.target.value)} placeholder={canvasText("searchNode")} aria-label={canvasText("searchNode")} /></div>
+          <div className={styles.paletteGroups}>
+            {catalog.map(([category, items]) => <section key={category}><h3>{category}</h3>{items.map((definition) => <button key={definitionKey(definition.node_type, definition.definition_version)} type="button" draggable={permissions.canEdit} disabled={!permissions.canEdit} onDragStart={(event) => { event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-omnimam-node-definition", definitionKey(definition.node_type, definition.definition_version)); }} onClick={() => addDefinition(definition)}><span className={styles.paletteIcon}><CircleDot /></span><div className={styles.paletteItemText}><strong>{definition.title}</strong><small>{definition.node_type} · {definition.node_kind}</small></div><Plus /></button>)}</section>)}
+            {!catalog.length ? <div className={styles.drawerEmpty}><strong>{canvasText("catalogEmptyTitle")}</strong><p>{canvasText("catalogEmptyDescription")}</p><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw />{canvasText("refreshDefinitions")}</Button></div> : null}
           </div>
         </aside>
       ) : null}
 
       {inspectorOpen ? (
-        <aside className="workflow-studio-drawer is-right">
-          <div className="workflow-drawer-head"><strong>{inspectorTab === "runs" ? canvasText("runHistory") : inspectorTab === "validation" ? canvasText("draftValidation") : selectedDefinition?.title || canvasText("nodeTab")}</strong><Button variant="ghost" size="icon-sm" aria-label={canvasText("closeInspector")} onClick={() => setInspectorOpen(false)}><X /></Button></div>
+        <aside className={`${styles.drawer} ${styles.drawerRight}`}>
+          <div className={styles.drawerHead}><strong>{inspectorTab === "runs" ? canvasText("runHistory") : inspectorTab === "validation" ? canvasText("draftValidation") : selectedDefinition?.title || canvasText("nodeTab")}</strong><Button variant="ghost" size="icon-sm" aria-label={canvasText("closeInspector")} onClick={() => setInspectorOpen(false)}><X /></Button></div>
           <Tabs value={inspectorTab} onValueChange={setInspectorTab}>
-            <TabsList variant="line" className="workflow-inspector-tabs">
+            <TabsList variant="line" className={styles.inspectorTabs}>
               <TabsTrigger value="node"><Settings2 />{canvasText("nodeTab")}</TabsTrigger>
               <TabsTrigger value="runs"><History />{canvasText("runsTab")}</TabsTrigger>
               <TabsTrigger value="validation"><CheckCircle2 />{canvasText("validationTab")}</TabsTrigger>
             </TabsList>
-              <TabsContent value="node" className="workflow-inspector-content">
+              <TabsContent value="node" className={styles.inspectorContent}>
                 {selectedNode ? (
                   <>
-                    <div className="workflow-inspector-title"><div><strong>{selectedDefinition?.title || selectedNode.data.instance.node_type}</strong><span>{selectedNode.id}</span></div><StatusBadge value={selectedNode.data.run?.status || "draft"} /></div>
+                    <div className={styles.inspectorTitle}><div className={styles.panelIdentity}><strong>{selectedDefinition?.title || selectedNode.data.instance.node_type}</strong><span className={styles.technicalId}>{selectedNode.id}</span></div><StatusBadge value={selectedNode.data.run?.status || "draft"} /></div>
                     <NodeConfigInspector
                       node={selectedNode.data.instance}
                       definition={selectedDefinition}
@@ -720,22 +722,22 @@ export function CanvasEditor({ permissions }: { permissions: CanvasPermissions }
                         markDirty();
                       }}
                     />
-                    <div className="workflow-inspector-section"><h3>{canvasText("ports")}</h3>{selectedDefinition?.ports.map((port) => <div className="workflow-port-detail" key={`${port.direction}-${port.key}`}><CircleDot /><div><strong>{port.label}</strong><span>{port.direction} · {port.data_type} · {port.cardinality}</span></div>{port.required ? <b>*</b> : null}</div>)}</div>
-                    {nodeOutputs.get(selectedNode.id)?.length ? <div className="workflow-inspector-section"><h3>{canvasText("runOutputs")}</h3>{nodeOutputs.get(selectedNode.id)?.map((output, index) => <div className="workflow-output-item" key={`${output.artifactId || "value"}-${index}`}>{output.previewRef ? <img src={output.previewRef} alt={output.name || canvasText("nodeOutput")} /> : <CircleDot />}<div><strong>{output.name || output.artifactId || canvasText("outputCount", { count: index + 1 })}</strong><span>{output.mediaType || output.status}</span></div><StatusBadge value={output.status} /></div>)}</div> : null}
-                    <div className="workflow-inspector-actions"><Button variant="outline" disabled={!permissions.canRun || !canvas.latest_published_version_id} onClick={() => openNodeRun(selectedNode.id, "only_nodes")}><Play />{canvasText("runNode")}</Button><Button variant="danger" disabled={!permissions.canEdit} onClick={() => { setNodes((current) => current.filter((node) => node.id !== selectedNode.id)); setEdges((current) => current.filter((edge) => edge.source !== selectedNode.id && edge.target !== selectedNode.id)); setSelectedNodeId(""); markDirty(); }}><Trash2 />{canvasText("deleteNode")}</Button></div>
+                    <div className={styles.inspectorSection}><h3>{canvasText("ports")}</h3>{selectedDefinition?.ports.map((port) => <div className={styles.portDetail} key={`${port.direction}-${port.key}`}><CircleDot /><div className={styles.detailIdentity}><strong className={styles.technicalId}>{port.label}</strong><span className={styles.technicalId}>{port.direction} · {port.data_type} · {port.cardinality}</span></div>{port.required ? <b className={styles.requiredMark}>*</b> : null}</div>)}</div>
+                    {nodeOutputs.get(selectedNode.id)?.length ? <div className={styles.inspectorSection}><h3>{canvasText("runOutputs")}</h3>{nodeOutputs.get(selectedNode.id)?.map((output, index) => <div className={styles.outputItem} key={`${output.artifactId || "value"}-${index}`}>{output.previewRef ? <img src={output.previewRef} alt={output.name || canvasText("nodeOutput")} /> : <CircleDot />}<div className={styles.detailIdentity}><strong>{output.name || output.artifactId || canvasText("outputCount", { count: index + 1 })}</strong><span>{output.mediaType || output.status}</span></div><StatusBadge value={output.status} /></div>)}</div> : null}
+                    <div className={styles.inspectorActions}><Button variant="outline" disabled={!permissions.canRun || !canvas.latest_published_version_id} onClick={() => openNodeRun(selectedNode.id, "only_nodes")}><Play />{canvasText("runNode")}</Button><Button variant="danger" disabled={!permissions.canEdit} onClick={() => { setNodes((current) => current.filter((node) => node.id !== selectedNode.id)); setEdges((current) => current.filter((edge) => edge.source !== selectedNode.id && edge.target !== selectedNode.id)); setSelectedNodeId(""); markDirty(); }}><Trash2 />{canvasText("deleteNode")}</Button></div>
                   </>
-                ) : <p className="workflow-inspector-empty">{canvasText("selectNodeHint")}</p>}
+                ) : <p className={styles.inspectorEmpty}>{canvasText("selectNodeHint")}</p>}
               </TabsContent>
-              <TabsContent value="runs" className="workflow-inspector-content">
-                <div className="workflow-inspector-title"><div><strong>{canvasText("runHistory")}</strong><span>{canvasText("fixedVersionScope")}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={canvasText("refreshRuns")} onClick={() => void loadRuns()}><RefreshCw /></Button></TooltipTrigger><TooltipContent>{canvasText("refreshRuns")}</TooltipContent></Tooltip></div>
-                {activeRun ? <div className="workflow-active-run"><div><StatusBadge value={activeRun.status} /><span>v{activeRun.canvas_version?.version ?? "—"}</span><span>{scopeLabel(activeRun.scope.mode)}</span></div><div className="workflow-run-progress"><i style={{ width: `${Math.round(activeRun.progress * 100)}%` }} /></div><small>{Math.round(activeRun.progress * 100)}% · {canvasText("nodeProgress", { completed: activeRun.summary.completed, total: activeRun.summary.total })}</small>{permissions.canCancel && ["PENDING", "RUNNING"].includes(activeRun.status) ? <Button variant="danger" size="sm" onClick={() => { setDialogError(null); setCancelConfirm(true); }}><Square />{canvasText("cancelRun")}</Button> : null}{permissions.canRetry && ["FAILED", "PARTIAL_SUCCESS", "CANCELED", "TIMEOUT"].includes(activeRun.status) ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setRetryConfirm(true); }}><RefreshCw />{canvasText("retryFailed")}</Button> : null}</div> : null}
-                <div className="workflow-run-list">{runs.map((run, index) => <button type="button" className={run.canvas_run_id === activeRun?.canvas_run_id ? "active" : ""} key={run.canvas_run_id} onClick={() => void loadRuns(run.canvas_run_id)}><span>{index + 1}</span><div><strong>v{run.canvas_version?.version ?? "—"} · {scopeLabel(run.canvas_version ? activeRun?.scope.mode : undefined)}</strong><small>{new Date(run.created_at).toLocaleString()}</small></div><StatusBadge value={run.status} /><b>{Math.round(run.progress * 100)}%</b></button>)}</div>
-                {!runs.length ? <p className="workflow-inspector-empty">{canvasText("noRuns")}</p> : null}
+              <TabsContent value="runs" className={styles.inspectorContent}>
+                <div className={styles.inspectorTitle}><div className={styles.panelIdentity}><strong>{canvasText("runHistory")}</strong><span>{canvasText("fixedVersionScope")}</span></div><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={canvasText("refreshRuns")} onClick={() => void loadRuns()}><RefreshCw /></Button></TooltipTrigger><TooltipContent>{canvasText("refreshRuns")}</TooltipContent></Tooltip></div>
+                {activeRun ? <div className={styles.activeRun}><div className={styles.activeRunSummary}><StatusBadge value={activeRun.status} /><span>v{activeRun.canvas_version?.version ?? "—"}</span><span>{scopeLabel(activeRun.scope.mode)}</span></div><div className={styles.runProgress}><i className={styles.progressFill} style={{ width: `${Math.round(activeRun.progress * 100)}%` }} /></div><small>{Math.round(activeRun.progress * 100)}% · {canvasText("nodeProgress", { completed: activeRun.summary.completed, total: activeRun.summary.total })}</small>{permissions.canCancel && ["PENDING", "RUNNING"].includes(activeRun.status) ? <Button variant="danger" size="sm" onClick={() => { setDialogError(null); setCancelConfirm(true); }}><Square />{canvasText("cancelRun")}</Button> : null}{permissions.canRetry && ["FAILED", "PARTIAL_SUCCESS", "CANCELED", "TIMEOUT"].includes(activeRun.status) ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setRetryConfirm(true); }}><RefreshCw />{canvasText("retryFailed")}</Button> : null}</div> : null}
+                <div className={styles.runList}>{runs.map((run, index) => <button type="button" data-active={run.canvas_run_id === activeRun?.canvas_run_id ? "true" : "false"} key={run.canvas_run_id} onClick={() => void loadRuns(run.canvas_run_id)}><span>{index + 1}</span><div className={styles.runIdentity}><strong>v{run.canvas_version?.version ?? "—"} · {scopeLabel(run.canvas_version ? activeRun?.scope.mode : undefined)}</strong><small>{new Date(run.created_at).toLocaleString()}</small></div><StatusBadge value={run.status} /><b>{Math.round(run.progress * 100)}%</b></button>)}</div>
+                {!runs.length ? <p className={styles.inspectorEmpty}>{canvasText("noRuns")}</p> : null}
               </TabsContent>
-              <TabsContent value="validation" className="workflow-inspector-content">
-                <div className="workflow-inspector-title"><div><strong>{canvasText("draftValidation")}</strong><span>{validationIssues.length ? canvasText("issueCount", { count: validationIssues.length }) : canvasText("notValidated")}</span></div><Button variant="outline" size="sm" disabled={busy === "validate"} onClick={() => void validateDraft()}><CheckCircle2 />{canvasText("validate")}</Button></div>
-                <div className="workflow-validation-list">{validationIssues.map((issue, index) => <button type="button" key={`${issue.code}-${index}`} onClick={() => { if (issue.node_id) { setSelectedNodeId(issue.node_id); setInspectorTab("node"); flowInstance?.fitView({ nodes: [{ id: issue.node_id }], padding: 0.5, duration: 300 }); } }}><span className={`is-${issue.severity}`}>{issue.severity === "error" ? <ShieldAlert /> : <CircleDot />}</span><div><strong>{issue.code}</strong><p>{issue.message}</p><small>{[issue.node_id, issue.port_key, issue.edge_id].filter(Boolean).join(" · ")}</small></div></button>)}</div>
-                {!validationIssues.length ? <p className="workflow-inspector-empty">{canvasText("validationHint")}</p> : null}
+              <TabsContent value="validation" className={styles.inspectorContent}>
+                <div className={styles.inspectorTitle}><div className={styles.panelIdentity}><strong>{canvasText("draftValidation")}</strong><span>{validationIssues.length ? canvasText("issueCount", { count: validationIssues.length }) : canvasText("notValidated")}</span></div><Button variant="outline" size="sm" disabled={busy === "validate"} onClick={() => void validateDraft()}><CheckCircle2 />{canvasText("validate")}</Button></div>
+                <div className={styles.validationList}>{validationIssues.map((issue, index) => <button type="button" key={`${issue.code}-${index}`} onClick={() => { if (issue.node_id) { setSelectedNodeId(issue.node_id); setInspectorTab("node"); flowInstance?.fitView({ nodes: [{ id: issue.node_id }], padding: 0.5, duration: 300 }); } }}><span className={styles.validationSeverity} data-severity={issue.severity}>{issue.severity === "error" ? <ShieldAlert /> : <CircleDot />}</span><div className={styles.validationDetail}><strong className={styles.technicalId}>{issue.code}</strong><p>{issue.message}</p><small className={styles.technicalId}>{[issue.node_id, issue.port_key, issue.edge_id].filter(Boolean).join(" · ")}</small></div></button>)}</div>
+                {!validationIssues.length ? <p className={styles.inspectorEmpty}>{canvasText("validationHint")}</p> : null}
               </TabsContent>
             </Tabs>
           </aside>

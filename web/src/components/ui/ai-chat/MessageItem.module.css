@@ -1,0 +1,130 @@
+@layer components {
+  .root {
+    width: min(760px, 92%);
+    display: grid;
+    gap: 7px;
+  }
+
+  .root[data-role="user"] {
+    align-self: flex-end;
+    justify-items: end;
+  }
+
+  .root[data-role="assistant"] {
+    align-self: flex-start;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: var(--font-size-sm);
+  }
+
+  .bubble {
+    max-width: 100%;
+    padding: var(--space-3) 14px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    font-family: var(--font-content);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .bubble code,
+  .bubble pre {
+    font-family: var(--font-code);
+  }
+
+  .root[data-role="user"] .bubble {
+    background: var(--chat-user-message-surface);
+    color: var(--text-on-media);
+    border-color: var(--chat-user-message-surface);
+  }
+
+  .bubble[data-status="generating"] {
+    color: var(--text-secondary);
+  }
+
+  .translation {
+    max-width: 100%;
+    display: grid;
+    gap: 7px;
+    padding: 10px var(--space-3);
+    border: 1px solid var(--chat-accent-border);
+    border-radius: var(--radius-control);
+    background: var(--chat-accent-surface);
+    color: var(--chat-accent-content);
+    font-family: var(--font-content);
+  }
+
+  .root[data-role="user"] .translation {
+    justify-self: end;
+    background: var(--chat-muted-surface);
+    color: var(--text-primary);
+  }
+
+  .translation[data-status="translating"] {
+    color: var(--text-secondary);
+    border-color: var(--border-default);
+    background: var(--surface-hover);
+  }
+
+  .translationMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-family: var(--font-ui);
+    font-size: var(--font-size-sm);
+    font-weight: 750;
+  }
+
+  .translationText {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.6;
+  }
+
+  .edit {
+    width: min(520px, 100%);
+    min-height: 96px;
+    resize: vertical;
+    padding: var(--space-3) 14px;
+    border: 1px solid var(--chat-accent-border-strong);
+    border-radius: var(--radius-control);
+    outline: 0;
+    background: var(--surface-card);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    line-height: 1.65;
+    box-shadow: 0 0 0 3px var(--chat-focus-ring);
+  }
+
+  .version {
+    height: 22px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-hover);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  @media (max-width: 980px) {
+    .root {
+      width: 100%;
+    }
+  }
+}

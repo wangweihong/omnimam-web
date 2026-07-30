@@ -1,0 +1,279 @@
+@layer components {
+  .nodeCard {
+    width: 310px;
+    overflow: hidden;
+    border: 1px solid var(--canvas-node-border);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    box-shadow: var(--canvas-shadow-node);
+    font-family: var(--font-ui);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .nodeCard:hover {
+    border-color: var(--canvas-node-border-hover);
+    box-shadow: var(--canvas-shadow-node-hover);
+  }
+
+  .nodeCard[data-selected="true"] {
+    border-color: var(--canvas-accent);
+    box-shadow: var(--canvas-shadow-node-selected);
+  }
+
+  .nodeCard[data-status="RUNNING"],
+  .nodeCard[data-status="RETRYING"] {
+    --canvas-progress-color: var(--canvas-accent);
+  }
+
+  .nodeCard[data-status="FAILED"],
+  .nodeCard[data-status="TIMEOUT"] {
+    border-color: var(--status-error);
+  }
+
+  .nodeCard[data-status="SUCCESS"],
+  .nodeCard[data-status="REUSED"] {
+    border-color: var(--status-success);
+  }
+
+  .nodeHeader {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-12);
+    padding: calc(var(--space-2) - var(--space-0-5) / 2) var(--space-2);
+    border-bottom: 1px solid var(--border-subtle);
+    background: color-mix(in oklab, var(--surface-hover) 88%, var(--canvas-node-header-tint));
+  }
+
+  .nodeKindIcon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: var(--radius-control);
+    background: var(--canvas-node-icon-background);
+    color: var(--canvas-node-icon-foreground);
+  }
+
+  .nodeKindIcon svg {
+    width: var(--space-4);
+    height: var(--space-4);
+  }
+
+  .nodeIdentity {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-0-5);
+  }
+
+  .nodeTitle,
+  .nodeTechnicalId {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nodeTitle {
+    font-family: var(--font-ui);
+    font-size: var(--font-size-sm);
+  }
+
+  .nodeTechnicalId {
+    color: var(--text-muted);
+    font-family: var(--font-code);
+    font-size: 10px;
+  }
+
+  .nodeBody {
+    display: grid;
+    gap: var(--space-0-5);
+    padding: var(--space-2) 0;
+  }
+
+  .portRow {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: calc(var(--space-2) - var(--space-0-5));
+    min-height: 28px;
+    padding: calc(var(--space-1) - var(--space-0-5) / 2) var(--space-3);
+    font-size: var(--font-size-xs);
+  }
+
+  .portRow[data-side="output"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    text-align: right;
+  }
+
+  .portRow[data-side="output"] .portLabel {
+    grid-column: 2;
+  }
+
+  .portRow[data-side="output"] .portType {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .portLabel,
+  .portType {
+    font-family: var(--font-code);
+  }
+
+  .portType {
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .portHandle {
+    width: 10px;
+    height: 10px;
+    border: var(--space-0-5) solid var(--surface-card);
+    background: var(--canvas-accent);
+  }
+
+  .portHandle:hover {
+    width: 13px;
+    height: 13px;
+    background: var(--canvas-accent-hover);
+  }
+
+  .requiredMark {
+    color: var(--canvas-required-indicator);
+  }
+
+  .configSummary {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) var(--space-3);
+    padding: var(--space-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-hover);
+  }
+
+  .configSummaryRow {
+    display: grid;
+    grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--space-2);
+  }
+
+  .configSummaryRow dt,
+  .configSummaryRow dd {
+    overflow: hidden;
+    margin: 0;
+    font-family: var(--font-code);
+    font-size: var(--font-size-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .configSummaryRow dt {
+    color: var(--text-muted);
+  }
+
+  .nodeEmpty {
+    display: flex;
+    min-height: 66px;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--space-2) - var(--space-0-5));
+    margin: var(--space-1) var(--space-3);
+    border: 1px dashed var(--border-default);
+    border-radius: var(--radius-control);
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .nodeEmpty svg {
+    width: var(--space-4);
+  }
+
+  .nodePreview {
+    aspect-ratio: 16 / 9;
+    margin: var(--space-1) var(--space-3);
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-hover);
+  }
+
+  .nodePreview img,
+  .nodePreview video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .nodeFooter {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: calc(var(--space-2) - var(--space-0-5));
+    min-height: 30px;
+    padding: var(--space-1) var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .progressTrack {
+    height: var(--space-1);
+    overflow: hidden;
+    border-radius: var(--radius-2xs);
+    background: var(--border-default);
+  }
+
+  .progressFill {
+    display: block;
+    height: 100%;
+    background: var(--canvas-progress-color, var(--canvas-accent));
+  }
+
+  .inspectorEmpty {
+    margin: var(--space-5) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-normal);
+  }
+
+  .configForm {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .configField {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .configField label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0-5);
+  }
+
+  .configField small {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .inlineConfig {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .inlineConfig .configForm {
+    gap: var(--space-2);
+  }
+
+  .inlineConfig .configField {
+    gap: var(--space-1);
+  }
+
+  .inlineConfig label,
+  .inlineConfig small {
+    font-size: 10px;
+  }
+}

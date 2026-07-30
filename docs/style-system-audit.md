@@ -4,8 +4,8 @@
 
 ## 1. 依据与边界
 
-- SSOT 固定在已发布 `spec-v1.7.13`，commit
-  `52fae755aaaefefec09f4cad33e429e998bf1edc`；本轮未改变页面语义、状态、
+- SSOT 固定在已发布 `spec-v1.8.1`，commit
+  `d941878d9d32c023e4e1b6fa06693a57bf48afc3`；本轮未改变页面语义、状态、
   权限、空态、错误流程、接口、数据结构或用户文案。
 - Web 实现遵循 `web/AGENTS.md`；设计约束遵循 OmniMAM 设计系统的 8px
   间距、资产优先、快速扫描与组件复用原则。
@@ -261,22 +261,156 @@ Legacy 构成：
 
 ## 8. 遗留风险与后续顺序
 
+### Step 16 Providers 页面迁移（2026-07-30）
+
+- `Providers.tsx` 已使用页面级 `Providers.module.css`，并复用共享
+  `Card`、`StatusBadge`、`ListToolbar`、`ListSearchField`、`EmptyState`、
+  `ErrorState` 和 `Panel`。
+- Providers 独占的列表、搜索、菜单、备注、详情头、模型行、能力/健康图标、
+  默认模型卡与 toggle 规则已从 Legacy 删除；误放在全局 layout layer 的
+  Providers 三栏布局和响应式规则也已移入页面 Module。
+- ProviderCapability、Engine Binding 和 AI Chat 仍在使用的规则均保留；
+  `.provider-add-dialog` 因 AI Chat 真实调用未删除。
+- Provider 能力色、危险操作色和备注弹窗圆角已集中为语义 Token；页面 Module
+  不声明具体颜色或具体字体名。
+- Step 16 后 Legacy 为 9,586 行（`components.css` 8,090，
+  `ai-chat.css` 1,496），相对本步骤前 9,960 行减少 374 行。
+- CSS `!important` 保持 32；全仓硬编码颜色匹配 396 → 392（-4），Legacy
+  硬编码颜色匹配 332 → 305（-27）；直接具体 `font-family` 维持 8 → 8。
+- `tests/style-ownership.test.ts` 已将 `components.css` 上限降到 8,090，并拒绝
+  Providers 选择器重新进入 Legacy 或全局 layout CSS。
+
+本步骤未改变 Model Management API、权限、状态、ProviderCapability、Engine
+Binding、用户可见文案或业务流程，也未执行字体资源改造。
+
+### Step 17 Applications 页面迁移（2026-07-30）
+
+- 依据当前已发布 `spec-v1.8.1`（commit
+  `d941878d9d32c023e4e1b6fa06693a57bf48afc3`）核对了 Application、
+  ApplicationVersion、EngineInstance、EngineCapabilityBinding、权限、状态、
+  错误与前端边界；未修改 API、Schema、状态枚举、权限判断或 Engine 资格逻辑。
+- `ApplicationPlatform.tsx` 的 Applications 列表、详情、版本/运行列表和运行
+  弹窗 Engine 选择触发区已迁入页面级 `Applications.module.css`，复用现有
+  Button、Tooltip、LoadingState、EmptyState、StatusBadge 与列表基础组件。
+- Application 名称与页面内容显式使用 `--font-ui`；Capability ID、版本值、
+  Template Version ID、AtomicTask ID 和 revision 使用 `--font-code`。未改字体
+  文件、fallback、unicode-range、preload 或 Variable Font。
+- Applications 不再消费与 Tailwind utility 同名的全局 `.table` /
+  `.table-row`；页面 Module 自己维护稳定 grid、横向滚动宽度和响应式详情布局。
+- 唯一全局入口仍是 `styles/index.css`；其 import 已移到 `main.tsx` 首位，确保
+  Vite dev 环境在任何 CSS Module 前注册固定 Cascade Layer 顺序。自动化测试
+  已锁定该顺序。
+- 删除 `.application-platform-app-row`、`.application-run-row` 和
+  `.application-detail-grid` Legacy 规则；`components.css` 8,090 → 8,067，
+  `ai-chat.css` 保持 1,496，Legacy 总量 9,586 → 9,563（-23）。
+- CSS `!important` 32 → 32；统一正则下全仓 CSS 硬编码颜色 389 → 389，Legacy
+  硬编码颜色 303 → 303；直接具体 `font-family` 8 → 8。Applications Module
+  没有硬编码颜色、具体字体名、`!important` 或固定内联样式。
+- 浏览器检查覆盖桌面列表、390×844 移动列表、首次加载、搜索空态、阻断错误、
+  已发布版本、运行弹窗、Engine 自动选择、可用 Engine、场景不兼容禁用 Engine
+  和未选择时禁用确认。移动视口无 body 横向溢出，宽表只在列表 viewport 内滚动。
+- typecheck、45 个 Vitest 文件（191 tests）、生产 build、base/font/semantic
+  Token checks、i18n 和 `git diff --check` 均通过。构建仅保留既有大 chunk 警告。
+  仓库仍未提供 ESLint、Stylelint 或通用 `style-audit` 配置/脚本，因此无法执行
+  这些不存在的命令；本步骤执行了现有 Token checks、style-ownership 测试和
+  可复现静态计数作为样式审计。
+
+本步骤有受控可见变化：列表恢复为预期的单行列对齐与局部横向滚动，首次加载
+明确显示共享 LoadingState，运行弹窗摘要和 Engine 选择触发器不再挤压；未做
+视觉重设计，也未改变用户可见文案或业务语义。
+
+### Step 18 Canvas 编辑器迁移（2026-07-30）
+
+- 依据已发布 `spec-v1.8.1` 的 workflow-canvas S1/S2 核对 CanvasNodeRun
+  状态、端口和运行投影语义；未修改节点、连线、拖拽、缩放、权限、接口、
+  Schema、状态枚举、空态、错误流程或用户可见文案。
+- `CanvasEditor.tsx` 的 Canvas Shell、浮动顶部工具栏、左右面板、端口详情和
+  自有状态展示迁入 `CanvasEditor.module.css` 的 `pages` layer；可复用节点、
+  端口和节点内配置迁入 `workflow-canvas.module.css` 的 `components` layer。
+- 节点外壳使用 `data-status` 和 `data-selected` 表达运行与选中态；节点标题使用
+  `--font-ui`，节点类型/version、端口名、端口类型、参数 key 和诊断标识使用
+  `--font-code`，没有把整节点改为等宽字体。
+- React Flow 默认 CSS 继续由 `vendor.css` 唯一导入；Canvas 专属的 background、
+  edge、Controls 和 MiniMap 覆盖使用 `.omnimam-canvas-flow` /
+  `.omnimam-canvas-edge` 明确作用域并进入 `vendor` layer，无 `!important`。
+- Canvas 应用壳的 workspace/header 与窄屏导航规则迁入 `styles/layout/`；运行时
+  节点进度宽度继续使用内联 style，固定颜色、间距、圆角、边框和阴影改用
+  既有语义 Token。
+- 删除 604 行 Canvas 专属 Legacy 规则；`components.css` 8,067 → 7,463，
+  `ai-chat.css` 保持 1,496，Legacy 总量 9,563 → 8,959。Canvas Dialog/form
+  规则和仍被 Application Workflows 使用的 `.workflow-run-list` 保留。
+- `tests/style-ownership.test.ts` 已将 `components.css` 上限降至 7,463，并拒绝
+  Canvas editor 选择器或 `.shell-canvas` 回流 Legacy，同时校验 vendor wrapper。
+- 原 Canvas 背景、节点边框、青绿色强调、图标色和阴影已集中为主题/语义
+  Token；浏览器计算样式确认仍为原 `#f6f8fa` 背景、`#b7c2ca` 节点边框、
+  8px 节点圆角和原节点阴影，没有因改用通用 Token 发生视觉漂移。
+- CSS `!important` 32 → 32；统一正则下全仓 CSS 硬编码颜色 371 → 362（-9），
+  Legacy 硬编码颜色 305 → 274（-31）；直接具体 `font-family` 8 → 8。新增
+  Canvas CSS Modules 和 vendor wrapper 均无硬编码颜色、具体字体名或
+  `!important`。
+- typecheck、45 个 Vitest 文件（192 tests）、生产 build、base/font/semantic
+  Token checks、i18n 和 `git diff --check` 均通过。构建仅保留既有大 chunk
+  警告；仓库仍无 ESLint、Stylelint 或通用 `style-audit` 配置/脚本。
+- 浏览器检查覆盖 1280×720 桌面 Canvas、节点选中 `data-selected`、4 个节点、
+  3 条 edge wrapper、左节点目录、右运行记录、React Flow Controls/MiniMap，
+  以及 390×844 移动 Canvas 和左抽屉；均无 document/body 横向溢出或控制台错误。
+  移动 Canvas 移除了被通用 layout layer 误加的 18px workspace padding，恢复
+  既有全屏画布意图，Canvas 可用宽度为 326px，抽屉宽度为 302px。
+
 - `legacy/components.css` 仍跨共享组件和多个业务域，修改影响面大。
-- Legacy 中仍有 32 个 `!important`、411 条硬编码颜色和 11 个
+- Legacy 中仍有 32 个 `!important`、274 个硬编码颜色匹配和 11 个
   `[data-slot]` occurrence；剩余 slot 只涉及 Tabs/Card。
 - 仍使用旧原生表单控件的 Provider/AI Chat 区域已显式增加
   `.legacy-native-controls` 边界；Application Platform 的 shadcn 控件不再
   继承这组宽泛规则。
-- React Flow、video.js、CodeMirror/highlight.js 的项目覆盖仍位于 Legacy，
-  尚未按库和业务 wrapper 拆分。
+- ComfyUI 等其他 React Flow 业务覆盖、video.js、CodeMirror/highlight.js 的
+  项目覆盖仍位于 Legacy，尚未按各自业务 wrapper 拆分。
 - video.js 与 react-zoom-pan-pinch 的 6 条运行时注入规则无法由静态
   `vendor.css` 分层；如未来必须实现零未分层第三方规则，需要评估替换依赖
   或由构建工具专门转换，不能修改 `node_modules`。
-- Stylelint、样式审计、Legacy 防增长和 CI gate 尚未建立。
+- Stylelint、通用样式审计脚本和前端 Docker CI gate 已在 Step 20 建立；
+  Legacy/`!important` 防增长继续由 `tests/style-ownership.test.ts` 覆盖。
 
-下一步应只建立 Stylelint、style audit、Legacy baseline 与 CI gate，不在
-同一任务迁移业务模块。之后按共享基础组件或单一业务域逐步迁移，每次替换
-后在同一变更中删除对应 Legacy 规则，并先搜索全部引用。
+### Step 20 Stylelint 接入（2026-07-30）
+
+- 使用实际包管理器 npm 安装 Stylelint 17、recommended CSS 正确性基线和
+  Tailwind CSS v4 指令兼容配置；普通 CSS、CSS Modules、`@theme` 和
+  `@custom-variant` 均纳入检查。
+- 显式启用 `declaration-no-important`、`selector-max-compound-selectors: 3`、
+  `selector-max-specificity: 0,3,0`、未知属性、重复属性和无效十六进制颜色检查。
+- CSS Modules 允许 camelCase、`composes`、`:global` / `:local`，但新
+  `font-family` 只能引用 `--font-ui`、`--font-content` 或 `--font-code`。
+  `fonts.css`、`tokens.css`、`base.css`、Legacy 与 vendor 保留明确例外。
+- `legacy/**` 和 `vendor.css` 暂时允许其既有 `!important`、复杂选择器与具体
+  字体债务。非 Legacy 存量超限选择器使用紧贴规则的 Stylelint baseline 注释，
+  未对整个文件永久关闭规则。
+- 新增 `stylelint`、`stylelint:fix`、`style:audit` 和统一 `lint` 脚本；前端
+  Docker builder 在生产 build 前执行 `npm run lint`，形成自动化门禁。
+- 配置自检覆盖有效 CSS Module/Tailwind v4 输入，并证明新 `!important`、具体
+  字体、复杂/高特异性选择器、未知属性、重复属性和无效颜色都会失败。
+- 本步骤不删除 Legacy 规则、不修改 CSS 声明值：Legacy 8,162 → 8,162 行，
+  `!important` 32 → 32，统一扫描下硬编码颜色 338 → 338，具体
+  `font-family` 12 → 12。无视觉、业务语义、权限、状态、接口或字体资源变化。
+
+### Step 21 parser-backed style audit（2026-07-30）
+
+- 新增 `web/scripts/style-audit.mjs`，使用 PostCSS、selector parser 和 value
+  parser 统计 CSS，使用 TypeScript AST 统计 JSX/TSX 显式 `style` 属性；注释、
+  选择器 ID 和 `url(#fragment)` 不会被误计为颜色。
+- 报告固定区分 `legacy / vendor / fonts / tokens / base / business`，覆盖
+  `!important`、hex、rgb/rgba/hsl/hsla、硬编码圆角/阴影、深层选择器、全局
+  `[data-slot]`、Legacy 行数、内联 style、CSS 规模和全部字体治理指标。
+- `scripts/style-audit-baseline.json` 只对现有 Legacy 和业务 CSS 技术债设置
+  increase-only budget。内联 style、`font-size`、`line-height`、CSS 文件/行数、
+  `@font-face` 和字体资源 URL 仅统计，不作为默认失败条件。
+- `style:audit` 输出终端报告并启用 `--fail-on-increase`；
+  `style:audit:json` 输出 JSON。原 Step 20 检查移至 `style:governance`，聚合
+  `lint` 和 Docker CI gate 仍同时执行 Stylelint、治理检查和新审计器。
+- 本步骤只增加治理工具和开发依赖，不删除 Legacy 规则，不改变 CSS 声明、字体
+  资源、运行时行为、业务语义、权限、状态、接口或用户可见文案。
+
+下一步按共享基础组件或单一业务域继续渐进迁移，每次替换后在同一变更中删除
+对应 Legacy 规则，并先搜索全部引用；本轮不执行该下一步。
 
 ## 9. 核心审计命令
 
@@ -290,6 +424,11 @@ rg -n 'react-flow__|\.vjs-|video-js|\.cm-|\.hljs-' web/src/styles --glob '*.css'
 npm --prefix web run check:font-tokens
 npm --prefix web run check:base-tokens
 npm --prefix web run check:semantic-tokens
+npm --prefix web run stylelint
+npm --prefix web run style:governance
+npm --prefix web run style:audit
+npm --prefix web run style:audit:json
+npm --prefix web run lint
 npm --prefix web test -- src/components/ui/primitive-style-variants.test.tsx tests/style-ownership.test.ts
 npx vite build --outDir /tmp/omnimam-cascade-after
 ```

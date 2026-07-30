@@ -294,7 +294,7 @@ function AuthenticatedApp() {
             );
           })}
         </nav>
-        <div className={`mt-2 flex w-12 shrink-0 flex-col items-center justify-center gap-2 pt-2 max-[920px]:w-full max-[920px]:flex-row max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:flex-row min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
+        <div className={`sidebar-actions mt-2 flex w-12 shrink-0 flex-col items-center justify-center gap-2 pt-2 max-[920px]:w-full max-[920px]:flex-row max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:flex-row min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
           <ModeToggle />
           <LanguageMenu />
         </div>

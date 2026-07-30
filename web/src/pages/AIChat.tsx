@@ -69,8 +69,15 @@ import {
   X
 } from "lucide-react";
 import { useToast } from "../components/ToastViewport";
+import { AttachmentPreview } from "../components/ui/ai-chat/AttachmentPreview";
+import { ChatComposer, chatComposerStyles } from "../components/ui/ai-chat/ChatComposer";
+import { ChatSidebar, chatSidebarStyles } from "../components/ui/ai-chat/ChatSidebar";
+import { MessageItem, messageItemStyles } from "../components/ui/ai-chat/MessageItem";
+import { MessageList } from "../components/ui/ai-chat/MessageList";
+import { ModelSelector, modelSelectorStyles } from "../components/ui/ai-chat/ModelSelector";
 
 import { formatDateTime, getActiveLocale, translate as i18nText } from "@/i18n";
+import pageStyles from "./AIChatPage.module.css";
 
 type Role = "user" | "assistant";
 type ModelCapability = "reasoning" | "vision" | "image" | "code";
@@ -614,7 +621,7 @@ function lastAssistantMessageIndex(messages: ChatMessage[]) {
   return -1;
 }
 
-export function AIChat({ canWrite }: { canWrite: boolean }) {
+export function AIChatPage({ canWrite }: { canWrite: boolean }) {
   const slashCommands = getSlashCommands();
   const toast = useToast();
   const location = useLocation();
@@ -1757,19 +1764,19 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
   }
 
   return (
-    <section className="s0-chat-page" onClick={() => { setContextMenu(null); setTopicMenu(null); }}>
-      <div className="s0-chat-shell">
-        <header className="s0-chat-topbar">
-          <div className="s0-topbar-left">
-            <button className="s0-assistant-trigger" type="button" onClick={() => setAssistantOpen(true)}>
-              <span className="s0-avatar">{assistantInitial(activeAssistant.name)}</span>
-              <strong>{activeAssistant.name}</strong>
+    <section className={pageStyles.root} onClick={() => { setContextMenu(null); setTopicMenu(null); }}>
+      <div className={pageStyles.shell}>
+        <header className={pageStyles.topbar}>
+          <div className={pageStyles.topbarLeft}>
+            <button className={pageStyles.assistantTrigger} type="button" onClick={() => setAssistantOpen(true)}>
+              <span className={pageStyles.avatar}>{assistantInitial(activeAssistant.name)}</span>
+              <strong className={pageStyles.assistantName}>{activeAssistant.name}</strong>
               <ChevronDown size={16} />
             </button>
-            <button className="s0-model-trigger" type="button" onClick={() => openModelPicker("chat")}>
+            <button className={modelSelectorStyles.trigger} type="button" onClick={() => openModelPicker("chat")}>
               <Bot size={16} />
-              <span>{activeModel}</span>
-              <span className="s0-capability-mini">
+              <span className={modelSelectorStyles.triggerLabel}>{activeModel}</span>
+              <span className={modelSelectorStyles.capabilityMini}>
                 {activeModelOption.capabilities.slice(0, 3).map((capability) => {
                   const Icon = modelCapabilities[capability].icon;
                   return <span key={capability} title={modelCapabilityLabel(capability)}><Icon size={13} /></span>;
@@ -1777,36 +1784,36 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               </span>
             </button>
           </div>
-          <div className="s0-topic-title">
+          <div className={pageStyles.topicTitle}>
             {editingTitle ? (
-              <input value={topicTitle} onChange={(event) => setTopicTitle(event.target.value)} onBlur={finishTopicTitleEdit} onKeyDown={(event) => { if (event.key === "Enter") finishTopicTitleEdit(); }} autoFocus />
+              <input className={pageStyles.topicTitleInput} value={topicTitle} onChange={(event) => setTopicTitle(event.target.value)} onBlur={finishTopicTitleEdit} onKeyDown={(event) => { if (event.key === "Enter") finishTopicTitleEdit(); }} autoFocus />
             ) : (
-              <button type="button" onClick={() => setEditingTitle(true)}>
-                <strong>{topicTitle}</strong>
+              <button className={pageStyles.topicTitleButton} type="button" onClick={() => setEditingTitle(true)}>
+                <strong className={pageStyles.topicTitleText}>{topicTitle}</strong>
                 <Edit3 size={14} />
               </button>
             )}
           </div>
-          <div className="s0-topbar-actions">
+          <div className={pageStyles.topbarActions}>
             <button className="icon-button" type="button" title={i18nText("auto.99c3f5350753", {}, "ai-chat")} onClick={() => setHistoryOpen(true)}>
               <Clock3 size={18} />
             </button>
           </div>
         </header>
 
-        <main className="s0-message-flow">
+        <MessageList empty={!messages.length} emptyContent={i18nText("auto.db7ec2ffd56b", {}, "ai-chat")}>
           {messages.map((message) => {
             const isEditingMessage = editingMessageId === message.id;
             return (
-              <div key={message.id} className={`s0-message-row ${message.role}`}>
-                <div className="s0-message-meta">
+              <MessageItem key={message.id} messageRole={message.role}>
+                <div className={messageItemStyles.meta}>
                   {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>{i18nText("auto.f75add12bdd2", {}, "ai-chat")}</span>}
                   <time>{message.createdAt}</time>
-                  {message.version ? <button type="button" className="s0-version" onClick={() => showPending(i18nText("auto.65aa974a8577", {}, "ai-chat"))}>v{message.version}</button> : null}
+                  {message.version ? <button type="button" className={messageItemStyles.version} onClick={() => showPending(i18nText("auto.65aa974a8577", {}, "ai-chat"))}>v{message.version}</button> : null}
                 </div>
                 {isEditingMessage ? (
                   <textarea
-                    className="s0-message-edit"
+                    className={messageItemStyles.edit}
                     value={messageEditDraft}
                     onChange={(event) => setMessageEditDraft(event.target.value)}
                     onKeyDown={(event) => {
@@ -1817,22 +1824,22 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                   />
                 ) : (
                   <>
-                    <div className={`s0-bubble ${message.status === "generating" ? "is-generating" : ""}`} onContextMenu={(event) => openContextMenu(event, message)}>
+                    <div className={messageItemStyles.bubble} data-status={message.status} onContextMenu={(event) => openContextMenu(event, message)}>
                       {message.content}
                     </div>
                     {message.translationStatus ? (
-                      <div className={`s0-translation-result ${message.translationStatus}`}>
-                        <div className="s0-translation-meta">
+                      <div className={messageItemStyles.translation} data-status={message.translationStatus}>
+                        <div className={messageItemStyles.translationMeta}>
                           <Languages size={14} />
                           <span>{message.translationStatus === "translating" ? i18nText("auto.7efceba2483e", {}, "ai-chat") : `${message.translationModel} · ${message.translationTarget ? `${message.translationTarget} · ` : ""}${message.translatedAt}`}</span>
                         </div>
-                        {message.translationStatus === "done" ? <p>{message.translationContent}</p> : null}
+                        {message.translationStatus === "done" ? <p className={messageItemStyles.translationText}>{message.translationContent}</p> : null}
                       </div>
                     ) : null}
                   </>
                 )}
                 {message.role === "user" ? (
-                  <div className="s0-message-actions">
+                  <div className={messageItemStyles.actions}>
                     {isEditingMessage ? (
                       <>
                         <button className="icon-button" type="button" title={i18nText("auto.60fb78ae5617", {}, "ai-chat")} aria-label={i18nText("auto.60fb78ae5617", {}, "ai-chat")} onClick={() => confirmEditUserMessage(message)} disabled={hasGenerating}><Check size={15} /></button>
@@ -1847,7 +1854,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                   </div>
                 ) : null}
                 {message.role === "assistant" ? (
-                  <div className="s0-message-actions">
+                  <div className={messageItemStyles.actions}>
                     {message.status === "generating" ? (
                       <button className="icon-button" type="button" title={i18nText("auto.044d2049a952", {}, "ai-chat")} aria-label={i18nText("auto.044d2049a952", {}, "ai-chat")} onClick={stopGeneration}><Square size={15} /></button>
                     ) : (
@@ -1858,56 +1865,37 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                     )}
                   </div>
                 ) : null}
-              </div>
+              </MessageItem>
             );
           })}
-          {!messages.length ? <div className="s0-empty-chat">{i18nText("auto.db7ec2ffd56b", {}, "ai-chat")}</div> : null}
-        </main>
+        </MessageList>
 
-        <footer className="s0-composer">
-          {temporaryCommand ? <div className="s0-command-pill"><Sparkles size={14} /> {temporaryCommand}{i18nText("auto.2993b85ba64f", {}, "ai-chat")}<button type="button" onClick={() => setTemporaryCommand(null)}><X size={14} /></button></div> : null}
-          <div className={`s0-input-wrap ${composerAttachments.length ? "has-attachments" : ""}`}>
+        <ChatComposer>
+          {temporaryCommand ? <div className={chatComposerStyles.commandPill}><Sparkles size={14} /> {temporaryCommand}{i18nText("auto.2993b85ba64f", {}, "ai-chat")}<button className={chatComposerStyles.commandDismiss} type="button" onClick={() => setTemporaryCommand(null)}><X size={14} /></button></div> : null}
+          <div className={chatComposerStyles.inputWrap} data-has-attachments={composerAttachments.length > 0}>
             {slashShortcutsEnabled && slashOpen ? (
-              <div className="s0-slash-menu">
+              <div className={chatComposerStyles.slashMenu}>
                 {slashCommands.map((command, index) => {
                   const Icon = command.icon;
                   return (
-                    <button key={command.id} type="button" className={index === slashIndex ? "active" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSlashCommand(command)}>
+                    <button key={command.id} type="button" className={chatComposerStyles.slashOption} data-active={index === slashIndex} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSlashCommand(command)}>
                       <Icon size={17} />
-                      <span><strong>{command.command}</strong><small>{command.description}</small></span>
-                      <em>{i18nText("auto.7847992ca061", {}, "ai-chat")}</em>
+                      <span><strong className={chatComposerStyles.slashLabel}>{command.command}</strong><small className={chatComposerStyles.slashDescription}>{command.description}</small></span>
+                      <em className={chatComposerStyles.slashHint}>{i18nText("auto.7847992ca061", {}, "ai-chat")}</em>
                     </button>
                   );
                 })}
               </div>
             ) : null}
             <textarea
+              className={chatComposerStyles.textarea}
               ref={inputRef}
               value={input}
               placeholder={slashShortcutsEnabled ? i18nText("auto.0377b4489408", {}, "ai-chat") : i18nText("auto.3db45790dabc", {}, "ai-chat")}
               onChange={(event) => handleInputChange(event.target.value)}
               onKeyDown={handleInputKeyDown}
             />
-            {composerAttachments.length ? (
-              <div className="s0-attachment-tray" aria-label={i18nText("auto.852ed1b89d5d", {}, "ai-chat")}>
-                {composerAttachments.map((attachment) => (
-                  <div key={attachment.id} className="s0-attachment-card">
-                    <div className="s0-attachment-preview">
-                      <Image size={18} />
-                    </div>
-                    <span>
-                      <strong>{attachment.name}</strong>
-                      <small>{i18nText("auto.9432014b3659", {}, "ai-chat")}{attachment.mimeType} · {formatAttachmentSize(attachment.size)}</small>
-                    </span>
-                    <button className="icon-button" type="button" title={i18nText("auto.533c3c1c388a", {}, "ai-chat")} aria-label={i18nText("auto.76c1be36a0e7", {
-                      value0: attachment.name
-                    }, "ai-chat")} onClick={() => removeComposerAttachment(attachment.id)}>
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            <AttachmentPreview attachments={composerAttachments} formatSize={formatAttachmentSize} onRemove={removeComposerAttachment} />
             <input
               ref={uploadInputRef}
               hidden
@@ -1919,12 +1907,13 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                 event.target.value = "";
               }}
             />
-            <div className="s0-tool-strip">
-              <button className="s0-tool" type="button" title={i18nText("auto.5f669052ad64", {}, "ai-chat")} onClick={startNewTopic}><Plus size={17} /></button>
-              <button className={`s0-tool ${canAttachVisualMedia ? "active" : "off"}`} type="button" title={canAttachVisualMedia ? i18nText("auto.dd6a1f5d9c42", {}, "ai-chat") : i18nText("auto.0fbdf487889f", {}, "ai-chat")} onClick={openMediaUpload}><Paperclip size={17} /></button>
-              <button className="s0-tool" type="button" title={i18nText("auto.d119a11ef37b", {}, "ai-chat")} onClick={() => setQuickOpen(true)}><MessageCirclePlus size={17} /></button>
+            <div className={chatComposerStyles.toolStrip}>
+              <button className={chatComposerStyles.tool} type="button" title={i18nText("auto.5f669052ad64", {}, "ai-chat")} onClick={startNewTopic}><Plus size={17} /></button>
+              <button className={chatComposerStyles.tool} data-state={canAttachVisualMedia ? "active" : "off"} type="button" title={canAttachVisualMedia ? i18nText("auto.dd6a1f5d9c42", {}, "ai-chat") : i18nText("auto.0fbdf487889f", {}, "ai-chat")} onClick={openMediaUpload}><Paperclip size={17} /></button>
+              <button className={chatComposerStyles.tool} type="button" title={i18nText("auto.d119a11ef37b", {}, "ai-chat")} onClick={() => setQuickOpen(true)}><MessageCirclePlus size={17} /></button>
               <button
-                className={`s0-tool ${translationModelOption ? "active" : "off"}`}
+                className={chatComposerStyles.tool}
+                data-state={translationModelOption ? "active" : "off"}
                 type="button"
                 title={inputTranslating ? i18nText("auto.e8d9af440ced", {}, "ai-chat") : translationModelOption ? i18nText("auto.cc3b3d12ccfc", {
                   value0: translationModelOption.name
@@ -1937,15 +1926,16 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
               >
                 <Languages size={17} />
               </button>
-              <button className="s0-tool" type="button" title={toolbarExpanded ? i18nText("auto.dd6c7d4cd0d8", {}, "ai-chat") : i18nText("auto.bb7d46763f57", {}, "ai-chat")} onClick={() => setToolbarExpanded((current) => !current)}>
+              <button className={chatComposerStyles.tool} type="button" title={toolbarExpanded ? i18nText("auto.dd6c7d4cd0d8", {}, "ai-chat") : i18nText("auto.bb7d46763f57", {}, "ai-chat")} onClick={() => setToolbarExpanded((current) => !current)}>
                 {toolbarExpanded ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
               </button>
-              {guideVisible ? <span className="s0-guide">{i18nText("auto.0b456a1a5721", {}, "ai-chat")}</span> : null}
+              {guideVisible ? <span className={chatComposerStyles.guide}>{i18nText("auto.0b456a1a5721", {}, "ai-chat")}</span> : null}
               {toolbarExpanded ? (
                 <>
-                  <button className="s0-tool pending" type="button" title={i18nText("auto.7213e895cc99", {}, "ai-chat")} onClick={() => showPending()}><Plug size={17} /></button>
+                  <button className={chatComposerStyles.tool} data-state="pending" type="button" title={i18nText("auto.7213e895cc99", {}, "ai-chat")} onClick={() => showPending()}><Plug size={17} /></button>
                   <button
-                    className={`s0-tool ${slashShortcutsEnabled ? "active" : "off"}`}
+                    className={chatComposerStyles.tool}
+                    data-state={slashShortcutsEnabled ? "active" : "off"}
                     type="button"
                     title={slashShortcutsEnabled ? i18nText("auto.f72c029b8046", {}, "ai-chat") : i18nText("auto.d1074ca60a99", {}, "ai-chat")}
                     aria-label={slashShortcutsEnabled ? i18nText("auto.f72c029b8046", {}, "ai-chat") : i18nText("auto.d1074ca60a99", {}, "ai-chat")}
@@ -1953,13 +1943,13 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                   >
                     {slashShortcutsEnabled ? <Keyboard size={17} /> : <KeyboardOff size={17} />}
                   </button>
-                  <button className="s0-tool pending" type="button" title={i18nText("auto.d647512c100f", {}, "ai-chat")} onClick={() => showPending()}><Star size={17} /></button>
-                  <button className="s0-tool" type="button" title={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} aria-label={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} onClick={openExportConfirm}><Download size={17} /></button>
+                  <button className={chatComposerStyles.tool} data-state="pending" type="button" title={i18nText("auto.d647512c100f", {}, "ai-chat")} onClick={() => showPending()}><Star size={17} /></button>
+                  <button className={chatComposerStyles.tool} type="button" title={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} aria-label={i18nText("auto.f5276a1ce2d6", {}, "ai-chat")} onClick={openExportConfirm}><Download size={17} /></button>
                 </>
               ) : null}
             </div>
             <button
-              className="button primary s0-send"
+              className={`button primary ${chatComposerStyles.send}`}
               type="button"
               disabled={!canSendMessage}
               title={!hasSelectedModel ? i18nText("auto.cc9701af894d", {}, "ai-chat") : undefined}
@@ -1967,7 +1957,7 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
             >
               <Send size={17} />{i18nText("auto.c0ae3257af7e", {}, "ai-chat")}</button>
           </div>
-        </footer>
+        </ChatComposer>
       </div>
       {contextMenu ? (
         <div className="s0-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
@@ -2008,46 +1998,45 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {modelOpen ? (
-        <div className="asset-modal-backdrop s0-model-dialog-backdrop" role="presentation" onMouseDown={() => setModelOpen(false)}>
-          <div className="settings-dialog s0-model-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="dialog-head">
-              <h3>{modelPickerTarget === "assistant" ? i18nText("auto.a6f7fbf1fc49", {}, "ai-chat") : i18nText("auto.5551133ef722", {}, "ai-chat")}</h3>
-              <button className="dialog-close" type="button" onClick={() => setModelOpen(false)}><X size={18} /></button>
-            </div>
-            <label className="s0-search"><Search size={16} /><input value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder={i18nText("auto.68dc08e4309b", {}, "ai-chat")} /></label>
-            <div className="s0-capability-filter">
+        <ModelSelector
+          title={modelPickerTarget === "assistant" ? i18nText("auto.a6f7fbf1fc49", {}, "ai-chat") : i18nText("auto.5551133ef722", {}, "ai-chat")}
+          onClose={() => setModelOpen(false)}
+        >
+            <label className={modelSelectorStyles.search}><Search size={16} /><input className={modelSelectorStyles.searchInput} value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder={i18nText("auto.68dc08e4309b", {}, "ai-chat")} /></label>
+            <div className={modelSelectorStyles.capabilityFilter}>
               {(Object.keys(modelCapabilities) as ModelCapability[]).map((capability) => {
                 const Icon = modelCapabilities[capability].icon;
                 return (
-                  <button key={capability} className={selectedCapabilities.includes(capability) ? "active" : ""} type="button" onClick={() => toggleCapability(capability)} title={modelCapabilityLabel(capability)} aria-label={modelCapabilityLabel(capability)}>
+                  <button key={capability} className={modelSelectorStyles.capabilityFilterButton} data-active={selectedCapabilities.includes(capability)} type="button" onClick={() => toggleCapability(capability)} title={modelCapabilityLabel(capability)} aria-label={modelCapabilityLabel(capability)}>
                     <Icon size={16} />
                   </button>
                 );
               })}
             </div>
-            <div className="s0-model-list">
+            <div className={modelSelectorStyles.list}>
               {filteredModels.map((model) => (
                 <button
                   key={model.id}
-                  className={`${model.name === selectedModelName ? "active" : ""} ${isSelectableModel(model) ? "" : "unhealthy"}`}
+                  className={modelSelectorStyles.option}
+                  data-active={model.name === selectedModelName}
+                  data-health={isSelectableModel(model) ? undefined : "unhealthy"}
                   type="button"
                   disabled={!isSelectableModel(model)}
                   title={isSelectableModel(model) ? undefined : model.healthReason || i18nText("auto.4c8425b0678d", {}, "ai-chat")}
                   onClick={() => selectModel(model)}
                 >
-                  <span><strong>{model.name}</strong><small>{model.provider}{!isSelectableModel(model) ? ` · ${model.healthReason || i18nText("auto.2a20a6c33673", {}, "ai-chat")}` : ""}</small></span>
-                  <span className="s0-capability-icons">
+                  <span><strong className={modelSelectorStyles.optionName}>{model.name}</strong><small className={modelSelectorStyles.optionProvider}>{model.provider}{!isSelectableModel(model) ? ` · ${model.healthReason || i18nText("auto.2a20a6c33673", {}, "ai-chat")}` : ""}</small></span>
+                  <span className={modelSelectorStyles.capabilityIcons}>
                     {model.capabilities.map((capability) => {
                       const Icon = modelCapabilities[capability].icon;
-                      return <i key={capability} title={modelCapabilityLabel(capability)}><Icon size={15} /></i>;
+                      return <i className={modelSelectorStyles.capabilityIcon} key={capability} title={modelCapabilityLabel(capability)}><Icon size={15} /></i>;
                     })}
                   </span>
                 </button>
               ))}
-              {!filteredModels.length ? <div className="s0-empty-state">{availableModels.length ? i18nText("auto.b2ac6f801b4d", {}, "ai-chat") : i18nText("auto.aab88ad5c97e", {}, "ai-chat")}</div> : null}
+              {!filteredModels.length ? <div className={modelSelectorStyles.empty}>{availableModels.length ? i18nText("auto.b2ac6f801b4d", {}, "ai-chat") : i18nText("auto.aab88ad5c97e", {}, "ai-chat")}</div> : null}
             </div>
-          </div>
-        </div>
+        </ModelSelector>
       ) : null}
       {quickOpen ? (
         <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setQuickOpen(false)}>
@@ -2085,63 +2074,61 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
         </div>
       ) : null}
       {historyOpen ? (
-        <div className="asset-modal-backdrop" role="presentation" onMouseDown={() => setHistoryOpen(false)}>
-          <div className="settings-dialog wide s0-history-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="dialog-head"><h3>{i18nText("auto.4eee41dc671f", {}, "ai-chat")}</h3><button className="dialog-close" type="button" onClick={() => setHistoryOpen(false)}><X size={18} /></button></div>
-            <div className="s0-history-grid">
-              <aside>
-                <label className="s0-search"><Search size={16} /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={i18nText("auto.89b58be291b3", {}, "ai-chat")} /></label>
-                <div className="s0-history-section">
-                  <h4>{i18nText("auto.d4d737eb5794", {}, "ai-chat")}</h4>
-                  <div className="s0-topic-list pinned">
+        <ChatSidebar title={i18nText("auto.4eee41dc671f", {}, "ai-chat")} onClose={() => setHistoryOpen(false)}>
+            <div className={chatSidebarStyles.grid}>
+              <aside className={chatSidebarStyles.sidebar}>
+                <label className={chatSidebarStyles.search}><Search size={16} /><input className={chatSidebarStyles.searchInput} value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={i18nText("auto.89b58be291b3", {}, "ai-chat")} /></label>
+                <div className={chatSidebarStyles.section}>
+                  <h4 className={chatSidebarStyles.sectionTitle}>{i18nText("auto.d4d737eb5794", {}, "ai-chat")}</h4>
+                  <div className={chatSidebarStyles.topicList}>
                     {pinnedTopics.map((topic) => (
-                      <div key={topic.id} className={`s0-topic-row ${topic.id === historyPreviewTopic?.id ? "active" : ""}`} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
-                        <span>
+                      <div key={topic.id} className={chatSidebarStyles.topicRow} data-active={topic.id === historyPreviewTopic?.id} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
+                        <span className={chatSidebarStyles.topicSummary}>
                           {renamingTopicId === topic.id ? (
-                            <input className="s0-topic-rename" value={renameDraft} onClick={(event) => event.stopPropagation()} onChange={(event) => setRenameDraft(event.target.value)} onBlur={() => confirmRenameTopic(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") confirmRenameTopic(topic.id); }} autoFocus />
-                          ) : <strong>{topic.title}</strong>}
-                          <small>{topic.lastActive} · {topic.model} · {topic.assistantName}</small>
+                            <input className={chatSidebarStyles.renameInput} value={renameDraft} onClick={(event) => event.stopPropagation()} onChange={(event) => setRenameDraft(event.target.value)} onBlur={() => confirmRenameTopic(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") confirmRenameTopic(topic.id); }} autoFocus />
+                          ) : <strong className={chatSidebarStyles.topicTitle}>{topic.title}</strong>}
+                          <small className={chatSidebarStyles.topicMeta}>{topic.lastActive} · {topic.model} · {topic.assistantName}</small>
                         </span>
-                        <i onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
+                        <i className={chatSidebarStyles.topicAction} onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
                       </div>
                     ))}
-                    {!pinnedTopics.length ? <div className="s0-history-empty">{i18nText("auto.884f29b51445", {}, "ai-chat")}</div> : null}
+                    {!pinnedTopics.length ? <div className={chatSidebarStyles.empty}>{i18nText("auto.884f29b51445", {}, "ai-chat")}</div> : null}
                   </div>
                 </div>
-                <div className="s0-history-section">
-                  <h4>{i18nText("auto.c2e4428c374c", {}, "ai-chat")}</h4>
-                  <div className="s0-topic-list recent">
+                <div className={chatSidebarStyles.section}>
+                  <h4 className={chatSidebarStyles.sectionTitle}>{i18nText("auto.c2e4428c374c", {}, "ai-chat")}</h4>
+                  <div className={chatSidebarStyles.topicList}>
                     {recentTopics.map((topic) => (
-                      <div key={topic.id} className={`s0-topic-row ${topic.id === historyPreviewTopic?.id ? "active" : ""}`} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
-                        <span>
+                      <div key={topic.id} className={chatSidebarStyles.topicRow} data-active={topic.id === historyPreviewTopic?.id} role="button" tabIndex={0} onClick={() => setHistoryPreviewTopicId(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") setHistoryPreviewTopicId(topic.id); }}>
+                        <span className={chatSidebarStyles.topicSummary}>
                           {renamingTopicId === topic.id ? (
-                            <input className="s0-topic-rename" value={renameDraft} onClick={(event) => event.stopPropagation()} onChange={(event) => setRenameDraft(event.target.value)} onBlur={() => confirmRenameTopic(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") confirmRenameTopic(topic.id); }} autoFocus />
-                          ) : <strong>{topic.title}</strong>}
-                          <small>{topic.lastActive} · {topic.model} · {topic.assistantName}</small>
+                            <input className={chatSidebarStyles.renameInput} value={renameDraft} onClick={(event) => event.stopPropagation()} onChange={(event) => setRenameDraft(event.target.value)} onBlur={() => confirmRenameTopic(topic.id)} onKeyDown={(event) => { if (event.key === "Enter") confirmRenameTopic(topic.id); }} autoFocus />
+                          ) : <strong className={chatSidebarStyles.topicTitle}>{topic.title}</strong>}
+                          <small className={chatSidebarStyles.topicMeta}>{topic.lastActive} · {topic.model} · {topic.assistantName}</small>
                         </span>
-                        <i onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
+                        <i className={chatSidebarStyles.topicAction} onClick={(event) => openTopicMenu(event, topic.id)}><MoreHorizontal size={15} /></i>
                       </div>
                     ))}
-                    {!recentTopics.length ? <div className="s0-history-empty">{i18nText("auto.37ac9476b343", {}, "ai-chat")}</div> : null}
+                    {!recentTopics.length ? <div className={chatSidebarStyles.empty}>{i18nText("auto.37ac9476b343", {}, "ai-chat")}</div> : null}
                   </div>
                 </div>
               </aside>
-              <section className="s0-history-preview">
+              <section className={chatSidebarStyles.preview}>
                 {historyPreviewTopic ? (
                   <>
-                    <h4>{historyPreviewTopic.title}</h4>
-                    <div className="s0-preview-list">
+                    <h4 className={chatSidebarStyles.previewTitle}>{historyPreviewTopic.title}</h4>
+                    <div className={chatSidebarStyles.previewList}>
                       {historyPreviewTopic.messages.map((message) => (
-                        <div key={message.id} className={`s0-history-message ${message.role}`}>
-                          <div className="s0-message-meta">
+                        <div key={message.id} className={chatSidebarStyles.historyMessage} data-role={message.role}>
+                          <div className={chatSidebarStyles.messageMeta}>
                             {message.role === "assistant" ? <span>{message.model} · {message.assistantName}</span> : <span>{i18nText("auto.f75add12bdd2", {}, "ai-chat")}</span>}
                             <time>{message.createdAt}</time>
                           </div>
-                          <div className="s0-bubble">{message.content}</div>
+                          <div className={chatSidebarStyles.messageBubble}>{message.content}</div>
                           {message.role === "assistant" ? (
-                            <div className="s0-history-message-actions">
+                            <div className={chatSidebarStyles.messageActions}>
                               <button
-                                className="icon-button s0-history-continue"
+                                className={`icon-button ${chatSidebarStyles.continueButton}`}
                                 type="button"
                                 title={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? i18nText("auto.05e1c70b0108", {}, "ai-chat") : i18nText("auto.44e61909a786", {}, "ai-chat")}
                                 aria-label={lastAssistantMessageIndex(historyPreviewTopic.messages) === historyPreviewTopic.messages.findIndex((item) => item.id === message.id) ? i18nText("auto.05e1c70b0108", {}, "ai-chat") : i18nText("auto.44e61909a786", {}, "ai-chat")}
@@ -2155,21 +2142,20 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
                       ))}
                     </div>
                   </>
-                ) : <div className="s0-empty-state">{i18nText("auto.c8698c500032", {}, "ai-chat")}</div>}
+                ) : <div className={chatSidebarStyles.empty}>{i18nText("auto.c8698c500032", {}, "ai-chat")}</div>}
               </section>
             </div>
-          </div>
-        </div>
+        </ChatSidebar>
       ) : null}
       {topicMenu && topicMenuTarget ? (
-        <div className="s0-topic-menu" style={{ left: topicMenu.x, top: topicMenu.y }} onClick={(event) => event.stopPropagation()}>
-          <button type="button" onClick={() => toggleTopicPinned(topicMenuTarget.id)}>
+        <div className={chatSidebarStyles.menu} style={{ left: topicMenu.x, top: topicMenu.y }} onClick={(event) => event.stopPropagation()}>
+          <button className={chatSidebarStyles.menuButton} type="button" onClick={() => toggleTopicPinned(topicMenuTarget.id)}>
             {topicMenuTarget.pinned ? <PinOff size={14} /> : <Pin size={14} />}
             {topicMenuTarget.pinned ? i18nText("auto.e73f00779c72", {}, "ai-chat") : i18nText("auto.d4d737eb5794", {}, "ai-chat")}
           </button>
-          <button type="button" onClick={() => startRenameTopic(topicMenuTarget)}>
+          <button className={chatSidebarStyles.menuButton} type="button" onClick={() => startRenameTopic(topicMenuTarget)}>
             <Edit3 size={14} />{i18nText("auto.48b0bcffa71a", {}, "ai-chat")}</button>
-          <button type="button" onClick={() => deleteTopic(topicMenuTarget.id)}>
+          <button className={chatSidebarStyles.menuButton} type="button" onClick={() => deleteTopic(topicMenuTarget.id)}>
             <Trash2 size={14} />{i18nText("auto.b264adbbd828", {}, "ai-chat")}</button>
         </div>
       ) : null}
@@ -2342,6 +2328,8 @@ export function AIChat({ canWrite }: { canWrite: boolean }) {
     </section>
   );
 }
+
+export const AIChat = AIChatPage;
 
 function isSelectableModel(model: ModelOption) {
   return model.healthStatus !== "unhealthy";

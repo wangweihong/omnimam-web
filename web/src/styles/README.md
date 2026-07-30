@@ -92,3 +92,29 @@ roles resolve through the existing shadcn-compatible `--ui-*` sources, while
 radii and shadows resolve through the canonical foundation scale. Do not add a
 second `--color-surface-*` or equivalent alias family. Tailwind consumers can
 reference these CSS variables directly; shadcn mappings remain unchanged.
+
+Style enforcement:
+
+- `npm run stylelint` checks all authored CSS; `npm run stylelint:fix` applies
+  only Stylelint-safe fixes.
+- `npm run style:governance` verifies the Stylelint contract, Token ownership,
+  font-role mappings, Cascade Layer ownership, and parser-audit behavior.
+- `npm run style:audit` prints the parser-backed terminal report and fails only
+  when a guarded metric exceeds `scripts/style-audit-baseline.json`.
+- `npm run style:audit:json` emits the same audit data as JSON without applying
+  the increase gate. Pass `-- --fail-on-increase` when a machine consumer also
+  needs the committed budget comparison.
+- `npm run lint` is the aggregate local and CI gate. The frontend Docker build
+  runs it before the production build.
+- The audit classifies CSS as `legacy`, `vendor`, `fonts`, `tokens`, `base`, or
+  `business`. It uses PostCSS for CSS, dedicated value and selector parsers,
+  and the TypeScript AST for explicit JSX/TSX `style` attributes.
+- Inline `style`, `font-size`, `line-height`, CSS file/line totals,
+  `@font-face`, and font resource URL counts are informational and do not fail
+  the default increase gate.
+- CSS Modules support camelCase local classes, `composes`, and the standard
+  `:global` / `:local` syntax. Their explicit `font-family` declarations must
+  use `--font-ui`, `--font-content`, or `--font-code`.
+- `legacy/**` and `vendor.css` temporarily allow their existing important,
+  selector, and concrete-font debt. These exceptions do not permit Legacy
+  growth; the style ownership audit retains the committed budgets.

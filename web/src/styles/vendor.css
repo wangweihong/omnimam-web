@@ -9,3 +9,53 @@
 @import "tw-animate-css";
 @import "@xyflow/react/dist/style.css" layer(vendor);
 @import "video.js/dist/video-js.css" layer(vendor);
+
+@layer vendor {
+  .omnimam-canvas-flow {
+    width: 100%;
+    height: 100%;
+  }
+
+  .omnimam-canvas-flow .react-flow__background {
+    color: color-mix(in oklab, var(--text-muted) 45%, transparent);
+  }
+
+  .omnimam-canvas-flow .react-flow__edge-path {
+    stroke: var(--canvas-edge);
+    stroke-width: 2;
+  }
+
+  .omnimam-canvas-edge.selected .react-flow__edge-path {
+    stroke: var(--canvas-accent);
+    stroke-width: 3;
+  }
+
+  .omnimam-canvas-flow .react-flow__connection-path {
+    stroke: var(--canvas-accent);
+    stroke-width: 2;
+  }
+
+  .omnimam-canvas-flow .react-flow__controls,
+  .omnimam-canvas-flow .react-flow__minimap {
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-panel);
+    box-shadow: var(--canvas-shadow-controls);
+  }
+
+  .omnimam-canvas-flow .react-flow__controls-button {
+    border-bottom-color: var(--border-default);
+    background: var(--surface-panel);
+    color: var(--text-primary);
+    fill: currentColor;
+  }
+
+  .omnimam-canvas-flow .react-flow__controls-button:hover {
+    background: var(--surface-hover);
+  }
+
+  .omnimam-canvas-flow .react-flow__minimap-mask {
+    fill: color-mix(in oklab, var(--surface-app) 72%, transparent);
+  }
+}

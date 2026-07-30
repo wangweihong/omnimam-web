@@ -1,0 +1,208 @@
+@layer pages {
+  .root {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-4);
+    font-family: var(--font-ui);
+  }
+
+  .shell {
+    min-width: 0;
+  }
+
+  .dataTable {
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    font-family: var(--font-ui);
+  }
+
+  .applicationTable {
+    min-width: 1208px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .headerRow,
+  .dataRow {
+    display: grid;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-3) 14px;
+  }
+
+  .headerRow {
+    color: var(--text-muted);
+    background: var(--surface-hover);
+    font-size: var(--font-size-base);
+  }
+
+  .dataRow {
+    border-top: 1px solid var(--border-default);
+  }
+
+  .applicationRow {
+    grid-template-columns: 56px minmax(280px, 2.2fr) minmax(116px, 0.7fr) minmax(150px, 1fr) minmax(190px, 1.3fr) minmax(112px, 0.8fr) 88px 104px;
+  }
+
+  .applicationRow > span,
+  .recordRow > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .identity strong,
+  .identity small {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-ui);
+  }
+
+  .identity small {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .codeValue {
+    font-family: var(--font-code);
+  }
+
+  .codeValue strong,
+  .codeValue small {
+    font-family: var(--font-code);
+  }
+
+  .interactiveRow {
+    cursor: pointer;
+  }
+
+  .interactiveRow:hover,
+  .interactiveRow:focus-visible {
+    background: var(--surface-hover);
+  }
+
+  .interactiveRow:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--border-selected) 18%, transparent);
+    outline-offset: -3px;
+  }
+
+  .sequenceCell {
+    justify-self: center;
+    color: var(--text-muted);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actionCell {
+    display: flex;
+    gap: calc(var(--space-1) + var(--space-0-5));
+    justify-content: flex-end;
+    overflow: visible;
+    white-space: nowrap;
+  }
+
+  .toolbarButton {
+    min-height: 38px;
+    padding-inline: var(--space-3);
+  }
+
+  .iconAction {
+    width: 34px;
+    min-width: 34px;
+    min-height: 38px;
+  }
+
+  .detailPanel {
+    min-width: 0;
+    display: grid;
+    gap: calc(var(--space-3) + var(--space-0-5));
+    padding: var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    box-shadow: none;
+    font-family: var(--font-ui);
+  }
+
+  .detailTitle h2 {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .detailActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
+
+  .detailGrid,
+  .readonlyCard {
+    min-width: 0;
+    display: grid;
+  }
+
+  .detailGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: calc(var(--space-3) + var(--space-0-5));
+    align-items: start;
+  }
+
+  .readonlyCard {
+    gap: calc(var(--space-2) + var(--space-0-5));
+  }
+
+  .infoStrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) calc(var(--space-3) + var(--space-0-5));
+    align-items: center;
+    padding: calc(var(--space-2) + var(--space-0-5)) var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    font-size: var(--font-size-base);
+  }
+
+  .infoStrip strong {
+    color: var(--text-primary);
+  }
+
+  .infoStrip > span {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: baseline;
+  }
+
+  .recordRow {
+    grid-template-columns: 56px minmax(150px, 1fr) 76px minmax(130px, 0.8fr) 112px minmax(130px, 0.9fr) minmax(180px, 1.4fr);
+  }
+
+  .engineSelector {
+    width: 100%;
+    justify-content: space-between;
+    font-family: var(--font-ui);
+    font-weight: var(--font-weight-normal);
+  }
+
+  .engineSelectorPlaceholder {
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 900px) {
+    .detailGrid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

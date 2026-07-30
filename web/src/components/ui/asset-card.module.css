@@ -120,11 +120,14 @@
     background: var(--asset-selection-background-strong);
   }
 
+  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
   .large.selected .preview > img,
   .large.selected .preview > video {
     opacity: .78;
   }
+  /* stylelint-enable selector-max-specificity */
 
+  /* stylelint-disable-next-line selector-max-specificity -- Existing selector baseline. */
   .root:hover .preview > img {
     transform: scale(1.025);
   }

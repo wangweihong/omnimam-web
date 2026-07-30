@@ -113,6 +113,8 @@ import {
   isManuallySelectableProviderCapability,
 } from "../shared/provider-capability-policy";
 import { buildApplicationVersionContract } from "../shared/application-template-contract";
+import { cn } from "@/lib/utils";
+import styles from "./Applications.module.css";
 
 import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, translate as i18nText } from "@/i18n";
 
@@ -419,10 +421,10 @@ function ApplicationsPage() {
   }
 
   return (
-    <section className="application-platform-page">
+    <section className={styles.root}>
       <PageHeader title={i18nText("auto.a5a101ee9cdc", {}, "application-platform")} />
       <ApiErrorView error={error} title={i18nText("auto.bc039eddcc50", {}, "application-platform")} />
-      <ListShell className="application-platform-shell">
+      <ListShell className={styles.shell} aria-busy={loading}>
         <ListToolbar leading={<strong>{i18nText("auto.daa40dc3a3e3", {}, "application-platform")}</strong>}>
           <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={onKeyword} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.fd3728ed8928", {}, "application-platform")} />
           <ListSelectFilter label={i18nText("auto.f2db1ff21a81", {}, "application-platform")} value={visibility || "__all"} onValueChange={(value) => { setVisibility(value === "__all" ? "" : value as "private" | "global"); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ["private", getStatusLabel("private")], ["global", getStatusLabel("global")]]} />
@@ -431,9 +433,9 @@ function ApplicationsPage() {
             <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.40c9cf364457", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
             <TooltipContent>{i18nText("auto.40c9cf364457", {}, "application-platform")}</TooltipContent>
           </Tooltip>
-          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.54430ef5ae4f", {}, "application-platform")}</button>
+          <Button className={styles.toolbarButton} type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.54430ef5ae4f", {}, "application-platform")}</Button>
         </ListToolbar>
-        <ListTableViewport><ApplicationTable applications={applications} onOpen={(app) => navigate(`/applications/apps/${encodeURIComponent(app.id)}`)} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
+        <ListTableViewport><ApplicationTable applications={applications} loading={loading} onOpen={(app) => navigate(`/applications/apps/${encodeURIComponent(app.id)}`)} onRun={(app) => { setSelected(app); void loadDetail(app); setDialogError(null); setDialog("run"); }} /></ListTableViewport>
         <TableFooter total={total} itemCount={applications.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
       </ListShell>
       {dialog === "create" ? <ApplicationDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={(body) => void submitCreate(body as ApplicationCreateRequest)} /> : null}
@@ -517,7 +519,7 @@ export function ApplicationDetail() {
   const actions = useMemo(() => <Button variant="outline" type="button" onClick={() => navigate("/applications/apps")}><ChevronLeft />{i18nText("auto.2992dda6cfd2", {}, "application-platform")}</Button>, [navigate]);
 
   return (
-    <section className="application-platform-page">
+    <section className={styles.root}>
       <PageHeader title={i18nText("auto.2380d41867d1", {}, "application-platform") + (application?.name || "")} actions={actions} />
       <ApiErrorView error={error} title={i18nText("auto.d024ef23aead", {}, "application-platform")} />
       {loading ? <div className="task-detail-loading">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
@@ -1120,21 +1122,24 @@ export function ApplicationTemplateDetail() {
   );
 }
 
-function ApplicationTable({ applications, onOpen, onRun }: { applications: Application[]; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
+function ApplicationTable({ applications, loading, onOpen, onRun }: { applications: Application[]; loading: boolean; onOpen: (application: Application) => void; onRun: (application: Application) => void }) {
   return (
-    <div className="table application-platform-table" aria-label={i18nText("auto.daa40dc3a3e3", {}, "application-platform")}>
-      <div className="table-head application-platform-app-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8ee24dd8d818", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.f2db1ff21a81", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>{i18nText("auto.6a86bd8b9925", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-      {applications.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.fe732503cfe7", {}, "application-platform")}</EmptyState> : applications.map((application, index) => (
-        <div className="table-row application-platform-app-row clickable" key={application.id} onClick={() => onOpen(application)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(application); } }} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <span><strong>{application.name}</strong><small>{application.id}</small></span>
-          <span>{application.capability_definition_id}</span>
+    <div className={cn(styles.dataTable, styles.applicationTable)} aria-label={i18nText("auto.daa40dc3a3e3", {}, "application-platform")}>
+      <div className={cn(styles.headerRow, styles.applicationRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.8ee24dd8d818", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.f2db1ff21a81", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>{i18nText("auto.6a86bd8b9925", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+      {loading && applications.length === 0 ? <LoadingState variant="row" inTable>{i18nText("auto.230bc44b5e70", {}, "application-platform")}</LoadingState> : applications.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.fe732503cfe7", {}, "application-platform")}</EmptyState> : applications.map((application, index) => (
+        <div className={cn(styles.dataRow, styles.applicationRow, styles.interactiveRow)} key={application.id} onClick={() => onOpen(application)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(application); } }} role="button" tabIndex={0}>
+          <span className={styles.sequenceCell}>{index + 1}</span>
+          <span className={styles.identity}><strong>{application.name}</strong><small>{application.id}</small></span>
+          <span className={styles.codeValue}>{application.capability_definition_id}</span>
           <span><StatusBadge value={application.visibility} /></span>
           <span><StatusBadge value={application.run_enabled ? "enabled" : "disabled"} /></span>
           <span><StatusBadge value={application.canvas_enabled ? "enabled" : "disabled"} /></span>
-          <span>{application.current_version_id || "-"}</span>
-          <span className="task-actions" onClick={(event) => event.stopPropagation()}>
-            <button className="icon-button" type="button" title={i18nText("auto.0292263d334a", {}, "application-platform")} aria-label={i18nText("auto.0292263d334a", {}, "application-platform")} disabled={!application.run_enabled || !application.current_version_id} onClick={() => onRun(application)}><Play size={15} /></button>
+          <span className={styles.codeValue}>{application.current_version_id || "-"}</span>
+          <span className={styles.actionCell} onClick={(event) => event.stopPropagation()}>
+            <Tooltip>
+              <TooltipTrigger asChild><Button className={styles.iconAction} variant="ghost" size="icon" type="button" aria-label={i18nText("auto.0292263d334a", {}, "application-platform")} disabled={!application.run_enabled || !application.current_version_id} onClick={() => onRun(application)}><Play size={15} /></Button></TooltipTrigger>
+              <TooltipContent>{i18nText("auto.0292263d334a", {}, "application-platform")}</TooltipContent>
+            </Tooltip>
           </span>
         </div>
       ))}
@@ -1172,19 +1177,19 @@ function ApplicationDetailPanel({ application, versions, runs, loading, onRefres
   onRun: () => void;
 }) {
   return (
-    <section className="task-detail-section application-detail-panel" aria-busy={loading}>
-      <div className="task-detail-section-title">
+    <section className={styles.detailPanel} aria-busy={loading}>
+      <div className={styles.detailTitle}>
         <h2>{i18nText("auto.2380d41867d1", {}, "application-platform")}{application.name}</h2>
-        <div className="page-actions">
-          <button className="button" type="button" onClick={onRefresh}><RefreshCw size={16} />{i18nText("auto.d96bf4766fa4", {}, "application-platform")}</button>
-          <button className="button" type="button" onClick={onNewVersion}><Plus size={16} />{i18nText("auto.9f85ffcebe3b", {}, "application-platform")}</button>
-          <button className="button" type="button" disabled={!application.current_version_id || !application.run_enabled} onClick={onRun}><Play size={16} />{i18nText("auto.0292263d334a", {}, "application-platform")}</button>
-          <button className="button primary" type="button" onClick={onEdit}><Boxes size={16} />{i18nText("auto.c048850be2ae", {}, "application-platform")}</button>
+        <div className={styles.detailActions}>
+          <Button className={styles.toolbarButton} variant="outline" type="button" onClick={onRefresh}><RefreshCw size={16} />{i18nText("auto.d96bf4766fa4", {}, "application-platform")}</Button>
+          <Button className={styles.toolbarButton} variant="outline" type="button" onClick={onNewVersion}><Plus size={16} />{i18nText("auto.9f85ffcebe3b", {}, "application-platform")}</Button>
+          <Button className={styles.toolbarButton} variant="outline" type="button" disabled={!application.current_version_id || !application.run_enabled} onClick={onRun}><Play size={16} />{i18nText("auto.0292263d334a", {}, "application-platform")}</Button>
+          <Button className={styles.toolbarButton} type="button" onClick={onEdit}><Boxes size={16} />{i18nText("auto.c048850be2ae", {}, "application-platform")}</Button>
         </div>
       </div>
-      <div className="application-detail-grid">
-        <div className="application-readonly-card">
-          <InfoStrip items={[
+      <div className={styles.detailGrid}>
+        <div className={styles.readonlyCard}>
+          <InfoStrip className={styles.infoStrip} items={[
             [i18nText("auto.20619a44e7f7", {}, "application-platform"), application.capability_definition_id],
             [i18nText("auto.f2db1ff21a81", {}, "application-platform"), application.visibility],
             [i18nText("auto.cb04b29ad55f", {}, "application-platform"), application.current_version_id || "-"],
@@ -1244,14 +1249,14 @@ function EngineBindingPanel({ engine, bindings, loading, onSelect, onRefresh, on
 
 function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersion[] }) {
   return (
-    <div className="table application-run-table">
-      <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.7ae9c1afc100", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span></div>
+    <div className={styles.dataTable}>
+      <div className={cn(styles.headerRow, styles.recordRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.7ae9c1afc100", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span></div>
       {versions.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.002ebefd51ee", {}, "application-platform")}</EmptyState> : versions.map((version, index) => (
-        <div className="table-row application-run-row" key={version.id}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <span><strong>{version.semantic_version}</strong><small>{version.id}</small></span>
+        <div className={cn(styles.dataRow, styles.recordRow)} key={version.id}>
+          <span className={styles.sequenceCell}>{index + 1}</span>
+          <span className={cn(styles.identity, styles.codeValue)}><strong>{version.semantic_version}</strong><small>{version.id}</small></span>
           <span><StatusBadge value={version.status} /></span>
-          <span>{version.application_template_version_id}</span>
+          <span className={styles.codeValue}>{version.application_template_version_id}</span>
           <span>{formatDateTime(version.published_at || "")}</span>
           <span>{formatDateTime(version.updated_at)}</span>
         </div>
@@ -1263,18 +1268,18 @@ function ApplicationVersionTable({ versions }: { versions: LocalApplicationVersi
 function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
   const navigate = useNavigate();
   return (
-    <div className="table application-run-table">
-      <div className="table-head application-run-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>AtomicTask</span><span>{i18nText("auto.cb7ec3573cd5", {}, "application-platform")}</span><span>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</span><span>{i18nText("auto.aac98cb12b51", {}, "application-platform")}</span><span>{i18nText("auto.23e790e91c40", {}, "application-platform")}</span></div>
+    <div className={styles.dataTable}>
+      <div className={cn(styles.headerRow, styles.recordRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.da963a461445", {}, "application-platform")}</span><span>AtomicTask</span><span>{i18nText("auto.cb7ec3573cd5", {}, "application-platform")}</span><span>{i18nText("auto.15bc6d47d6d8", {}, "application-platform")}</span><span>{i18nText("auto.aac98cb12b51", {}, "application-platform")}</span><span>{i18nText("auto.23e790e91c40", {}, "application-platform")}</span></div>
       {runs.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.6edec5a382e1", {}, "application-platform")}</EmptyState> : runs.map((run, index) => {
         const artifacts = run.artifacts ?? [];
         return (
-        <div className="table-row application-run-row" key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
-          <span className="table-sequence-cell">{index + 1}</span>
-          <span><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
-          <span>{run.atomic_task_id || "-"}</span>
+        <div className={cn(styles.dataRow, styles.recordRow, styles.interactiveRow)} key={run.id} role="button" tabIndex={0} onClick={() => navigate(`/applications/runs/${encodeURIComponent(run.id)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/applications/runs/${encodeURIComponent(run.id)}`); } }}>
+          <span className={styles.sequenceCell}>{index + 1}</span>
+          <span className={cn(styles.identity, styles.codeValue)}><strong>{run.id}</strong><small>{formatDateTime(run.created_at)}</small></span>
+          <span className={styles.codeValue}>{run.atomic_task_id || "-"}</span>
           <span><StatusBadge value={run.task_creation_status} /></span>
           <span><StatusBadge value={run.atomic_task?.status || run.task_status_projection || "-"} /></span>
-          <span>{run.source_revision}</span>
+          <span className={styles.codeValue}>{run.source_revision}</span>
           <span>{artifacts.length ? artifacts.map((artifact) => `${artifact.output_key}:${artifact.artifact_processing_status}/${artifact.artifact_registration_status}`).join(", ") : run.failure_summary || "-"}</span>
         </div>
         );
@@ -1525,7 +1530,7 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
         {loading ? <LoadingState variant="row">{i18nText("auto.1131b32b5536", {}, "application-platform")}</LoadingState> : null}
         {formSchema ? (
           <>
-            <InfoStrip items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), formSchema.capability_source_type], ["Revision", formSchema.source_revision], [i18nText("auto.f8ac48fdf176", {}, "application-platform"), formSchema.compatible_engine_instance_ids.length]]} />
+            <InfoStrip className={styles.infoStrip} items={[[i18nText("auto.0849562a58c2", {}, "application-platform"), formSchema.capability_source_type], ["Revision", formSchema.source_revision], [i18nText("auto.f8ac48fdf176", {}, "application-platform"), formSchema.compatible_engine_instance_ids.length]]} />
             {formSchema.changes.length ? <NoticeList title={i18nText("auto.d1b0c36f0c79", {}, "application-platform")} items={formSchema.changes.map((change) => `${change.field}: ${change.strategy} / ${change.reason}`)} /> : null}
             {formSchema.violations.length ? <NoticeList title={i18nText("auto.33dbc676e2d1", {}, "application-platform")} tone="danger" items={formSchema.violations.map((violation) => `${violation.field}: ${violation.message}`)} /> : null}
             {requiredRuntimeFields.length ? (
@@ -1545,8 +1550,8 @@ function RunDialog({ application, versions, busy, error, onCancel, onCreated }: 
           <FormGrid>
             <FormGridItem fullWidth>
               <FormFieldRow label={i18nText("auto.63fef0e52f46", {}, "application-platform")}>
-                <Button className="workflow-engine-selector-trigger" type="button" variant="outline" disabled={loading || !formSchema} onClick={() => setShowEngineSelector(true)}>
-                  {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className="workflow-engine-selector-placeholder">{i18nText("auto.ae098c3e8828", {}, "application-platform")}</span>}
+                <Button className={cn(styles.engineSelector, "justify-between")} type="button" variant="outline" disabled={loading || !formSchema} onClick={() => setShowEngineSelector(true)}>
+                  {selectedEngine ? <><span>{selectedEngine.name}</span><StatusBadge value={selectedEngine.health_status} /></> : <span className={styles.engineSelectorPlaceholder}>{i18nText("auto.ae098c3e8828", {}, "application-platform")}</span>}
                 </Button>
               </FormFieldRow>
             </FormGridItem>
@@ -2300,9 +2305,9 @@ function FormError({ children }: { children: ReactNode }) {
   return <p className="text-sm text-destructive">{children}</p>;
 }
 
-function InfoStrip({ items }: { items: [string, ReactNode][] }) {
+function InfoStrip({ items, className }: { items: [string, ReactNode][]; className?: string }) {
   return (
-    <div className="task-info-strip">
+    <div className={className || "task-info-strip"}>
       {items.map(([label, value]) => <span key={label}><strong>{label}</strong><small>{value}</small></span>)}
     </div>
   );

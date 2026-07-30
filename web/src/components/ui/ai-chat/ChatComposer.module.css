@@ -1,0 +1,210 @@
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border-top: 1px solid var(--border-default);
+    background: var(--surface-card);
+    font-family: var(--font-ui);
+  }
+
+  .inputWrap {
+    position: relative;
+    display: block;
+  }
+
+  .textarea {
+    width: 100%;
+    min-height: 116px;
+    max-height: 180px;
+    resize: vertical;
+    padding: var(--space-3) 118px 54px var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    outline: 0;
+    font-family: var(--font-ui);
+    line-height: 1.5;
+  }
+
+  .inputWrap[data-has-attachments="true"] .textarea {
+    min-height: 186px;
+    padding-bottom: 132px;
+  }
+
+  .textarea:focus {
+    border-color: var(--chat-accent);
+    box-shadow: 0 0 0 3px var(--chat-focus-ring);
+  }
+
+  .send {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    min-width: 88px;
+    min-height: 36px;
+  }
+
+  .commandPill {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 30px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--chat-command-border);
+    border-radius: var(--radius-control);
+    background: var(--chat-accent-surface-soft);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .commandDismiss {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .toolStrip {
+    position: absolute;
+    left: 10px;
+    right: 108px;
+    bottom: 10px;
+    min-height: 36px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .tool {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-full);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .tool:hover {
+    border-color: var(--chat-control-border-hover);
+    background: var(--surface-hover);
+  }
+
+  .tool[data-state="active"] {
+    border-color: var(--chat-accent);
+    background: var(--chat-accent-surface);
+    color: var(--chat-accent-foreground);
+  }
+
+  .tool[data-state="off"] {
+    border-color: var(--chat-warning-border);
+    background: var(--chat-warning-surface);
+    color: var(--chat-warning-foreground);
+  }
+
+  .tool[data-state="pending"] {
+    color: var(--color-neutral-500);
+    background: var(--chat-muted-surface);
+  }
+
+  .tool:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .guide {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border: 1px solid var(--chat-guide-border);
+    border-radius: var(--radius-control);
+    background: var(--chat-guide-surface);
+    color: var(--chat-guide-foreground);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .slashMenu {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + var(--space-2));
+    z-index: var(--z-index-control);
+    width: min(440px, 100%);
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .slashOption {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .slashOption[data-active="true"],
+  .slashOption:hover {
+    border-color: var(--border-default);
+    background: var(--surface-hover);
+  }
+
+  .slashLabel,
+  .slashDescription {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slashDescription {
+    color: var(--text-muted);
+  }
+
+  .slashHint {
+    color: var(--chat-warning-detail);
+    font-size: var(--font-size-sm);
+    font-style: normal;
+  }
+
+  @media (max-width: 640px) {
+    .send {
+      min-height: 36px;
+    }
+
+    .toolStrip {
+      right: 10px;
+      bottom: 54px;
+    }
+
+    .textarea {
+      min-height: 174px;
+      padding-right: var(--space-3);
+      padding-bottom: 94px;
+    }
+
+    .inputWrap[data-has-attachments="true"] .textarea {
+      min-height: 228px;
+      padding-bottom: 166px;
+    }
+  }
+}

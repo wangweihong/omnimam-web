@@ -5,11 +5,17 @@ import { describe, expect, it } from "vitest"
 
 const stylesRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/styles")
 const legacyBudgets = {
-  "components.css": 8464,
-  "ai-chat.css": 1496,
+  "components.css": 7463,
+  "ai-chat.css": 699,
 } as const
 
 describe("style ownership", () => {
+  it("registers the global Cascade Layer order before page modules", () => {
+    const mainEntry = readFileSync(join(stylesRoot, "../main.tsx"), "utf8")
+
+    expect(mainEntry.trimStart().startsWith('import "./styles/index.css";')).toBe(true)
+  })
+
   it("keeps migrated shadcn business differences out of global CSS", () => {
     const targetSlot =
       /\[data-slot=["'](?:button|card(?:-[^"']+)?|input|textarea|select-trigger|dialog(?:-[^"']+)?|dropdown-menu(?:-[^"']+)?|tooltip(?:-[^"']+)?)["']\]/
@@ -47,6 +53,54 @@ describe("style ownership", () => {
     expect(legacy).not.toMatch(/\.asset-virtual-(?:spacer|row)\b/)
     expect(legacy).not.toMatch(/\.asset-(?:browser-footer|load-retry|list-header|sort-button|sort-indicator|list-columns|selection-marquee)\b/)
     expect(legacy).not.toMatch(/\.collection-(?:asset-list-columns|grid-sort-header|grid-select-all)\b/)
+  })
+
+  it("keeps migrated Providers selectors out of global styles", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+    const layout = readFileSync(join(stylesRoot, "layout", "index.css"), "utf8")
+    const migratedProvidersSelectors = /\.(?:provider-(?:list-panel|search|section-title|context-menu|remark-(?:backdrop|dialog|textarea|actions)|detail-head|model-head|add-avatar)|add-provider-button|model-(?:list|row|row-actions|delete-button|type-icon|type-icons|type-picker|health-icon|type-muted|stream-toggle)|capability-list|default-model-(?:list|card|title|control)|settings-(?:layout|nav)|inline-input|toggle)(?=[.{,\s:>])/
+
+    expect(legacy).not.toMatch(migratedProvidersSelectors)
+    expect(layout).not.toMatch(migratedProvidersSelectors)
+    expect(legacy).not.toMatch(/\.list(?=[.{,\s:>])|\.list-row\b/)
+  })
+
+  it("keeps migrated Applications selectors out of Legacy", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+
+    expect(legacy).not.toMatch(/\.application-platform-app-row\b/)
+    expect(legacy).not.toMatch(/\.application-run-row\b/)
+    expect(legacy).not.toMatch(/\.application-detail-grid\b/)
+  })
+
+  it("keeps migrated Canvas editor selectors out of Legacy", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+    const vendor = readFileSync(join(stylesRoot, "vendor.css"), "utf8")
+    const componentRoot = join(stylesRoot, "../components/ui")
+    const nodeSource = readFileSync(join(componentRoot, "workflow-canvas.tsx"), "utf8")
+    const nodeStyles = readFileSync(join(componentRoot, "workflow-canvas.module.css"), "utf8")
+
+    expect(legacy).not.toMatch(/\.workflow-(?:canvas-(?:page|stage|conflict|error|empty-state|loading)|studio-|node-card|node-kind-icon|node-port-row|node-config-summary|node-empty|node-preview|inspector-(?:tabs|content|title|section|actions)|palette-|panel-head|drawer-|port-detail|output-item|active-run|validation-list|connection-error)\b/)
+    expect(legacy).not.toMatch(/\.shell-canvas\b/)
+    expect(vendor).toMatch(/\.omnimam-canvas-flow\b/)
+    expect(vendor).toMatch(/\.omnimam-canvas-edge\.selected\b/)
+    expect(nodeSource).toMatch(/data-status=/)
+    expect(nodeSource).toMatch(/data-selected=/)
+    expect(nodeStyles).toMatch(/\.nodeCard\[data-status=/)
+    expect(nodeStyles).toMatch(/\.nodeCard\[data-selected=/)
+  })
+
+  it("keeps migrated AI Chat component selectors out of Legacy", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "ai-chat.css"), "utf8")
+    const aiChatSource = readFileSync(join(stylesRoot, "../pages/AIChat.tsx"), "utf8")
+    const migratedSelectors = /\.s0-(?:chat-(?:page|shell|topbar)|topbar-|assistant-trigger|model-(?:trigger|dialog|list)|capability-(?:mini|filter)|topic-(?:title|list|row|rename|menu)|message-(?:flow|row|meta|edit|actions)|bubble|translation-|version|empty-chat|composer|input-wrap|attachment-|send|command-pill|tool|guide|slash-menu|history-)/
+
+    expect(legacy).not.toMatch(migratedSelectors)
+    expect(aiChatSource).toMatch(/data-status=\{message\.status\}/)
+    expect(aiChatSource).toMatch(/data-has-attachments=/)
+    expect(aiChatSource).toMatch(/<AttachmentPreview\b/)
+    expect(aiChatSource).toMatch(/<ModelSelector\b/)
+    expect(aiChatSource).toMatch(/<ChatSidebar\b/)
   })
 })
 

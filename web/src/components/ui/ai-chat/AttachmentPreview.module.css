@@ -1,0 +1,70 @@
+@layer components {
+  .tray {
+    position: absolute;
+    left: 10px;
+    right: 108px;
+    bottom: 54px;
+    min-height: 74px;
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding: var(--space-0-5) var(--space-0-5) 6px;
+  }
+
+  .card {
+    flex: 0 0 204px;
+    min-width: 0;
+    height: 66px;
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--chat-attachment-surface);
+    box-shadow: var(--chat-attachment-shadow);
+  }
+
+  .preview {
+    width: 54px;
+    height: 54px;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--chat-attachment-preview-surface);
+  }
+
+  .details,
+  .name,
+  .metadata {
+    min-width: 0;
+  }
+
+  .name,
+  .metadata {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    font-size: var(--font-size-sm);
+  }
+
+  .metadata {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  @media (max-width: 640px) {
+    .tray {
+      right: 10px;
+      bottom: 98px;
+    }
+
+    .card {
+      flex-basis: 188px;
+    }
+  }
+}

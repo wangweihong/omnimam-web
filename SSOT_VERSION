@@ -1,15 +1,16 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 52fae755aaaefefec09f4cad33e429e998bf1edc
-tag: spec-v1.7.13
+commit: d941878d9d32c023e4e1b6fa06693a57bf48afc3
+tag: spec-v1.8.1
 domains:
   - ai-chatting
   - application-platform
   - asset-library
   - model-management
+  - notification-center
   - sse
   - task-center
   - workflow-canvas
-updated_at: 2026-07-28
+updated_at: 2026-07-30
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -33,3 +34,6 @@ notes:
   - spec-v1.7.11 adds idempotent manual TaskSchedule runs and trigger attribution
   - spec-v1.7.12 adds Asset Library batch/direct hard deletion and trash emptying
   - spec-v1.7.13 adds durable ApplicationRun history and terminal AtomicTask projection
+  - spec-v1.7.14 defines Canvas Application execution through ApplicationRun and AtomicTask projection
+  - spec-v1.8.0 adds Notification Center product, API, event, permission, error, schema, and SSE contracts
+  - spec-v1.8.1 adds Global, Context Map, and Domain Context navigation without changing released S1/S2 contracts

@@ -17,14 +17,20 @@ function ListShell({ className, ...props }: React.ComponentProps<"div">) {
 
 function ListToolbar({
   className,
+  controlsClassName,
   leading,
+  leadingClassName,
   children,
   ...props
-}: React.ComponentProps<"div"> & { leading?: React.ReactNode }) {
+}: React.ComponentProps<"div"> & {
+  controlsClassName?: string
+  leading?: React.ReactNode
+  leadingClassName?: string
+}) {
   return (
     <div data-slot="list-toolbar" className={cn(styles.toolbar, className)} {...props}>
-      <div className={styles.leading}>{leading}</div>
-      <div className={styles.controls}>{children}</div>
+      <div className={cn(styles.leading, leadingClassName)}>{leading}</div>
+      <div className={cn(styles.controls, controlsClassName)}>{children}</div>
     </div>
   )
 }

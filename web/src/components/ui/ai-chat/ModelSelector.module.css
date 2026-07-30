@@ -1,0 +1,170 @@
+@layer components {
+  .trigger {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    font-size: var(--font-size-md);
+    cursor: pointer;
+  }
+
+  .triggerLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .capabilityMini,
+  .capabilityIcons {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--chat-accent);
+  }
+
+  .backdrop {
+    z-index: 160;
+  }
+
+  .dialog {
+    width: min(620px, calc(100vw - var(--space-8)));
+  }
+
+  .search {
+    width: 100%;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: var(--space-3);
+    padding: 0 10px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    font-size: var(--font-size-md);
+  }
+
+  .searchInput {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+  }
+
+  .capabilityFilter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .capabilityFilterButton {
+    width: 36px;
+    height: 34px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .capabilityFilterButton[data-active="true"] {
+    border-color: var(--chat-accent);
+    background: var(--chat-accent-surface);
+    color: var(--chat-accent-foreground);
+  }
+
+  .list {
+    display: grid;
+    gap: var(--space-2);
+    max-height: min(372px, calc(100vh - 250px));
+    overflow: auto;
+  }
+
+  .option {
+    width: 100%;
+    min-height: 52px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .option[data-active="true"],
+  .option:hover {
+    border-color: var(--chat-accent-border-strong);
+    background: var(--chat-accent-surface);
+  }
+
+  .option[data-health="unhealthy"],
+  .option[data-health="unhealthy"]:hover {
+    border-color: var(--chat-unhealthy-border);
+    background: var(--chat-unhealthy-surface);
+    color: var(--chat-unhealthy-foreground);
+    cursor: not-allowed;
+    opacity: 0.82;
+  }
+
+  .optionName,
+  .optionProvider {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .optionProvider {
+    margin-top: 3px;
+    color: var(--text-muted);
+  }
+
+  .capabilityIcon {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--chat-accent-border);
+    border-radius: var(--radius-control);
+    background: var(--chat-accent-surface);
+  }
+
+  .empty {
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    color: var(--text-muted);
+    border: 1px dashed var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+  }
+
+  @media (max-width: 980px) {
+    .trigger {
+      flex: 1 1 auto;
+    }
+  }
+}

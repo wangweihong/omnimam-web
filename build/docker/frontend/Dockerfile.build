@@ -8,6 +8,7 @@ COPY web/package*.json ./web/
 RUN cd web && npm ci
 
 COPY web ./web
+RUN cd web && npm run lint
 RUN cd web && npm run build
 
 FROM ${NGINX_IMAGE}
