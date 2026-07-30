@@ -1461,9 +1461,6 @@
   border: 0;
   border-radius: 0;
 }
-.application-platform-template-row{
-  grid-template-columns: 56px minmax(280px, 2.2fr) minmax(140px, 0.9fr) minmax(140px, 0.9fr) minmax(190px, 1.3fr) 88px 88px 104px;
-}
 .engine-instance-table{ min-width: 1220px; }
 .engine-instance-row{ grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px 110px minmax(140px, .9fr); }
 .engine-instance-row.has-actions{ grid-template-columns: 56px minmax(220px, 1.5fr) minmax(240px, 1.6fr) minmax(150px, 1fr) 96px 110px 110px minmax(140px, .9fr) 220px; }
@@ -1473,10 +1470,6 @@
 .engine-instance-row.is-disabled{ cursor: not-allowed; opacity: .68; }
 .engine-instance-row .engine-instance-selection-cell{ display: flex; justify-content: center; overflow: visible; }
 .engine-instance-row .engine-instance-disabled-reason{ color: var(--bad); }
-.object-info-dialog{ max-height: 85vh; }
-.object-info-meta{ display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) 16px; color: var(--muted); font-size: var(--text-sm); }
-.object-info-raw{ min-height: 280px; max-height: 58vh; margin: 0; overflow: auto; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-soft); color: var(--text); font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre; }
-.engine-binding-row,
 .provider-capability-row{
   grid-template-columns: 56px minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(120px, .8fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(110px, .8fr) 96px;
 }
@@ -1491,9 +1484,7 @@
   outline: 3px solid var(--table-row-focus-outline-color);
   outline-offset: -3px;
 }
-.application-platform-template-row span,
 .engine-instance-row span,
-.engine-binding-row span,
 .provider-capability-row span,
 .application-reference-row span,
 .resource-template-picker-row span{
@@ -1502,12 +1493,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.application-platform-template-row strong,
-.application-platform-template-row small,
 .engine-instance-row strong,
 .engine-instance-row small,
-.engine-binding-row strong,
-.engine-binding-row small,
 .provider-capability-row strong,
 .provider-capability-row small,
 .application-reference-row strong,
@@ -1520,9 +1507,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.application-platform-template-row small,
 .engine-instance-row small,
-.engine-binding-row small,
 .provider-capability-row small,
 .application-reference-row small,
 .resource-template-picker-row small{
@@ -1679,19 +1664,6 @@
   display: grid;
   gap: var(--space-4);
   min-width: 0;
-}
-.engine-detail-sidebar{
-  position: sticky;
-  top: 24px;
-}
-.engine-capability-detail-main{
-  align-content: start;
-}
-.engine-capability-switcher{
-  display: grid;
-  grid-template-columns: max-content minmax(220px, 360px);
-  gap: var(--space-3);
-  align-items: center;
 }
 .provider-capability-panel-stack{
   display: grid;
@@ -1984,12 +1956,6 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.provider-capability-preview-dialog{
-  width: min(1120px, calc(100vw - 32px));
-  max-width: 1120px;
-  max-height: 85vh;
-  overflow-y: auto;
-}
 .provider-capability-selector-dialog{
   width: min(980px, calc(100vw - 32px));
   max-width: 980px;
@@ -2133,25 +2099,6 @@
   padding: 28px 16px;
   color: var(--muted);
   text-align: center;
-}
-.template-parameter-configuration{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 64px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-soft);
-}
-.template-parameter-configuration > div{
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.template-parameter-configuration small{
-  color: var(--muted);
 }
 .provider-capability-selection-cell{
   display: flex;
@@ -2412,10 +2359,6 @@
   line-height: 1.55;
   white-space: pre;
 }
-.application-detail-panel{
-  display: grid;
-  gap: 14px;
-}
 .application-mapping-grid{
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2424,7 +2367,6 @@
 }
 .application-run-side,
 .available-engine-list,
-.application-readonly-card,
 .mapping-summary-panel{
   display: grid;
   gap: 10px;
@@ -4248,15 +4190,10 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .engine-capability-switcher {
-    grid-template-columns: 1fr;
-  }
-
   .provider-capability-variant-select {
     grid-template-columns: 1fr;
   }
 
-  .provider-capability-preview-dialog,
   .provider-capability-selector-dialog,
   .provider-parameter-dialog {
     width: calc(100vw - 20px);
@@ -4284,10 +4221,6 @@
     grid-template-columns: 1fr;
   }
 
-  .template-parameter-configuration {
-    align-items: stretch;
-    flex-direction: column;
-  }
 }
 @media (max-width: 560px){
   .provider-capability-key-grid {

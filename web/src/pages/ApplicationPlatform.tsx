@@ -910,7 +910,7 @@ export function ApplicationEngineDetail({
       <ApiErrorView error={engineQuery.error} title={i18nText("engineDetail.loadFailed", {}, "application-platform")} />
       {engineQuery.isLoading ? <div className="task-detail-loading">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</div> : null}
       {engine ? <div className="provider-capability-detail-layout engine-detail-layout" aria-busy={engineQuery.isFetching || bindingsQuery.isFetching || capabilityQuery.isFetching}>
-        <aside className="provider-capability-detail-sidebar engine-detail-sidebar">
+        <aside className={cn("provider-capability-detail-sidebar", styles.engineDetailSidebar)}>
           <h2>{engine.name}</h2>
           {engine.description ? <p>{engine.description}</p> : null}
           <dl>
@@ -930,13 +930,13 @@ export function ApplicationEngineDetail({
           </dl>
           {engine.unhealthy_reason ? <div className="provider-capability-unavailable"><strong>{engine.health_status}</strong><p>{engine.unhealthy_reason}</p></div> : null}
         </aside>
-        <main className="provider-capability-detail-main engine-capability-detail-main">
+        <main className={cn("provider-capability-detail-main", styles.engineCapabilityDetailMain)}>
           <ApiErrorView error={bindingsQuery.error} title={i18nText("auto.05c9b721deb1", {}, "application-platform")} />
           <ApiErrorView error={capabilityQuery.error} title={i18nText("engineDetail.capabilityLoadFailed", {}, "application-platform")} />
           {!canManageBindings ? <Panel className="task-detail-empty">{i18nText("engineDetail.bindingsUnavailable", {}, "application-platform")}</Panel> : null}
           {canManageBindings && bindingsQuery.isLoading ? <Panel className="task-detail-empty">{i18nText("auto.230bc44b5e70", {}, "application-platform")}</Panel> : null}
           {canManageBindings && !bindingsQuery.isLoading && bindings.length === 0 ? <Panel className="task-detail-empty">{i18nText("engineDetail.noBindings", {}, "application-platform")}</Panel> : null}
-          {bindings.length > 1 ? <div className="engine-capability-switcher"><Label>{i18nText("engineDetail.bindings", {}, "application-platform")}</Label><Select value={selectedBinding?.id || ""} onValueChange={setSelectedBindingID}><SelectTrigger aria-label={i18nText("engineDetail.bindings", {}, "application-platform")}><SelectValue /></SelectTrigger><SelectContent>{bindings.map((binding) => <SelectItem key={binding.id} value={binding.id}>{binding.name}</SelectItem>)}</SelectContent></Select></div> : null}
+          {bindings.length > 1 ? <div className={styles.engineCapabilitySwitcher}><Label>{i18nText("engineDetail.bindings", {}, "application-platform")}</Label><Select value={selectedBinding?.id || ""} onValueChange={setSelectedBindingID}><SelectTrigger aria-label={i18nText("engineDetail.bindings", {}, "application-platform")}><SelectValue /></SelectTrigger><SelectContent>{bindings.map((binding) => <SelectItem key={binding.id} value={binding.id}>{binding.name}</SelectItem>)}</SelectContent></Select></div> : null}
           {capabilityQuery.isLoading ? <Panel className="task-detail-empty">{i18nText("auto.d8212cd1bb4a", {}, "application-platform")}</Panel> : null}
           {capabilityQuery.data ? <ProviderCapabilityDetailPanel capability={capabilityQuery.data} /> : null}
         </main>
@@ -961,9 +961,9 @@ function ObjectInfoDialog({
   const raw = useMemo(() => value ? JSON.stringify(value.object_info, null, 2) : "", [value]);
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="object-info-dialog">
+      <DialogContent className={styles.objectInfoDialog}>
         <DialogHeader><DialogTitle>object_info / {engine.name}</DialogTitle></DialogHeader>
-        {value ? <div className="object-info-meta">
+        {value ? <div className={styles.objectInfoMeta}>
           <span>ComfyUI {value.comfyui_version || "-"}</span>
           <span>{value.refreshed_at ? formatDateTime(value.refreshed_at) : "-"}</span>
           <StatusBadge value={value.stale ? "stale" : "available"} />
@@ -971,7 +971,7 @@ function ObjectInfoDialog({
         </div> : null}
         {loading ? <LoadingState>{i18nText("auto.6b52c38255e1", {}, "application-platform")}</LoadingState> : null}
         <ApiErrorView error={error} title={i18nText("auto.c67c35f4c0fb", {}, "application-platform")} />
-        {value ? <pre className="object-info-raw">{raw}</pre> : null}
+        {value ? <pre className={styles.objectInfoRaw}>{raw}</pre> : null}
         <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1149,17 +1149,17 @@ function ApplicationTable({ applications, loading, onOpen, onRun }: { applicatio
 
 function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]; onOpen: (template: ApplicationTemplate) => void }) {
   return (
-    <div className="table application-platform-table" aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}>
-      <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.11885009a3bf", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+    <div className={cn(styles.dataTable, styles.platformTable)} aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}>
+      <div className={cn(styles.headerRow, styles.domainRow, styles.templateRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.11885009a3bf", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
       {templates.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.10c6063a00b9", {}, "application-platform")}</EmptyState> : templates.map((template, index) => (
-        <div className="table-row application-platform-template-row clickable" key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
-          <span className="table-sequence-cell">{index + 1}</span>
+        <div className={cn(styles.dataRow, styles.domainRow, styles.templateRow, styles.interactiveRow)} key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
+          <span className={styles.sequenceCell}>{index + 1}</span>
           <span><strong>{template.name}</strong><small>{template.id}</small></span>
           <span>{template.capability_definition_id}</span>
           <span><StatusBadge value={template.capability_source_type} /></span>
           <span>{template.current_version_id || "-"}</span>
           <span>{formatDateTime(template.updated_at)}</span>
-          <span className="task-actions"><button className="icon-button" type="button" title={i18nText("auto.7d90d85a69dc", {}, "application-platform")} aria-label={i18nText("auto.7d90d85a69dc", {}, "application-platform")}><FileCode2 size={15} /></button></span>
+          <span className={styles.actionCell}><button className="icon-button" type="button" title={i18nText("auto.7d90d85a69dc", {}, "application-platform")} aria-label={i18nText("auto.7d90d85a69dc", {}, "application-platform")}><FileCode2 size={15} /></button></span>
         </div>
       ))}
     </div>
@@ -1215,7 +1215,7 @@ function EngineBindingPanel({ engine, bindings, loading, onSelect, onRefresh, on
   onDelete?: (binding: EngineCapabilityBinding) => void;
 }) {
   return (
-    <section className="task-detail-section application-detail-panel" aria-busy={loading}>
+    <section className={cn("task-detail-section", styles.applicationDetailPanel)} aria-busy={loading}>
       <div className="task-detail-section-title">
         <h2>{i18nText("auto.766075b559af", {}, "application-platform")}{engine.name}</h2>
         <div className="page-actions">
@@ -1223,18 +1223,18 @@ function EngineBindingPanel({ engine, bindings, loading, onSelect, onRefresh, on
           {engine.application_engine_type_id !== "comfyui" ? <button className="button primary" type="button" onClick={onCreate}><Link2 size={16} />{i18nText("auto.97f2a898bca8", {}, "application-platform")}</button> : null}
         </div>
       </div>
-      <div className="table application-platform-table">
-        <div className="table-head engine-binding-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.c480d5d836dc", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.36828815c2b5", {}, "application-platform")}</span><span>{i18nText("auto.b0a8daba70af", {}, "application-platform")}</span><span>{i18nText("auto.87825ace411f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+      <div className={cn(styles.dataTable, styles.platformTable)}>
+        <div className={cn(styles.headerRow, styles.domainRow, styles.bindingRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.c480d5d836dc", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>{i18nText("auto.36828815c2b5", {}, "application-platform")}</span><span>{i18nText("auto.b0a8daba70af", {}, "application-platform")}</span><span>{i18nText("auto.87825ace411f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
         {bindings.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.84b85d75c1e9", {}, "application-platform")}</EmptyState> : bindings.map((binding, index) => (
-          <div className="table-row engine-binding-row" key={binding.id} role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined} onClick={() => onSelect?.(binding)} onKeyDown={(event) => { if (onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelect(binding); } }}>
-            <span className="table-sequence-cell">{index + 1}</span>
+          <div className={cn(styles.dataRow, styles.domainRow, styles.bindingRow)} key={binding.id} role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined} onClick={() => onSelect?.(binding)} onKeyDown={(event) => { if (onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSelect(binding); } }}>
+            <span className={styles.sequenceCell}>{index + 1}</span>
             <span><strong>{binding.name}</strong><small>{binding.id}</small></span>
             <span>{binding.provider_capability_id}</span>
             <span>{binding.provider_capability_revision}</span>
             <span><StatusBadge value={binding.enabled ? "enabled" : "disabled"} /></span>
             <span><StatusBadge value={binding.effective_status} /></span>
             <span>{formatDateTime(binding.updated_at)}</span>
-            <span className="task-actions">
+            <span className={styles.actionCell}>
               {canMutateEngineCapabilityBinding(binding) && onEdit && onDelete ? <>
                 <button className="icon-button" type="button" title={i18nText("auto.122abafa6d06", {}, "application-platform")} aria-label={i18nText("auto.122abafa6d06", {}, "application-platform")} onClick={(event) => { event.stopPropagation(); onEdit(binding); }}><ServerCog size={15} /></button>
                 <button className="icon-button danger" type="button" title={i18nText("auto.fa286dc258c4", {}, "application-platform")} aria-label={i18nText("auto.fa286dc258c4", {}, "application-platform")} onClick={(event) => { event.stopPropagation(); onDelete(binding); }}><Trash2 size={15} /></button>
@@ -1290,17 +1290,17 @@ function ApplicationRunList({ runs }: { runs: LocalApplicationRun[] }) {
 
 function TemplateVersionTable({ versions, onPublish, onCreateApp }: { versions: LocalTemplateVersion[]; onPublish: (version: LocalTemplateVersion) => void; onCreateApp: (version: LocalTemplateVersion) => void }) {
   return (
-    <div className="table application-platform-table">
-      <div className="table-head application-platform-template-row"><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.9ef37aed5fef", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
+    <div className={cn(styles.dataTable, styles.platformTable)}>
+      <div className={cn(styles.headerRow, styles.domainRow, styles.templateRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.168d3959a694", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.9ef37aed5fef", {}, "application-platform")}</span><span>{i18nText("auto.a45464ce76a2", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
       {versions.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.7e7218d7bd78", {}, "application-platform")}</EmptyState> : versions.map((version, index) => (
-        <div className="table-row application-platform-template-row" key={version.id}>
-          <span className="table-sequence-cell">{index + 1}</span>
+        <div className={cn(styles.dataRow, styles.domainRow, styles.templateRow)} key={version.id}>
+          <span className={styles.sequenceCell}>{index + 1}</span>
           <span><strong>v{version.version}</strong><small>{version.id}</small></span>
           <span><StatusBadge value={version.status} /></span>
           <span>{version.capability_source_type}</span>
           <span>{version.provider_capability_id || version.workflow_contract_revision || "-"}</span>
           <span>{formatDateTime(version.published_at || "")}</span>
-          <span className="task-actions">
+          <span className={styles.actionCell}>
             <button className="icon-button" type="button" title={i18nText("auto.3b0d18f1e1e4", {}, "application-platform")} aria-label={i18nText("auto.3b0d18f1e1e4", {}, "application-platform")} disabled={version.status === "published"} onClick={() => onPublish(version)}><Rocket size={15} /></button>
             <button className="icon-button" type="button" title={i18nText("auto.952478873bc9", {}, "application-platform")} aria-label={i18nText("auto.952478873bc9", {}, "application-platform")} disabled={version.status !== "published"} onClick={() => onCreateApp(version)}><Wand2 size={15} /></button>
           </span>
@@ -1728,7 +1728,7 @@ function TemplateDialog({ busy, error, onCancel, onSubmit }: { busy: boolean; er
 
               {selectedProvider && providerOperationID ? (
                 <FormGridItem fullWidth>
-                  <div className="template-parameter-configuration">
+                  <div className={styles.templateParameterConfiguration}>
                     <div>
                       <strong>{i18nText("templateBuilder.parameterConfiguration", {}, "application-platform")}</strong>
                       <small>{selectedFields ? i18nText("templateBuilder.parametersConfigured", { count: selectedFields.length }, "application-platform") : i18nText("templateBuilder.parametersNotConfigured", {}, "application-platform")}</small>
@@ -2066,7 +2066,7 @@ function EngineDialog({ engine, engineTypes, busy, error, onCancel, onSubmit }: 
       ) : null}
       {capabilityPreviewOpen && capability ? (
         <Dialog open onOpenChange={(open) => !open && setCapabilityPreviewOpen(false)}>
-          <DialogContent className="provider-capability-preview-dialog" aria-describedby={undefined}>
+          <DialogContent className={styles.previewDialog} aria-describedby={undefined}>
             <DialogHeader><DialogTitle>{i18nText("providerCapability.previewTitle", { name: capability.name }, "application-platform")}</DialogTitle></DialogHeader>
             <ProviderCapabilityDetailPanel capability={capability} />
             <DialogFooter><Button variant="outline" type="button" onClick={() => setCapabilityPreviewOpen(false)}>{i18nText("auto.316a0182da9a", {}, "application-platform")}</Button></DialogFooter>
@@ -2144,7 +2144,7 @@ function ProviderCapabilityPicker({ engineTypeID, selected, onSelect }: { engine
 function ProviderCapabilitySummary({ capability, compact = false }: { capability: ProviderCapability; compact?: boolean }) {
   const operationText = capability.operations.map(formatOperation).join(", ");
   return (
-    <div className="application-readonly-card">
+    <div className={styles.readonlyCard}>
       <InfoStrip items={[
         [i18nText("auto.245cb3737921", {}, "application-platform"), capability.name],
         ["ID", capability.id],
@@ -2218,7 +2218,7 @@ function RequiredText({ label, value, onChange, inputType = "text" }: { label: s
 }
 
 function RequiredMark({ label, required = true }: { label: string; required?: boolean }) {
-  return <span>{label}{required ? <span style={{ color: "#FF3838" }} aria-hidden="true"> *</span> : null}</span>;
+  return <span>{label}{required ? <span className={styles.requiredMark} aria-hidden="true"> *</span> : null}</span>;
 }
 
 function CheckboxField({ label, checked, onChange, required = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; required?: boolean }) {

@@ -25,6 +25,12 @@
     border-radius: 0;
   }
 
+  .platformTable {
+    min-width: 960px;
+    border: 0;
+    border-radius: var(--radius-none);
+  }
+
   .headerRow,
   .dataRow {
     display: grid;
@@ -200,9 +206,138 @@
     color: var(--text-muted);
   }
 
+  .domainRow > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .domainRow strong,
+  .domainRow small {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .domainRow small {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .templateRow {
+    grid-template-columns: 56px minmax(280px, 2.2fr) minmax(140px, 0.9fr) minmax(140px, 0.9fr) minmax(190px, 1.3fr) 88px 88px 104px;
+  }
+
+  .bindingRow {
+    grid-template-columns: 56px minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(120px, 0.8fr) minmax(80px, 0.6fr) minmax(90px, 0.7fr) minmax(110px, 0.8fr) 96px;
+  }
+
+  .objectInfoDialog {
+    max-height: 85vh;
+  }
+
+  .objectInfoMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .objectInfoRaw {
+    min-height: 280px;
+    max-height: 58vh;
+    margin: 0;
+    overflow: auto;
+    padding: var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    font-family: var(--font-code);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre;
+  }
+
+  .engineDetailSidebar {
+    position: sticky;
+    top: 24px;
+  }
+
+  .engineCapabilityDetailMain {
+    align-content: start;
+  }
+
+  .engineCapabilitySwitcher {
+    display: grid;
+    grid-template-columns: max-content minmax(220px, 360px);
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .previewDialog {
+    width: min(1120px, calc(100vw - 32px));
+    max-width: 1120px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .templateParameterConfiguration {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 10px var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-hover);
+  }
+
+  .templateParameterConfiguration > div {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .templateParameterConfiguration small {
+    color: var(--text-muted);
+  }
+
+  .applicationDetailPanel {
+    display: grid;
+    gap: calc(var(--space-3) + var(--space-0-5));
+  }
+
+  .requiredMark {
+    color: var(--form-required-indicator);
+  }
+
   @media (max-width: 900px) {
     .detailGrid {
       grid-template-columns: 1fr;
+    }
+
+    .engineCapabilitySwitcher {
+      grid-template-columns: 1fr;
+    }
+
+    .previewDialog {
+      width: calc(100vw - 20px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .templateParameterConfiguration {
+      align-items: stretch;
+      flex-direction: column;
     }
   }
 }

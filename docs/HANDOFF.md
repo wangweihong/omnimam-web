@@ -2,140 +2,133 @@
 
 ## Current goal and status
 
-Migrate the complete Task Center page family from global Legacy CSS ownership
-to scoped CSS Modules without changing released product semantics, API
-contracts, typography metrics, or font resources. Unrelated modules remain out
-of scope.
+Migrate only the styles directly owned by `web/src/pages/ApplicationPlatform.tsx`
+from global Legacy CSS to its page CSS Module without changing released product
+semantics, API contracts, typography metrics, font resources, or unrelated
+Application Platform pages/components.
 
-Status: complete. Implementation, automated verification, and requested
-desktop browser verification are complete. Mobile verification was excluded by
-the user's latest instruction.
+Status: complete. Implementation, automated verification, metrics, and the
+available desktop browser inspection are complete. Mobile verification was
+excluded by the user.
 
 ## Work completed in this session
 
-- Read the repository SSOT workflow, Web rules, OmniMAM design-system skill,
-  matching pinned SSOT (`spec-v1.8.1`, commit `d941878d9d32c023e4e1b6fa06693a57bf48afc3`),
-  Global/Context Map, Task Center context, and complete released Task Center S1.
-- Read `TaskCenter.tsx`, `TaskScheduleDetail`, their tests, all relevant Legacy
-  selectors, and every TSX call site before deciding ownership.
-- Added a page Module for Task Center and a component Module for the dedicated
-  schedule detail; shared DAG workbench internals remain outside this migration.
-- Replaced Task Center-owned global class names and updated tests to use stable
-  roles, slots, and visible content instead of removed Legacy classes.
-- Deleted 624 Legacy lines and changed one remaining shared focus declaration
-  to a Token, for a net Legacy reduction of 623 lines.
-- Replaced three concrete monospace fallback stacks with `var(--font-code)`.
-- Removed the migrated schedule `!important` and lowered only improved style
-  audit budgets.
-- Corrected the existing Tailwind `.table-row` collision by making Task Center
-  Module data rows own their grid layout instead of consuming the colliding
-  global utility class.
+- Read the repository SSOT workflow, complete Web rules, OmniMAM design-system
+  skill, matching pinned SSOT (`spec-v1.8.1`, commit
+  `d941878d9d32c023e4e1b6fa06693a57bf48afc3`), Global/Context Map,
+  Application Platform context, and relevant released S1 sections.
+- Read `ApplicationPlatform.tsx`, its existing Module, every related Legacy
+  selector, and all repository call sites before deciding ownership.
+- Kept shared `application-platform-page/shell/table`,
+  `provider-capability-*`, `task-*`, `table-*`, and button primitives in Legacy
+  because callers remain outside this page file.
+- Added page-owned Module rules for template/binding tables, object-info UI,
+  engine-detail modifiers, the capability preview dialog, template parameter
+  configuration, the application detail panel, and readonly summaries.
+- Replaced all direct calls to the migrated selectors and deleted their Legacy
+  rules, including responsive rules and grouped-selector entries.
+- Replaced the object-info concrete monospace stack with `var(--font-code)`
+  while preserving its 12px size, inherited weight, and 1.6 line height.
+- Added `--form-required-indicator`; the existing Canvas token now aliases it
+  with the same source value. Removed the page's fixed-color inline style.
+- Corrected the existing Tailwind `.table/.table-row` collision by giving the
+  migrated template and binding tables full Module layout ownership.
+- Lowered only improved increase-only style audit budgets.
 
 ## Current in-progress work
 
-- None for this migration.
+- None.
 
-Last successful action: final typecheck, lint/style governance, all tests,
-production build, diff checks, metrics, and desktop browser checks passed.
+Last successful action: final diff, metrics, typecheck, lint/style governance,
+all tests, and production build passed.
 
 ## Files added, modified, renamed, or removed
 
-- Added: `web/src/pages/TaskCenter.module.css`.
-- Added: `web/src/components/ui/task-schedule-detail.module.css`.
-- Modified: `web/src/pages/TaskCenter.tsx`.
-- Modified: `web/src/components/ui/task-schedule-detail.tsx`.
-- Modified: `web/src/pages/TaskCenter.test.tsx`.
-- Modified: `web/src/App.tsx`.
+- Modified: `web/src/pages/ApplicationPlatform.tsx`.
+- Modified: `web/src/pages/Applications.module.css`.
 - Modified: `web/src/styles/legacy/components.css`.
-- Modified: `web/src/styles/tokens.css`.
+- Modified: `web/src/styles/theme.css`.
 - Modified: `web/scripts/style-audit-baseline.json`.
 - Modified: `docs/HANDOFF.md`.
-- No file was renamed or removed. Generated `tsconfig.tsbuildinfo` churn was
-  removed after verification.
+- No file was added, renamed, or removed. Generated `tsconfig.tsbuildinfo` churn
+  was removed after verification.
 
 ## Key architectural or design decisions
 
-- Treat the four Task Center list routes, generic resource details, schedule
-  details, edit dialog, and route error boundary as one Task Center page family.
-- Give page-owned rules to `TaskCenter.module.css` under `@layer pages` and the
-  dedicated schedule component rules to its colocated Module under
-  `@layer components`.
-- Keep generic `task-detail-*`, `task-actions`, table/state/form primitives, and
-  DAG workbench rules in Legacy because unrelated pages still call them.
-- Preserve all existing font sizes, weights, and line heights. Use semantic
-  font roles only.
-- Add four narrowly scoped Tokens to preserve exact zero-radius, no-shadow,
-  selected-row shadow, and focus-outline values without moving hardcoded debt
-  into business CSS.
+- Treat only styles called directly by `ApplicationPlatform.tsx` and having no
+  external caller as page ownership candidates.
+- Preserve imported child-component and cross-page shared styling in Legacy for
+  later, separately scoped migrations.
+- Use existing semantic color, surface, radius, spacing, and font Tokens in the
+  page Module; add only the missing generic required-indicator color role.
+- Preserve responsive breakpoints and declarations, but do not run mobile
+  viewport tests per the user's instruction.
 
 ## API, schema, dependency, or configuration changes
 
-- No API, schema, generated client, dependency, permission, feature flag,
-  business state, or i18n contract change.
-- Added CSS Tokens: `--radius-none`, `--shadow-none`,
-  `--shadow-task-schedule-history-selected`, and
-  `--table-row-focus-outline-color`.
-- No theme source color changed; the shared table-row focus selector consumes
-  the new Token with the same computed value.
-- No font resource, `@font-face`, preload, URL, or font loading change.
+- No API, schema, generated client, dependency, permission, business state,
+  feature flag, or i18n contract change.
+- Added CSS Token `--form-required-indicator`; existing
+  `--canvas-required-indicator` now aliases it with the same `#ff3838` value.
+- No font resource, `@font-face`, preload, URL, or loading-strategy change.
 
 ## Verification performed and remaining checks
 
 - `npm run typecheck`: passed.
 - `npm run lint`: passed, including Stylelint, Token checks, ownership tests,
-  parser audit tests, and the lowered increase-only style audit.
-- ESLint is unavailable: the package has no ESLint executable, dependency,
-  configuration, or script.
+  parser audit tests, and style audit.
+- ESLint is unavailable: no executable, dependency, configuration, or script is
+  present in the package.
 - `npm test`: passed, 46 files and 195 tests.
-- `npm run build`: passed; existing large chunk warnings remain.
+- `npm run build`: passed; existing large-chunk warnings remain.
 - `git diff --check`: passed.
-- Desktop browser checks passed for light/dark Atomic Task lists, Task Group,
-  DAG Group, Schedule lists, schedule detail, loading, empty, blocking error,
-  selected, focus-visible, and disabled states.
-- Desktop rows computed as `display: grid`; selected schedule history computed
-  with the expected background/inset shadow and focus-visible outline.
-- Live DAG detail follow-up inspection was blocked by the in-app browser URL
-  policy; existing DAG workbench automated tests passed in the full suite.
-- Mobile layout was not included in final verification per user instruction.
-- Metrics: Legacy CSS `7888 -> 7265` (-623); `!important 32 -> 31` (-1);
-  hardcoded hex colors `259 -> 259` (0); color functions `75 -> 75` (0);
-  concrete/hardcoded `font-family 12 -> 9` (-3).
+- Desktop light-theme browser inspection covered loading, normal application
+  and template data, disabled pagination, computed grid layout, and typography.
+- The first template screenshot exposed the pre-existing Tailwind row collision;
+  it was corrected in the final implementation.
+- Post-fix live browser follow-up and live dark-theme verification were blocked
+  by the in-app browser localhost URL policy. Static theme/state inspection and
+  semantic Token governance passed; no alternate browser workaround was used.
+- Loading, empty, blocking error, permission-gated, hover, focus-visible,
+  disabled, and non-applicable selected branches were inspected in code. The
+  migrated UI introduces no new product state.
+- Responsive rules were statically preserved; mobile layout testing was
+  explicitly excluded by the user.
+- Metrics: Legacy CSS `7265 -> 7198` (-67); `!important 31 -> 31` (0);
+  hex colors `259 -> 259` (0); color functions `75 -> 75` (0);
+  hardcoded `font-family 9 -> 9` (0); concrete object-info font stack
+  occurrences `1 -> 0` (-1); inline styles `23 -> 22` (-1).
 - Font resources remain unchanged at zero `@font-face` and zero font URLs.
 
 ## Deleted Legacy selectors
 
-- Task Center page/list: `.task-center-page*`, `.task-resource-table*`,
-  `.task-source-link`, `.task-run-row*`, and `.task-detail-actions`.
-- Schedule edit/detail: `.task-schedule-edit-*` and all migrated
-  `.task-schedule-*` identity, summary, panel, info, cron, JSON, state,
-  instance, history, selected, and responsive selectors.
-- Resource detail: `.task-structure-warning*`, `.task-related-table*`,
-  `.task-output-*`, `.task-representation-*`, and `.task-dag-detail-page`.
-- Shared generic selectors with external callers were intentionally retained.
+- `.application-platform-template-row` and its grouped cell/text rules.
+- `.engine-binding-row` and its grouped cell/text rules.
+- `.object-info-dialog`, `.object-info-meta`, `.object-info-raw`.
+- `.engine-detail-sidebar`, `.engine-capability-detail-main`,
+  `.engine-capability-switcher` and its responsive rule.
+- `.provider-capability-preview-dialog` and its responsive grouped entry.
+- `.template-parameter-configuration`, its child rules, and its responsive rule.
+- `.application-detail-panel`.
+- `.application-readonly-card` from its grouped Legacy rule.
 
 ## Outstanding tasks
 
-- None for the requested style migration.
-- A separate permission task should decide whether direct Task Center routes
-  must show a dedicated permission-denied state before calling list APIs.
+- None for this page migration.
 
 ## Known issues and risks
 
-- Pre-existing permission gap: with no Task Center permissions, navigation is
-  hidden, but direct Atomic/Group list URLs still render cancel/retry actions
-  because the list branch does not check `canOperateAtomic` or
-  `canOperateGroups`. Backend authorization remains authoritative. This was
-  observed and intentionally not changed in the style-only migration.
-- The row layout now visually differs from the pre-migration broken state:
-  Task Center data rows are correctly aligned to their grid headers instead of
-  being overridden by Tailwind's `.table-row` display utility. Typography and
-  all business behavior remain unchanged.
-- Production build still reports existing large chunk warnings.
+- Template and binding rows visually differ from the pre-migration broken
+  state: they now align with their grid headers instead of being overridden by
+  Tailwind display utilities. Typography and business behavior are unchanged.
+- Live dark-theme and post-fix desktop browser verification could not be
+  completed because of the browser URL policy; automated and static checks pass.
+- Production build still reports existing large-chunk warnings.
 
 ## Exact recommended next step
 
-Review and commit the scoped migration. Handle the direct-route permission gap
-as a separate behavior task with Task Center S1/S2 permission verification.
+Review and commit this scoped Application Platform page migration. Choose the
+next page or independently owned UI component as a separate migration task.
 
 Next Prompt:
 

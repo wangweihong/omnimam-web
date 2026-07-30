@@ -43,7 +43,8 @@
   --canvas-node-header-tint: #dff4f1;
   --canvas-node-icon-background: #dceeed;
   --canvas-node-icon-foreground: #0b6e69;
-  --canvas-required-indicator: #ff3838;
+  --form-required-indicator: #ff3838;
+  --canvas-required-indicator: var(--form-required-indicator);
   --canvas-warning: #a16207;
 }
 
