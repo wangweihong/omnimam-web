@@ -15,14 +15,16 @@ import zhAIChat from "./locales/zh-CN/ai-chat.json";
 import enAIChat from "./locales/en-US/ai-chat.json";
 import zhModelManagement from "./locales/zh-CN/model-management.json";
 import enModelManagement from "./locales/en-US/model-management.json";
+import zhNotificationCenter from "./locales/zh-CN/notification-center.json";
+import enNotificationCenter from "./locales/en-US/notification-center.json";
 import type { LanguagePreference, SupportedLocale, TranslationNamespace } from "./types";
 import { isSupportedLocale } from "./types";
 
 export const languageStorageKey = "omnimam-ui-language";
 
 const resources = {
-  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement },
-  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement }
+  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement, "notification-center": zhNotificationCenter },
+  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement, "notification-center": enNotificationCenter }
 } as const;
 
 export function resolveBrowserLocale(language?: string | null): SupportedLocale {
@@ -52,7 +54,7 @@ export const i18nReady = i18n
     fallbackLng: "zh-CN",
     supportedLngs: ["zh-CN", "en-US"],
     defaultNS: "common",
-    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management"],
+    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management", "notification-center"],
     initAsync: false,
     interpolation: { escapeValue: false },
     detection: { order: ["navigator"], caches: [] }

@@ -47,4 +47,23 @@ describe("parseUserEvent", () => {
     expect(parseUserEvent({ id: "9", event: canvasEvent.event_type, data: JSON.stringify(canvasEvent) }))
       .toMatchObject({ event_type: "canvas.node.output_available", aggregate_version: 4 });
   });
+
+  it("accepts Notification Center refresh hints from the shared user stream", () => {
+    const notificationEvent = {
+      ...valid,
+      event_id: 10,
+      event_type: "notification.updated",
+      aggregate_type: "notification",
+      aggregate_id: "notification-1",
+      aggregate_version: 5,
+      notification_id: "notification-1",
+      payload: {
+        notification_id: "notification-1",
+        inbox_status: "read",
+        changed_fields: ["inbox_status"]
+      }
+    };
+    expect(parseUserEvent({ id: "10", event: notificationEvent.event_type, data: JSON.stringify(notificationEvent) }))
+      .toMatchObject({ event_type: "notification.updated", notification_id: "notification-1", aggregate_version: 5 });
+  });
 });

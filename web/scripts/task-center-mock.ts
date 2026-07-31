@@ -10,6 +10,14 @@ const localizedTaskNames = {
   engineHealth: { "zh-CN": "引擎健康巡检", "en-US": "Engine health check" },
   engineCheck: { "zh-CN": "检测 EngineInstance", "en-US": "Check EngineInstance" },
 };
+const notifications: any[] = [
+  notificationFixture({ id: "notification-atomic-failed", category: "task", notification_topic: "task.atomic_task.failed", severity: "warning", title: "素材缩略图生成失败", content: "任务已在最终重试后失败，需要检查输入素材或执行日志。", attention_status: "action_required", source_type: "atomic_task", source_id: "atomic_1002", action_path: "/task-center/atomic/atomic_1002", occurrence_count: 3, ageMinutes: 2 }),
+  notificationFixture({ id: "notification-canvas-failed", category: "canvas", notification_topic: "canvas.run.failed", severity: "error", title: "画布运行失败", content: "“夏季新品主视觉”运行失败，未生成可用输出。", attention_status: "action_required", source_type: "canvas_run", source_id: "canvasrun_2002", action_path: "/canvases/canvas_2002?run=canvasrun_2002", occurrence_count: 1, ageMinutes: 18 }),
+  notificationFixture({ id: "notification-canvas-succeeded", category: "canvas", notification_topic: "canvas.run.succeeded", severity: "success", title: "画布运行完成", content: "“Campaign Visuals”已成功完成，所有节点均已生成输出。", attention_status: "informational", source_type: "canvas_run", source_id: "canvasrun_1003", action_path: "/canvases/canvas_1003?run=canvasrun_1003", occurrence_count: 1, ageMinutes: 10 }),
+  notificationFixture({ id: "notification-canvas-partial", category: "canvas", notification_topic: "canvas.run.partially_succeeded", severity: "warning", title: "画布运行部分完成", content: "画布已有可用结果，部分节点未成功执行；问题已在后续运行中解决。", attention_status: "resolved", source_type: "canvas_run", source_id: "canvasrun_1004", action_path: "/canvases/canvas_1004?run=canvasrun_1004", occurrence_count: 2, ageMinutes: 34 }),
+  notificationFixture({ id: "notification-atomic-timeout", category: "task", notification_topic: "task.atomic_task.timed_out", severity: "error", title: "批量索引任务已超时", content: "任务超过运行时限后停止，后续执行已确认恢复。", attention_status: "resolved", source_type: "atomic_task", source_id: "atomic_1008", action_path: "/task-center/atomic/atomic_1008", occurrence_count: 1, ageMinutes: 68 }),
+  notificationFixture({ id: "notification-canvas-recovered", category: "canvas", notification_topic: "canvas.run.succeeded", severity: "info", title: "画布运行已恢复", content: "此前失败的画布运行已通过新的运行成功完成。", attention_status: "resolved", source_type: "canvas_run", source_id: "canvasrun_1006", action_path: "/canvases/canvas_1006?run=canvasrun_1006", occurrence_count: 1, ageMinutes: 180 }),
+];
 const atomicTasks: any[] = [
   { id: "atomic_1001", key: "thumbnail", name: "生成素材缩略图", function_ref: "thumbnail.generate", arguments: { asset_id: "asset_101", profile_version: "v2" }, retry_policy: { max_attempts: 3, backoff_type: "EXPONENTIAL" }, status: "RUNNING", progress: 0.62, resource_version: 4, current_attempt: 1, output: { processed: true }, project_id: "default", namespace: "asset", created_by: "demo-user", created_at: iso(-45), updated_at: iso(-1), started_at: iso(-42) },
   { id: "atomic_1002", key: "comfy-poll", name: "轮询 ComfyUI 作业", function_ref: "comfyui.poll", arguments: { application_run_id: "apprun_1002" }, retry_policy: { max_attempts: 3 }, status: "FAILED", progress: 0.48, resource_version: 8, current_attempt: 2, last_error: { code: "ERR_WORKFLOW_RUNTIME_REJECTED", message: "工作流运行时拒绝请求。", retryable: true, occurred_at: iso(-20) }, project_id: "default", namespace: "application", created_by: "demo-user", created_at: iso(-90), updated_at: iso(-20), started_at: iso(-88), completed_at: iso(-20) },
@@ -484,12 +492,19 @@ async function handleMock(method: string, url: URL, req: IncomingMessage, res: S
         "task.atomic.operate",
         "task.group.operate",
         "task.schedule.manage",
-        "task.operation.admin"
+        "task.operation.admin",
+        "notification.inbox.read",
+        "notification.inbox.manage",
+        "notification.preference.read",
+        "notification.preference.manage"
       ],
       feature_flags: { ai_chat_system: true, task_dag_workbench: true }
     });
     return true;
   }
+
+  const handledNotifications = await handleNotificationCenterMock(method, url, req, res);
+  if (handledNotifications) return true;
 
   const handledWorkflowCanvas = await handleWorkflowCanvasV17Mock(method, url, req, res);
   if (handledWorkflowCanvas) return true;
@@ -1726,6 +1741,152 @@ function filterDAGEvents(items: any[], url: URL) {
 function filterDAGTimeline(items: any[], url: URL) {
   const nodeKey = url.searchParams.get("node_key");
   return items.filter((item) => !nodeKey || item.node_key === nodeKey);
+}
+
+async function handleNotificationCenterMock(method: string, url: URL, req: IncomingMessage, res: ServerResponse) {
+  const path = url.pathname;
+  if (method === "GET" && path === "/api/v1/notifications") {
+    sendJSON(res, notificationList(url));
+    return true;
+  }
+  if (method === "GET" && path === "/api/v1/notifications/unread-count") {
+    sendJSON(res, notificationCount());
+    return true;
+  }
+  if (method === "POST" && path === "/api/v1/notifications/read") {
+    const body = await readJSON(req);
+    const items = Array.isArray(body.items) ? body.items : [];
+    const ids = items.map((item: any) => item?.id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0);
+    if (ids.length < 1 || ids.length > 200 || new Set(ids).size !== ids.length) {
+      sendJSON(res, notificationError("ERR_NOTIFICATION_BATCH_INVALID", 180202, "批量通知请求必须包含 1 至 200 个唯一通知标识。"));
+      return true;
+    }
+    const results = ids.map((id) => {
+      const notification = notifications.find((item) => item.id === id);
+      if (!notification) return { id, success: false, error: notificationError("ERR_NOTIFICATION_NOT_VISIBLE", 180200, "通知不存在或不属于当前用户。") };
+      if (notification.inbox_status === "archived") return { id, success: false, error: notificationError("ERR_NOTIFICATION_STATE_CONFLICT", 180201, "当前通知状态不允许执行该收件箱操作。") };
+      updateNotificationInbox(notification, "read");
+      return { id, success: true, data: notification };
+    });
+    sendJSON(res, { total: results.length, success: results.filter((item) => item.success).length, fail: results.filter((item) => !item.success).length, results, unread_count: notificationCount().unread_count });
+    return true;
+  }
+  if (method === "POST" && path === "/api/v1/notifications/read-all") {
+    const body = await readJSON(req);
+    const matches = notifications.filter((item) => item.inbox_status === "unread" && (!body.category || item.category === body.category));
+    matches.forEach((item) => updateNotificationInbox(item, "read"));
+    sendJSON(res, { affected_count: matches.length, ...notificationCount() });
+    return true;
+  }
+
+  const actionMatch = path.match(/^\/api\/v1\/notifications\/([^/]+)\/(read|unread|archive|unarchive)$/);
+  if (method === "POST" && actionMatch) {
+    const notification = notifications.find((item) => item.id === decodeURIComponent(actionMatch[1]));
+    if (!notification) {
+      sendJSON(res, notificationError("ERR_NOTIFICATION_NOT_VISIBLE", 180200, "通知不存在或不属于当前用户。"));
+      return true;
+    }
+    const action = actionMatch[2];
+    if ((action === "read" || action === "unread") && notification.inbox_status === "archived") {
+      sendJSON(res, notificationError("ERR_NOTIFICATION_STATE_CONFLICT", 180201, "当前通知状态不允许执行该收件箱操作。"));
+      return true;
+    }
+    if (action === "unarchive" && notification.inbox_status !== "archived") {
+      sendJSON(res, notificationError("ERR_NOTIFICATION_STATE_CONFLICT", 180201, "当前通知状态不允许执行该收件箱操作。"));
+      return true;
+    }
+    updateNotificationInbox(notification, action as "read" | "unread" | "archive" | "unarchive");
+    sendJSON(res, notification);
+    return true;
+  }
+  return false;
+}
+
+function notificationList(url: URL) {
+  const statuses = csvSet(url.searchParams.get("inbox_statuses"));
+  const categories = csvSet(url.searchParams.get("categories"));
+  const severities = csvSet(url.searchParams.get("severities"));
+  const attention = csvSet(url.searchParams.get("attention_statuses"));
+  const topics = csvSet(url.searchParams.get("notification_topics"));
+  const keyword = (url.searchParams.get("keyword") || "").trim().toLowerCase();
+  const createdAfter = Date.parse(url.searchParams.get("created_after") || "");
+  const createdBefore = Date.parse(url.searchParams.get("created_before") || "");
+  const sortField = url.searchParams.get("sort_field") || "created_at";
+  const sortOrder = url.searchParams.get("sort_order") === "asc" ? 1 : -1;
+  const pageNum = Math.max(0, Number(url.searchParams.get("page_num")) || 0);
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size")) || 20));
+  const severityOrder: Record<string, number> = { info: 0, success: 1, warning: 2, error: 3, critical: 4 };
+  const filtered = notifications.filter((item) =>
+    (!statuses.size || statuses.has(item.inbox_status)) &&
+    (!categories.size || categories.has(item.category)) &&
+    (!severities.size || severities.has(item.severity)) &&
+    (!attention.size || attention.has(item.attention_status)) &&
+    (!topics.size || topics.has(item.notification_topic)) &&
+    (!keyword || `${item.title} ${item.content}`.toLowerCase().includes(keyword)) &&
+    (!Number.isFinite(createdAfter) || Date.parse(item.created_at) >= createdAfter) &&
+    (!Number.isFinite(createdBefore) || Date.parse(item.created_at) <= createdBefore)
+  ).sort((left, right) => {
+    if (sortField === "severity") return sortOrder * (severityOrder[left.severity] - severityOrder[right.severity]);
+    return sortOrder * String(left[sortField] || left.created_at).localeCompare(String(right[sortField] || right.created_at));
+  });
+  return { total: filtered.length, items: filtered.slice(pageNum * pageSize, (pageNum + 1) * pageSize) };
+}
+
+function notificationCount() {
+  const active = notifications.filter((item) => item.inbox_status !== "archived");
+  return {
+    unread_count: active.filter((item) => item.inbox_status === "unread").length,
+    critical_count: active.filter((item) => item.inbox_status === "unread" && item.severity === "critical").length,
+    action_required_count: active.filter((item) => item.attention_status === "action_required").length,
+    resource_version: Math.max(0, ...notifications.map((item) => item.resource_version)),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function updateNotificationInbox(notification: any, action: "read" | "unread" | "archive" | "unarchive") {
+  const timestamp = new Date().toISOString();
+  if (action === "read") Object.assign(notification, { inbox_status: "read", read_at: timestamp });
+  if (action === "unread") Object.assign(notification, { inbox_status: "unread", read_at: null });
+  if (action === "archive") Object.assign(notification, { inbox_status: "archived", archived_at: timestamp });
+  if (action === "unarchive") Object.assign(notification, { inbox_status: "read", read_at: notification.read_at || timestamp, archived_at: null });
+  notification.resource_version += 1;
+  notification.updated_at = timestamp;
+}
+
+function notificationFixture(input: any) {
+  const occurredAt = iso(-input.ageMinutes);
+  return {
+    id: input.id,
+    category: input.category,
+    notification_topic: input.notification_topic,
+    severity: input.severity,
+    title: input.title,
+    content: input.content,
+    inbox_status: "unread",
+    attention_status: input.attention_status,
+    source_type: input.source_type,
+    source_id: input.source_id,
+    navigation_target: { type: "navigate", target_type: input.source_type, target_id: input.source_id, view: "detail", params: {} },
+    action_path: input.action_path,
+    occurrence_count: input.occurrence_count,
+    first_occurred_at: occurredAt,
+    last_occurred_at: occurredAt,
+    read_at: null,
+    archived_at: null,
+    resolved_at: input.attention_status === "resolved" ? occurredAt : null,
+    expires_at: null,
+    resource_version: 1,
+    created_at: occurredAt,
+    updated_at: occurredAt,
+  };
+}
+
+function csvSet(value: string | null) {
+  return new Set((value || "").split(",").filter(Boolean));
+}
+
+function notificationError(code: string, value: number, message: string) {
+  return { code, value, message, messages: { "zh-CN": message, "en-US": message }, detail: message, retryable: false };
 }
 
 function taskError(code: string, value: number, message: string) {

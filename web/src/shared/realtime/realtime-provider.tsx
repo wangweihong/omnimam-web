@@ -246,7 +246,9 @@ function parseControlEvent(message: Pick<EventSourceMessage, "data" | "event">):
 }
 
 function routeEvent(queryClient: QueryClient, event: UserEventEnvelope) {
-  if (event.event_type.startsWith("atomic_task.")) {
+  if (event.event_type.startsWith("notification.")) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.root });
+  } else if (event.event_type.startsWith("atomic_task.")) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.atomicLists });
     if (event.atomic_task_id) void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.atomic(event.atomic_task_id) });
     if (event.dag_task_group_id) {

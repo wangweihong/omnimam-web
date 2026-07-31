@@ -21,7 +21,7 @@ function toFormData(value: object): FormData {
   return form;
 }
 
-export const UserEventTypeValues = ["atomic_task.created","atomic_task.blocked","atomic_task.ready","atomic_task.started","atomic_task.progressed","atomic_task.retrying","atomic_task.cancel_requested","atomic_task.succeeded","atomic_task.failed","atomic_task.canceled","atomic_task.timed_out","atomic_task.skipped","task_attempt.created","task_attempt.started","task_attempt.succeeded","task_attempt.failed","task_attempt.canceled","task_attempt.timed_out","task_group.created","task_group.started","task_group.progressed","task_group.succeeded","task_group.failed","task_group.canceled","dag_task_group.created","dag_task_group.started","dag_task_group.progressed","dag_task_group.succeeded","dag_task_group.failed","dag_task_group.canceled","artifact.created","artifact.transferring","artifact.processing","artifact.preview_ready","artifact.ready","artifact.processing_failed","artifact.registration_succeeded","artifact.registration_failed","artifact.deleted","asset_version.processing_started","asset_version.processing_progressed","asset_version.ready","asset_version.ready_with_warnings","asset_version.processing_failed","canvas.run.created","canvas.run.started","canvas.run.progressed","canvas.run.succeeded","canvas.run.failed","canvas.run.cancelled","canvas.node.ready","canvas.node.queued","canvas.node.started","canvas.node.progressed","canvas.node.output_available","canvas.node.succeeded","canvas.node.failed","canvas.node.skipped","canvas.node.cancelled"] as const;
+export const UserEventTypeValues = ["atomic_task.created","atomic_task.blocked","atomic_task.ready","atomic_task.started","atomic_task.progressed","atomic_task.retrying","atomic_task.cancel_requested","atomic_task.succeeded","atomic_task.failed","atomic_task.canceled","atomic_task.timed_out","atomic_task.skipped","task_attempt.created","task_attempt.started","task_attempt.succeeded","task_attempt.failed","task_attempt.canceled","task_attempt.timed_out","task_group.created","task_group.started","task_group.progressed","task_group.succeeded","task_group.failed","task_group.canceled","dag_task_group.created","dag_task_group.started","dag_task_group.progressed","dag_task_group.succeeded","dag_task_group.failed","dag_task_group.canceled","artifact.created","artifact.transferring","artifact.processing","artifact.preview_ready","artifact.ready","artifact.processing_failed","artifact.registration_succeeded","artifact.registration_failed","artifact.deleted","asset_version.processing_started","asset_version.processing_progressed","asset_version.ready","asset_version.ready_with_warnings","asset_version.processing_failed","canvas.run.created","canvas.run.started","canvas.run.progressed","canvas.run.succeeded","canvas.run.failed","canvas.run.cancelled","canvas.node.ready","canvas.node.queued","canvas.node.started","canvas.node.progressed","canvas.node.output_available","canvas.node.succeeded","canvas.node.failed","canvas.node.skipped","canvas.node.cancelled","notification.created","notification.updated","notification.deleted","notification.unread_count_changed"] as const;
 export type UserEventType = typeof UserEventTypeValues[number];
 
 export interface UserEventEnvelope {
@@ -44,7 +44,8 @@ export interface UserEventEnvelope {
   asset_version_id?: string | null;
   canvas_run_id?: string | null;
   canvas_node_run_id?: string | null;
-  payload: AtomicTaskEventPayload | TaskAttemptEventPayload | TaskGroupEventPayload | ArtifactEventPayload | AssetVersionEventPayload | CanvasRunEventPayload | CanvasNodeEventPayload;
+  notification_id?: string | null;
+  payload: unknown;
 }
 
 export interface AtomicTaskEventPayload {
@@ -150,6 +151,25 @@ export interface CanvasNodeEventPayload {
   artifact_summary?: Record<string, unknown> | null;
   warnings?: Record<string, unknown>[];
   error_code?: string | null;
+}
+
+export interface NotificationEventPayload {
+  notification_id: string;
+  notification_topic?: string | null;
+  category?: "system" | "task" | "asset" | "application" | "provider" | "storage" | "security" | "agent" | "canvas" | null;
+  severity?: "info" | "success" | "warning" | "error" | "critical" | null;
+  inbox_status?: "unread" | "read" | "archived" | null;
+  attention_status?: "informational" | "action_required" | "resolved" | null;
+  occurrence_count?: number | null;
+  navigation_available?: boolean | null;
+  changed_fields?: string[];
+  deleted_at?: string | null;
+}
+
+export interface NotificationUnreadCountEventPayload {
+  unread_count: number;
+  critical_count: number;
+  action_required_count: number;
 }
 
 export interface UserEventListResponse {

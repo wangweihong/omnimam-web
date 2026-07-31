@@ -58,5 +58,11 @@ export const queryKeys = {
     runs: (id: string) => ["canvases", id, "runs"] as const,
     run: (id: string) => ["canvas-runs", id] as const,
     nodeRun: (id: string) => ["canvas-node-runs", id] as const
+  },
+  notifications: {
+    root: ["notifications"] as const,
+    count: ["notifications", "unread-count"] as const,
+    list: (params: unknown) => ["notifications", "list", params] as const,
+    infiniteList: (filter: string) => ["notifications", "infinite-list", filter] as const
   }
 };

@@ -24,6 +24,8 @@ const buttonVariants = cva(
         default: "",
         panel:
           "border-[var(--border-control-on-media)] bg-[var(--surface-control-on-media)] text-[var(--text-on-media)]",
+        notification:
+          "border-[var(--notification-border)] bg-[var(--notification-control-background)] text-[var(--notification-control-foreground)] hover:bg-[var(--notification-card-hover-background)] hover:text-[var(--notification-foreground)]",
       },
       size: {
         default:

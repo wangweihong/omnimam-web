@@ -13,11 +13,12 @@ function Dialog({
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
-function DialogTrigger({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
-}
+const DialogTrigger = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Trigger>
+>(function DialogTrigger(props, ref) {
+  return <DialogPrimitive.Trigger ref={ref} data-slot="dialog-trigger" {...props} />
+})
 
 function DialogPortal({
   ...props
@@ -25,11 +26,12 @@ function DialogPortal({
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
 }
 
-function DialogClose({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
+const DialogClose = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Close>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Close>
+>(function DialogClose(props, ref) {
+  return <DialogPrimitive.Close ref={ref} data-slot="dialog-close" {...props} />
+})
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -58,6 +60,7 @@ const dialogContentVariants = cva(
       variant: {
         default: "",
         panel: "max-h-[85vh] overflow-y-auto sm:max-w-[768px]",
+        drawer: "top-[72px] right-[18px] bottom-auto left-auto h-[min(680px,calc(100vh-88px))] w-[420px] max-w-[calc(100vw-24px)] translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-xl bg-[var(--notification-drawer-background)] p-0 text-[var(--notification-foreground)] shadow-[var(--shadow-notification-drawer)] ring-[var(--notification-border-strong)] sm:max-w-none max-[720px]:top-[70px] max-[720px]:right-2 max-[720px]:h-[calc(100vh-78px)] max-[720px]:w-[calc(100vw-16px)] max-[720px]:max-w-none",
       },
     },
     defaultVariants: {
@@ -71,15 +74,17 @@ function DialogContent({
   children,
   showCloseButton = true,
   variant = "default",
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   variant?: VariantProps<typeof dialogContentVariants>["variant"]
+  overlayClassName?: string
 }) {
   const { t } = useTranslation("common")
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         data-variant={variant}
@@ -105,11 +110,11 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({ className, orientation = "vertical", ...props }: React.ComponentProps<"div"> & { orientation?: "vertical" | "horizontal" }) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex gap-2", orientation === "vertical" ? "flex-col" : "flex-row", className)}
       {...props}
     />
   )

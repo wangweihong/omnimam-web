@@ -247,6 +247,56 @@
   --shadow-task-schedule-history-selected: inset 3px 0 0 var(--accent);
   --table-row-focus-outline-color: rgba(37, 99, 235, 0.18);
 
+  /* Notification Center visual contract. */
+  --notification-foreground: #edf2ff;
+  --notification-on-accent: #fff;
+  --notification-badge-foreground: #fff;
+  --notification-content: #9ca8bc;
+  --notification-muted: #8f9ab0;
+  --notification-subtle: #6f7b91;
+  --notification-tab-foreground: #7f8ba1;
+  --notification-group-foreground: #8f9bb1;
+  --notification-action-foreground: #9eb5df;
+  --notification-control-foreground: #cfd8e8;
+  --notification-attention-foreground: #bed0ff;
+  --notification-page-filter-foreground: #98a4b9;
+  --notification-page-count-foreground: #667086;
+  --notification-back-foreground: #dce5f7;
+  --notification-link-foreground: #8fb1ff;
+  --notification-badge-background: linear-gradient(135deg, #ff6280, #ff8b5c);
+  --notification-info: #79a7ff;
+  --notification-success: #5fd39a;
+  --notification-warning: #f0c96a;
+  --notification-error: #ff7d8f;
+  --notification-overlay-background: rgba(0, 0, 0, 0.1);
+  --notification-border: rgba(255, 255, 255, 0.08);
+  --notification-border-strong: rgba(255, 255, 255, 0.11);
+  --notification-drawer-background: rgba(15, 20, 30, 0.98);
+  --notification-footer-background: rgba(16, 21, 31, 0.99);
+  --notification-page-background: radial-gradient(circle at 18% 10%, rgba(92, 119, 255, 0.1), transparent 32%), #0c111a;
+  --notification-page-panel-background: rgba(17, 23, 34, 0.86);
+  --notification-control-background: rgba(255, 255, 255, 0.04);
+  --notification-tag-background: rgba(255, 255, 255, 0.05);
+  --notification-card-background: rgba(255, 255, 255, 0.025);
+  --notification-card-hover-background: rgba(255, 255, 255, 0.055);
+  --notification-card-unread-background: linear-gradient(90deg, rgba(121, 167, 255, 0.1), rgba(255, 255, 255, 0.025));
+  --notification-active-background: rgba(121, 167, 255, 0.13);
+  --notification-active-border: rgba(121, 167, 255, 0.25);
+  --notification-page-filter-active-background: rgba(121, 167, 255, 0.12);
+  --notification-summary-background: linear-gradient(135deg, rgba(121, 167, 255, 0.08), rgba(172, 139, 255, 0.08));
+  --notification-summary-border: rgba(172, 139, 255, 0.18);
+  --notification-scrollbar: rgba(255, 255, 255, 0.1);
+  --notification-info-background: rgba(121, 167, 255, 0.13);
+  --notification-success-background: rgba(95, 211, 154, 0.13);
+  --notification-warning-background: rgba(240, 201, 106, 0.13);
+  --notification-error-background: rgba(255, 125, 143, 0.13);
+  --shadow-notification-success-halo: 0 0 0 6px rgba(95, 211, 154, 0.08);
+  --shadow-notification-error-halo: 0 0 0 6px rgba(255, 125, 143, 0.08);
+  --shadow-notification-drawer: 0 28px 80px rgba(0, 0, 0, 0.5);
+  --shadow-notification-footer: 0 -10px 24px rgba(0, 0, 0, 0.16);
+  --radius-notification-pill: 999px;
+  --radius-notification-unread-indicator: 0 var(--radius-xs) var(--radius-xs) 0;
+
   /* Model-management capability and action roles. */
   --provider-control-border-hover: #c7cdd7;
   --provider-danger-control-border: rgba(180, 35, 24, 0.18);
@@ -301,6 +351,55 @@
   --chat-unhealthy-border: #f2b8b5;
   --chat-unhealthy-surface: #fff7f6;
   --chat-unhealthy-foreground: #8f1d18;
+}
+
+.light {
+  --notification-foreground: var(--ui-card-foreground);
+  --notification-on-accent: var(--ui-foreground);
+  --notification-badge-foreground: var(--ui-destructive-foreground);
+  --notification-content: color-mix(in oklab, var(--ui-card-foreground) 68%, var(--ui-muted-foreground));
+  --notification-muted: var(--ui-muted-foreground);
+  --notification-subtle: color-mix(in oklab, var(--ui-muted-foreground) 82%, var(--ui-card-foreground));
+  --notification-tab-foreground: var(--ui-muted-foreground);
+  --notification-group-foreground: var(--ui-muted-foreground);
+  --notification-action-foreground: var(--asset-link-foreground);
+  --notification-control-foreground: var(--ui-card-foreground);
+  --notification-attention-foreground: var(--asset-link-foreground);
+  --notification-page-filter-foreground: color-mix(in oklab, var(--ui-muted-foreground) 88%, var(--ui-card-foreground));
+  --notification-page-count-foreground: var(--ui-disabled-foreground);
+  --notification-back-foreground: var(--ui-card-foreground);
+  --notification-link-foreground: var(--asset-link-foreground);
+  --notification-badge-background: var(--ui-destructive);
+  --notification-info: var(--asset-link-foreground);
+  --notification-success: var(--ui-success);
+  --notification-warning: var(--ui-warning);
+  --notification-error: var(--ui-destructive);
+  --notification-overlay-background: color-mix(in oklab, var(--ui-shadow-color) 12%, transparent);
+  --notification-border: var(--ui-border);
+  --notification-border-strong: color-mix(in oklab, var(--ui-card-foreground) 14%, transparent);
+  --notification-drawer-background: var(--ui-popover);
+  --notification-footer-background: color-mix(in oklab, var(--ui-popover) 92%, var(--ui-muted));
+  --notification-page-background: radial-gradient(circle at 18% 10%, color-mix(in oklab, var(--notification-info) 8%, transparent), transparent 32%), var(--ui-background);
+  --notification-page-panel-background: var(--ui-card);
+  --notification-control-background: var(--ui-secondary);
+  --notification-tag-background: var(--ui-muted);
+  --notification-card-background: var(--ui-card);
+  --notification-card-hover-background: var(--ui-accent);
+  --notification-card-unread-background: linear-gradient(90deg, color-mix(in oklab, var(--notification-info) 10%, var(--ui-card)), var(--ui-card));
+  --notification-active-background: color-mix(in oklab, var(--notification-info) 12%, var(--ui-card));
+  --notification-active-border: color-mix(in oklab, var(--notification-info) 36%, var(--ui-border));
+  --notification-page-filter-active-background: color-mix(in oklab, var(--notification-info) 10%, var(--ui-card));
+  --notification-summary-background: linear-gradient(135deg, color-mix(in oklab, var(--notification-info) 8%, var(--ui-card)), color-mix(in oklab, var(--ui-accent) 72%, var(--ui-card)));
+  --notification-summary-border: color-mix(in oklab, var(--notification-info) 22%, var(--ui-border));
+  --notification-scrollbar: color-mix(in oklab, var(--ui-card-foreground) 16%, transparent);
+  --notification-info-background: color-mix(in oklab, var(--notification-info) 12%, var(--ui-card));
+  --notification-success-background: color-mix(in oklab, var(--notification-success) 12%, var(--ui-card));
+  --notification-warning-background: color-mix(in oklab, var(--notification-warning) 14%, var(--ui-card));
+  --notification-error-background: color-mix(in oklab, var(--notification-error) 12%, var(--ui-card));
+  --shadow-notification-success-halo: 0 0 0 6px color-mix(in oklab, var(--notification-success) 10%, transparent);
+  --shadow-notification-error-halo: 0 0 0 6px color-mix(in oklab, var(--notification-error) 10%, transparent);
+  --shadow-notification-drawer: 0 28px 80px color-mix(in oklab, var(--ui-shadow-color) 24%, transparent);
+  --shadow-notification-footer: 0 -10px 24px color-mix(in oklab, var(--ui-shadow-color) 12%, transparent);
 }
 
 /* --------------------------------------------------------------------------

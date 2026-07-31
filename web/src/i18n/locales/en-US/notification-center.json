@@ -1,0 +1,89 @@
+{
+  "title": "Notification Center",
+  "allNotifications": "All notifications",
+  "description": "Review, filter, and handle background activity in one place.",
+  "bell": "Open Notification Center",
+  "closeDrawer": "Close Notification Center",
+  "unreadSummary": "{{unread}} unread · {{action}} need attention",
+  "readAll": "Mark all read",
+  "viewAll": "View all notifications",
+  "back": "Back to workspace",
+  "inboxActivity": "Inbox activity",
+  "inboxActivityDetail": "{{unread}} unread, {{action}} need attention",
+  "loading": "Loading notifications",
+  "filters": {
+    "all": "All",
+    "unread": "Unread",
+    "action": "Needs attention",
+    "system": "System",
+    "task": "Task notifications",
+    "canvas": "Canvas notifications",
+    "archived": "Archived"
+  },
+  "groups": {
+    "action": "Needs attention",
+    "recent": "Recent",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier"
+  },
+  "empty": {
+    "title": "No matching notifications",
+    "description": "There are no notifications in this view."
+  },
+  "categories": {
+    "system": "System",
+    "task": "Task",
+    "asset": "Asset",
+    "application": "Application",
+    "provider": "Provider",
+    "storage": "Storage",
+    "security": "Security",
+    "agent": "Agent",
+    "canvas": "Canvas"
+  },
+  "attention": {
+    "action_required": "Needs attention",
+    "resolved": "Resolved"
+  },
+  "actions": {
+    "viewTask": "View task",
+    "viewCanvas": "View canvas run",
+    "viewDetails": "View details",
+    "markUnread": "Mark unread",
+    "archive": "Archive",
+    "unarchive": "Unarchive"
+  },
+  "meta": {
+    "occurrences": "Merged {{count}} times"
+  },
+  "sourceTypes": {
+    "atomic_task": "Standalone task",
+    "task_group": "Task group",
+    "dag_task_group": "DAG task group",
+    "application_run": "Application run",
+    "artifact": "Artifact",
+    "asset": "Asset",
+    "asset_version": "Asset version",
+    "application_engine_instance": "Application engine instance",
+    "provider_model": "Provider model",
+    "storage_backend": "Storage backend",
+    "canvas_run": "Canvas run",
+    "scan_run": "Scan run",
+    "asset_batch": "Asset batch",
+    "user_action": "User action",
+    "agent_run": "Agent run",
+    "system": "System"
+  },
+  "time": {
+    "justNow": "Just now",
+    "minutes": "{{count}} min ago",
+    "hours": "{{count}} hr ago",
+    "days": "{{count}} days ago"
+  },
+  "errors": {
+    "loadFailed": "Notifications could not be loaded",
+    "updateFailed": "Notification status could not be updated",
+    "retry": "Retry"
+  }
+}

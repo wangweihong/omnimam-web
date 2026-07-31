@@ -1,0 +1,125 @@
+@layer pages {
+  .pageRoot {
+    min-height: 100%;
+    padding: 28px;
+    background: var(--notification-page-background);
+    color: var(--notification-foreground);
+    font-family: var(--font-ui);
+  }
+
+  .pageShell {
+    width: min(100%, 1040px);
+    margin: 0 auto;
+  }
+
+  .pageHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: 22px;
+  }
+
+  .pageHeader h1 {
+    margin: 0;
+    color: var(--notification-foreground);
+    font-size: 24px;
+    line-height: var(--line-height-tight);
+  }
+
+  .pageHeader p {
+    margin: 5px 0 0;
+    color: var(--notification-muted);
+    font-size: var(--font-size-md);
+  }
+
+  .pageHeader button {
+    flex: 0 0 auto;
+    border-color: var(--notification-border);
+    background: var(--notification-control-background);
+    color: var(--notification-back-foreground);
+  }
+
+  .pageGrid {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .pageFilter,
+  .pageList {
+    border: 1px solid var(--notification-border);
+    border-radius: var(--radius-xl);
+    background: var(--notification-page-panel-background);
+  }
+
+  .pageFilter {
+    display: grid;
+    gap: 3px;
+    padding: var(--space-3);
+  }
+
+  .filterItem {
+    width: 100%;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 10px var(--space-3);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--notification-page-filter-foreground);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .filterItem:hover,
+  .filterItem:focus-visible,
+  .filterItemSelected {
+    outline: none;
+    background: var(--notification-page-filter-active-background);
+    color: var(--notification-on-accent);
+  }
+
+  .filterItem span:last-child {
+    color: var(--notification-page-count-foreground);
+    font-size: var(--font-size-sm);
+  }
+
+  .pageList {
+    min-width: 0;
+    padding: 14px;
+  }
+
+  @media (max-width: 720px) {
+    .pageRoot {
+      padding: 18px;
+    }
+
+    .pageHeader {
+      align-items: flex-start;
+    }
+
+    .pageGrid {
+      grid-template-columns: 1fr;
+    }
+
+    .pageFilter {
+      display: none;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .pageHeader {
+      display: grid;
+    }
+
+    .pageHeader button {
+      justify-self: start;
+    }
+  }
+}

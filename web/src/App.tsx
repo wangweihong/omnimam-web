@@ -11,7 +11,7 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { Button, ErrorBoundary } from "./components/ui";
+import { Button, ErrorBoundary, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
 import { AssetCollectionsPage } from "./pages/AssetCollections";
@@ -196,6 +196,8 @@ function AuthenticatedApp() {
     canCancel: hasPermission(me, "workflow.run.cancel"),
     canRetry: hasPermission(me, "workflow.run.retry")
   };
+  const canReadNotifications = hasPermission(me, "notification.inbox.read");
+  const canManageNotifications = hasPermission(me, "notification.inbox.manage");
 
   function handleGroupClick(item: NavGroup) {
     if (!sidebarExpanded) {
@@ -224,6 +226,7 @@ function AuthenticatedApp() {
 
   return (
     <RealtimeProvider enabled={hasPermission(me, "sse.stream.read")} userId={me?.user.id || "anonymous"}>
+    <NotificationCenterProvider>
     <div className={`app-shell shell-${layoutMode} ${assetLibraryWorkspaceShell ? "asset-library-workspace-shell" : ""} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
       <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="brand">
@@ -314,6 +317,7 @@ function AuthenticatedApp() {
             </div>
             <div className="workspace-actions">
               {workspaceHeader.actions}
+              {canReadNotifications ? <NotificationCenterBell canManage={canManageNotifications} /> : null}
               {canFullscreen ? (
                 <button
                   className="icon-button workspace-fullscreen-toggle"
@@ -342,6 +346,7 @@ function AuthenticatedApp() {
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard me={me} />} />
+            <Route path="/notifications" element={canReadNotifications ? <NotificationCenterPage canManage={canManageNotifications} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/assets" element={<Navigate to="/assets/library" replace />} />
             <Route path="/assets/library/:assetId/details" element={<AssetDetailPage permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId?" element={<Assets permissions={assetPermissions} />} />
@@ -403,6 +408,7 @@ function AuthenticatedApp() {
         </div>
       </main>
     </div>
+    </NotificationCenterProvider>
     </RealtimeProvider>
   );
 }
@@ -447,6 +453,12 @@ function taskCenterLandingPath(me: MeResponse | null, search: string) {
 
 function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   const path = (...keys: string[]) => keys.map((key) => translate(key)).join(" / ");
+  if (pathname === "/notifications") {
+    return {
+      title: translate("title", undefined, "notification-center"),
+      layoutMode: "management"
+    };
+  }
   if (pathname.startsWith("/canvases/")) {
     return {
       title: translate("nav.canvases"),
