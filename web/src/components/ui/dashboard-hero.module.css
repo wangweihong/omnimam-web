@@ -1,0 +1,158 @@
+@layer components {
+  .root {
+    position: relative;
+    min-height: var(--dashboard-hero-min-height);
+    overflow: hidden;
+    padding: var(--dashboard-hero-padding);
+    color: var(--dashboard-hero-foreground);
+    background: var(--dashboard-hero-background);
+    border-radius: var(--dashboard-hero-radius);
+    box-shadow: var(--shadow-panel);
+    font-family: var(--font-ui);
+  }
+
+  .root::before,
+  .root::after {
+    position: absolute;
+    content: "";
+    border: 1px solid var(--dashboard-hero-ring-border);
+    border-radius: var(--radius-full);
+  }
+
+  .root::before {
+    top: var(--dashboard-hero-ring-primary-top);
+    right: var(--dashboard-hero-ring-primary-right);
+    width: var(--dashboard-hero-ring-primary-size);
+    height: var(--dashboard-hero-ring-primary-size);
+  }
+
+  .root::after {
+    right: var(--dashboard-hero-ring-secondary-right);
+    bottom: var(--dashboard-hero-ring-secondary-bottom);
+    width: var(--dashboard-hero-ring-secondary-size);
+    height: var(--dashboard-hero-ring-secondary-size);
+    border-color: var(--dashboard-hero-ring-accent-border);
+  }
+
+  .grid {
+    position: relative;
+    z-index: var(--z-index-raised);
+    display: grid;
+    grid-template-columns: var(--dashboard-hero-grid-columns);
+    gap: var(--dashboard-hero-grid-gap);
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dashboard-hero-eyebrow-gap);
+    padding: var(--dashboard-hero-eyebrow-padding);
+    color: var(--dashboard-hero-eyebrow-foreground);
+    background: var(--dashboard-hero-eyebrow-background);
+    border: 1px solid var(--dashboard-hero-eyebrow-border);
+    border-radius: var(--dashboard-hero-eyebrow-radius);
+    font-size: var(--dashboard-hero-eyebrow-font-size);
+    font-weight: var(--dashboard-hero-eyebrow-font-weight);
+    letter-spacing: var(--dashboard-hero-eyebrow-letter-spacing);
+  }
+
+  .title {
+    max-width: var(--dashboard-hero-title-max-width);
+    margin: var(--dashboard-hero-title-margin);
+    font-size: var(--dashboard-hero-title-font-size);
+    line-height: var(--dashboard-hero-title-line-height);
+    letter-spacing: var(--dashboard-hero-title-letter-spacing);
+  }
+
+  .description {
+    max-width: var(--dashboard-hero-description-max-width);
+    margin: 0;
+    color: var(--dashboard-hero-description-foreground);
+    font-size: var(--dashboard-hero-description-font-size);
+    line-height: var(--dashboard-hero-description-line-height);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dashboard-hero-actions-gap);
+    margin-top: var(--dashboard-hero-actions-margin-top);
+  }
+
+  .secondaryAction {
+    --button-ghost-background: var(--dashboard-hero-action-background);
+    --button-ghost-hover-background: var(--dashboard-hero-action-background);
+    --button-ghost-foreground: var(--dashboard-hero-foreground);
+    --line: var(--dashboard-hero-action-border);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--dashboard-hero-stats-gap);
+    align-self: end;
+  }
+
+  .stat {
+    min-height: var(--dashboard-hero-stat-min-height);
+    padding: var(--dashboard-hero-stat-padding);
+    background: var(--dashboard-hero-stat-background);
+    border: 1px solid var(--dashboard-hero-stat-border);
+    border-radius: var(--dashboard-hero-stat-radius);
+    backdrop-filter: blur(var(--dashboard-hero-stat-backdrop-blur));
+  }
+
+  .statLabel {
+    color: var(--dashboard-hero-stat-label-foreground);
+    font-size: var(--dashboard-hero-stat-label-font-size);
+    letter-spacing: var(--dashboard-hero-stat-label-letter-spacing);
+    text-transform: uppercase;
+  }
+
+  .statValue {
+    display: block;
+    margin-top: var(--dashboard-hero-stat-value-margin-top);
+    font-size: var(--dashboard-hero-stat-value-font-size);
+  }
+
+  .statDetail {
+    display: block;
+    margin-top: var(--dashboard-hero-stat-detail-margin-top);
+    color: var(--dashboard-hero-stat-detail-foreground);
+    font-size: var(--dashboard-hero-stat-detail-font-size);
+  }
+
+  @media (max-width: 1180px) {
+    .grid {
+      grid-template-columns: var(--dashboard-hero-grid-columns-compact);
+    }
+  }
+
+  @media (max-width: 920px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+
+    .stats {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .root {
+      padding: var(--dashboard-hero-padding-mobile);
+    }
+
+    .grid {
+      gap: var(--dashboard-hero-grid-gap-mobile);
+    }
+
+    .title {
+      font-size: var(--dashboard-hero-title-font-size-mobile);
+    }
+
+    .stats {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+}

@@ -1,6 +1,44 @@
 {
   "validation": { "nameRequired": "Enter a name", "contentRequired": "Enter content" },
   "terminology": { "representation": "Representation", "profile": "Profile" },
+  "overview": {
+    "hero": {
+      "eyebrow": "ASSET LIBRARY · DOMAIN",
+      "title": "Asset Library",
+      "description": "Manage images, video, audio, documents and their derived representations in one place.",
+      "upload": "Upload Assets",
+      "newCollection": "New Collection"
+    },
+    "submodules": {
+      "title": "Asset Library · Submodules",
+      "description": "The sidebar stays aligned with the current domain",
+      "items": {
+        "browser": { "title": "Asset Browser", "description": "Browse, filter and preview all assets" },
+        "collections": { "title": "Collections", "description": "Organize assets by project or topic" },
+        "artifacts": { "title": "Task Artifacts", "description": "Review, register and trace run outputs" },
+        "recycleBin": { "title": "Recycle Bin", "description": "Restore or permanently remove deleted assets" }
+      }
+    },
+    "summary": {
+      "title": "Domain Overview",
+      "description": "A live summary for this domain",
+      "allAssets": "All Assets",
+      "addedToday": "Added Today",
+      "processing": "Processing",
+      "storageUsed": "Storage Used",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "Asset Library · Recent Content",
+      "description": "Recently opened and updated content",
+      "itemMeta": "{{type}} · Updated {{time}}",
+      "loading": "Loading recent assets",
+      "empty": "No recent assets"
+    },
+    "viewAll": "View All",
+    "filter": "Filter",
+    "realtime": "Live"
+  },
   "workspace": {
     "searchMode": "Search mode", "keywordSearch": "Keyword search", "semanticSearch": "Semantic search", "searchPlaceholder": "Search filenames, tags, or media content…", "moreFilters": "More filters",
     "resultCount": "{{count}} items", "selectedCount": "{{count}} selected", "cardSize": "Adjust asset display size", "smallerCards": "Decrease asset size", "largerCards": "Increase asset size", "dimensionsOrDuration": "Dimensions / Duration", "dimensionsColumn": "Dimensions", "pixelCountColumn": "Pixels", "pixelCountValue": "{{value}} mp", "durationColumn": "Duration", "mediaTypeColumn": "Media type", "mediaFormatColumn": "Media format", "capacityColumn": "Size", "backup": "Back up", "selectLoaded": "Select all loaded assets",

@@ -57,6 +57,39 @@
   /* Shared Panel colors copied from the Demo dashboard surface. */
   --panel-background: var(--surface);
   --panel-border: var(--line);
+  --panel-header-border: var(--line);
+  --panel-foreground: var(--text);
+  --panel-meta-foreground: var(--muted);
+
+  /* Shared domain overview colors copied from the Demo domain page. */
+  --domain-hero-foreground: #ffffff;
+  --domain-hero-description-foreground: rgba(255, 255, 255, 0.62);
+  --domain-hero-overlay: linear-gradient(118deg, rgba(17, 19, 15, 0.96), rgba(31, 35, 28, 0.82));
+  --domain-hero-ring-border: rgba(255, 255, 255, 0.055);
+  --domain-hero-action-background: rgba(255, 255, 255, 0.06);
+  --domain-hero-action-hover-background: rgba(255, 255, 255, 0.1);
+  --domain-hero-action-border: rgba(255, 255, 255, 0.13);
+  --domain-hero-gradient-assets: linear-gradient(135deg, #44633e, #20251e);
+  --domain-hero-gradient-canvas: linear-gradient(135deg, #385779, #20251e);
+  --domain-hero-gradient-apps: linear-gradient(135deg, #5b4b7a, #20251e);
+  --domain-hero-gradient-models: linear-gradient(135deg, #735b28, #20251e);
+  --domain-hero-gradient-tasks: linear-gradient(135deg, #38685e, #20251e);
+  --domain-hero-gradient-agents: linear-gradient(135deg, #704839, #20251e);
+  --domain-hero-gradient-appstudio: linear-gradient(135deg, #72415a, #20251e);
+  --domain-hero-gradient-system: linear-gradient(135deg, #555b61, #20251e);
+
+  /* Shared submodule card and summary colors copied from the Demo. */
+  --submodule-card-foreground: var(--text);
+  --submodule-card-muted-foreground: var(--muted);
+  --submodule-card-background: rgba(255, 255, 255, 0.52);
+  --submodule-card-hover-background: #ffffff;
+  --submodule-card-border: var(--line);
+  --submodule-card-hover-border: rgba(79, 185, 93, 0.28);
+  --submodule-card-icon-background: var(--accent-soft);
+  --submodule-card-icon-foreground: var(--text);
+  --submodule-card-arrow-foreground: var(--muted);
+  --summary-row-border: var(--line);
+  --summary-row-muted-foreground: var(--muted);
 
   /* Shared SectionHeader colors copied from the Demo dashboard section. */
   --section-header-foreground: var(--text);
@@ -106,6 +139,17 @@
   --progress-track-background: rgba(25, 27, 23, 0.08);
   --progress-indicator-background: var(--accent-strong);
 
+  /* Shared ActivityItem colors copied from the Demo dashboard activity list. */
+  --activity-item-foreground: var(--text);
+  --activity-item-muted-foreground: var(--muted);
+  --activity-item-border: var(--line);
+  --activity-marker-border: var(--surface-strong);
+  --activity-marker-outline: var(--line);
+  --activity-marker-ring: rgba(127, 226, 122, 0.12);
+  --activity-marker-good: var(--accent-strong);
+  --activity-marker-warning: var(--warning);
+  --activity-marker-blue: var(--blue);
+
   /* Shared NavigationItem colors copied from the Demo sidebar navigation. */
   --navigation-item-foreground: rgba(242, 244, 236, 0.68);
   --navigation-item-hover-foreground: #ffffff;
@@ -122,6 +166,22 @@
   --button-ghost-hover-background: #ffffff;
   --button-ghost-foreground: var(--text);
   --button-focus-ring: rgba(127, 226, 122, 0.28);
+
+  /* Dashboard Hero colors copied one-for-one from the Demo home Hero. */
+  --dashboard-hero-foreground: #ffffff;
+  --dashboard-hero-background: linear-gradient(120deg, rgba(17, 19, 15, 0.95), rgba(35, 40, 31, 0.88)), radial-gradient(circle at 80% 20%, rgba(127, 226, 122, 0.3), transparent 30%);
+  --dashboard-hero-ring-border: rgba(255, 255, 255, 0.12);
+  --dashboard-hero-ring-accent-border: rgba(127, 226, 122, 0.25);
+  --dashboard-hero-eyebrow-foreground: #d7ffd3;
+  --dashboard-hero-eyebrow-background: rgba(127, 226, 122, 0.12);
+  --dashboard-hero-eyebrow-border: rgba(127, 226, 122, 0.2);
+  --dashboard-hero-description-foreground: rgba(255, 255, 255, 0.62);
+  --dashboard-hero-action-background: rgba(255, 255, 255, 0.08);
+  --dashboard-hero-action-border: rgba(255, 255, 255, 0.12);
+  --dashboard-hero-stat-background: rgba(255, 255, 255, 0.08);
+  --dashboard-hero-stat-border: rgba(255, 255, 255, 0.09);
+  --dashboard-hero-stat-label-foreground: rgba(255, 255, 255, 0.45);
+  --dashboard-hero-stat-detail-foreground: rgba(255, 255, 255, 0.48);
 
   --ui-background: var(--bg);
   --ui-foreground: var(--text);
@@ -198,6 +258,13 @@ html[data-theme="dark"] {
   --status-pill-dot-muted: var(--muted);
   --panel-background: var(--surface);
   --panel-border: rgba(255, 255, 255, 0.08);
+  --panel-header-border: var(--line);
+  --panel-foreground: var(--text);
+  --panel-meta-foreground: var(--muted);
+  --submodule-card-background: rgba(255, 255, 255, 0.025);
+  --submodule-card-hover-background: rgba(255, 255, 255, 0.055);
+  --submodule-card-border: var(--line);
+  --submodule-card-hover-border: rgba(127, 226, 122, 0.28);
   --section-header-foreground: var(--text);
   --section-header-description-foreground: var(--muted);
   --module-card-background: var(--surface);
@@ -214,6 +281,12 @@ html[data-theme="dark"] {
   --progress-foreground: var(--text);
   --progress-label-foreground: var(--muted);
   --progress-track-background: rgba(255, 255, 255, 0.09);
+  --activity-item-foreground: var(--text);
+  --activity-item-muted-foreground: var(--muted);
+  --activity-item-border: var(--line);
+  --activity-marker-border: var(--surface-strong);
+  --activity-marker-outline: var(--line);
+  --activity-marker-ring: rgba(127, 226, 122, 0.12);
 
   --asset-link-foreground: var(--blue);
   --canvas-editor-surface: #11161c;

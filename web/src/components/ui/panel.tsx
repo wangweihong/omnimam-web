@@ -49,5 +49,44 @@ function Panel({
   )
 }
 
-export { Panel, panelVariants }
+function PanelHeader({ className, ...props }: React.ComponentPropsWithoutRef<"header">) {
+  return (
+    <header
+      data-slot="panel-header"
+      className={cn(
+        "flex items-center justify-between gap-[var(--panel-header-gap)] border-x-0 border-t-0 border-b border-solid border-[var(--panel-header-border)] px-[var(--panel-header-padding-inline)] py-[var(--panel-header-padding-block)]",
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function PanelTitle({ className, ...props }: React.ComponentPropsWithoutRef<"h3">) {
+  return (
+    <h3
+      data-slot="panel-title"
+      className={cn(
+        "m-0 text-[length:var(--panel-title-font-size)] leading-[var(--panel-title-line-height)] font-[var(--panel-title-font-weight)] text-[var(--panel-foreground)]",
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function PanelMeta({ className, ...props }: React.ComponentPropsWithoutRef<"span">) {
+  return (
+    <span
+      data-slot="panel-meta"
+      className={cn(
+        "text-[length:var(--panel-meta-font-size)] leading-[var(--panel-meta-line-height)] font-[var(--panel-meta-font-weight)] text-[var(--panel-meta-foreground)]",
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Panel, PanelHeader, PanelMeta, PanelTitle, panelVariants }
 export type { PanelProps }

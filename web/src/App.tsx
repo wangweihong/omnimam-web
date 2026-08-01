@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, CircleHelp, FileCode2, FolderTree, GitBranch, Images, Info, Layers3, LayoutDashboard, ListChecks, Maximize2, Menu, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Trash2, Upload, Workflow } from "lucide-react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, FileCode2, FolderTree, GitBranch, Images, Info, Layers3, LayoutDashboard, ListChecks, Maximize2, Menu, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Trash2, Upload, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, isSystemAdmin, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
@@ -11,14 +11,16 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { Button, ErrorBoundary, IconButton, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput } from "./components/ui";
+import { Button, ErrorBoundary, IconButton, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type SidebarDomain } from "./components/ui";
 import { useToast } from "./components/ToastViewport";
-import { Dashboard } from "./pages/Dashboard";
+import { Dashboard, type DashboardModule } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
 import { AssetCollectionsPage } from "./pages/AssetCollections";
+import { AssetOverview } from "./pages/AssetOverview";
 import { Providers } from "./pages/Providers";
 import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
 import { Canvases } from "./pages/Canvases";
+import { CanvasOverview } from "./pages/CanvasOverview";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
 import { ApplicationDetail, ApplicationEngineDetail, ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
@@ -35,6 +37,7 @@ interface NavLeaf {
   type: "item";
   path: string;
   labelKey: string;
+  descriptionKey: string;
   icon: LucideIcon;
   permission: NavPermission;
   feature?: string;
@@ -44,6 +47,7 @@ interface NavGroup {
   type: "group";
   id: string;
   labelKey: string;
+  descriptionKey: string;
   icon: LucideIcon;
   permission: NavPermission;
   feature?: string;
@@ -62,53 +66,69 @@ interface RouteWorkspaceMeta {
 }
 
 const navItems: NavEntry[] = [
-  { type: "item", path: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, permission: "" },
+  { type: "item", path: "/dashboard", labelKey: "nav.dashboard", descriptionKey: "navDescriptions.dashboard", icon: LayoutDashboard, permission: "" },
   {
     type: "group",
     id: "assets",
     labelKey: "nav.assets",
+    descriptionKey: "navDescriptions.assets",
     icon: Archive,
     permission: ["asset.read", "asset.artifact.read"],
     basePath: "/assets",
     children: [
-      { type: "item", path: "/assets/library", labelKey: "nav.assetLibrary", icon: Images, permission: "asset.read" },
-      { type: "item", path: "/assets/collections", labelKey: "nav.collections", icon: FolderTree, permission: "asset.collection.read" },
-      { type: "item", path: "/assets/artifacts", labelKey: "nav.artifacts", icon: PackageOpen, permission: "asset.artifact.read" },
-      { type: "item", path: "/assets/recycle-bin", labelKey: "nav.recycleBin", icon: Trash2, permission: ["asset.read", "asset.delete"] }
+      { type: "item", path: "/assets", labelKey: "nav.assetOverview", descriptionKey: "navDescriptions.assetOverview", icon: Archive, permission: ["asset.read", "asset.artifact.read"] },
+      { type: "item", path: "/assets/library", labelKey: "nav.assetLibrary", descriptionKey: "navDescriptions.assetLibrary", icon: Images, permission: "asset.read" },
+      { type: "item", path: "/assets/collections", labelKey: "nav.collections", descriptionKey: "navDescriptions.collections", icon: FolderTree, permission: "asset.collection.read" },
+      { type: "item", path: "/assets/artifacts", labelKey: "nav.artifacts", descriptionKey: "navDescriptions.artifacts", icon: PackageOpen, permission: "asset.artifact.read" },
+      { type: "item", path: "/assets/recycle-bin", labelKey: "nav.recycleBin", descriptionKey: "navDescriptions.recycleBin", icon: Trash2, permission: ["asset.read", "asset.delete"] }
     ]
   },
-  { type: "item", path: "/ai-chat", labelKey: "nav.aiChat", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
+  { type: "item", path: "/ai-chat", labelKey: "nav.aiChat", descriptionKey: "navDescriptions.aiChat", icon: BotMessageSquare, permission: "", feature: "ai_chat_system" },
   {
     type: "group",
     id: "applications",
     labelKey: "nav.applications",
+    descriptionKey: "navDescriptions.applications",
     icon: Boxes,
     permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
     basePath: "/applications",
     children: [
-      { type: "item", path: "/applications/provider-capabilities", labelKey: "nav.providerCapabilities", icon: Workflow, permission: "aiapp.provider_capability.read" },
-      { type: "item", path: "/applications/workflows", labelKey: "nav.workflows", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
-      { type: "item", path: "/applications/templates", labelKey: "nav.templates", icon: FileCode2, permission: "aiapp.application.manage" },
-      { type: "item", path: "/applications/apps", labelKey: "nav.apps", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
-      { type: "item", path: "/applications/engines", labelKey: "nav.engines", icon: Activity, permission: ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
+      { type: "item", path: "/applications/provider-capabilities", labelKey: "nav.providerCapabilities", descriptionKey: "navDescriptions.providerCapabilities", icon: Workflow, permission: "aiapp.provider_capability.read" },
+      { type: "item", path: "/applications/workflows", labelKey: "nav.workflows", descriptionKey: "navDescriptions.workflows", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
+      { type: "item", path: "/applications/templates", labelKey: "nav.templates", descriptionKey: "navDescriptions.templates", icon: FileCode2, permission: "aiapp.application.manage" },
+      { type: "item", path: "/applications/apps", labelKey: "nav.apps", descriptionKey: "navDescriptions.apps", icon: Boxes, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"] },
+      { type: "item", path: "/applications/engines", labelKey: "nav.engines", descriptionKey: "navDescriptions.engines", icon: Activity, permission: ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"] }
     ]
   },
   {
     type: "group",
     id: "task-center",
     labelKey: "nav.taskCenter",
+    descriptionKey: "navDescriptions.taskCenter",
     icon: ListChecks,
     permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"],
     basePath: "/task-center",
     children: [
-      { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", icon: CalendarClock, permission: "task.schedule.manage" },
-      { type: "item", path: "/task-center/dags", labelKey: "nav.dagGroups", icon: GitBranch, permission: "task.group.operate" },
-      { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", icon: Layers3, permission: "task.group.operate" },
-      { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", icon: Atom, permission: "task.atomic.operate" }
+      { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", descriptionKey: "navDescriptions.schedules", icon: CalendarClock, permission: "task.schedule.manage" },
+      { type: "item", path: "/task-center/dags", labelKey: "nav.dagGroups", descriptionKey: "navDescriptions.dagGroups", icon: GitBranch, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", descriptionKey: "navDescriptions.taskGroups", icon: Layers3, permission: "task.group.operate" },
+      { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", descriptionKey: "navDescriptions.atomicTasks", icon: Atom, permission: "task.atomic.operate" }
     ]
   },
-  { type: "item", path: "/canvases", labelKey: "nav.canvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" },
-  { type: "item", path: "/providers", labelKey: "nav.modelManagement", icon: Bot, permission: "provider.manage" }
+  {
+    type: "group",
+    id: "canvases",
+    labelKey: "nav.canvases",
+    descriptionKey: "navDescriptions.canvases",
+    icon: PanelsTopLeft,
+    permission: "workflow.canvas.read",
+    basePath: "/canvases",
+    children: [
+      { type: "item", path: "/canvases/overview", labelKey: "nav.canvasOverview", descriptionKey: "navDescriptions.canvasOverview", icon: LayoutDashboard, permission: "workflow.canvas.read" },
+      { type: "item", path: "/canvases", labelKey: "nav.myCanvases", descriptionKey: "navDescriptions.myCanvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" }
+    ]
+  },
+  { type: "item", path: "/providers", labelKey: "nav.modelManagement", descriptionKey: "navDescriptions.modelManagement", icon: Bot, permission: "provider.manage" }
 ];
 
 export function App() {
@@ -132,7 +152,6 @@ function AuthenticatedApp() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [shellSearch, setShellSearch] = useState("");
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [workspaceFullscreen, setWorkspaceFullscreen] = useState(false);
   const shellSearchInputRef = useRef<HTMLInputElement>(null);
 
@@ -153,10 +172,6 @@ function AuthenticatedApp() {
   }, []);
 
   useEffect(() => {
-    if (location.pathname === "/applications" || location.pathname.startsWith("/applications/")) setOpenGroup("applications");
-    else if (location.pathname === "/assets" || location.pathname.startsWith("/assets/")) setOpenGroup("assets");
-    else if (location.pathname === "/task-center" || location.pathname.startsWith("/task-center/")) setOpenGroup("task-center");
-    else setOpenGroup(null);
     setMobileSidebarOpen(false);
   }, [location.pathname]);
 
@@ -198,7 +213,57 @@ function AuthenticatedApp() {
     }),
     [locale, visibleNav]
   );
-  const assetShortcutPath = visibleNav.flatMap((item) => item.type === "group" && item.id === "assets" ? item.children : [])[0]?.path;
+  const sidebarDomains = useMemo<SidebarDomain[]>(
+    () => visibleNav.flatMap((item) => {
+      if (item.type === "item" && item.path === "/dashboard") return [];
+      if (item.type === "item") {
+        const label = translate(item.labelKey);
+        const description = translate(item.descriptionKey);
+        return [{
+          id: item.path.slice(1),
+          basePath: item.path,
+          path: item.path,
+          label,
+          description,
+          icon: item.icon,
+          submodules: [{ path: item.path, label, description, icon: item.icon }]
+        }];
+      }
+      return [{
+        id: item.id,
+        basePath: item.basePath,
+        path: item.children[0].path,
+        label: translate(item.labelKey),
+        description: translate(item.descriptionKey),
+        icon: item.icon,
+        submodules: item.children.map((child) => ({
+          path: child.path,
+          label: translate(child.labelKey),
+          description: translate(child.descriptionKey),
+          icon: child.icon
+        }))
+      }];
+    }),
+    [locale, visibleNav]
+  );
+  const activeDomain = useMemo(
+    () => sidebarDomains.find((domain) => (
+      location.pathname === domain.basePath || location.pathname.startsWith(`${domain.basePath}/`)
+    )),
+    [location.pathname, sidebarDomains]
+  );
+  const dashboardModules = useMemo<DashboardModule[]>(
+    () => sidebarDomains.map((domain) => ({
+      id: domain.id,
+      itemCount: domain.submodules.length,
+      path: domain.path,
+      title: domain.label,
+    })),
+    [sidebarDomains]
+  );
+  const assetShortcutPath = visibleNav
+    .flatMap((item) => item.type === "group" && item.id === "assets" ? item.children : [])
+    .find((item) => item.path === "/assets/library")?.path;
 
   const routeMeta = useMemo(() => getRouteWorkspaceMeta(location.pathname), [location.pathname, locale]);
   const workspaceHeader = useMemo<WorkspaceHeaderConfig>(
@@ -241,21 +306,6 @@ function AuthenticatedApp() {
   };
   const canReadNotifications = hasPermission(me, "notification.inbox.read");
   const canManageNotifications = hasPermission(me, "notification.inbox.manage");
-
-  function handleGroupClick(item: NavGroup) {
-    if (window.matchMedia("(max-width: 920px)").matches) {
-      setOpenGroup((current) => current === item.id ? null : item.id);
-      return;
-    }
-    if (!sidebarExpanded) {
-      setSidebarExpanded(true);
-      writeSidebarCollapsed(false);
-      setOpenGroup(item.id);
-      navigate(item.children[0].path);
-      return;
-    }
-    setOpenGroup((current) => current === item.id ? null : item.id);
-  }
 
   function handleShellSearchSubmit() {
     const query = shellSearch.trim().toLocaleLowerCase(locale);
@@ -316,67 +366,42 @@ function AuthenticatedApp() {
           {sidebarExpanded ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
         </button>
         <div className="sidebar-context">
-          <span className="sidebar-kicker">Workspace</span>
-          <strong className="domain-title">{workspaceHeader.title?.split(" / ")[0] || translate("nav.dashboard")}</strong>
+          <span className="sidebar-kicker">{activeDomain ? translate("shell.domain") : translate("shell.workspace")}</span>
+          <div className="domain-title-row">
+            <strong className="domain-title">{activeDomain?.label || translate("nav.dashboard")}</strong>
+            {activeDomain ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="size-8 rounded-[var(--radius-md)] bg-[var(--shell-sidebar-hover)] text-[var(--shell-sidebar-text)] hover:-translate-x-0.5 hover:translate-y-0 hover:bg-[var(--shell-sidebar-control-hover)] hover:text-[var(--shell-sidebar-text)]"
+                    variant="ghost"
+                    size="icon"
+                    type="button"
+                    aria-label={translate("shell.backHome")}
+                    onClick={() => {
+                      navigate("/dashboard");
+                      setMobileSidebarOpen(false);
+                    }}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{translate("shell.backHome")}</TooltipContent>
+              </Tooltip>
+            ) : null}
+          </div>
         </div>
         <div className="nav-scroll">
-        <nav className="nav-list" aria-label={translate("shell.primaryNavigation")}>
-          {visibleNav.map((item) => {
-            const Icon = item.icon;
-            if (item.type === "item") {
-              const itemActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
-              return (
-                <NavigationItem key={item.path} asChild active={itemActive} collapsed={!sidebarExpanded}>
-                  <NavLink to={item.path} title={translate(item.labelKey)} onClick={() => { setOpenGroup(null); setMobileSidebarOpen(false); }}>
-                    <NavigationItemIcon><Icon /></NavigationItemIcon>
-                    <NavigationItemLabel><NavigationItemTitle>{translate(item.labelKey)}</NavigationItemTitle></NavigationItemLabel>
-                  </NavLink>
-                </NavigationItem>
-              );
-            }
-
-            const groupActive = location.pathname === item.basePath || location.pathname.startsWith(`${item.basePath}/`);
-            const expanded = openGroup === item.id;
-            return (
-              <div className={`nav-group ${expanded ? "expanded" : ""} ${groupActive ? "active" : ""}`} key={item.id}>
-                <NavigationItem
-                  active={groupActive}
-                  collapsed={!sidebarExpanded}
-                  aria-expanded={expanded}
-                  aria-label={translate(item.labelKey)}
-                  title={translate(item.labelKey)}
-                  onClick={() => handleGroupClick(item)}
-                >
-                  <NavigationItemIcon><Icon /></NavigationItemIcon>
-                  <NavigationItemLabel><NavigationItemTitle>{translate(item.labelKey)}</NavigationItemTitle></NavigationItemLabel>
-                  <NavigationItemTail expanded={expanded}><ChevronDown /></NavigationItemTail>
-                </NavigationItem>
-                <div className="nav-sublist">
-                  {item.children.map((child) => {
-                    const ChildIcon = child.icon;
-                    const childActive = location.pathname === child.path || location.pathname.startsWith(`${child.path}/`);
-                    return (
-                      <NavigationItem key={child.path} asChild active={childActive} collapsed={!sidebarExpanded} depth="child">
-                        <NavLink to={child.path} title={translate(child.labelKey)} onClick={() => { setOpenGroup(item.id); setMobileSidebarOpen(false); }}>
-                          <NavigationItemIcon><ChildIcon /></NavigationItemIcon>
-                          <NavigationItemLabel><NavigationItemTitle>{translate(child.labelKey)}</NavigationItemTitle></NavigationItemLabel>
-                        </NavLink>
-                      </NavigationItem>
-                    );
-                  })}
-                </div>
-                <div className="nav-flyout" role="menu" aria-label={translate("nav.submenu", { name: translate(item.labelKey) })}>
-                  <strong>{translate(item.labelKey)}</strong>
-                  {item.children.map((child) => (
-                    <NavLink key={child.path} to={child.path} className={({ isActive }) => (isActive ? "active" : "")} role="menuitem" onClick={() => setMobileSidebarOpen(false)}>
-                      {translate(child.labelKey)}
-                    </NavLink>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
+          <SidebarDomainNavigation
+            domains={sidebarDomains}
+            activeDomain={activeDomain}
+            collapsed={!sidebarExpanded}
+            homeSectionLabel={translate("shell.primaryDomains")}
+            domainSectionLabel={translate("shell.domainNavigation")}
+            crossDomainSectionLabel={translate("shell.crossDomainShortcuts")}
+            navigationLabel={translate("shell.primaryNavigation")}
+            onNavigate={() => setMobileSidebarOpen(false)}
+          />
         </div>
         <div className="sidebar-shortcuts">
           <div className="shortcut-title">
@@ -437,7 +462,9 @@ function AuthenticatedApp() {
               <div className="workspace-heading breadcrumb">
                 <span>OmniMAM</span>
                 <span aria-hidden="true">/</span>
-                <h1>{workspaceHeader.title}</h1>
+                {location.pathname === "/assets" || location.pathname === "/canvases/overview"
+                  ? <strong className="workspace-title">{workspaceHeader.title}</strong>
+                  : <h1 className="workspace-title">{workspaceHeader.title}</h1>}
                 {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
               </div>
             </div>
@@ -496,9 +523,9 @@ function AuthenticatedApp() {
         <div className="workspace-content">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<Dashboard me={me} />} />
+            <Route path="/dashboard" element={<Dashboard modules={dashboardModules} />} />
             <Route path="/notifications" element={canReadNotifications ? <NotificationCenterPage canManage={canManageNotifications} /> : <Navigate to="/dashboard" replace />} />
-            <Route path="/assets" element={<Navigate to="/assets/library" replace />} />
+            <Route path="/assets" element={<AssetOverview canReadAssets={hasPermission(me, "asset.read")} permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId/details" element={<AssetDetailPage permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId?" element={<Assets permissions={assetPermissions} />} />
             <Route path="/assets/artifacts" element={<ArtifactsPage permissions={assetPermissions} />} />
@@ -553,6 +580,7 @@ function AuthenticatedApp() {
               }
             />
             <Route path="/canvases" element={<Canvases permissions={{ canRead: canvasPermissions.canRead, canCreate: canvasPermissions.canEdit, canDelete: hasPermission(me, "workflow.canvas.delete") }} />} />
+            <Route path="/canvases/overview" element={<CanvasOverview canRead={canvasPermissions.canRead} canCreate={canvasPermissions.canEdit} canReadRuns={hasPermission(me, "workflow.run.read")} />} />
             <Route path="/canvases/:canvasId" element={<CanvasEditor permissions={canvasPermissions} />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
@@ -627,16 +655,22 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "management"
     };
   }
-  if (pathname.startsWith("/canvases/")) {
+  if (pathname === "/canvases/overview") {
     return {
       title: translate("nav.canvases"),
+      layoutMode: "management"
+    };
+  }
+  if (pathname.startsWith("/canvases/")) {
+    return {
+      title: path("nav.canvases", "nav.myCanvases", "shell.details"),
       layoutMode: "canvas",
       fullscreenAvailable: true
     };
   }
   if (pathname === "/canvases") {
     return {
-      title: translate("nav.canvases"),
+      title: path("nav.canvases", "nav.myCanvases"),
       layoutMode: "management"
     };
   }
@@ -711,7 +745,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/assets")) {
     return {
-      title: pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : pathname.endsWith("/details") ? path("nav.assets", "nav.assetLibrary", "shell.details") : path("nav.assets", "nav.assetLibrary"),
+      title: pathname === "/assets" ? translate("nav.assets") : pathname.startsWith("/assets/artifacts") ? path("nav.assets", "nav.artifacts") : pathname.startsWith("/assets/collections") ? path("nav.assets", "nav.collections") : pathname.startsWith("/assets/recycle-bin") ? path("nav.assets", "nav.recycleBin") : pathname.endsWith("/details") ? path("nav.assets", "nav.assetLibrary", "shell.details") : path("nav.assets", "nav.assetLibrary"),
       layoutMode: pathname.endsWith("/details") ? "management" : pathname.startsWith("/assets/library") || pathname.startsWith("/assets/collections") ? "workflow" : "management"
     };
   }

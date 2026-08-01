@@ -1,0 +1,78 @@
+@layer components {
+  .root {
+    display: grid;
+    grid-template-columns: var(--submodule-card-icon-size) minmax(0, 1fr) auto;
+    gap: var(--submodule-card-gap);
+    align-items: center;
+    min-width: 0;
+    padding: var(--submodule-card-padding);
+    color: var(--submodule-card-foreground);
+    text-align: left;
+    appearance: none;
+    background: var(--submodule-card-background);
+    border: 1px solid var(--submodule-card-border);
+    border-radius: var(--radius-domain-submodule-card);
+    outline: none;
+    transition: var(--submodule-card-transition);
+  }
+
+  .root:hover,
+  .root:active {
+    background: var(--submodule-card-hover-background);
+    border-color: var(--submodule-card-hover-border);
+    transform: translateY(var(--submodule-card-hover-offset));
+  }
+
+  .root:focus-visible {
+    outline: var(--submodule-card-focus-outline);
+    outline-offset: 0;
+  }
+
+  .root:disabled {
+    pointer-events: none;
+    cursor: not-allowed;
+    opacity: var(--submodule-card-disabled-opacity);
+  }
+
+  .icon {
+    display: grid;
+    width: var(--submodule-card-icon-size);
+    height: var(--submodule-card-icon-size);
+    place-items: center;
+    color: var(--submodule-card-icon-foreground);
+    background: var(--submodule-card-icon-background);
+    border-radius: var(--submodule-card-icon-radius);
+  }
+
+  .icon svg {
+    width: var(--submodule-card-icon-glyph-size);
+    height: var(--submodule-card-icon-glyph-size);
+  }
+
+  .copy {
+    min-width: 0;
+  }
+
+  .title,
+  .description {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .title {
+    font-size: var(--submodule-card-title-font-size);
+    line-height: var(--submodule-card-title-line-height);
+  }
+
+  .description {
+    margin-top: var(--submodule-card-description-margin-top);
+    color: var(--submodule-card-muted-foreground);
+    font-size: var(--submodule-card-description-font-size);
+    line-height: var(--submodule-card-description-line-height);
+  }
+
+  .arrow {
+    color: var(--submodule-card-arrow-foreground);
+    font-size: var(--submodule-card-arrow-font-size);
+  }
+}

@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { GitBranch, LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 
 import { ApiErrorView } from "../components/ApiErrorView";
@@ -64,6 +64,7 @@ const pageSizes = [10, 20, 50, 100];
 
 export function Canvases({ permissions }: { permissions: CanvasListPermissions }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const [canvases, setCanvases] = useState<CanvasListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -105,6 +106,19 @@ export function Canvases({ permissions }: { permissions: CanvasListPermissions }
   }
 
   useEffect(() => { void load(); }, [pageNum, pageSize, visibility, permissions.canRead]);
+  useEffect(() => {
+    if (searchParams.get("create") !== "1") return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("create");
+    setSearchParams(next, { replace: true });
+    if (permissions.canCreate) openCreateDialog();
+  }, [permissions.canCreate, searchParams, setSearchParams]);
+
+  function openCreateDialog() {
+    form.reset({ name: "", description: "", visibility: "PRIVATE" });
+    setDialogError(null);
+    setCreateOpen(true);
+  }
 
   async function create(values: CreateValues) {
     setBusy(true);
@@ -165,7 +179,7 @@ export function Canvases({ permissions }: { permissions: CanvasListPermissions }
               options={[["__all", canvasText("all")], ["PRIVATE", canvasText("private")], ["PROJECT", canvasText("project")]]}
             />
             <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" aria-label={canvasText("refreshList")} disabled={loading} onClick={() => void load()}><RefreshCw className={loading ? "spin" : ""} /></Button></TooltipTrigger><TooltipContent>{canvasText("refreshList")}</TooltipContent></Tooltip>
-            {permissions.canCreate ? <Button onClick={() => { form.reset({ name: "", description: "", visibility: "PRIVATE" }); setDialogError(null); setCreateOpen(true); }}><Plus />{canvasText("createCanvas")}</Button> : null}
+            {permissions.canCreate ? <Button onClick={openCreateDialog}><Plus />{canvasText("createCanvas")}</Button> : null}
           </ListToolbar>
           <ListTableViewport>
             <div className="table canvas-management-table">

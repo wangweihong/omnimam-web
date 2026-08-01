@@ -563,6 +563,56 @@
 }
 
 /* --------------------------------------------------------------------------
+   Dashboard Hero geometry, typography, decoration, and responsive behavior
+   Visual source: demo/new-laytou.html .hero and owned descendants.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --dashboard-hero-min-height: 260px;
+  --dashboard-hero-padding: 34px;
+  --dashboard-hero-padding-mobile: var(--space-6);
+  --dashboard-hero-radius: var(--radius-xl);
+  --dashboard-hero-grid-columns: minmax(0, 1fr) 390px;
+  --dashboard-hero-grid-columns-compact: minmax(0, 1fr) 320px;
+  --dashboard-hero-grid-gap: 30px;
+  --dashboard-hero-grid-gap-mobile: 22px;
+  --dashboard-hero-ring-primary-size: 380px;
+  --dashboard-hero-ring-primary-right: -110px;
+  --dashboard-hero-ring-primary-top: -170px;
+  --dashboard-hero-ring-secondary-size: 230px;
+  --dashboard-hero-ring-secondary-right: 70px;
+  --dashboard-hero-ring-secondary-bottom: -170px;
+  --dashboard-hero-eyebrow-gap: var(--space-2);
+  --dashboard-hero-eyebrow-padding: 7px 10px;
+  --dashboard-hero-eyebrow-radius: var(--radius-full);
+  --dashboard-hero-eyebrow-font-size: var(--font-size-xs);
+  --dashboard-hero-eyebrow-font-weight: var(--font-weight-bold);
+  --dashboard-hero-eyebrow-letter-spacing: 0.5px;
+  --dashboard-hero-title-max-width: 680px;
+  --dashboard-hero-title-margin: 18px 0 12px;
+  --dashboard-hero-title-font-size: clamp(34px, 4vw, 58px);
+  --dashboard-hero-title-font-size-mobile: 38px;
+  --dashboard-hero-title-line-height: 1.02;
+  --dashboard-hero-title-letter-spacing: -2.4px;
+  --dashboard-hero-description-max-width: 660px;
+  --dashboard-hero-description-font-size: var(--font-size-md);
+  --dashboard-hero-description-line-height: 1.7;
+  --dashboard-hero-actions-gap: 10px;
+  --dashboard-hero-actions-margin-top: 26px;
+  --dashboard-hero-stats-gap: var(--space-3);
+  --dashboard-hero-stat-min-height: 98px;
+  --dashboard-hero-stat-radius: 18px;
+  --dashboard-hero-stat-padding: 17px;
+  --dashboard-hero-stat-backdrop-blur: 12px;
+  --dashboard-hero-stat-label-font-size: 10px;
+  --dashboard-hero-stat-label-letter-spacing: 1px;
+  --dashboard-hero-stat-value-margin-top: 10px;
+  --dashboard-hero-stat-value-font-size: 25px;
+  --dashboard-hero-stat-detail-margin-top: 5px;
+  --dashboard-hero-stat-detail-font-size: 10px;
+}
+
+/* --------------------------------------------------------------------------
    Shared IconButton geometry and motion
    Visual source: demo/new-laytou.html .icon-button / .notification-dot.
    Color values remain theme-owned in theme.css.
@@ -651,6 +701,66 @@
   --panel-disabled-opacity: 0.5;
   --panel-focus-outline: 3px auto currentColor;
   --shadow-panel-component: 0 12px 34px rgba(31, 35, 28, 0.05);
+  --panel-header-gap: 14px;
+  --panel-header-padding-block: 17px;
+  --panel-header-padding-inline: 18px;
+  --panel-title-font-size: 14px;
+  --panel-title-font-weight: var(--font-weight-bold);
+  --panel-title-line-height: normal;
+  --panel-meta-font-size: 10px;
+  --panel-meta-font-weight: var(--font-weight-normal);
+  --panel-meta-line-height: normal;
+}
+
+/* --------------------------------------------------------------------------
+   Shared domain overview hero geometry
+   Visual source: demo/new-laytou.html .domain-hero.
+   -------------------------------------------------------------------------- */
+:root {
+  --domain-hero-min-height: 218px;
+  --domain-hero-padding: 28px;
+  --domain-hero-padding-mobile: 24px;
+  --domain-hero-content-max-width: 760px;
+  --domain-hero-ring-size: 330px;
+  --domain-hero-ring-top: -115px;
+  --domain-hero-ring-right: -85px;
+  --domain-hero-ring-width: 42px;
+  --domain-hero-title-margin: 18px 0 10px;
+  --domain-hero-title-font-size: 48px;
+  --domain-hero-title-font-size-compact: 32px;
+  --domain-hero-title-font-size-mobile: 30px;
+  --domain-hero-title-line-height: normal;
+  --domain-hero-description-max-width: 660px;
+  --domain-hero-description-font-size: var(--font-size-sm);
+  --domain-hero-description-line-height: 1.7;
+  --domain-hero-actions-gap: 9px;
+  --domain-hero-actions-margin-top: 24px;
+  --shadow-domain-hero: var(--shadow);
+}
+
+/* --------------------------------------------------------------------------
+   Shared submodule card geometry and summary typography
+   Visual source: demo/new-laytou.html .submodule-card / .summary-row.
+   -------------------------------------------------------------------------- */
+:root {
+  --submodule-card-gap: 12px;
+  --submodule-card-padding: 16px;
+  --radius-domain-submodule-card: 17px;
+  --submodule-card-transition: 180ms ease;
+  --submodule-card-hover-offset: -2px;
+  --submodule-card-disabled-opacity: 0.5;
+  --submodule-card-focus-outline: 3px auto currentColor;
+  --submodule-card-icon-size: 42px;
+  --submodule-card-icon-radius: var(--radius-md);
+  --submodule-card-icon-glyph-size: 18px;
+  --submodule-card-title-font-size: var(--font-size-xs);
+  --submodule-card-title-line-height: normal;
+  --submodule-card-description-margin-top: 4px;
+  --submodule-card-description-font-size: 9px;
+  --submodule-card-description-line-height: normal;
+  --submodule-card-arrow-font-size: var(--font-size-sm);
+  --summary-row-label-font-size: 10px;
+  --summary-row-value-font-size: var(--font-size-xs);
 }
 
 /* --------------------------------------------------------------------------
@@ -845,6 +955,34 @@
 }
 
 /* --------------------------------------------------------------------------
+   Dashboard continuation grid and ActivityItem geometry / typography
+   Visual source: demo/new-laytou.html .dashboard-grid / .activity-*.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --dashboard-panels-columns: minmax(0, 1.55fr) minmax(320px, 0.75fr);
+  --dashboard-panels-gap: 16px;
+  --activity-list-padding: 8px 18px 16px;
+  --activity-item-marker-column: 14px;
+  --activity-item-gap: 12px;
+  --activity-item-padding-block: 12px;
+  --activity-marker-size: 10px;
+  --activity-marker-margin-top: 2px;
+  --activity-marker-border-width: 3px;
+  --activity-marker-outline-width: 1px;
+  --activity-marker-ring-width: 2px;
+  --activity-title-font-size: 11px;
+  --activity-title-font-weight: var(--font-weight-bold);
+  --activity-title-line-height: 1.45;
+  --activity-title-letter-spacing: normal;
+  --activity-meta-margin-top: 4px;
+  --activity-meta-font-size: 9px;
+  --activity-meta-font-weight: var(--font-weight-normal);
+  --activity-meta-line-height: normal;
+  --activity-meta-letter-spacing: normal;
+}
+
+/* --------------------------------------------------------------------------
    Shared NavigationItem geometry and motion
    Visual source: demo/new-laytou.html .nav-item / .nav-icon / .nav-label.
    Color values remain theme-owned in theme.css.
@@ -894,6 +1032,7 @@
   --shell-sidebar-muted:               rgba(242, 244, 236, 0.68);
   --shell-sidebar-subtle:              rgba(242, 244, 236, 0.42);
   --shell-sidebar-hover:               rgba(255, 255, 255, 0.07);
+  --shell-sidebar-control-hover:       rgba(255, 255, 255, 0.13);
   --shell-sidebar-active:              var(--accent);
   --shell-sidebar-active-foreground:   #11130f;
   --shell-sidebar-icon-background:     rgba(255, 255, 255, 0.07);

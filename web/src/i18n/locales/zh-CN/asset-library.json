@@ -1,6 +1,44 @@
 {
   "validation": { "nameRequired": "请输入名称", "contentRequired": "请输入内容" },
   "terminology": { "representation": "表现形式", "profile": "配置档案" },
+  "overview": {
+    "hero": {
+      "eyebrow": "素材库 · DOMAIN",
+      "title": "素材库",
+      "description": "统一管理图片、视频、音频、文档及其衍生表示。",
+      "upload": "上传素材",
+      "newCollection": "新建集合"
+    },
+    "submodules": {
+      "title": "素材库 · 领域子模块",
+      "description": "左侧导航与当前领域保持一致",
+      "items": {
+        "browser": { "title": "资产浏览", "description": "浏览、筛选和预览全部素材" },
+        "collections": { "title": "素材集合", "description": "按项目或主题组织资产" },
+        "artifacts": { "title": "任务制品", "description": "查看、登记和追踪运行输出" },
+        "recycleBin": { "title": "回收站", "description": "恢复或永久删除已移除素材" }
+      }
+    },
+    "summary": {
+      "title": "领域概览",
+      "description": "面向当前模块的运行摘要",
+      "allAssets": "全部资产",
+      "addedToday": "今日新增",
+      "processing": "处理中",
+      "storageUsed": "存储占用",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "素材库 · 最近内容",
+      "description": "最近访问和更新的内容",
+      "itemMeta": "{{type}} · 更新于 {{time}}",
+      "loading": "正在加载最近素材",
+      "empty": "暂无最近素材"
+    },
+    "viewAll": "查看全部",
+    "filter": "筛选",
+    "realtime": "实时"
+  },
   "workspace": {
     "searchMode": "搜索模式", "keywordSearch": "关键词搜索", "semanticSearch": "语义搜索", "searchPlaceholder": "搜索文件名、标签或媒体内容……", "moreFilters": "更多筛选",
     "resultCount": "{{count}} 项", "selectedCount": "已选择 {{count}} 项", "cardSize": "调整素材显示尺寸", "smallerCards": "减小素材尺寸", "largerCards": "增大素材尺寸", "dimensionsOrDuration": "尺寸 / 时长", "dimensionsColumn": "宽高", "pixelCountColumn": "像素", "pixelCountValue": "{{value}} 百万像素", "durationColumn": "时长", "mediaTypeColumn": "媒体类型", "mediaFormatColumn": "媒体格式", "capacityColumn": "容量", "backup": "备份", "selectLoaded": "选择已加载的全部素材",

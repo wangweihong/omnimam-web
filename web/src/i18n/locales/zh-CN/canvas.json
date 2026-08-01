@@ -1,6 +1,78 @@
 {
   "dashboard": {
     "title": "工作台",
+    "hero": {
+      "status": "● OMNIMAM STUDIO · 本地运行正常",
+      "title": "从素材出发，组织你的全部创作能力。",
+      "description": "主页负责全局总览与快捷启动。进入任意一级领域后，左侧导航将切换为该领域的子模块，同时保留返回主页和跨领域快捷入口。",
+      "newCanvas": "新建创作画布",
+      "assets": "浏览素材库",
+      "models": "管理模型能力",
+      "stats": {
+        "assets": "今日新增 128",
+        "running": "6 个 GPU 任务",
+        "models": "33 个可用"
+      }
+    },
+    "modules": {
+      "title": "一级主模块",
+      "description": "主页侧边栏和此处保持一致，面向全局领域跳转。",
+      "customize": "自定义主页",
+      "available": "可访问",
+      "entryCount_one": "{{count}} 个入口",
+      "entryCount_other": "{{count}} 个入口",
+      "cards": {
+        "assets": { "description": "统一管理图片、视频、音频、文档及其衍生表示。" },
+        "ai-chat": { "description": "使用可见模型与助手开展多模态对话，并保留会话上下文。" },
+        "applications": { "description": "将模型能力或工作流封装为稳定、可复用的业务应用。" },
+        "task-center": { "description": "统一跟踪异步任务、DAG Flow、Worker、重试和取消。" },
+        "canvases": { "description": "在业务能力节点上组织生成、处理、分支、并发与人工确认。" },
+        "providers": { "description": "管理模型注册、能力发现、调用路由、监控与计费。" }
+      }
+    },
+    "overview": {
+      "ariaLabel": "继续工作与系统动态"
+    },
+    "recentWork": {
+      "title": "继续工作",
+      "description": "最近访问的画布、应用与素材集合",
+      "viewAll": "查看全部",
+      "ready": "就绪",
+      "progressLabel": "{{title}}进度",
+      "items": {
+        "canvas": {
+          "title": "角色一致性视频工作流",
+          "meta": "画布 · 8 分钟前编辑"
+        },
+        "application": {
+          "title": "Krea2 人像生成应用",
+          "meta": "应用 · 昨天更新"
+        },
+        "collection": {
+          "title": "2026 夏季视觉素材集",
+          "meta": "素材集合 · 346 个条目"
+        }
+      }
+    },
+    "systemActivity": {
+      "title": "系统动态",
+      "description": "关键事件与需要处理的状态",
+      "live": "实时",
+      "items": {
+        "worker": {
+          "title": "RTX 5090 D Worker 已恢复空闲",
+          "meta": "2 分钟前 · 任务中心"
+        },
+        "models": {
+          "title": "2 个模型能力需要重新验证",
+          "meta": "18 分钟前 · 模型集成"
+        },
+        "appStudio": {
+          "title": "AppStudio 应用预览环境已启动",
+          "meta": "35 分钟前 · AppStudio"
+        }
+      }
+    },
     "assetPlane": "资产平面",
     "assetMetadata": "素材元数据",
     "modelService": "模型服务",
@@ -14,6 +86,41 @@
     "roles": "角色",
     "featureFlags": "功能开关",
     "noFeatureFlags": "未返回功能开关"
+  },
+  "overview": {
+    "hero": {
+      "eyebrow": "创作画布 · DOMAIN",
+      "title": "创作画布",
+      "description": "在业务能力节点上组织生成、处理、分支、并发与人工确认。",
+      "newCanvas": "新建画布"
+    },
+    "submodules": {
+      "title": "创作画布 · 领域子模块",
+      "description": "左侧导航与当前领域保持一致",
+      "myCanvases": {
+        "title": "我的画布",
+        "description": "最近创建和参与的全部画布"
+      }
+    },
+    "summary": {
+      "title": "领域概览",
+      "description": "面向当前模块的运行摘要",
+      "totalCanvases": "画布总数",
+      "running": "运行中",
+      "runsToday": "今日执行",
+      "awaitingReview": "等待确认",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "创作画布 · 最近内容",
+      "description": "最近访问、运行和更新的内容",
+      "itemMeta": "{{visibility}} · 更新于 {{time}}",
+      "loading": "正在加载最近画布",
+      "empty": "暂无最近画布"
+    },
+    "viewAll": "查看全部",
+    "filter": "筛选",
+    "realtime": "实时"
   },
   "list": {
     "title": "画布",

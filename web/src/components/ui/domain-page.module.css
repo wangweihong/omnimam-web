@@ -1,0 +1,118 @@
+@layer components {
+  .root {
+    min-width: 0;
+  }
+
+  .assets {
+    --domain-hero-gradient: var(--domain-hero-gradient-assets);
+  }
+
+  .canvas {
+    --domain-hero-gradient: var(--domain-hero-gradient-canvas);
+  }
+
+  .apps {
+    --domain-hero-gradient: var(--domain-hero-gradient-apps);
+  }
+
+  .models {
+    --domain-hero-gradient: var(--domain-hero-gradient-models);
+  }
+
+  .tasks {
+    --domain-hero-gradient: var(--domain-hero-gradient-tasks);
+  }
+
+  .agents {
+    --domain-hero-gradient: var(--domain-hero-gradient-agents);
+  }
+
+  .appstudio {
+    --domain-hero-gradient: var(--domain-hero-gradient-appstudio);
+  }
+
+  .system {
+    --domain-hero-gradient: var(--domain-hero-gradient-system);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--domain-hero-actions-gap);
+    margin-top: var(--domain-hero-actions-margin-top);
+  }
+
+  .actions > [data-variant="outline"] {
+    --button-ghost-background: var(--domain-hero-action-background);
+    --button-ghost-hover-background: var(--domain-hero-action-hover-background);
+    --button-ghost-foreground: var(--domain-hero-foreground);
+    --line: var(--domain-hero-action-border);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 0.8fr);
+    gap: 16px;
+    margin-top: 18px;
+  }
+
+  .submoduleGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .summaryList {
+    padding: 17px 18px;
+  }
+
+  .summaryRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--summary-row-border);
+  }
+
+  .summaryRow:last-child {
+    border-bottom: 0;
+  }
+
+  .summaryLabel {
+    color: var(--summary-row-muted-foreground);
+    font-size: var(--summary-row-label-font-size);
+  }
+
+  .summaryValue {
+    font-size: var(--summary-row-value-font-size);
+  }
+
+  .recentPanel {
+    margin-top: 26px;
+  }
+
+  .recentList {
+    display: grid;
+  }
+
+  .recentState {
+    padding: 24px 18px;
+    color: var(--panel-meta-foreground);
+    font-size: var(--panel-meta-font-size);
+    text-align: center;
+  }
+
+  @media (max-width: 920px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .submoduleGrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

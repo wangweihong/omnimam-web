@@ -1,6 +1,78 @@
 {
   "dashboard": {
     "title": "Dashboard",
+    "hero": {
+      "status": "● OMNIMAM STUDIO · LOCAL SYSTEM HEALTHY",
+      "title": "Start with assets. Orchestrate every creative capability.",
+      "description": "The home page provides a global overview and fast launch points. Entering a domain replaces the sidebar with its submodules while preserving home and cross-domain shortcuts.",
+      "newCanvas": "New Creative Canvas",
+      "assets": "Browse Asset Library",
+      "models": "Manage Model Capabilities",
+      "stats": {
+        "assets": "128 added today",
+        "running": "6 GPU tasks",
+        "models": "33 available"
+      }
+    },
+    "modules": {
+      "title": "Primary Domains",
+      "description": "The home sidebar mirrors these cards for global domain navigation.",
+      "customize": "Customize Home",
+      "available": "Accessible",
+      "entryCount_one": "{{count}} entry",
+      "entryCount_other": "{{count}} entries",
+      "cards": {
+        "assets": { "description": "Manage images, video, audio, documents and their derived representations in one place." },
+        "ai-chat": { "description": "Work with visible models and assistants in multimodal conversations while preserving context." },
+        "applications": { "description": "Package model capabilities or workflows into stable, reusable business applications." },
+        "task-center": { "description": "Track asynchronous tasks, DAG flows, workers, retries and cancellation in one place." },
+        "canvases": { "description": "Organize generation, processing, branches, concurrency and human review with capability nodes." },
+        "providers": { "description": "Manage model registration, capability discovery, routing, monitoring and billing." }
+      }
+    },
+    "overview": {
+      "ariaLabel": "Continue working and system activity"
+    },
+    "recentWork": {
+      "title": "Continue Working",
+      "description": "Recently opened canvases, applications and collections",
+      "viewAll": "View All",
+      "ready": "Ready",
+      "progressLabel": "{{title}} progress",
+      "items": {
+        "canvas": {
+          "title": "Character Consistency Video Workflow",
+          "meta": "Canvas · edited 8 minutes ago"
+        },
+        "application": {
+          "title": "Krea2 Portrait Application",
+          "meta": "Application · updated yesterday"
+        },
+        "collection": {
+          "title": "2026 Summer Visual Collection",
+          "meta": "Collection · 346 items"
+        }
+      }
+    },
+    "systemActivity": {
+      "title": "System Activity",
+      "description": "Important events and states requiring attention",
+      "live": "Live",
+      "items": {
+        "worker": {
+          "title": "RTX 5090 D Worker is idle again",
+          "meta": "2 minutes ago · Task Center"
+        },
+        "models": {
+          "title": "2 model capabilities require revalidation",
+          "meta": "18 minutes ago · Model Integration"
+        },
+        "appStudio": {
+          "title": "AppStudio preview environment started",
+          "meta": "35 minutes ago · AppStudio"
+        }
+      }
+    },
     "assetPlane": "Asset Plane",
     "assetMetadata": "Asset metadata",
     "modelService": "Model Services",
@@ -14,6 +86,41 @@
     "roles": "Roles",
     "featureFlags": "Feature Flags",
     "noFeatureFlags": "No feature flags returned"
+  },
+  "overview": {
+    "hero": {
+      "eyebrow": "CREATIVE CANVAS · DOMAIN",
+      "title": "Creative Canvas",
+      "description": "Compose generation, processing, branching, concurrency and human review with business-level nodes.",
+      "newCanvas": "New Canvas"
+    },
+    "submodules": {
+      "title": "Creative Canvas · Submodules",
+      "description": "The sidebar stays aligned with the current domain",
+      "myCanvases": {
+        "title": "My Canvases",
+        "description": "Recently created and joined canvases"
+      }
+    },
+    "summary": {
+      "title": "Domain Overview",
+      "description": "Operational summary for the current domain",
+      "totalCanvases": "Canvases",
+      "running": "Running",
+      "runsToday": "Runs Today",
+      "awaitingReview": "Awaiting Review",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "Creative Canvas · Recent Content",
+      "description": "Recently opened, executed and updated content",
+      "itemMeta": "{{visibility}} · Updated {{time}}",
+      "loading": "Loading recent canvases",
+      "empty": "No recent canvases"
+    },
+    "viewAll": "View All",
+    "filter": "Filter",
+    "realtime": "Live"
   },
   "list": {
     "title": "Canvases",

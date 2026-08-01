@@ -1,0 +1,75 @@
+@layer components {
+  .root {
+    position: relative;
+    min-height: var(--domain-hero-min-height);
+    overflow: hidden;
+    padding: var(--domain-hero-padding);
+    color: var(--domain-hero-foreground);
+    background: var(--domain-hero-overlay), var(--domain-hero-gradient);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-domain-hero);
+    font-family: var(--font-ui);
+  }
+
+  .root::after {
+    position: absolute;
+    top: var(--domain-hero-ring-top);
+    right: var(--domain-hero-ring-right);
+    width: var(--domain-hero-ring-size);
+    height: var(--domain-hero-ring-size);
+    content: "";
+    border: var(--domain-hero-ring-width) solid var(--domain-hero-ring-border);
+    border-radius: var(--radius-full);
+  }
+
+  .content {
+    position: relative;
+    z-index: var(--z-index-raised);
+    max-width: var(--domain-hero-content-max-width);
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dashboard-hero-eyebrow-gap);
+    padding: var(--dashboard-hero-eyebrow-padding);
+    color: var(--dashboard-hero-eyebrow-foreground);
+    background: var(--dashboard-hero-eyebrow-background);
+    border: 1px solid var(--dashboard-hero-eyebrow-border);
+    border-radius: var(--radius-full);
+    font-size: var(--dashboard-hero-eyebrow-font-size);
+    font-weight: var(--dashboard-hero-eyebrow-font-weight);
+    letter-spacing: var(--dashboard-hero-eyebrow-letter-spacing);
+  }
+
+  .title {
+    margin: var(--domain-hero-title-margin);
+    font-size: var(--domain-hero-title-font-size);
+    line-height: var(--domain-hero-title-line-height);
+    letter-spacing: 0;
+  }
+
+  .description {
+    max-width: var(--domain-hero-description-max-width);
+    margin: 0;
+    color: var(--domain-hero-description-foreground);
+    font-size: var(--domain-hero-description-font-size);
+    line-height: var(--domain-hero-description-line-height);
+  }
+
+  @media (max-width: 920px) {
+    .title {
+      font-size: var(--domain-hero-title-font-size-compact);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .root {
+      padding: var(--domain-hero-padding-mobile);
+    }
+
+    .title {
+      font-size: var(--domain-hero-title-font-size-mobile);
+    }
+  }
+}
