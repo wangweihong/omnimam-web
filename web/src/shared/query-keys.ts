@@ -31,6 +31,11 @@ export const queryKeys = {
     root: ["application-runs"] as const,
     detail: (id: string) => ["application-runs", id] as const
   },
+  applications: {
+    root: ["applications"] as const,
+    lists: ["applications", "list"] as const,
+    detail: (id: string) => ["applications", id] as const
+  },
   workflowTestRuns: {
     root: ["workflow-test-runs"] as const,
     detail: (id: string) => ["workflow-test-runs", id] as const

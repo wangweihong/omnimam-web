@@ -10,7 +10,7 @@
 
 迁移必须一次只处理一个全局布局、公共组件、页面、弹窗或页面区域。阶段 7 的领域顺序固定为：素材库、创作画布、应用中心、任务中心；每个领域内部按“领域概览 → 列表页 → 详情页 → 创建/编辑页 → 弹窗与抽屉 → 空状态 → 加载状态 → 错误状态”推进，完成一个领域后再进入下一个领域。本文后续旧阶段描述如与本节冲突，以本节和用户最新指令为准。
 
-当前进度：通用领域页已收敛为共享 `DomainPage` 组件体系，包含 `DomainHero`、`DomainActions`、`SubmoduleGrid`、`DomainSummary` 和 `RecentContent`；素材库 `/assets` 与创作画布 `/canvases/overview` 已接入同一套结构和 CSS。App Shell 侧栏已按 Demo 拆分为两种信息架构：首页只显示权限可见的一级领域入口与领域解释，领域内显示返回主页、同领域子模块和跨领域快捷入口，不再使用首页分组展开或折叠态 flyout。其余业务领域页面尚未迁移，后续必须逐页接入共享领域页，不得复制领域页或侧栏样式。首页 PR 5.4“系统动态”已按 Demo 完成动态列表、状态点、时间信息和实时标签迁移；首页其他视觉单元保持不动。
+当前进度：通用领域页已收敛为共享 `DomainPage` 组件体系，包含 `DomainHero`、`DomainActions`、`SubmoduleGrid`、`DomainSummary` 和 `RecentContent`；素材库 `/assets`、创作画布 `/canvases/overview` 与应用中心 `/applications/overview` 已接入同一套结构和 CSS。应用中心概览复用正式 `list_applications` 数据，只展示契约可以支持的真实总数与最近应用；没有聚合接口的指标保持不可用，不使用 Demo 假数据。App Shell 侧栏已按 Demo 拆分为两种信息架构：首页只显示权限可见的一级领域入口与领域解释，领域内显示返回主页、同领域子模块和跨领域快捷入口，不再使用首页分组展开或折叠态 flyout。其余业务领域页面尚未迁移，后续必须逐页接入共享领域页，不得复制领域页或侧栏样式。首页 PR 5.4“系统动态”已按 Demo 完成动态列表、状态点、时间信息和实时标签迁移；首页其他视觉单元保持不动。
 
 ## 1. 执行摘要
 
@@ -121,6 +121,7 @@ web/src/
 | `/assets` | `Assets` | `asset.read` | `asset.create` 决定写入能力 | AI 工作空间 |
 | `/ai-chat` | `AIChat` | FeatureFlag `ai_chat_system` | 同一 FeatureFlag 决定可写 | AI 工作空间 |
 | `/applications` | 重定向 `/applications/apps` | 应用平台权限集合 | 分组默认入口 | 管理后台 |
+| `/applications/overview` | `ApplicationOverview` | 应用平台权限集合 | Demo 领域概览与现有子模块入口 | 管理后台 |
 | `/applications/apps` | `ApplicationPlatform(applications)` | 应用平台权限集合 | 应用列表、详情和运行 | 管理后台 |
 | `/applications/templates` | `ApplicationPlatform(templates)` | 模板或管理员权限 | 模板列表和创建 | 管理后台 |
 | `/applications/templates/:templateId` | `ApplicationTemplateDetail` | 继承应用平台入口语义 | 模板详情 | 管理后台 |

@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Activity,
   Boxes,
@@ -338,6 +338,7 @@ export function ApplicationRunDetail() {
 function ApplicationsPage() {
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [state, setState] = useState<ListState>({ pageNum: 0, pageSize: defaultPageSize, keyword: "" });
   const [applications, setApplications] = useState<Application[]>([]);
   const [total, setTotal] = useState(0);
@@ -390,6 +391,15 @@ function ApplicationsPage() {
   useEffect(() => {
     void load();
   }, [state.pageNum, state.pageSize, visibility, runEnabled]);
+
+  useEffect(() => {
+    if (searchParams.get("create") !== "1") return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("create");
+    setSearchParams(next, { replace: true });
+    setDialogError(null);
+    setDialog("create");
+  }, [searchParams, setSearchParams]);
 
   function refreshFirstPage() {
     if (state.pageNum === 0) void load(0);

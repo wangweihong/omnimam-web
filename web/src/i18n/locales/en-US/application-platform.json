@@ -1,4 +1,46 @@
 {
+  "overview": {
+    "hero": {
+      "eyebrow": "APPLICATION HUB · DOMAIN",
+      "title": "Application Hub",
+      "description": "Package model capabilities or workflows as stable, reusable business applications.",
+      "newApplication": "New Application"
+    },
+    "submodules": {
+      "title": "Application Hub · Submodules",
+      "description": "The sidebar stays aligned with the current domain",
+      "items": {
+        "applications": { "title": "Applications", "description": "Manage published and draft applications" },
+        "templates": { "title": "Application Templates", "description": "Manage application capability, parameter, and output blueprints" },
+        "workflows": { "title": "Workflows", "description": "Manage workflow definitions that can become applications" },
+        "capabilities": { "title": "Provider Capabilities", "description": "Review available providers, models, and operations" },
+        "engines": { "title": "Execution Engines", "description": "Manage execution accounts and runtime environments" }
+      }
+    },
+    "summary": {
+      "title": "Domain Overview",
+      "description": "A live summary for this domain",
+      "allApplications": "Applications",
+      "published": "Published",
+      "drafts": "Drafts",
+      "runsToday": "Runs Today",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "Application Hub · Recent Content",
+      "description": "Recently opened, published, and updated content",
+      "itemMeta": "{{visibility}} · {{status}} · Updated {{time}}",
+      "loading": "Loading recent applications",
+      "loadFailed": "Unable to load recent applications",
+      "empty": "No recent applications",
+      "restricted": "Application access is not available for this account"
+    },
+    "visibility": { "private": "Private application", "global": "Global application" },
+    "status": { "published": "Published", "draft": "Draft" },
+    "viewAll": "View All",
+    "filter": "Filter",
+    "realtime": "Live"
+  },
   "validation": {
     "semanticVersion": "Enter a valid semantic version, for example 1.0.0",
     "required": "Required",

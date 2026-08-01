@@ -24,6 +24,7 @@ import { CanvasOverview } from "./pages/CanvasOverview";
 import { CanvasEditor } from "./pages/CanvasEditor";
 import { AIChat } from "./pages/AIChat";
 import { ApplicationDetail, ApplicationEngineDetail, ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
+import { ApplicationOverview } from "./pages/ApplicationOverview";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
 import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
 import brandMark from "./assets/brand/omnimam-mark.webp";
@@ -93,6 +94,7 @@ const navItems: NavEntry[] = [
     permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"],
     basePath: "/applications",
     children: [
+      { type: "item", path: "/applications/overview", labelKey: "nav.applicationOverview", descriptionKey: "navDescriptions.applicationOverview", icon: LayoutDashboard, permission: ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run", "aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage", "aiapp.comfyui_workflow.read", "aiapp.provider_capability.read"] },
       { type: "item", path: "/applications/provider-capabilities", labelKey: "nav.providerCapabilities", descriptionKey: "navDescriptions.providerCapabilities", icon: Workflow, permission: "aiapp.provider_capability.read" },
       { type: "item", path: "/applications/workflows", labelKey: "nav.workflows", descriptionKey: "navDescriptions.workflows", icon: GitBranch, permission: "aiapp.comfyui_workflow.read" },
       { type: "item", path: "/applications/templates", labelKey: "nav.templates", descriptionKey: "navDescriptions.templates", icon: FileCode2, permission: "aiapp.application.manage" },
@@ -462,7 +464,7 @@ function AuthenticatedApp() {
               <div className="workspace-heading breadcrumb">
                 <span>OmniMAM</span>
                 <span aria-hidden="true">/</span>
-                {location.pathname === "/assets" || location.pathname === "/canvases/overview"
+                {location.pathname === "/assets" || location.pathname === "/applications/overview" || location.pathname === "/canvases/overview"
                   ? <strong className="workspace-title">{workspaceHeader.title}</strong>
                   : <h1 className="workspace-title">{workspaceHeader.title}</h1>}
                 {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
@@ -533,6 +535,14 @@ function AuthenticatedApp() {
             <Route path="/assets/recycle-bin" element={<RecycleBinPage permissions={assetPermissions} />} />
             <Route path="/ai-chat" element={<AIChat canWrite={featureEnabled(me?.feature_flags, "ai_chat_system")} />} />
             <Route path="/applications" element={<Navigate to="/applications/apps" replace />} />
+            <Route path="/applications/overview" element={<ApplicationOverview
+              canManageApplications={hasPermission(me, "aiapp.application.manage")}
+              canManageTemplates={hasPermission(me, "aiapp.application.manage")}
+              canReadApplications={hasNavPermission(me, ["aiapp.application.read", "aiapp.application.manage", "aiapp.application.run"])}
+              canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")}
+              canReadEngines={hasNavPermission(me, ["aiapp.engine_instance.read", "aiapp.engine_instance.manage", "aiapp.engine_binding.manage"])}
+              canReadWorkflows={hasPermission(me, "aiapp.comfyui_workflow.read")}
+            />} />
             <Route path="/applications/provider-capabilities" element={<ProviderCapabilities />} />
             <Route path="/applications/provider-capabilities/:providerCapabilityId" element={<ProviderCapabilityDetail />} />
             <Route path="/applications/apps" element={<ApplicationPlatform viewMode="applications" />} />
@@ -680,6 +690,9 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "workflow",
       fullscreenAvailable: true
     };
+  }
+  if (pathname === "/applications/overview") {
+    return { title: translate("nav.applications"), layoutMode: "management" };
   }
   if (pathname.startsWith("/applications/workflows/")) {
     return { title: path("nav.applications", "nav.workflows", "shell.details"), layoutMode: "management" };

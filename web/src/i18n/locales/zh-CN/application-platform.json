@@ -1,4 +1,46 @@
 {
+  "overview": {
+    "hero": {
+      "eyebrow": "应用中心 · DOMAIN",
+      "title": "应用中心",
+      "description": "将模型能力或工作流封装为稳定、可复用的业务应用。",
+      "newApplication": "新建应用"
+    },
+    "submodules": {
+      "title": "应用中心 · 领域子模块",
+      "description": "左侧导航与当前领域保持一致",
+      "items": {
+        "applications": { "title": "应用列表", "description": "管理全部已发布与草稿应用" },
+        "templates": { "title": "应用模板", "description": "管理应用能力、参数和输出蓝图" },
+        "workflows": { "title": "工作流", "description": "管理可转换为应用的工作流定义" },
+        "capabilities": { "title": "服务提供方能力", "description": "查看可用服务、模型和操作能力" },
+        "engines": { "title": "执行引擎", "description": "管理真实执行账号和运行环境" }
+      }
+    },
+    "summary": {
+      "title": "领域概览",
+      "description": "面向当前模块的运行摘要",
+      "allApplications": "全部应用",
+      "published": "已发布",
+      "drafts": "草稿",
+      "runsToday": "今日运行",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "应用中心 · 最近内容",
+      "description": "最近访问、发布和更新的内容",
+      "itemMeta": "{{visibility}} · {{status}} · 更新于 {{time}}",
+      "loading": "正在加载最近应用",
+      "loadFailed": "最近应用加载失败",
+      "empty": "暂无最近应用",
+      "restricted": "当前账号无权查看应用"
+    },
+    "visibility": { "private": "私有应用", "global": "全局应用" },
+    "status": { "published": "已发布", "draft": "草稿" },
+    "viewAll": "查看全部",
+    "filter": "筛选",
+    "realtime": "实时"
+  },
   "validation": {
     "semanticVersion": "请输入合法语义版本，例如 1.0.0",
     "required": "必填",
