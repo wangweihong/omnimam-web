@@ -1,5 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { parseUserEvent } from "./realtime-provider";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseUserEvent, RealtimeProvider, useRealtime } from "./realtime-provider";
+
+const realtimeApi = vi.hoisted(() => ({
+  getSyncState: vi.fn(),
+  listEvents: vi.fn(),
+}));
+
+const realtimeTransport = vi.hoisted(() => ({
+  fetchEventSource: vi.fn(),
+}));
+
+vi.mock("../api/generated/sse-client", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/generated/sse-client")>(),
+  get_current_user_event_sync_state: realtimeApi.getSyncState,
+  list_current_user_events: realtimeApi.listEvents,
+}));
+
+vi.mock("@microsoft/fetch-event-source", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@microsoft/fetch-event-source")>(),
+  fetchEventSource: realtimeTransport.fetchEventSource,
+}));
 
 const valid = {
   event_id: 7,
@@ -12,6 +35,16 @@ const valid = {
   atomic_task_id: "task-1",
   payload: { status: "RUNNING", progress: 0.5 }
 };
+
+beforeEach(() => {
+  sessionStorage.clear();
+  realtimeApi.getSyncState.mockReset();
+  realtimeApi.listEvents.mockReset();
+  realtimeTransport.fetchEventSource.mockReset();
+  realtimeTransport.fetchEventSource.mockResolvedValue(undefined);
+});
+
+afterEach(cleanup);
 
 describe("parseUserEvent", () => {
   it("accepts a matching v1 business event", () => {
@@ -65,5 +98,37 @@ describe("parseUserEvent", () => {
     };
     expect(parseUserEvent({ id: "10", event: notificationEvent.event_type, data: JSON.stringify(notificationEvent) }))
       .toMatchObject({ event_type: "notification.updated", notification_id: "notification-1", aggregate_version: 5 });
+  });
+});
+
+describe("RealtimeProvider resync", () => {
+  it("clears a stale persisted cursor and refreshes active queries once when the new cursor is zero", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const refetchQueries = vi.spyOn(queryClient, "refetchQueries").mockResolvedValue();
+    sessionStorage.setItem("sse:client-instance-id", "client-1");
+    sessionStorage.setItem("sse:last-event-id:user-1:client-1", "42");
+    realtimeApi.getSyncState.mockResolvedValue({
+      latest_event_id: 0,
+      earliest_available_event_id: 0,
+      retention_seconds: 86_400,
+      server_time: "2026-08-01T00:00:00Z",
+    });
+    realtimeApi.listEvents.mockResolvedValue({ total: 0, items: [] });
+
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(RealtimeProvider, { children, enabled: true, userId: "user-1" }),
+    );
+    const { result } = renderHook(() => useRealtime(), { wrapper });
+
+    await act(async () => result.current.resync());
+
+    expect(result.current.lastEventId).toBe(0);
+    expect(sessionStorage.getItem("sse:last-event-id:user-1:client-1")).toBeNull();
+    expect(invalidateQueries).toHaveBeenCalledTimes(1);
+    expect(invalidateQueries).toHaveBeenCalledWith();
+    expect(refetchQueries).not.toHaveBeenCalled();
   });
 });

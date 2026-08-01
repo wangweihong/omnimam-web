@@ -69,6 +69,33 @@ describe("AssetMediaViewer", () => {
     await waitFor(() => expect(scale).not.toHaveTextContent("100%"));
   });
 
+  it("fits an image to the preview viewport instead of only centering at 100%", async () => {
+    const { container } = renderViewer(detail("image", "poster.png"));
+    const wrapper = container.querySelector(".asset-image-transform") as HTMLDivElement;
+    const content = container.querySelector(".asset-image-transform-content") as HTMLDivElement;
+    const image = content.querySelector("img") as HTMLImageElement;
+
+    Object.defineProperties(wrapper, {
+      offsetWidth: { configurable: true, value: 800 },
+      offsetHeight: { configurable: true, value: 600 },
+    });
+    Object.defineProperties(content, {
+      offsetWidth: { configurable: true, value: 800 },
+      offsetHeight: { configurable: true, value: 1200 },
+    });
+    Object.defineProperties(image, {
+      offsetWidth: { configurable: true, value: 800 },
+      offsetHeight: { configurable: true, value: 1200 },
+    });
+    vi.spyOn(wrapper, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 1200));
+    vi.spyOn(image, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 1200));
+
+    fireEvent.click(screen.getByRole("button", { name: "Fit to window" }));
+
+    await waitFor(() => expect(screen.getByRole("status", { name: "Current zoom: 50%" })).toBeInTheDocument());
+  });
+
   it("renders real video controls while keeping advanced tools disabled", async () => {
     const onEnterEdit = vi.fn();
     const { container } = renderViewer(detail("video", "preview.mp4"), "/media/example", onEnterEdit);

@@ -87,7 +87,6 @@ export function RealtimeProvider({ children, enabled, userId }: RealtimeProvider
     try {
       const boundary = unwrapSyncState(await get_current_user_event_sync_state());
       await queryClient.invalidateQueries();
-      await queryClient.refetchQueries({ type: "active" });
       aggregateVersions.current.clear();
       terminalAtomicTasks.current.clear();
       processedEventId.current = boundary.latest_event_id;
@@ -104,9 +103,11 @@ export function RealtimeProvider({ children, enabled, userId }: RealtimeProvider
       bufferedEvents.current = [];
       const lastReplayItem = replay.items[replay.items.length - 1];
       const cursor = lastReplayItem?.event_id ?? boundary.latest_event_id;
+      setLastEventId(cursor);
       if (cursor > 0) {
-        setLastEventId(cursor);
         sessionStorage.setItem(cursorKey, String(cursor));
+      } else {
+        sessionStorage.removeItem(cursorKey);
       }
       setState("connected");
       needsRecoverySync.current = false;

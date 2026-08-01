@@ -89,6 +89,7 @@ function AssetImageViewer({ detail, url, onEnterEdit }: {
   url: string;
   onEnterEdit?: () => void;
 }) {
+  const imageRef = useRef<HTMLImageElement>(null);
   const [scale, setScale] = useState(1);
   const scalePercent = Math.round(scale * 100);
 
@@ -106,7 +107,7 @@ function AssetImageViewer({ detail, url, onEnterEdit }: {
         {({ zoomIn, zoomOut, resetTransform, centerView }) => (
           <div className="asset-image-viewer-grid">
             <TransformComponent wrapperClass="asset-image-transform" contentClass="asset-image-transform-content">
-              <img src={url} alt={detail.asset.display_name} />
+              <img ref={imageRef} src={url} alt={detail.asset.display_name} />
             </TransformComponent>
             <div className="asset-image-tools">
               <ViewerToolButton label={i18nText("workspace.zoomOut", {}, "asset-library")} onClick={() => zoomOut()}><Minus /></ViewerToolButton>
@@ -115,7 +116,9 @@ function AssetImageViewer({ detail, url, onEnterEdit }: {
               </output>
               <ViewerToolButton label={i18nText("workspace.zoomIn", {}, "asset-library")} onClick={() => zoomIn()}><ZoomIn /></ViewerToolButton>
               <ViewerToolButton label={i18nText("workspace.originalSize", {}, "asset-library")} onClick={() => resetTransform()}><RotateCcw /></ViewerToolButton>
-              <ViewerToolButton label={i18nText("workspace.fitWindow", {}, "asset-library")} onClick={() => centerView(1)}><Maximize2 /></ViewerToolButton>
+              <ViewerToolButton label={i18nText("workspace.fitWindow", {}, "asset-library")} onClick={() => fitImageToWindow(imageRef.current, centerView)}>
+                <Maximize2 />
+              </ViewerToolButton>
               {onEnterEdit ? (
                 <ViewerToolButton label={i18nText("workspace.enterEditorMode", {}, "asset-library")} onClick={onEnterEdit}>
                   <FilePenLine />
@@ -127,6 +130,25 @@ function AssetImageViewer({ detail, url, onEnterEdit }: {
       </TransformWrapper>
     </div>
   );
+}
+
+function fitImageToWindow(
+  image: HTMLImageElement | null,
+  centerView: (scale?: number, animationTime?: number) => void,
+) {
+  const wrapper = image?.closest<HTMLElement>(".asset-image-transform");
+  const imageWidth = image?.offsetWidth ?? 0;
+  const imageHeight = image?.offsetHeight ?? 0;
+  const wrapperWidth = wrapper?.offsetWidth ?? 0;
+  const wrapperHeight = wrapper?.offsetHeight ?? 0;
+
+  if (!imageWidth || !imageHeight || !wrapperWidth || !wrapperHeight) {
+    centerView(1);
+    return;
+  }
+
+  const fitScale = Math.min(1, wrapperWidth / imageWidth, wrapperHeight / imageHeight);
+  centerView(fitScale);
 }
 
 function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
