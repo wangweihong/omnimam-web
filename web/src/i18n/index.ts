@@ -20,7 +20,8 @@ import enNotificationCenter from "./locales/en-US/notification-center.json";
 import type { LanguagePreference, SupportedLocale, TranslationNamespace } from "./types";
 import { isSupportedLocale } from "./types";
 
-export const languageStorageKey = "omnimam-ui-language";
+export const languageStorageKey = "omnimam-language";
+const legacyLanguageStorageKey = "omnimam-ui-language";
 
 const resources = {
   "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement, "notification-center": zhNotificationCenter },
@@ -38,8 +39,14 @@ export function detectBrowserLocale(): SupportedLocale {
 
 function readPreference(): LanguagePreference {
   if (typeof window === "undefined") return "system";
-  const value = window.localStorage.getItem(languageStorageKey);
-  return value === "zh-CN" || value === "en-US" || value === "system" ? value : "system";
+  const stored = window.localStorage.getItem(languageStorageKey);
+  if (stored === "zh-CN" || stored === "en-US" || stored === "system") return stored;
+  const legacy = window.localStorage.getItem(legacyLanguageStorageKey);
+  if (legacy === "zh-CN" || legacy === "en-US" || legacy === "system") {
+    window.localStorage.setItem(languageStorageKey, legacy);
+    return legacy;
+  }
+  return "system";
 }
 
 const initialPreference = readPreference();

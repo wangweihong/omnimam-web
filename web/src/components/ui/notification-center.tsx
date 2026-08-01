@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import type { Notification } from "@/shared/api/generated/notification-center-client";
 import { Button } from "./button";
+import { IconButton, IconButtonIndicator } from "./icon-button";
 import {
   Dialog,
   DialogClose,
@@ -43,7 +44,7 @@ import pageStyles from "./notification-center-page.module.css";
 
 export { NotificationCenterProvider };
 
-export function NotificationCenterBell({ canManage }: { canManage: boolean }) {
+export function NotificationCenterBell({ canManage, className }: { canManage: boolean; className?: string }) {
   const { t } = useTranslation("notification-center");
   const navigate = useNavigate();
   const center = useNotificationCenter();
@@ -64,13 +65,13 @@ export function NotificationCenterBell({ canManage }: { canManage: boolean }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
-            <Button className={styles.bellButton} variant="ghost" size="icon-lg" aria-label={t("bell")}>
+            <IconButton className={cn(styles.bellButton, className)} label={t("bell")} tooltip={false}>
               <Bell />
               {center.unreadCount > 0 ? (
                 <span className={styles.badge}>{center.unreadCount > 99 ? "99+" : center.unreadCount}</span>
               ) : null}
-              {center.criticalCount > 0 ? <span className={styles.criticalDot} aria-hidden="true" /> : null}
-            </Button>
+              {center.criticalCount > 0 ? <IconButtonIndicator /> : null}
+            </IconButton>
           </DialogTrigger>
         </TooltipTrigger>
         <TooltipContent>{t("bell")}</TooltipContent>

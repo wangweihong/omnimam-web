@@ -1,0 +1,204 @@
+@layer components {
+  .overlay {
+    z-index: var(--modal-z-index);
+    color: var(--modal-overlay-foreground);
+    background: var(--modal-overlay-background);
+    backdrop-filter: blur(var(--modal-overlay-blur));
+    animation-duration: var(--modal-overlay-transition-duration);
+    animation-timing-function: var(--modal-overlay-transition-easing);
+    animation-fill-mode: both;
+  }
+
+  .overlay[data-state="open"] {
+    animation-name: modal-overlay-open;
+  }
+
+  .overlay[data-state="closed"] {
+    animation-name: modal-overlay-closed;
+  }
+
+  .content {
+    top: 50%;
+    left: 50%;
+    z-index: var(--modal-z-index);
+    width: min(var(--modal-width), calc(100vw - var(--modal-viewport-inline-gap)));
+    max-height: calc(100vh - var(--modal-viewport-block-gap));
+    overflow: auto;
+    padding: 0;
+    color: var(--modal-foreground);
+    font-family: var(--font-ui);
+    font-size: var(--modal-base-font-size);
+    background: var(--modal-background);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--radius-modal);
+    box-shadow: var(--shadow-modal);
+    transform: translate(-50%, -50%);
+    animation-fill-mode: both;
+  }
+
+  .content[data-state="open"] {
+    animation-name: modal-content-fade-open, modal-content-transform-open;
+    animation-duration: var(--modal-overlay-transition-duration), var(--modal-content-transition-duration);
+    animation-timing-function: var(--modal-overlay-transition-easing), var(--modal-content-transition-easing);
+  }
+
+  .content[data-state="closed"] {
+    animation-name: modal-content-fade-closed, modal-content-transform-closed;
+    animation-duration: var(--modal-overlay-transition-duration), var(--modal-content-transition-duration);
+    animation-timing-function: var(--modal-overlay-transition-easing), var(--modal-content-transition-easing);
+  }
+
+  .content[data-disabled="true"] {
+    opacity: var(--modal-disabled-opacity);
+    transform: translate(-50%, -50%);
+    animation: none;
+  }
+
+  .header {
+    min-height: var(--modal-header-min-height);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--modal-header-gap);
+    padding: var(--modal-header-padding);
+    border-bottom: 1px solid var(--modal-header-border);
+  }
+
+  .title {
+    display: block;
+    margin: 0;
+    color: var(--modal-foreground);
+    font-size: var(--modal-title-font-size);
+    font-weight: var(--modal-title-font-weight);
+    letter-spacing: var(--modal-title-letter-spacing);
+    line-height: var(--modal-title-line-height);
+  }
+
+  .description {
+    display: block;
+    margin: var(--modal-description-margin-top) 0 0;
+    color: var(--modal-description-foreground);
+    font-size: var(--modal-description-font-size);
+    font-weight: var(--modal-description-font-weight);
+    letter-spacing: var(--modal-description-letter-spacing);
+    line-height: var(--modal-description-line-height);
+  }
+
+  .close {
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
+    flex: 0 0 var(--modal-close-size);
+    padding: var(--modal-close-padding);
+    color: var(--modal-close-foreground);
+    font-family: var(--font-ui);
+    font-size: var(--modal-close-font-size);
+    line-height: var(--modal-close-line-height);
+    background: var(--modal-close-background);
+    border: 1px solid var(--modal-close-border);
+    border-radius: var(--radius-modal-close);
+    cursor: pointer;
+    transition: var(--modal-close-transition);
+  }
+
+  .close:hover,
+  .close:active {
+    color: var(--modal-close-hover-foreground);
+    background: var(--modal-close-hover-background);
+    transform: rotate(var(--modal-close-hover-rotation));
+  }
+
+  .close:focus-visible {
+    outline: var(--modal-focus-outline);
+    outline-offset: var(--modal-focus-outline-offset);
+  }
+
+  .close:disabled {
+    color: var(--modal-close-foreground);
+    background: var(--modal-close-background);
+    cursor: not-allowed;
+    opacity: var(--modal-disabled-opacity);
+    transform: none;
+  }
+
+  .visual {
+    padding: var(--modal-visual-padding);
+  }
+
+  .visual > img {
+    width: 100%;
+    max-height: var(--modal-visual-max-height);
+    display: block;
+    object-fit: contain;
+    border-radius: var(--radius-modal-visual);
+    background: var(--modal-visual-background);
+    box-shadow: var(--shadow-modal-visual);
+  }
+
+  .footer {
+    padding: var(--modal-footer-padding);
+    color: var(--modal-footer-foreground);
+    font-size: var(--modal-footer-font-size);
+    letter-spacing: var(--modal-footer-letter-spacing);
+    line-height: var(--modal-footer-line-height);
+    text-align: center;
+    text-transform: lowercase;
+  }
+
+  .footer > * {
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .content {
+      width: calc(100vw - var(--modal-viewport-inline-gap-mobile));
+      max-height: calc(100vh - var(--modal-viewport-block-gap-mobile));
+      border-radius: var(--radius-modal-mobile);
+    }
+
+    .header {
+      padding-left: var(--modal-header-padding-left-mobile);
+    }
+
+    .visual {
+      padding: var(--modal-visual-padding-mobile);
+    }
+
+    .visual > img {
+      border-radius: var(--radius-modal-visual-mobile);
+    }
+
+    .footer {
+      padding-bottom: var(--modal-footer-padding-bottom-mobile);
+    }
+  }
+}
+
+@keyframes modal-overlay-open {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-overlay-closed {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modal-content-fade-open {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-content-fade-closed {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modal-content-transform-open {
+  from { transform: translate(-50%, calc(-50% + var(--modal-content-enter-offset))) scale(var(--modal-content-enter-scale)); }
+  to { transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes modal-content-transform-closed {
+  from { transform: translate(-50%, -50%) scale(1); }
+  to { transform: translate(-50%, calc(-50% + var(--modal-content-enter-offset))) scale(var(--modal-content-enter-scale)); }
+}

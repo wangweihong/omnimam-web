@@ -1,7 +1,5 @@
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +7,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { UtilityToggle } from "@/components/ui/utility-toggle";
 import { type Theme, useTheme } from "@/components/theme-provider";
 
 const options: Array<{ value: Theme; key: string; icon: typeof Sun }> = [
@@ -25,20 +24,19 @@ export function ModeToggle({ className }: ModeToggleProps) {
   const { t } = useTranslation("common");
   const { theme, setTheme } = useTheme();
   const ActiveIcon = options.find((option) => option.value === theme)?.icon ?? Sun;
+  const nextThemeLabel = theme === "dark" ? t("theme.light") : t("theme.dark");
 
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button
-              className={cn("size-10 rounded-xl shadow-none", className)}
-              variant="outline"
-              size="icon"
-              aria-label={t("theme.menu")}
-            >
-              <ActiveIcon aria-hidden="true" />
-            </Button>
+            <UtilityToggle
+              className={className}
+              accessibleLabel={t("theme.menu")}
+              icon={<ActiveIcon />}
+              label={nextThemeLabel}
+            />
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={8}>{t("theme.menu")}</TooltipContent>

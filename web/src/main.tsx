@@ -14,7 +14,7 @@ import { queryClient } from "./shared/query-client";
 function renderApplication() {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <ThemeProvider defaultTheme="light" storageKey="omnimam-ui-theme">
+      <ThemeProvider defaultTheme="light" storageKey="omnimam-theme" legacyStorageKey="omnimam-ui-theme">
         <LanguageProvider>
           <QueryClientProvider client={queryClient}>
             <TooltipProvider delayDuration={300}>

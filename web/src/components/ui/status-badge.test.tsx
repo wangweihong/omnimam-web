@@ -13,6 +13,11 @@ describe("StatusBadge", () => {
   it("allows an existing caller label and tone without changing visible copy", () => {
     render(<StatusBadge value="enabled" tone="bad" label="ON" />)
 
-    expect(screen.getByText("ON")).toHaveAttribute("data-tone", "bad")
+    const badge = screen.getByText("ON")
+    const dot = badge.querySelector('[data-slot="status-pill-dot"]')
+
+    expect(badge).toHaveAttribute("data-slot", "status-badge")
+    expect(badge).toHaveAttribute("data-tone", "bad")
+    expect(dot).toHaveClass("bg-[var(--status-pill-dot-bad)]")
   })
 })

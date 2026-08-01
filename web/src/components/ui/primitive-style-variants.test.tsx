@@ -32,4 +32,35 @@ describe("shadcn primitive style variants", () => {
     expect(buttonVariants({ variant: "danger", surface: "panel" })).toContain("text-destructive")
     expect(buttonVariants({ variant: "danger", surface: "panel" })).toContain("--surface-control-on-media")
   })
+
+  it("maps the shared Button primary and ghost states to the Demo tokens", () => {
+    const primary = buttonVariants({ variant: "default" })
+    const outline = buttonVariants({ variant: "outline" })
+    const ghost = buttonVariants({ variant: "ghost" })
+
+    expect(primary).toContain("h-[var(--button-primary-height)]")
+    expect(primary).toContain("border-0")
+    expect(primary).toContain("py-0")
+    expect(primary).toContain("bg-[var(--button-primary-background)]")
+    expect(primary).toContain("hover:-translate-y-[var(--button-hover-lift)]")
+    expect(primary).toContain("hover:shadow-[var(--shadow-button-primary-hover)]")
+    expect(outline).toContain("h-[var(--button-ghost-height)]")
+    expect(outline).toContain("border-[var(--line)]")
+    expect(outline).toContain("py-0")
+    expect(outline).toContain("bg-[var(--button-ghost-background)]")
+    expect(outline).toContain("hover:bg-[var(--button-ghost-hover-background)]")
+    expect(ghost).toContain("h-[var(--button-ghost-height)]")
+    expect(ghost).toContain("border-[var(--line)]")
+  })
+
+  it("keeps focus-visible, active, disabled, and narrow-container behavior on every Button", () => {
+    render(<Button disabled>Unavailable</Button>)
+
+    expect(screen.getByRole("button", { name: "Unavailable" })).toHaveClass(
+      "max-w-full",
+      "focus-visible:ring-[length:var(--button-focus-ring-width)]",
+      "active:not-aria-[haspopup]:translate-y-0",
+      "disabled:opacity-[var(--button-disabled-opacity)]"
+    )
+  })
 })

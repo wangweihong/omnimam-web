@@ -6,6 +6,7 @@ interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: Theme;
   storageKey?: string;
+  legacyStorageKey?: string;
 }
 
 interface ThemeProviderValue {
@@ -18,9 +19,10 @@ const ThemeContext = createContext<ThemeProviderValue | undefined>(undefined);
 export function ThemeProvider({
   children,
   defaultTheme = "light",
-  storageKey = "omnimam-ui-theme"
+  storageKey = "omnimam-theme",
+  legacyStorageKey = "omnimam-ui-theme"
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme(storageKey) ?? defaultTheme);
+  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme(storageKey, legacyStorageKey) ?? defaultTheme);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -30,6 +32,7 @@ export function ThemeProvider({
       const resolvedTheme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
       root.classList.remove("light", "dark");
       root.classList.add(resolvedTheme);
+      root.dataset.theme = resolvedTheme;
     }
 
     applyTheme();
@@ -58,7 +61,14 @@ export function useTheme() {
   return context;
 }
 
-function readStoredTheme(storageKey: string): Theme | null {
+function readStoredTheme(storageKey: string, legacyStorageKey?: string): Theme | null {
   const storedTheme = window.localStorage.getItem(storageKey);
-  return storedTheme === "light" || storedTheme === "dark" || storedTheme === "system" ? storedTheme : null;
+  if (storedTheme === "light" || storedTheme === "dark" || storedTheme === "system") return storedTheme;
+  if (!legacyStorageKey) return null;
+  const legacyTheme = window.localStorage.getItem(legacyStorageKey);
+  if (legacyTheme === "light" || legacyTheme === "dark" || legacyTheme === "system") {
+    window.localStorage.setItem(storageKey, legacyTheme);
+    return legacyTheme;
+  }
+  return null;
 }

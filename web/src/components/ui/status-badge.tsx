@@ -1,22 +1,10 @@
 import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 
 import { getStatusLabel } from "@/i18n"
-import { cn } from "@/lib/utils"
-import styles from "./status-badge.module.css"
+import { StatusPill, statusPillVariants } from "./status-pill"
 
-const statusBadgeVariants = cva(styles.root, {
-  variants: {
-    tone: {
-      muted: styles.muted,
-      good: styles.good,
-      bad: styles.bad,
-    },
-  },
-  defaultVariants: {
-    tone: "muted",
-  },
-})
+const statusBadgeVariants = statusPillVariants
 
 const goodStatuses = new Set(["ready", "success", "succeeded", "enabled", "running", "online", "active", "compatible", "fully_supported", "available", "converted"])
 const badStatuses = new Set(["failed", "timeout", "lost", "disabled", "canceled", "worker_lost", "lease_expired", "stalled", "incompatible", "unsupported", "stale", "missing"])
@@ -39,14 +27,14 @@ function StatusBadge({ className, value, label, tone: toneOverride, ...props }: 
   const tone = toneOverride ?? getStatusTone(raw)
 
   return (
-    <span
+    <StatusPill
+      className={className}
       data-slot="status-badge"
-      data-tone={tone}
-      className={cn(statusBadgeVariants({ tone }), className)}
+      tone={tone}
       {...props}
     >
       {label ?? getStatusLabel(raw)}
-    </span>
+    </StatusPill>
   )
 }
 

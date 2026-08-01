@@ -22,17 +22,6 @@
     line-height: var(--line-height-none);
   }
 
-  .criticalDot {
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    width: 7px;
-    height: 7px;
-    border: 1px solid var(--ui-popover);
-    border-radius: var(--radius-notification-pill);
-    background: var(--notification-error);
-  }
-
   .overlay {
     background: var(--notification-overlay-background);
     backdrop-filter: none;

@@ -1,8 +1,8 @@
-import { Check, Globe } from "lucide-react";
+import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "./button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import { UtilityToggle } from "./utility-toggle";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import type { LanguagePreference } from "@/i18n";
 
@@ -11,18 +11,23 @@ const options: Array<{ value: LanguagePreference; key: string }> = [
   { value: "zh-CN", key: "language.zh-CN" },
   { value: "en-US", key: "language.en-US" }
 ];
+const languageSymbol = String.fromCodePoint(0x6587);
+const chineseAbbreviation = String.fromCodePoint(0x4e2d);
 
-export function LanguageMenu() {
+export function LanguageMenu({ className }: { className?: string }) {
   const { t } = useTranslation("common");
-  const { preference, setPreference } = useLanguage();
+  const { locale, preference, setPreference } = useLanguage();
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="size-10 rounded-xl shadow-none" aria-label={t("language.menu")}>
-              <Globe aria-hidden="true" />
-            </Button>
+            <UtilityToggle
+              className={className}
+              accessibleLabel={t("language.menu")}
+              icon={languageSymbol}
+              label={locale === "zh-CN" ? `${chineseAbbreviation} / EN` : `EN / ${chineseAbbreviation}`}
+            />
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={8}>{t("language.menu")}</TooltipContent>

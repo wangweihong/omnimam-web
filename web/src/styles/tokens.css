@@ -11,7 +11,7 @@
    -------------------------------------------------------------------------- */
 :root {
   /* Application chrome, controls, labels, and ordinary form fields. */
-  --font-ui: Inter, "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 
   /* Reading-oriented content; currently aliases the UI role for compatibility. */
   --font-content: var(--font-ui);
@@ -118,10 +118,41 @@
    -------------------------------------------------------------------------- */
 :root {
   --layout-viewport-min-width:      320px;
-  --layout-sidebar-width-collapsed: 80px;
-  --layout-sidebar-width-expanded:  220px;
+  --layout-sidebar-width-collapsed: 84px;
+  --layout-sidebar-width-expanded:  278px;
+  --layout-sidebar-width-compact:   236px;
+  --layout-sidebar-width-mobile:    276px;
+  --layout-sidebar-padding:         20px 16px;
+  --layout-main-padding:            18px 22px 32px;
+  --layout-main-padding-mobile:     14px;
+  --layout-topbar-height:           64px;
+  --layout-topbar-gap:              20px;
+  --layout-topbar-margin-bottom:    20px;
+  --layout-topbar-search-min-width: 280px;
+  --layout-topbar-search-max-width: 560px;
+  --layout-topbar-search-compact-min-width: 260px;
+  --layout-topbar-actions-width: 360px;
+  --layout-topbar-actions-width-compact: 226px;
+  --layout-topbar-actions-width-mobile: 180px;
   --layout-dialog-width-md:         768px;
   --layout-dialog-width-lg:         1280px;
+
+  /* Brand subtitle values from the Demo wordmark lockup. */
+  --brand-mark-size:              42px;
+  --brand-mark-radius:            14px;
+  --brand-mark-background:        #05070c;
+  --brand-mark-filter:            drop-shadow(0 8px 24px rgba(30, 111, 255, 0.22)) drop-shadow(0 0 0.5px rgba(99, 151, 255, 0.18));
+  --brand-wordmark-max-width:     178px;
+  --brand-wordmark-height:        58px;
+  --brand-wordmark-gap:           5px;
+  --brand-wordmark-image-max-height: 36px;
+  --brand-wordmark-filter:        hue-rotate(260deg) saturate(0.78) brightness(1.08) contrast(1.04) drop-shadow(0 0 9px rgba(127, 226, 122, 0.24));
+  --brand-studio-font-size:      10.5px;
+  --brand-studio-font-weight:    520;
+  --brand-studio-letter-spacing: 0.42px;
+  --brand-studio-line-height:    1.15;
+  --brand-studio-color:          rgba(220, 235, 216, 0.72);
+  --brand-studio-text-shadow:    0 0 12px rgba(127, 226, 122, 0.09);
 }
 
 /* --------------------------------------------------------------------------
@@ -142,9 +173,9 @@
   --radius-2xs:  2px;
   --radius-xs:   4px;
   --radius-sm:   6px;
-  --radius-md:   8px;
-  --radius-lg:   10px;
-  --radius-xl:   14px;
+  --radius-md:   14px;
+  --radius-lg:   20px;
+  --radius-xl:   28px;
 
   /* Theme-aware shadow primitives shared by Tailwind utilities and CSS. */
   --shadow-none: none;
@@ -461,7 +492,7 @@
   --radius-panel: var(--radius-xl);
 
   /* Raised persistent panels that remain within the page layout. */
-  --shadow-panel: var(--shadow-md);
+  --shadow-panel: var(--shadow);
   /* Dialogs, popovers, menus, and other content above an overlay boundary. */
   --shadow-overlay: var(--shadow-lg);
 
@@ -482,18 +513,400 @@
 }
 
 /* --------------------------------------------------------------------------
+   Shared SearchInput geometry and interaction
+   Visual source: demo/new-laytou.html .search-shell.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --search-input-height: 46px;
+  --search-input-radius: 16px;
+  --search-input-padding-left: 43px;
+  --search-input-padding-right: 96px;
+  --search-input-padding-right-mobile: 14px;
+  --search-input-font-size: var(--font-size-lg);
+  --search-input-font-weight: var(--font-weight-normal);
+  --search-input-line-height: normal;
+  --search-input-icon-left: 15px;
+  --search-input-icon-font-size: var(--font-size-lg);
+  --search-input-shortcut-right: 10px;
+  --search-input-shortcut-padding-block: 4px;
+  --search-input-shortcut-padding-inline: 7px;
+  --search-input-shortcut-radius: 9px;
+  --search-input-shortcut-font-size: 10px;
+  --search-input-backdrop-blur: 18px;
+  --search-input-placeholder: #757575;
+  --search-input-disabled-opacity: 0.5;
+  --shadow-search-input: 0 10px 30px rgba(31, 35, 28, 0.05);
+  --shadow-search-input-focus: 0 0 0 4px rgba(127, 226, 122, 0.14);
+}
+
+/* --------------------------------------------------------------------------
+   Shared Button geometry and motion
+   Visual source: demo/new-laytou.html .primary-button / .ghost-button.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --button-font-size: var(--font-size-lg);
+  --button-line-height: normal;
+  --button-primary-height: 42px;
+  --button-primary-radius: var(--radius-md);
+  --button-primary-padding-inline: var(--space-4);
+  --button-ghost-height: 40px;
+  --button-ghost-radius: 12px;
+  --button-ghost-padding-inline: 14px;
+  --button-hover-lift: 2px;
+  --button-transition-duration: 180ms;
+  --button-transition-easing: ease;
+  --button-focus-ring-width: 4px;
+  --button-disabled-opacity: 0.5;
+  --shadow-button-primary-hover: 0 10px 24px rgba(79, 185, 93, 0.18);
+}
+
+/* --------------------------------------------------------------------------
+   Shared IconButton geometry and motion
+   Visual source: demo/new-laytou.html .icon-button / .notification-dot.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --icon-button-size: 42px;
+  --icon-button-radius: var(--radius-md);
+  --icon-button-icon-size: var(--font-size-lg);
+  --icon-button-hover-lift: 2px;
+  --icon-button-transition-duration: 180ms;
+  --icon-button-transition-easing: ease;
+  --icon-button-indicator-size: 7px;
+  --icon-button-indicator-inset: 9px;
+  --icon-button-indicator-ring-width: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Shared UtilityToggle geometry and motion
+   Visual source: demo/new-laytou.html .utility-toggle / .toggle-icon.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --utility-toggle-height: 42px;
+  --utility-toggle-min-width: 68px;
+  --utility-toggle-compact-width: 42px;
+  --utility-toggle-padding-inline: 11px;
+  --utility-toggle-gap: 7px;
+  --utility-toggle-radius: var(--radius-md);
+  --utility-toggle-font-size: var(--font-size-xs);
+  --utility-toggle-font-weight: var(--font-weight-bold);
+  --utility-toggle-icon-size: 20px;
+  --utility-toggle-icon-radius: 7px;
+  --utility-toggle-icon-font-size: 12px;
+  --utility-toggle-hover-lift: 2px;
+  --utility-toggle-transition-duration: 180ms;
+  --utility-toggle-transition-easing: ease;
+  --shadow-utility-toggle-hover: 0 10px 24px rgba(31, 35, 28, 0.08);
+}
+
+/* --------------------------------------------------------------------------
+   Shared Badge geometry, typography, and motion
+   Visual source: demo/new-laytou.html .nav-badge.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --badge-min-width: 23px;
+  --badge-padding-block: 4px;
+  --badge-padding-inline: 7px;
+  --badge-radius: var(--radius-full);
+  --badge-font-size: 10px;
+  --badge-font-weight: var(--font-weight-normal);
+  --badge-line-height: normal;
+  --badge-letter-spacing: normal;
+  --badge-disabled-opacity: 0.5;
+  --badge-focus-outline: 3px auto currentColor;
+  --badge-transition: opacity 160ms ease, max-width 240ms ease;
+}
+
+/* --------------------------------------------------------------------------
+   Shared StatusPill geometry and typography
+   Visual source: demo/new-laytou.html .status-pill / .status-dot.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --status-pill-gap: 6px;
+  --status-pill-padding-block: 5px;
+  --status-pill-padding-inline: 8px;
+  --status-pill-radius: var(--radius-full);
+  --status-pill-font-size: 10px;
+  --status-pill-font-weight: var(--font-weight-normal);
+  --status-pill-line-height: normal;
+  --status-pill-letter-spacing: normal;
+  --status-pill-dot-size: 6px;
+  --status-pill-disabled-opacity: 0.5;
+  --status-pill-focus-outline: 3px auto currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   Shared Panel geometry and non-destructive interaction
+   Visual source: demo/new-laytou.html .panel.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --panel-radius: var(--radius-lg);
+  --panel-backdrop-blur: 15px;
+  --panel-disabled-opacity: 0.5;
+  --panel-focus-outline: 3px auto currentColor;
+  --shadow-panel-component: 0 12px 34px rgba(31, 35, 28, 0.05);
+}
+
+/* --------------------------------------------------------------------------
+   Shared SectionHeader geometry and typography
+   Visual source: demo/new-laytou.html .section-header / .section-title.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --section-header-gap: 20px;
+  --section-header-margin-bottom: 14px;
+  --section-header-title-font-size: 20px;
+  --section-header-title-font-weight: var(--font-weight-bold);
+  --section-header-title-line-height: normal;
+  --section-header-title-letter-spacing: -0.4px;
+  --section-header-description-margin-top: 5px;
+  --section-header-description-font-size: var(--font-size-sm);
+  --section-header-description-font-weight: var(--font-weight-normal);
+  --section-header-description-line-height: normal;
+  --section-header-description-letter-spacing: normal;
+  --section-header-disabled-opacity: 0.5;
+  --section-header-focus-outline: 3px auto currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   Shared Modal geometry, typography, color, and motion
+   Visual source: demo/new-laytou.html .about-modal and owned descendants.
+   The Demo intentionally keeps this cinematic surface invariant across themes.
+   -------------------------------------------------------------------------- */
+:root {
+  --modal-z-index: 120;
+  --modal-overlay-foreground: #000000;
+  --modal-overlay-background: rgba(2, 4, 9, 0.78);
+  --modal-overlay-blur: 18px;
+  --modal-overlay-transition-duration: 220ms;
+  --modal-overlay-transition-easing: ease;
+  --modal-width: 900px;
+  --modal-viewport-inline-gap: 40px;
+  --modal-viewport-block-gap: 48px;
+  --modal-viewport-inline-gap-mobile: 24px;
+  --modal-viewport-block-gap-mobile: 24px;
+  --radius-modal: var(--radius-xl);
+  --radius-modal-mobile: 22px;
+  --modal-base-font-size: var(--font-size-lg);
+  --modal-border: rgba(115, 151, 226, 0.22);
+  --modal-foreground: #eef3ff;
+  --modal-background: radial-gradient(circle at 78% 8%, rgba(42, 111, 255, 0.14), transparent 30%), #060914;
+  --shadow-modal: 0 32px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.025) inset;
+  --modal-content-transition-duration: 240ms;
+  --modal-content-transition-easing: cubic-bezier(0.22, 0.8, 0.22, 1);
+  --modal-content-enter-offset: 16px;
+  --modal-content-enter-scale: 0.985;
+  --modal-disabled-opacity: 0.5;
+  --modal-focus-outline: 3px auto currentColor;
+  --modal-focus-outline-offset: 2px;
+  --modal-header-min-height: 68px;
+  --modal-header-gap: 18px;
+  --modal-header-padding: 17px 20px 15px 24px;
+  --modal-header-padding-left-mobile: 18px;
+  --modal-header-border: rgba(255, 255, 255, 0.075);
+  --modal-title-font-size: 15px;
+  --modal-title-font-weight: var(--font-weight-bold);
+  --modal-title-line-height: normal;
+  --modal-title-letter-spacing: 0.1px;
+  --modal-description-margin-top: var(--space-1);
+  --modal-description-foreground: rgba(231, 238, 255, 0.48);
+  --modal-description-font-size: 10px;
+  --modal-description-font-weight: var(--font-weight-normal);
+  --modal-description-line-height: normal;
+  --modal-description-letter-spacing: normal;
+  --modal-close-size: 38px;
+  --radius-modal-close: 13px;
+  --modal-close-padding: 1px 6px;
+  --modal-close-border: rgba(255, 255, 255, 0.09);
+  --modal-close-foreground: rgba(238, 243, 255, 0.75);
+  --modal-close-background: rgba(255, 255, 255, 0.055);
+  --modal-close-hover-foreground: #ffffff;
+  --modal-close-hover-background: rgba(255, 255, 255, 0.11);
+  --modal-close-font-size: 20px;
+  --modal-close-line-height: 1;
+  --modal-close-hover-rotation: 4deg;
+  --modal-close-transition: 180ms ease;
+  --modal-visual-padding: 22px 22px 12px;
+  --modal-visual-padding-mobile: 14px 12px 10px;
+  --modal-visual-max-height: min(69vh, 760px);
+  --radius-modal-visual: var(--radius-lg);
+  --radius-modal-visual-mobile: 15px;
+  --modal-visual-background: #03060d;
+  --shadow-modal-visual: 0 18px 60px rgba(0, 0, 0, 0.25);
+  --modal-footer-padding: 4px 24px 23px;
+  --modal-footer-padding-bottom-mobile: 18px;
+  --modal-footer-foreground: rgba(226, 234, 251, 0.38);
+  --modal-footer-font-size: 10px;
+  --modal-footer-line-height: normal;
+  --modal-footer-letter-spacing: 1.4px;
+}
+
+/* --------------------------------------------------------------------------
+   Shared ModuleCard geometry, typography, decoration, and motion
+   Visual source: demo/new-laytou.html .module-card and owned descendants.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --module-card-min-height: 178px;
+  --module-card-padding: 18px;
+  --module-card-radius: var(--radius-lg);
+  --module-card-backdrop-blur: 14px;
+  --module-card-transition: 220ms ease;
+  --module-card-hover-offset: -5px;
+  --module-card-disabled-opacity: 0.5;
+  --module-card-focus-outline: 3px auto currentColor;
+  --module-card-decoration-size: 120px;
+  --module-card-decoration-right: -48px;
+  --module-card-decoration-bottom: -50px;
+  --module-card-decoration-radius: 40px;
+  --module-card-decoration-transform: rotate(22deg);
+  --module-card-decoration-hover-transform: rotate(10deg) scale(1.12);
+  --module-card-decoration-transition: 300ms ease;
+  --module-card-icon-size: 44px;
+  --module-card-icon-radius: 15px;
+  --module-card-icon-font-size: 20px;
+  --module-card-arrow-font-size: var(--font-size-base);
+  --module-card-arrow-line-height: normal;
+  --module-card-arrow-transition: 180ms ease;
+  --module-card-arrow-hover-transform: translate(3px, -3px);
+  --module-card-title-margin-top: 18px;
+  --module-card-title-margin-bottom: 6px;
+  --module-card-title-font-size: var(--font-size-lg);
+  --module-card-title-font-weight: var(--font-weight-bold);
+  --module-card-title-line-height: normal;
+  --module-card-description-font-size: var(--font-size-xs);
+  --module-card-description-line-height: 1.55;
+  --module-card-description-max-width: 88%;
+  --module-card-meta-margin-top: 18px;
+  --module-card-meta-gap: var(--space-2);
+  --module-card-meta-font-size: 10px;
+  --module-card-meta-line-height: normal;
+  --shadow-module-card: 0 12px 34px rgba(31, 35, 28, 0.055);
+  --shadow-module-card-hover: 0 20px 42px rgba(31, 35, 28, 0.1);
+  --shadow-module-card-icon: 0 10px 22px rgba(31, 35, 28, 0.1);
+}
+
+/* --------------------------------------------------------------------------
+   Shared WorkItem geometry, typography, and motion
+   Visual source: demo/new-laytou.html .work-item and owned descendants.
+   Progress visuals remain owned by the later standalone Progress migration.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --work-item-thumbnail-column: 48px;
+  --work-item-thumbnail-column-mobile: 42px;
+  --work-item-gap: 12px;
+  --work-item-padding-block: 13px;
+  --work-item-padding-inline: 18px;
+  --work-item-transition: 160ms ease;
+  --work-item-disabled-opacity: 0.5;
+  --work-item-focus-outline: 3px auto currentColor;
+  --work-item-thumbnail-size: 48px;
+  --work-item-thumbnail-radius: var(--radius-md);
+  --work-item-thumbnail-font-size: var(--font-size-lg);
+  --work-item-thumbnail-font-weight: 800;
+  --work-item-thumbnail-line-height: normal;
+  --work-item-title-font-size: var(--font-size-sm);
+  --work-item-title-font-weight: var(--font-weight-bold);
+  --work-item-title-line-height: normal;
+  --work-item-title-letter-spacing: normal;
+  --work-item-meta-margin-top: 5px;
+  --work-item-meta-font-size: 10px;
+  --work-item-meta-font-weight: var(--font-weight-normal);
+  --work-item-meta-line-height: normal;
+  --work-item-meta-letter-spacing: normal;
+}
+
+/* --------------------------------------------------------------------------
+   Shared Progress geometry and typography
+   Visual source: demo/new-laytou.html .work-progress / .progress-track.
+   Runtime completion width is the only inline-owned value.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --progress-min-width: 126px;
+  --progress-gap: 9px;
+  --progress-track-width: 76px;
+  --progress-track-height: 6px;
+  --progress-radius: var(--radius-full);
+  --progress-label-width: 28px;
+  --progress-label-font-size: 10px;
+  --progress-label-font-weight: var(--font-weight-normal);
+  --progress-label-line-height: normal;
+  --progress-label-letter-spacing: normal;
+  --progress-disabled-opacity: 0.5;
+  --progress-focus-outline: 3px auto currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   Shared NavigationItem geometry and motion
+   Visual source: demo/new-laytou.html .nav-item / .nav-icon / .nav-label.
+   Color values remain theme-owned in theme.css.
+   -------------------------------------------------------------------------- */
+:root {
+  --navigation-item-min-height: 44px;
+  --navigation-item-radius: 13px;
+  --navigation-item-padding-block: 9px;
+  --navigation-item-padding-inline: 11px;
+  --navigation-item-collapsed-padding-inline: 8px;
+  --navigation-item-icon-column-width: 32px;
+  --navigation-item-gap: 10px;
+  --navigation-item-icon-size: 30px;
+  --navigation-item-icon-radius: 10px;
+  --navigation-item-icon-font-size: 15px;
+  --navigation-item-svg-size: 15px;
+  --navigation-item-label-max-width: 190px;
+  --navigation-item-title-font-size: var(--font-size-base);
+  --navigation-item-title-font-weight: 650;
+  --navigation-item-title-line-height: normal;
+  --navigation-item-description-font-size: 10px;
+  --navigation-item-description-line-height: normal;
+  --navigation-item-description-margin-top: 2px;
+  --navigation-item-description-opacity: 0.52;
+  --navigation-item-child-indent: 24px;
+  --navigation-item-hover-offset: 2px;
+  --navigation-item-disabled-opacity: 0.5;
+  --navigation-item-focus-outline: 3px auto currentColor;
+  --navigation-item-transition: 180ms ease;
+  --navigation-item-label-transition: max-width 240ms ease, opacity 160ms ease;
+  --navigation-item-tail-transition: opacity 160ms ease, max-width 240ms ease, transform 200ms ease;
+  --shadow-navigation-item-active: 0 8px 22px rgba(127, 226, 122, 0.16);
+}
+
+/* --------------------------------------------------------------------------
    Existing shell and motion semantics
    These values remain unchanged; broader theme migration is out of scope.
    -------------------------------------------------------------------------- */
 :root {
   --fluid-ease: cubic-bezier(0.3, 0, 0, 1);
 
-  --shell-sidebar-bg:     #101114;
-  --shell-sidebar-panel:  #181a1f;
-  --shell-sidebar-border: rgba(255, 255, 255, 0.1);
-  --shell-sidebar-text:   rgba(255, 255, 255, 0.82);
-  --shell-sidebar-muted:  rgba(255, 255, 255, 0.56);
-  --shell-sidebar-active: rgba(255, 255, 255, 0.12);
+  --shell-sidebar-bg:                  var(--sidebar);
+  --shell-sidebar-panel:               var(--sidebar-soft);
+  --shell-sidebar-border:              rgba(255, 255, 255, 0.06);
+  --shell-sidebar-divider:             rgba(255, 255, 255, 0.08);
+  --shell-sidebar-text:                #f2f4ec;
+  --shell-sidebar-muted:               rgba(242, 244, 236, 0.68);
+  --shell-sidebar-subtle:              rgba(242, 244, 236, 0.42);
+  --shell-sidebar-hover:               rgba(255, 255, 255, 0.07);
+  --shell-sidebar-active:              var(--accent);
+  --shell-sidebar-active-foreground:   #11130f;
+  --shell-sidebar-icon-background:     rgba(255, 255, 255, 0.07);
+  --shell-sidebar-shortcut-background: rgba(255, 255, 255, 0.05);
+  --shell-sidebar-shortcut-border:     rgba(255, 255, 255, 0.06);
+  --shell-sidebar-drawer-filter:       drop-shadow(20px 0 50px rgba(17, 19, 15, 0.25));
+  --shell-avatar-background:           linear-gradient(135deg, #dcc7ff, #75b9ff);
+  --shell-avatar-foreground:           #24202e;
+  --shell-primary-background:          var(--accent);
+  --shell-primary-hover-background:    #94ee8e;
+  --shell-primary-foreground:          #10120f;
+  --shadow-shell-primary:              0 10px 24px rgba(79, 185, 93, 0.18);
+
 }
 
 /* --------------------------------------------------------------------------
@@ -511,27 +924,14 @@
   --ui-radius: var(--radius-md);
   /* @deprecated Use --radius-md. */
   --radius: var(--radius-md);
-  /* @deprecated Use --shadow-md. */
-  --shadow: var(--shadow-md);
-
-  /* @deprecated Use --color-background. */
-  --bg: var(--color-background);
   /* @deprecated Use --color-card. */
   --panel: var(--color-card);
   /* @deprecated Use --color-muted. */
   --panel-soft: var(--color-muted);
   /* @deprecated Use --color-border. */
   --border: var(--color-border);
-  /* @deprecated Use --color-foreground. */
-  --text: var(--color-foreground);
-  /* @deprecated Use --color-muted-foreground. */
-  --muted: var(--color-muted-foreground);
   /* @deprecated Use --color-muted-strong. */
   --muted-strong: var(--color-muted-strong);
-  /* @deprecated Use --color-primary. */
-  --accent: var(--color-primary);
-  /* @deprecated Use --color-accent. */
-  --accent-soft: var(--color-accent);
   /* @deprecated Use --color-success. */
   --good: var(--color-success);
   /* @deprecated Use --color-destructive. */
@@ -550,6 +950,10 @@
   --sidebar-collapsed: var(--layout-sidebar-width-collapsed);
   /* @deprecated Use --layout-sidebar-width-expanded. */
   --sidebar-expanded: var(--layout-sidebar-width-expanded);
+  /* @deprecated Use --layout-sidebar-width-collapsed. */
+  --sidebar-collapsed-width: var(--layout-sidebar-width-collapsed);
+  /* @deprecated Use --layout-sidebar-width-expanded. */
+  --sidebar-width: var(--layout-sidebar-width-expanded);
   /* @deprecated Use --layout-dialog-width-md. */
   --dialog-width: var(--layout-dialog-width-md);
   /* @deprecated Use --layout-dialog-width-lg. */

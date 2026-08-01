@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, Atom, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, FileCode2, FolderTree, GitBranch, Images, Layers3, LayoutDashboard, ListChecks, Maximize2, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Trash2, Workflow } from "lucide-react";
+import { Activity, Archive, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, ChevronDown, CircleHelp, FileCode2, FolderTree, GitBranch, Images, Info, Layers3, LayoutDashboard, ListChecks, Maximize2, Menu, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Trash2, Upload, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { featureEnabled, getMe, hasPermission, isSystemAdmin, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
@@ -11,7 +11,8 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { Button, ErrorBoundary, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider } from "./components/ui";
+import { Button, ErrorBoundary, IconButton, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput } from "./components/ui";
+import { useToast } from "./components/ToastViewport";
 import { Dashboard } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
 import { AssetCollectionsPage } from "./pages/AssetCollections";
@@ -23,6 +24,10 @@ import { AIChat } from "./pages/AIChat";
 import { ApplicationDetail, ApplicationEngineDetail, ApplicationEngines, ApplicationPlatform, ApplicationRunDetail, ApplicationTemplateDetail } from "./pages/ApplicationPlatform";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
 import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
+import brandMark from "./assets/brand/omnimam-mark.webp";
+import brandWordmark from "./assets/brand/omnimam-wordmark.webp";
+import aboutVisual from "./assets/brand/omnimam-about.webp";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "./shared/shell-preferences";
 
 type NavPermission = string | string[];
 
@@ -47,6 +52,8 @@ interface NavGroup {
 }
 
 type NavEntry = NavLeaf | NavGroup;
+
+const shellPrimaryButtonClass = "h-[42px] gap-[7px] rounded-[14px] bg-[var(--shell-primary-background)] px-4 font-bold text-[var(--shell-primary-foreground)] shadow-none transition-[transform,background-color,box-shadow] duration-[180ms] hover:-translate-y-0.5 hover:bg-[var(--shell-primary-hover-background)] hover:text-[var(--shell-primary-foreground)] hover:shadow-[var(--shadow-shell-primary)] max-[1180px]:size-[42px] max-[1180px]:px-0 max-[920px]:hidden";
 
 interface RouteWorkspaceMeta {
   title: string;
@@ -114,15 +121,20 @@ export function App() {
 
 function AuthenticatedApp() {
   const { locale } = useLanguage();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const registeredHeader = useWorkspaceHeaderState();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(() => !readSidebarCollapsed());
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [shellSearch, setShellSearch] = useState("");
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [workspaceFullscreen, setWorkspaceFullscreen] = useState(false);
+  const shellSearchInputRef = useRef<HTMLInputElement>(null);
 
   async function loadMe() {
     setLoading(true);
@@ -145,7 +157,26 @@ function AuthenticatedApp() {
     else if (location.pathname === "/assets" || location.pathname.startsWith("/assets/")) setOpenGroup("assets");
     else if (location.pathname === "/task-center" || location.pathname.startsWith("/task-center/")) setOpenGroup("task-center");
     else setOpenGroup(null);
+    setMobileSidebarOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    function handleShellKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        shellSearchInputRef.current?.focus();
+      }
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    }
+
+    window.addEventListener("keydown", handleShellKeyDown);
+    return () => window.removeEventListener("keydown", handleShellKeyDown);
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("shell-drawer-open", mobileSidebarOpen);
+    return () => document.body.classList.remove("shell-drawer-open");
+  }, [mobileSidebarOpen]);
 
   const visibleNav = useMemo<NavEntry[]>(
     () => navItems.reduce<NavEntry[]>((items, item) => {
@@ -156,6 +187,18 @@ function AuthenticatedApp() {
     }, []),
     [me]
   );
+
+  const shellSearchTargets = useMemo(
+    () => visibleNav.flatMap((item) => {
+      if (item.type === "item") return [{ label: translate(item.labelKey), path: item.path }];
+      return [
+        { label: translate(item.labelKey), path: item.children[0].path },
+        ...item.children.map((child) => ({ label: translate(child.labelKey), path: child.path }))
+      ];
+    }),
+    [locale, visibleNav]
+  );
+  const assetShortcutPath = visibleNav.flatMap((item) => item.type === "group" && item.id === "assets" ? item.children : [])[0]?.path;
 
   const routeMeta = useMemo(() => getRouteWorkspaceMeta(location.pathname), [location.pathname, locale]);
   const workspaceHeader = useMemo<WorkspaceHeaderConfig>(
@@ -200,13 +243,36 @@ function AuthenticatedApp() {
   const canManageNotifications = hasPermission(me, "notification.inbox.manage");
 
   function handleGroupClick(item: NavGroup) {
+    if (window.matchMedia("(max-width: 920px)").matches) {
+      setOpenGroup((current) => current === item.id ? null : item.id);
+      return;
+    }
     if (!sidebarExpanded) {
       setSidebarExpanded(true);
+      writeSidebarCollapsed(false);
       setOpenGroup(item.id);
       navigate(item.children[0].path);
       return;
     }
     setOpenGroup((current) => current === item.id ? null : item.id);
+  }
+
+  function handleShellSearchSubmit() {
+    const query = shellSearch.trim().toLocaleLowerCase(locale);
+    if (!query) return;
+    const target = shellSearchTargets.find((item) => item.label.toLocaleLowerCase(locale).startsWith(query))
+      ?? shellSearchTargets.find((item) => item.label.toLocaleLowerCase(locale).includes(query));
+    if (!target) return;
+    navigate(target.path);
+    setShellSearch("");
+    setMobileSidebarOpen(false);
+  }
+
+  function toggleSidebarExpanded() {
+    setSidebarExpanded((expanded) => {
+      writeSidebarCollapsed(expanded);
+      return !expanded;
+    });
   }
 
   if (loading) {
@@ -227,35 +293,45 @@ function AuthenticatedApp() {
   return (
     <RealtimeProvider enabled={hasPermission(me, "sse.stream.read")} userId={me?.user.id || "anonymous"}>
     <NotificationCenterProvider>
-    <div className={`app-shell shell-${layoutMode} ${assetLibraryWorkspaceShell ? "asset-library-workspace-shell" : ""} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
-      <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark">O</div>
-          <div>
-            <strong>OmniMAM</strong>
+    <div className={`app-shell ${sidebarExpanded ? "" : "sidebar-collapsed"} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""} shell-${layoutMode} ${assetLibraryWorkspaceShell ? "asset-library-workspace-shell" : ""} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
+      <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""} ${mobileSidebarOpen ? "open" : ""}`} aria-label={translate("shell.sidebarLabel")}>
+        <div className="brand brand-row">
+          <div className="brand-mark">
+            <img src={brandMark} alt="" aria-hidden="true" />
+          </div>
+          <div className="brand-wordmark">
+            <img src={brandWordmark} alt="OmniMAM" />
             <span>{translate("shell.brandTagline")}</span>
           </div>
         </div>
         <button
-          className="sidebar-toggle"
+          className="sidebar-toggle sidebar-collapse"
           type="button"
           aria-expanded={sidebarExpanded}
           aria-label={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
           title={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
           data-tooltip={sidebarExpanded ? translate("shell.collapseNav") : translate("shell.expandNav")}
-          onClick={() => setSidebarExpanded((value) => !value)}
+          onClick={toggleSidebarExpanded}
         >
           {sidebarExpanded ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
         </button>
-        <nav className="nav-list">
+        <div className="sidebar-context">
+          <span className="sidebar-kicker">Workspace</span>
+          <strong className="domain-title">{workspaceHeader.title?.split(" / ")[0] || translate("nav.dashboard")}</strong>
+        </div>
+        <div className="nav-scroll">
+        <nav className="nav-list" aria-label={translate("shell.primaryNavigation")}>
           {visibleNav.map((item) => {
             const Icon = item.icon;
             if (item.type === "item") {
+              const itemActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
               return (
-                <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? "active" : "")} title={translate(item.labelKey)} onClick={() => setOpenGroup(null)}>
-                  <Icon size={18} />
-                  <span>{translate(item.labelKey)}</span>
-                </NavLink>
+                <NavigationItem key={item.path} asChild active={itemActive} collapsed={!sidebarExpanded}>
+                  <NavLink to={item.path} title={translate(item.labelKey)} onClick={() => { setOpenGroup(null); setMobileSidebarOpen(false); }}>
+                    <NavigationItemIcon><Icon /></NavigationItemIcon>
+                    <NavigationItemLabel><NavigationItemTitle>{translate(item.labelKey)}</NavigationItemTitle></NavigationItemLabel>
+                  </NavLink>
+                </NavigationItem>
               );
             }
 
@@ -263,33 +339,36 @@ function AuthenticatedApp() {
             const expanded = openGroup === item.id;
             return (
               <div className={`nav-group ${expanded ? "expanded" : ""} ${groupActive ? "active" : ""}`} key={item.id}>
-                <button
-                  className="nav-group-button"
-                  type="button"
+                <NavigationItem
+                  active={groupActive}
+                  collapsed={!sidebarExpanded}
                   aria-expanded={expanded}
                   aria-label={translate(item.labelKey)}
                   title={translate(item.labelKey)}
                   onClick={() => handleGroupClick(item)}
                 >
-                  <Icon size={18} />
-                  <span>{translate(item.labelKey)}</span>
-                  <ChevronDown className="nav-group-caret" size={15} />
-                </button>
+                  <NavigationItemIcon><Icon /></NavigationItemIcon>
+                  <NavigationItemLabel><NavigationItemTitle>{translate(item.labelKey)}</NavigationItemTitle></NavigationItemLabel>
+                  <NavigationItemTail expanded={expanded}><ChevronDown /></NavigationItemTail>
+                </NavigationItem>
                 <div className="nav-sublist">
                   {item.children.map((child) => {
                     const ChildIcon = child.icon;
+                    const childActive = location.pathname === child.path || location.pathname.startsWith(`${child.path}/`);
                     return (
-                      <NavLink key={child.path} to={child.path} className={({ isActive }) => `nav-subitem ${isActive ? "active" : ""}`} title={translate(child.labelKey)} onClick={() => setOpenGroup(item.id)}>
-                        <ChildIcon size={15} />
-                        <span>{translate(child.labelKey)}</span>
-                      </NavLink>
+                      <NavigationItem key={child.path} asChild active={childActive} collapsed={!sidebarExpanded} depth="child">
+                        <NavLink to={child.path} title={translate(child.labelKey)} onClick={() => { setOpenGroup(item.id); setMobileSidebarOpen(false); }}>
+                          <NavigationItemIcon><ChildIcon /></NavigationItemIcon>
+                          <NavigationItemLabel><NavigationItemTitle>{translate(child.labelKey)}</NavigationItemTitle></NavigationItemLabel>
+                        </NavLink>
+                      </NavigationItem>
                     );
                   })}
                 </div>
                 <div className="nav-flyout" role="menu" aria-label={translate("nav.submenu", { name: translate(item.labelKey) })}>
                   <strong>{translate(item.labelKey)}</strong>
                   {item.children.map((child) => (
-                    <NavLink key={child.path} to={child.path} className={({ isActive }) => (isActive ? "active" : "")} role="menuitem">
+                    <NavLink key={child.path} to={child.path} className={({ isActive }) => (isActive ? "active" : "")} role="menuitem" onClick={() => setMobileSidebarOpen(false)}>
                       {translate(child.labelKey)}
                     </NavLink>
                   ))}
@@ -298,37 +377,109 @@ function AuthenticatedApp() {
             );
           })}
         </nav>
-        <div className={`sidebar-actions mt-2 flex w-12 shrink-0 flex-col items-center justify-center gap-2 pt-2 max-[920px]:w-full max-[920px]:flex-row max-[920px]:justify-end max-[920px]:pt-0 ${sidebarExpanded ? "min-[921px]:w-[188px] min-[921px]:flex-row min-[921px]:justify-start min-[921px]:pl-1" : ""}`}>
-          <ModeToggle />
-          <LanguageMenu />
         </div>
-        <div className="sidebar-footer">
-          <CheckCircle2 size={16} />
-          <span>{me?.user?.name || "default-user"}</span>
+        <div className="sidebar-shortcuts">
+          <div className="shortcut-title">
+            <span>{translate("shell.shortcuts")}</span>
+            <span>⌘ K</span>
+          </div>
+          <div className="shortcut-grid">
+            {hasPermission(me, "workflow.canvas.read") ? (
+              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutCanvas")} aria-label={translate("shell.shortcutCanvas")} onClick={() => navigate("/canvases")}>
+                <Workflow aria-hidden="true" />
+              </button>
+            ) : null}
+            {assetShortcutPath ? (
+              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutAssets")} aria-label={translate("shell.shortcutAssets")} onClick={() => navigate(assetShortcutPath)}>
+                <Upload aria-hidden="true" />
+              </button>
+            ) : null}
+            {visibleNav.some((item) => item.type === "group" && item.id === "task-center") ? (
+              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutTasks")} aria-label={translate("shell.shortcutTasks")} onClick={() => navigate(taskCenterLandingPath(me, location.search))}>
+                <ListChecks aria-hidden="true" />
+              </button>
+            ) : null}
+            {canReadNotifications ? (
+              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutNotifications")} aria-label={translate("shell.shortcutNotifications")} onClick={() => navigate("/notifications")}>
+                <Bell aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="sidebar-about">
+          <NavigationItem className="about-button" collapsed={!sidebarExpanded} title={translate("shell.about")} onClick={() => setAboutOpen(true)}>
+            <NavigationItemIcon><Info /></NavigationItemIcon>
+            <NavigationItemLabel>
+              <NavigationItemTitle>{translate("shell.about")}</NavigationItemTitle>
+              <NavigationItemDescription>{translate("shell.aboutSubtitle")}</NavigationItemDescription>
+            </NavigationItemLabel>
+            <NavigationItemTail>↗</NavigationItemTail>
+          </NavigationItem>
+        </div>
+        <div className="sidebar-user">
+          <div className="avatar" aria-hidden="true">{getUserInitials(me?.user?.name)}</div>
+          <div className="user-meta">
+            <strong>{me?.user?.name || "default-user"}</strong>
+            <small>{me?.roles?.[0] || translate("shell.userRoleFallback")}</small>
+          </div>
+          <CheckCircle2 className="user-status" size={16} aria-label={translate("status.online")} />
         </div>
       </aside>
-      <main className="workspace">
+      <button className="sidebar-backdrop" type="button" aria-label={translate("shell.closeSidebar")} onClick={() => setMobileSidebarOpen(false)} />
+      <main className="workspace main">
         <RealtimeStatusBanner />
         {!workspaceFullscreen && !assetViewerOpen ? (
-          <header className="workspace-header">
-            <div className="workspace-heading">
-              <h1>{workspaceHeader.title}</h1>
-              {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
+          <header className="workspace-header topbar">
+            <div className="topbar-leading">
+              <IconButton className="mobile-menu" label={translate("shell.openSidebar")} onClick={() => setMobileSidebarOpen(true)}>
+                <Menu aria-hidden="true" />
+              </IconButton>
+              <div className="workspace-heading breadcrumb">
+                <span>OmniMAM</span>
+                <span aria-hidden="true">/</span>
+                <h1>{workspaceHeader.title}</h1>
+                {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
+              </div>
             </div>
-            <div className="workspace-actions">
+            <SearchInput
+              ref={shellSearchInputRef}
+              list="shell-navigation-targets"
+              label={translate("shell.searchLabel")}
+              value={shellSearch}
+              placeholder={translate("shell.searchPlaceholder")}
+              onChange={(event) => setShellSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  handleShellSearchSubmit();
+                }
+              }}
+            />
+            <datalist id="shell-navigation-targets">
+              {shellSearchTargets.map((target) => <option key={`${target.path}-${target.label}`} value={target.label} />)}
+            </datalist>
+            <div className="workspace-actions top-actions">
               {workspaceHeader.actions}
-              {canReadNotifications ? <NotificationCenterBell canManage={canManageNotifications} /> : null}
               {canFullscreen ? (
-                <button
-                  className="icon-button workspace-fullscreen-toggle"
-                  type="button"
-                  aria-label={translate("shell.enterFullscreen")}
+                <IconButton
+                  className="workspace-fullscreen-toggle"
+                  label={translate("shell.enterFullscreen")}
                   title={translate("shell.enterFullscreen")}
                   onClick={() => setWorkspaceFullscreen(true)}
                 >
                   <Maximize2 size={16} />
-                </button>
+                </IconButton>
               ) : null}
+              <LanguageMenu />
+              <ModeToggle />
+              <IconButton label={translate("shell.help")} onClick={() => toast.info(translate("shell.helpOpened"))}>
+                <CircleHelp aria-hidden="true" />
+              </IconButton>
+              {canReadNotifications ? <NotificationCenterBell canManage={canManageNotifications} /> : null}
+              <Button className={shellPrimaryButtonClass} type="button" onClick={() => toast.info(translate("shell.globalCreateOpened"))}>
+                <Plus aria-hidden="true" />
+                <span className="shell-primary-label">{translate("shell.globalCreate")}</span>
+              </Button>
             </div>
           </header>
         ) : workspaceFullscreen ? (
@@ -407,6 +558,16 @@ function AuthenticatedApp() {
           </Routes>
         </div>
       </main>
+      <Modal
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        title={translate("shell.about")}
+        description={translate("shell.aboutDescription")}
+        closeLabel={translate("actions.close")}
+        footer={<p>created by wangweihong</p>}
+      >
+        <img src={aboutVisual} alt={translate("shell.aboutVisualAlt")} />
+      </Modal>
     </div>
     </NotificationCenterProvider>
     </RealtimeProvider>
@@ -439,6 +600,13 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
+}
+
+function getUserInitials(name?: string) {
+  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!parts.length) return "OM";
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1]?.[0] || ""}`.toLocaleUpperCase();
 }
 
 function taskCenterLandingPath(me: MeResponse | null, search: string) {

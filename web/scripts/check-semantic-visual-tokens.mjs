@@ -10,7 +10,8 @@ const tokensCss = readFileSync(tokensPath, "utf8");
 const themeCss = readFileSync(themePath, "utf8");
 const tokenDefinitions = collectDefinitions(tokensCss);
 const lightTheme = collectDefinitions(extractBlock(themeCss, ":root"));
-const darkTheme = collectDefinitions(extractBlock(themeCss, ".dark"));
+const darkThemeOverrides = collectDefinitions(extractBlock(themeCss, ".dark"));
+const darkTheme = mergeDefinitions(lightTheme, darkThemeOverrides);
 
 const semanticTokens = {
   "--surface-app": "var(--ui-background)",
@@ -36,13 +37,13 @@ const semanticTokens = {
   "--radius-control": "var(--radius-md)",
   "--radius-card": "var(--radius-lg)",
   "--radius-panel": "var(--radius-xl)",
-  "--shadow-panel": "var(--shadow-md)",
+  "--shadow-panel": "var(--shadow)",
   "--shadow-overlay": "var(--shadow-lg)",
 };
 
 const addedThemeSources = {
-  "--ui-disabled-foreground": ["--color-neutral-400", "--color-neutral-600"],
-  "--ui-border-subtle": ["--color-neutral-100", "--color-neutral-alpha-12"],
+  "--ui-disabled-foreground": "color-mix(in oklab, var(--muted) 68%, var(--bg))",
+  "--ui-border-subtle": "color-mix(in oklab, var(--line) 72%, transparent)",
 };
 
 for (const [name, value] of Object.entries(semanticTokens)) {
@@ -50,23 +51,33 @@ for (const [name, value] of Object.entries(semanticTokens)) {
   assertHasImmediatePurposeComment(tokensCss, name);
 }
 
-for (const [name, [light, dark]] of Object.entries(addedThemeSources)) {
-  assertSingleValue(lightTheme, name, `var(${light})`);
-  assertSingleValue(darkTheme, name, `var(${dark})`);
+for (const [name, value] of Object.entries(addedThemeSources)) {
+  assertSingleValue(lightTheme, name, value);
 }
 
-const themeAwareTokens = Object.keys(semanticTokens).filter(
-  (name) =>
-    !name.startsWith("--radius-") &&
-    !["--surface-control-on-media", "--text-on-media", "--border-control-on-media"].includes(name),
-);
-for (const name of themeAwareTokens) {
+const themeVaryingTokens = [
+  "--surface-app",
+  "--surface-panel",
+  "--surface-card",
+  "--surface-control",
+  "--surface-hover",
+  "--surface-selected",
+  "--text-primary",
+  "--text-secondary",
+  "--text-muted",
+  "--text-disabled",
+  "--border-default",
+  "--border-subtle",
+  "--shadow-panel",
+  "--shadow-overlay",
+];
+for (const name of themeVaryingTokens) {
   const light = resolveToken(name, tokenDefinitions, lightTheme);
   const dark = resolveToken(name, tokenDefinitions, darkTheme);
   assert(light !== dark, `${name} must resolve differently between light and dark themes`);
 }
 
-for (const name of darkTheme.keys()) {
+for (const name of darkThemeOverrides.keys()) {
   assert(!semanticTokens[name], `${name} must be defined once in tokens.css, not overridden in .dark`);
   assert(
     !/^--(?:font|space|radius|line-height|z-index|layout)-/.test(name),
@@ -103,8 +114,14 @@ for (const file of readCssFiles(stylesRoot)) {
 
 console.log(
   `Semantic visual token check passed: ${Object.keys(semanticTokens).length} documented roles, ` +
-    `${Object.keys(addedThemeSources).length} light/dark source mappings, shadcn mappings preserved.`,
+    `${Object.keys(addedThemeSources).length} derived theme mappings, shadcn mappings preserved.`,
 );
+
+function mergeDefinitions(base, overrides) {
+  const merged = new Map(base);
+  for (const [name, values] of overrides) merged.set(name, values);
+  return merged;
+}
 
 function collectDefinitions(css) {
   const definitions = new Map();
