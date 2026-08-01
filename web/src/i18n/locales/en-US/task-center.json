@@ -1,4 +1,48 @@
 {
+  "overview": {
+    "hero": {
+      "eyebrow": "TASK CENTER · DOMAIN",
+      "title": "Task Center",
+      "description": "Track asynchronous tasks, DAG flows, workers, retries and cancellation in one place.",
+      "viewRunning": "View Running",
+      "viewFailures": "View Failed Tasks",
+      "viewDags": "View DAG Task Groups",
+      "viewSchedules": "View Schedules"
+    },
+    "submodules": {
+      "title": "Task Center · Submodules",
+      "description": "The sidebar stays aligned with the current domain",
+      "items": {
+        "running": { "title": "Running Tasks", "description": "View active and queued tasks" },
+        "atomic": { "title": "All Tasks", "description": "Query atomic tasks by state, source and type" },
+        "groups": { "title": "Task Groups", "description": "Review and operate grouped tasks" },
+        "dags": { "title": "Task Groups & DAG", "description": "Inspect serial, parallel and dependency flows" },
+        "schedules": { "title": "Schedules", "description": "Manage planned triggers and execution schedules" },
+        "failures": { "title": "Failures & Retries", "description": "Handle errors and resume execution" }
+      }
+    },
+    "summary": {
+      "title": "Domain Overview",
+      "description": "A live summary for this domain",
+      "running": "Running",
+      "queued": "Queued",
+      "completedToday": "Completed Today",
+      "failed": "Failed",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "Task Center · Recent Content",
+      "description": "Recently created and updated task executions",
+      "itemMeta": "{{status}} · Updated {{time}}",
+      "loading": "Loading recent tasks",
+      "loadFailed": "Unable to load recent tasks",
+      "empty": "No recent tasks",
+      "restricted": "Atomic task access is not available for this account"
+    },
+    "viewAll": "View All",
+    "filter": "Filter",
+    "realtime": "Live"
+  },
   "validation": {
     "cron": "Enter a six-part CRON expression", "timeZoneRequired": "Enter an IANA time zone", "timeZoneInvalid": "Enter a valid IANA time zone",
     "min": "Minimum: {{value}}", "max": "Maximum: {{value}}", "minSeconds": "Minimum: {{value}} seconds", "maxSeconds": "Maximum: {{value}} seconds", "jsonObject": "Enter a JSON object"

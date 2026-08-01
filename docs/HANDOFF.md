@@ -2,98 +2,127 @@
 
 ## Current Goal And Status
 
-- Goal: 提交 `codex/demo-visual-tokens-phase1` 上累计完成的 Demo 视觉 Token、Shell 与基础视觉组件迁移，并安全合并到 `master`，同时保留主 worktree 中未提交的用户改动。
-- Status: complete. `codex/demo-visual-tokens-phase1` 的累计实现已提交并快进合并到 `master`；主 worktree 的图片预览修复、`web/tsconfig.tsbuildinfo` 和未跟踪 `demo/` 已从临时快照原样恢复，未纳入本分支提交。
+- Active goal: migrate exactly one visual unit from `demo/new-laytou.html`: the Task Center domain overview.
+- Status: complete. `/task-center` now uses the existing Demo-derived domain components while preserving the existing Task Center list/detail routes, APIs, permissions, state, and task operations.
+- Previous diagnosis: the shared management-list display anomaly is caused by Tailwind utility collisions with legacy `.table` and `.table-row`; no list-fix implementation has started.
+- Previous outstanding goal: implement specialized Canvas UI for six system built-in nodes after the required SSOT release. Video preview screen fitting and fullscreen verification are complete.
 
 ## Completed This Session
 
-- 已将累计的 Demo 视觉 Token、Shell 与基础视觉组件迁移提交为 `4cef216` (`feat(web): establish demo visual tokens phase 1`)。
-- 已使用 `--ff-only` 将目标分支合并到 `master`，没有产生额外 merge commit。
-- 已在合并前保护主 worktree 的独立用户改动，合并后逐文件恢复，并核对恢复后的 tracked 内容与 stash 快照一致、未跟踪 Demo 文件数量一致。
-- 已读取并遵循 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md`、OmniMAM design-system skill 和 Browser skill；本任务归类为不改变业务语义的纯视觉公共组件迁移。
-- 已确认 `SSOT_VERSION` 为 `spec-v1.8.1` / `d941878d9d32c023e4e1b6fa06693a57bf48afc3`；目标 worktree 的 `ssot` 未初始化，但 gitlink 与版本声明 commit 一致。
-- 已审计 Demo `.about-modal`、`.about-backdrop`、`.about-dialog`、owned descendants、浅色/深色、中文/英文、打开/关闭、键盘焦点，以及桌面和 `390×844` 响应式计算样式。
-- 已新增共享 `Modal` 组合，继续复用 Radix Dialog 的 Portal、焦点锁、Escape、遮罩关闭和无障碍语义，没有复制第二套 Dialog primitive。
-- 已把 App 中的 About 内联 Dialog/Tailwind/全局 layout CSS 迁移到共享 Modal；现有 `aboutOpen` 状态和 i18n keys 保持不变。
-- 已修正原实现的 100ms/95% 默认 Dialog 动效、16px/500 标题、Lucide X 和关闭后焦点落到 `body` 等 Demo 偏差。
-- 已精确保留 220ms 遮罩淡入、18px blur、240ms `translateY(16px) scale(.985)` 内容动效、900px/28px 桌面表面、640px 移动规则、15px/700 标题、10px 描述、38px `×` 关闭按钮、图像和页脚几何。
-- 已覆盖关闭按钮 default、hover、active、focus-visible、disabled，以及 Modal open、closed、disabled；disabled 时阻止关闭按钮、Escape 和遮罩关闭。
-- 已让 Modal 记录打开前焦点；关闭动画结束后准确恢复到 About 入口。
-- 已把 Modal 视觉值收敛为独立 Token，并从 shell Token/全局 layout CSS 移除旧 About 样式所有权；浅色和深色按 Demo 保持同一电影感深色表面。
-- 已更新共享导出、Token 守卫和样式所有权文档；临时服务、浏览器标签、viewport override、测试语言和测试主题均已清理/恢复。
+- Added the Task Center domain overview using the existing Demo-derived domain hero, submodule, summary, recent-content, work-item, progress, theme, and responsive components without adding CSS.
+- Added permission-filtered links to the existing running/all/failed atomic-task views, task groups, DAG groups, and schedules; existing list/detail URLs and task operations remain unchanged.
+- Connected the overview to released `list_atomic_tasks` queries for recent tasks and RUNNING/PENDING/FAILED totals. “Completed today” remains unavailable because the released list contract does not expose a completion-time aggregate.
+- Added a `/task-center` overview route while preserving legacy `/task-center?view=...` redirects and added the overview to domain navigation and shortcuts.
+- Added bilingual Task Center overview copy and focused regression coverage.
+- Kept the Shell breadcrumb as non-heading text on `/task-center`, leaving the Demo-derived Hero as the page's single `h1`.
+- Added the Application Platform domain overview at `/applications/overview`, reusing the Demo-derived domain hero, submodule grid, summary, recent-content, work-item, progress, theme, and responsive shell components without adding CSS.
+- Added permission-filtered overview cards for applications, templates, workflows, provider capabilities, and engines; existing Application Platform URLs remain unchanged.
+- Connected the overview to the released `list_applications` API for total and recent application data. Summary values without released aggregate support remain unavailable instead of using Demo placeholder numbers.
+- Added a `?create=1` entry that opens the existing application create dialog and then removes the query parameter.
+- Added bilingual overview and navigation copy plus focused overview regression coverage.
+- Read the SSOT product workflow, Web rules, and OmniMAM design-system skill.
+- Identified the generic Canvas palette/editor, existing Asset upload/preview components, and existing dirty Canvas locale files that must be preserved.
+- Fixed Video.js retaining the source `854 × 480` dimensions on initial asset-detail entry instead of fitting the full preview workspace.
+- Committed the video fit implementation and regression test as `08b3caa` (`fix(web): fit video preview to workspace`); unrelated dirty worktree changes were not staged.
+- Committed the image screen-fit and realtime zero-cursor recovery fixes as `66860e9` (`fix(web): handle image fitting and realtime cursor reset`); SSOT and untracked Demo changes were not staged.
+- Added container-driven player sizing with `ResizeObserver`; the player now follows preview panel and viewport resizes while the video remains proportionally contained.
+- Added a regression test for player sizing and observer cleanup, preserving the pre-existing image fit changes in the same files.
+- Started a real-backend Vite service at `http://127.0.0.1:4174` for verification.
+- Committed the previously completed Dashboard, domain overview, and domain navigation migration separately as `486b8d4` (`feat(web): migrate dashboard and domain navigation`); it is no longer part of the dirty worktree.
+- Updated Web `ssot` and `SSOT_VERSION` to local released tag `spec-v1.10.0` at `9f1d82047e043905af70eb3dbf96d04ccc686b1c`.
+- Reproduced the list failure on `http://127.0.0.1:9990` for Artifact, recycle-bin, provider-capability, and Canvas management pages.
+- Confirmed the compiled CSS contains legacy `.table`/`.table-row` rules followed by Tailwind utilities `.table{display:table}` and `.table-row{display:table-row}`; the later `utilities` layer wins over the intended legacy block/grid layout.
+- Confirmed this is a shared CSS class collision rather than an API or data-volume defect. The affected API calls all returned HTTP 200 with valid item counts.
+- Used a browser-only diagnostic override to restore `.table` to block and `.table-row` to grid; row heights immediately normalized across the reported pages.
 
 ## In Progress
 
-- None.
+- No Task Center overview work remains in progress.
+- No Application Platform overview work remains in progress.
+- No list-fix implementation has started.
+- Canvas built-in-node Web implementation has not started.
 
-Last successful action: fast-forwarded `master` to the verified phase-one implementation commit, restored the primary worktree's pre-existing tracked and untracked user changes, and removed the temporary stash after verification.
+## Files Added, Modified, Renamed, Or Removed
 
-## Files Added, Modified, Renamed, Or Removed This Session
-
-- Added: `web/src/components/ui/modal.tsx`
-- Added: `web/src/components/ui/modal.module.css`
-- Added: `web/src/components/ui/modal.test.tsx`
-- Modified: `web/src/App.tsx`
-- Modified: `web/src/components/ui/dialog.tsx`
-- Modified: `web/src/components/ui/index.ts`
-- Modified: `web/src/styles/layout/index.css`
-- Modified: `web/src/styles/tokens.css`
-- Modified: `web/scripts/check-base-tokens.mjs`
-- Modified: `web/src/styles/README.md`
-- Modified: `docs/HANDOFF.md`
-- No files renamed or removed.
+- Added: `web/src/pages/TaskCenterOverview.tsx`.
+- Added: `web/src/pages/TaskCenterOverview.test.tsx`.
+- Added: `web/src/pages/ApplicationOverview.tsx`.
+- Added: `web/src/pages/ApplicationOverview.test.tsx`.
+- Modified: `web/src/App.tsx`.
+- Modified: `web/src/pages/ApplicationPlatform.tsx`.
+- Modified: `web/src/shared/query-keys.ts`.
+- Modified: `web/src/i18n/locales/zh-CN/application-platform.json`.
+- Modified: `web/src/i18n/locales/en-US/application-platform.json`.
+- Modified: `web/src/i18n/locales/zh-CN/common.json`.
+- Modified: `web/src/i18n/locales/en-US/common.json`.
+- Modified: `web/src/i18n/locales/zh-CN/task-center.json`.
+- Modified: `web/src/i18n/locales/en-US/task-center.json`.
+- Modified: `docs/HANDOFF.md`.
+- Modified: `docs/frontend-ui-migration-plan.md`.
+- Modified: `web/tsconfig.tsbuildinfo`.
+- Existing unrelated SSOT, handoff, and untracked Demo changes remain outside commits `486b8d4` and `66860e9`.
 
 ## Key Architectural Or Design Decisions
 
-- Demo remains the only visual fact source; existing Web code is used only to preserve behavior and find reuse boundaries.
-- `Modal` is a Demo-specific visual composition over the existing `Dialog` primitive. Existing form Dialog, panel Dialog, drawer Dialog, routes, API calls, permissions, state management and form logic remain untouched.
-- Dialog gained an isolated `modal` content/overlay variant and style-free modal variants for Header/Title/Description so default Dialog utility styles cannot override the Demo typography or motion.
-- Modal CSS is component-owned in `modal.module.css`; App no longer owns About Modal descendant styles, and no new Legacy CSS, global `[data-slot]`, inline fixed style or `!important` was added.
-- The Demo's Modal palette is intentionally theme-invariant. It is not remapped to generic light/dark card colors because that would change the visual SSOT.
-- The close control uses the Demo's literal `×`, retains the Demo hover rotation for active, adds the required focus-visible outline, and uses 0.5 disabled opacity without inventing a different disabled surface.
-- Modal restores the previously focused opener explicitly because App controls it with state rather than a Radix `DialogTrigger`.
+- `demo/new-laytou.html` is the visual SSOT. This task reuses the already migrated `DomainPage`, `DomainHero`, `SubmoduleCard`, summary, recent-content, token, theme, and responsive shell implementation instead of creating a second visual system.
+- Keep `/applications/apps` and every existing Application Platform route unchanged. Add `/applications/overview` as the domain overview route and permission-filter its cards/actions using the existing `/api/v1/me` permission facts.
+- Reuse the existing Canvas editor and Asset resource/upload controls; add renderer dispatch rather than a second editor state source.
+- `promptGroup` is hidden from the palette and automatically inserted/collapsed by edge editing.
+- Group deletion preserves member nodes; output previews use Artifact/Asset derived media rather than original heavy content.
+- Video.js dimensions are synchronized from the runtime preview container because its unlayered dynamic source-dimension rule otherwise overrides the layered `vjs-fill` CSS.
+- Recommended list repair: replace the collision-prone generic `table` and `table-row` class contract with project-owned names in shared list markup/CSS. Do not rely on `!important` or a one-page override because at least 13 TSX files use the shared class pattern.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- No API, schema, route, permission, error code, business state, feature flag, dependency, or runtime configuration changes.
-- No i18n key was added, removed, or renamed; Modal consumes the existing title, description, close label and image-alt translations.
-- `ModalProps` adds only local visual/accessibility inputs: `title`, `description`, `closeLabel`, `children`, `footer`, `disabled`, and standard controlled/uncontrolled Dialog root props.
-- No SSOT contract or submodule content changed.
+- Added no API, schema, dependency, permission, error-code, business-state, or runtime-configuration changes. `/task-center` is now the domain overview; legacy `/task-center?view=...` redirects and all concrete Task Center list/detail URLs remain available.
+- Planned: regenerate/adjust client types for `compile_time` and `compiler_key` after updating to released `spec-v1.10.0`.
+- No new frontend dependency or private API contract is planned.
+- The video fix changes only runtime geometry; no media API, schema, permission, error code, or playback semantics changed.
 
 ## Verification
 
-- Focused Modal and Dialog primitive tests: 2 files, 9/9 passed.
-- Full test suite: 60 files, 255/255 tests passed.
-- `npm run check:i18n`: passed for 8 namespaces and 2 locales.
-- `npm run typecheck`: passed.
-- `npm run check:base-tokens`: passed, 360 canonical tokens.
-- `npm run check:semantic-tokens`: passed, 25 documented roles.
-- `npm run lint`: passed; Stylelint, style ownership, font/base/semantic Token checks and style audit all passed. Legacy remains 6,999 lines with no baseline increase.
-- `npm run build`: passed; only the existing chunks-over-500kB warning remains.
-- `git diff --check`: passed.
-- Desktop browser (`1440×900`): Demo and React content are both `900×769px` at `(270, 65.5)`, header `898×73px`, visual image `854×621px`, close control `38×38px`, with matching colors, border, radius, shadow, blur, padding and typography.
-- Mobile browser (`390×844`): Demo and React content are both `366×473px` at `(12, 185.5)`, header `364×73px`, image `340×340px`, 22px content radius, 15px image radius and matching mobile padding.
-- Motion browser audit: overlay resolves to `0.22s ease`; content resolves to `0.22s ease` fade plus `0.24s cubic-bezier(0.22, 0.8, 0.22, 1)` transform.
-- Theme browser audit: visible Modal surface, title, description, close control, image and footer values remain identical in light and dark themes, matching the Demo.
-- Language browser audit: Chinese renders `关于 OmniMAM / 全模态创作与模型中控平台 / 关闭`; English renders `About OmniMAM / All-modal creative and model orchestration platform / Close` using existing keys.
-- Focus browser audit: opening focuses the close button with a 3px focus-visible outline; closing removes the Dialog and restores focus to the About entry.
-- Stale ownership search found no remaining `shell-about`, `about-shell`, `radius-shell-about`, `shadow-shell-about`, or `variant="about"` references.
+- Task Center overview focused test passed: 1 file / 3 tests.
+- Task Center overview `npm run typecheck`, `npm run check:i18n`, and `git diff --check` passed.
+- Full Vitest passed: 70 files / 287 tests.
+- `npm run lint` and `npm run build` passed; build retains only the known large-chunk warning.
+- Chromium checks passed at `1440 × 1000` in light Chinese and collapsed dark English, and at `390 × 844` in mobile light Chinese. Each page had one `h1`, six cards, four summary rows, three recent items, no horizontal overflow, no console/page errors, and no failed HTTP responses.
+- Sidebar geometry matched the Demo at `278px` expanded and `84px` collapsed; the mobile drawer opened at `276px`. Mobile cards rendered at `328 × 76px`, and all recent items remained reachable through `.workspace-content` scrolling.
+- Direct Demo comparison confirmed the same desktop content width (`1118px`), hero padding/radius (`28px`), columns (`734.656px / 367.344px`, `16px` gap), card size (`344.328px × 76px`), and six/four/three submodule-summary-recent structure.
+- Application overview focused test passed: 1 file / 3 tests.
+- Application overview `npm run typecheck`, `npm run check:i18n`, JSON parsing, and `git diff --check` passed.
+- Full Vitest passed: 69 files / 284 tests.
+- `npm run lint` and `npm run build` passed; build retains only the known large-chunk warning.
+- Real Chromium checks passed at `1440 × 1000` in light Chinese and dark English, and at `390 × 844` in mobile light Chinese. No console errors, failed HTTP responses, duplicate H1, or horizontal overflow were observed.
+- Sidebar geometry matched the Demo at `278px` expanded and `84px` collapsed; the mobile drawer opened at `276px` and all overview content remained reachable through `.workspace-content` scrolling.
+- The existing application create dialog opened from the overview, removed `?create=1`, rendered at approximately `752 × 380`, and had no horizontal overflow.
+- Performed: current worktree/pin review and relevant implementation entrypoint discovery.
+- Video verification: focused test passed (1 file / 11 tests), `npm run typecheck`, `npm run lint`, `npm run build`, and `git diff --check` passed; build retains only the known large-chunk warning.
+- Image/realtime verification for `66860e9`: focused tests passed (2 files / 16 tests), full Vitest passed (68 files / 281 tests), `npm run typecheck`, `npm run build`, and `git diff --check` passed; build retains only the known large-chunk warning.
+- Chromium real-page verification passed: viewer/player were both `594 × 492` at a `1280 × 720` viewport and both `914 × 772` after resizing to `1600 × 1000`.
+- Chromium fullscreen verification passed: the fullscreen control was visible, the player covered `1440 × 900`, exited back to the workspace size, and produced no console errors.
+- Real-page list diagnosis: Artifact returned 3 items but rendered each row at `170.5px`; recycle bin returned 20 items and rendered each at `125.5px`; provider capabilities returned 9 items and rendered each at `174.5px`.
+- Browser-only control measurement after restoring the intended display modes: Artifact, recycle-bin, and provider-capability rows all rendered at `70px`; Canvas row rendered at `60px`.
+- Compiled-style inspection verified `.table` computes to `display: table` and `.table-row` computes to `display: table-row`; no console or page errors were observed.
 
 ## Outstanding Tasks
 
-- None for this integration task.
+- Continue Task Center migration with one list page only; do not combine atomic tasks, task groups, DAG groups, or schedules in one task.
+- Implement built-in renderers, Asset selection/upload, loop form, group behavior, promptGroup normalization and output previews.
+- Preserve and merge existing bilingual `canvas.json` edits.
+- Rename the shared legacy `table`/`table-row` class contract, update all consumers and CSS selectors, and add a regression check that asserts the built stylesheet cannot remap list rows to native table display modes.
+- Run focused component tests, full typecheck/lint/build, and real desktop/mobile list layout checks after the rename.
 
 ## Known Issues And Risks
 
-- The dedicated worktree's `ssot` submodule is uninitialized locally, but its configured gitlink matches `SSOT_VERSION`; this pure visual task changed no product contracts.
-- This branch contains cumulative uncommitted work from prior Demo shell, primitive, ModuleCard, WorkItem, Progress and SectionHeader migrations; preserve it when continuing.
-- The primary checkout `/home/wwhvw/codespace/omnimam-web` has unrelated user changes and was not modified by implementation work; its untracked Demo remains the visual SSOT.
-- The repository commit hook accepts `master`, `develop`, and `feature|release|hotfix/*`, but the explicitly requested existing branch is `codex/demo-visual-tokens-phase1`; its commit therefore requires bypassing only that local hook.
-- Production build retains the existing chunks-over-500kB warning.
+- The worktree still contains unrelated user changes; especially the uncommitted released SSOT pin update and untracked `demo/` must not be reverted.
+- The Vite development mock can transiently show the existing realtime reconnect banner after its SSE stream ends; Task Center overview requests, console checks, and rendered data remain successful.
+- The video screen-fit investigation is complete; the unrelated Dashboard/domain migration is already preserved in commit `486b8d4`.
+- The existing production build has a known large-chunk warning.
+- Tailwind utilities are intentionally last in the declared cascade order, so increasing selector specificity inside the earlier `legacy` layer will not solve the collision. A durable fix must remove the utility-name collision or move the owned display contract to an appropriate later layer.
 
 ## Recommended Next Step
 
-Continue the independent asset media viewer task already present as uncommitted work in the primary checkout; do not repeat the completed Demo visual-token phase-one migration.
+Migrate `/task-center/atomic` as the next single Task Center visual unit. Preserve its current query parameters, API calls, permissions, actions, pagination, and task navigation; do not migrate another list or detail page in the same task.
 
 Next Prompt:
 

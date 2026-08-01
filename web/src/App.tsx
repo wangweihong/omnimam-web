@@ -19,6 +19,7 @@ import { AssetCollectionsPage } from "./pages/AssetCollections";
 import { AssetOverview } from "./pages/AssetOverview";
 import { Providers } from "./pages/Providers";
 import { TaskCenter, TaskResourceDetail } from "./pages/TaskCenter";
+import { TaskCenterOverview } from "./pages/TaskCenterOverview";
 import { Canvases } from "./pages/Canvases";
 import { CanvasOverview } from "./pages/CanvasOverview";
 import { CanvasEditor } from "./pages/CanvasEditor";
@@ -111,6 +112,7 @@ const navItems: NavEntry[] = [
     permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"],
     basePath: "/task-center",
     children: [
+      { type: "item", path: "/task-center", labelKey: "nav.taskCenterOverview", descriptionKey: "navDescriptions.taskCenterOverview", icon: LayoutDashboard, permission: ["task.atomic.operate", "task.group.operate", "task.schedule.manage"] },
       { type: "item", path: "/task-center/schedules", labelKey: "nav.schedules", descriptionKey: "navDescriptions.schedules", icon: CalendarClock, permission: "task.schedule.manage" },
       { type: "item", path: "/task-center/dags", labelKey: "nav.dagGroups", descriptionKey: "navDescriptions.dagGroups", icon: GitBranch, permission: "task.group.operate" },
       { type: "item", path: "/task-center/groups", labelKey: "nav.taskGroups", descriptionKey: "navDescriptions.taskGroups", icon: Layers3, permission: "task.group.operate" },
@@ -422,7 +424,7 @@ function AuthenticatedApp() {
               </button>
             ) : null}
             {visibleNav.some((item) => item.type === "group" && item.id === "task-center") ? (
-              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutTasks")} aria-label={translate("shell.shortcutTasks")} onClick={() => navigate(taskCenterLandingPath(me, location.search))}>
+              <button className="shortcut-button" type="button" data-tip={translate("shell.shortcutTasks")} aria-label={translate("shell.shortcutTasks")} onClick={() => navigate("/task-center")}>
                 <ListChecks aria-hidden="true" />
               </button>
             ) : null}
@@ -464,7 +466,7 @@ function AuthenticatedApp() {
               <div className="workspace-heading breadcrumb">
                 <span>OmniMAM</span>
                 <span aria-hidden="true">/</span>
-                {location.pathname === "/assets" || location.pathname === "/applications/overview" || location.pathname === "/canvases/overview"
+                {location.pathname === "/assets" || location.pathname === "/applications/overview" || location.pathname === "/canvases/overview" || location.pathname === "/task-center"
                   ? <strong className="workspace-title">{workspaceHeader.title}</strong>
                   : <h1 className="workspace-title">{workspaceHeader.title}</h1>}
                 {workspaceHeader.status ? <div className="workspace-meta"><span>{workspaceHeader.status}</span></div> : null}
@@ -556,7 +558,15 @@ function AuthenticatedApp() {
             <Route path="/applications/engines/:engineId" element={<ApplicationEngineDetail canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
-            <Route path="/task-center" element={<Navigate to={taskCenterLandingPath(me, location.search)} replace />} />
+            <Route path="/task-center" element={new URLSearchParams(location.search).has("view") ? (
+              <Navigate to={taskCenterLandingPath(me, location.search)} replace />
+            ) : (
+              <TaskCenterOverview
+                canOperateAtomic={hasPermission(me, "task.atomic.operate")}
+                canOperateGroups={hasPermission(me, "task.group.operate")}
+                canManageSchedules={hasPermission(me, "task.schedule.manage")}
+              />
+            )} />
             {(["atomic", "groups", "dags", "schedules"] as const).map((view) => (
               <Route
                 key={view}

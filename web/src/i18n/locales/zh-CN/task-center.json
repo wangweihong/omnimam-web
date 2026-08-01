@@ -1,4 +1,48 @@
 {
+  "overview": {
+    "hero": {
+      "eyebrow": "任务中心 · DOMAIN",
+      "title": "任务中心",
+      "description": "统一跟踪异步任务、DAG Flow、Worker、重试和取消。",
+      "viewRunning": "查看运行中",
+      "viewFailures": "查看失败任务",
+      "viewDags": "查看 DAG 任务组",
+      "viewSchedules": "查看调度计划"
+    },
+    "submodules": {
+      "title": "任务中心 · 领域子模块",
+      "description": "左侧导航与当前领域保持一致",
+      "items": {
+        "running": { "title": "运行中任务", "description": "查看正在执行和等待中的任务" },
+        "atomic": { "title": "全部任务", "description": "按状态、来源和类型查询原子任务" },
+        "groups": { "title": "任务组", "description": "查看和操作组合任务" },
+        "dags": { "title": "任务组与 DAG", "description": "查看串行、并行和依赖关系" },
+        "schedules": { "title": "调度计划", "description": "管理计划触发与执行调度" },
+        "failures": { "title": "失败与重试", "description": "集中处理异常和恢复执行" }
+      }
+    },
+    "summary": {
+      "title": "领域概览",
+      "description": "面向当前模块的运行摘要",
+      "running": "运行中",
+      "queued": "排队中",
+      "completedToday": "今日完成",
+      "failed": "失败",
+      "unavailable": "—"
+    },
+    "recent": {
+      "title": "任务中心 · 最近内容",
+      "description": "最近创建和更新的任务执行",
+      "itemMeta": "{{status}} · 更新于 {{time}}",
+      "loading": "正在加载最近任务",
+      "loadFailed": "最近任务加载失败",
+      "empty": "暂无最近任务",
+      "restricted": "当前账号无权查看原子任务"
+    },
+    "viewAll": "查看全部",
+    "filter": "筛选",
+    "realtime": "实时"
+  },
   "validation": {
     "cron": "请输入六段 CRON 表达式", "timeZoneRequired": "请输入 IANA 时区", "timeZoneInvalid": "请输入有效的 IANA 时区",
     "min": "最小为 {{value}}", "max": "最大为 {{value}}", "minSeconds": "最小为 {{value}} 秒", "maxSeconds": "最大为 {{value}} 秒", "jsonObject": "请输入 JSON 对象"
