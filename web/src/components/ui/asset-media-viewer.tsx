@@ -192,6 +192,15 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
     playerRef.current = player;
     initialPlaybackPrimedRef.current = false;
 
+    const syncPlayerSize = () => {
+      const width = Math.round(container.clientWidth);
+      const height = Math.round(container.clientHeight);
+      if (width > 0 && height > 0) player.dimensions(width, height);
+    };
+    const resizeObserver = new ResizeObserver(syncPlayerSize);
+    resizeObserver.observe(container);
+    syncPlayerSize();
+
     const handlePlay = () => {
       if (!initialPlaybackPrimedRef.current) {
         initialPlaybackPrimedRef.current = true;
@@ -218,6 +227,7 @@ function AssetVideoViewer({ detail, url, mimeType, onEnterEdit }: {
 
     return () => {
       window.clearTimeout(hideTimerRef.current);
+      resizeObserver.disconnect();
       playerRef.current = undefined;
       player.dispose();
     };

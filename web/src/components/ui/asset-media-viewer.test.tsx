@@ -110,6 +110,38 @@ describe("AssetMediaViewer", () => {
     expect(container.querySelector(".vjs-skip-forward-5")).not.toBeInTheDocument();
   });
 
+  it("fits the video player to the preview area and follows container resizes", () => {
+    let resize: ResizeObserverCallback | undefined;
+    const disconnect = vi.fn();
+    class ControlledResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resize = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect = disconnect;
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+
+    const { container } = renderViewer(detail("video", "preview.mp4"));
+    const host = container.querySelector(".asset-video-player-host") as HTMLDivElement;
+    const videoPlayer = container.querySelector(".video-js");
+    const player = videojs.getPlayer(videoPlayer!.id);
+    Object.defineProperties(host, {
+      clientWidth: { configurable: true, value: 854 },
+      clientHeight: { configurable: true, value: 706 },
+    });
+
+    resize?.([], {} as ResizeObserver);
+
+    expect(player?.width()).toBe(854);
+    expect(player?.height()).toBe(706);
+    expect(player?.el().className).toContain("vjs-fill");
+
+    cleanup();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
   it("shows a central replay action when playback ends", async () => {
     const { container } = renderViewer(detail("video", "preview.mp4"));
     const videoPlayer = container.querySelector(".video-js");
