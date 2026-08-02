@@ -2,13 +2,14 @@
 
 ## Current Goal And Status
 
-- Goal: migrate the Application Platform Template list to the shared List System used by Task Center Atomic Tasks, while preserving released contracts and existing template workflows.
-- Status: complete. The engine, Provider Capability, Workflow, and Template lists use the shared List System.
+- Goal: clean up old CSS that is no longer referenced or has been marked as legacy after the list migrations.
+- Status: complete. The previous list migrations are complete; this cleanup removed only confirmed dead Legacy rules and preserved runtime/third-party compatibility rules.
 - SSOT: `spec-v1.10.0`, commit `9f1d82047e043905af70eb3dbf96d04ccc686b1c`; `ssot` and `SSOT_VERSION` match.
 
 ## Current In-Progress Work
 
-- None for this migration. Preserve template keyword search, server-side pagination, create permission/flow, detail navigation, page-local sequences, and API parameters.
+- None. The Legacy CSS audit, deletion pass, reference scan, and verification are complete.
+- Final Legacy CSS size is 4,544 lines for `components.css` and 622 lines for `ai-chat.css` (5,166 total); the removed candidates have no remaining Legacy/source references.
 
 ## Work Completed In This Session
 
@@ -36,6 +37,9 @@
 - Migrated the Application Platform Template list; template detail and version tables remain outside this list scope.
 - Migrated `/applications/templates` to shared `ListPage`, toolbar/search controls, `DataTable`, standard states, and `ListPagination`; template creation and row/detail navigation behavior remain unchanged.
 - Added template list regression coverage to `ApplicationPlatform.test.tsx`.
+- Audited both Legacy CSS files and removed confirmed-unused DAG/old workflow list, asset row/preview, Application mapping/preview, Provider technical detail, Canvas/card/metric, historical task-detail metric/attempt, resource-picker, standalone utility, and AI Chat rules.
+- Preserved dynamic class names, third-party selectors, current detail-page styles, parameter/selector dialogs, shared modal/list styles, and compatibility rules still consumed by source.
+- Final Legacy CSS size is 4,544 lines for `components.css` and 622 lines for `ai-chat.css` (5,166 total); the removed candidates have no remaining Legacy/source references.
 
 ## Files Modified
 
@@ -55,6 +59,7 @@
 - `web/src/pages/TaskCenter.module.css`
 - `web/src/components/ui/list-system/DataTable.tsx`
 - `web/src/styles/legacy/components.css`
+- `web/src/styles/legacy/ai-chat.css`
 - `docs/frontend-ui-migration-plan.md`
 - `docs/HANDOFF.md`
 
@@ -92,10 +97,12 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - Full verification: `npm test -- --run` passed, 74 files / 314 tests; `npm run lint`, `npm run build`, `npm run check:i18n`, and `git diff --check` passed. List Table contract check passed for 175 source files and 1 built CSS file. Existing large chunk warning remains.
 - Browser: `/applications/provider-capabilities` and `/applications/workflows` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/filter controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
 - Browser: `/applications/templates` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/action controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
+- CSS cleanup verification: full `npm test -- --run` passed, 74 files / 316 tests; `npm run lint` passed including style governance and style audit; `npm run build` passed with the existing large chunk warning; `npm run check:i18n`, `npm run check:list-table-contract`, `npm run typecheck`, and `git diff --check` passed.
+- Browser after final cleanup: `/applications/templates` passed at default size, `1280 × 720`, and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, mobile table overflow remained contained within the table viewport, alerts were empty, and browser error logs were empty. Temporary viewport override was reset.
 
 ## Outstanding Tasks
 
-- None for this migration.
+- None.
 
 ## Known Risks
 
@@ -104,7 +111,7 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 
 ## Recommended Next Step
 
-Keep the completed Application Platform list migrations intact. Preserve unrelated dirty worktree files listed above.
+Keep the Legacy files reduced and only remove additional rules after a fresh source/dynamic-runtime reference audit. Preserve unrelated dirty worktree files listed above.
 
 Next Prompt:
 

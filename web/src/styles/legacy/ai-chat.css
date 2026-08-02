@@ -5,18 +5,6 @@
  * 迁移组件时必须删除对应旧规则。
  * Legacy 文件总行数不得增长。
  */
-.s0-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 12px;
-  font-weight: 750;
-}
 .s0-search {
   display: inline-flex;
   align-items: center;
@@ -41,17 +29,6 @@
   font-weight: 850;
 }
 
-.s0-assistant-grid aside button span:nth-child(2) {
-  min-width: 0;
-  text-align: left;
-}
-
-.s0-assistant-grid strong,
-.s0-assistant-grid small {
-  display: block;
-}
-
-.s0-assistant-grid small,
 .s0-context-menu button:disabled {
   color: var(--muted);
 }
@@ -81,8 +58,7 @@
   background: #fff;
 }
 
-.s0-phrase-main,
-.s0-assistant-grid aside button {
+.s0-phrase-main {
   width: 100%;
   display: grid;
   align-items: center;
@@ -96,9 +72,7 @@
   cursor: pointer;
 }
 
-.s0-phrase-main:hover,
-.s0-assistant-grid aside button.active,
-.s0-assistant-grid aside button:hover {
+.s0-phrase-main:hover {
   border-color: var(--border);
   background: var(--panel-soft);
 }
@@ -120,10 +94,6 @@
 
 .s0-phrase-main {
   grid-template-columns: 34px minmax(86px, 0.34fr) minmax(0, 1fr);
-}
-
-.s0-assistant-grid aside button {
-  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .s0-phrase-kind {
@@ -640,56 +610,9 @@
   border-top: 1px solid var(--border);
 }
 
-.s0-assistant-grid {
-  display: grid;
-  grid-template-columns: minmax(240px, 38%) minmax(0, 1fr);
-  gap: 16px;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 4px;
-}
-
-.s0-assistant-grid aside,
-.s0-assistant-grid section {
-  min-width: 0;
-}
-
-.s0-assistant-grid aside {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding-right: 14px;
-  border-right: 1px solid var(--border);
-}
-
 .s0-search {
   width: 100%;
   padding: 0 10px;
-}
-
-.s0-assistant-grid aside button {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-.s0-assistant-grid section.readonly input,
-.s0-assistant-grid section.readonly textarea,
-.s0-assistant-grid section.readonly select {
-  background: #f8fafc;
-  color: var(--muted-strong);
-}
-
-@media (max-width: 980px) {
-  .s0-assistant-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .s0-assistant-grid aside {
-    padding-right: 0;
-    padding-bottom: 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
 }
 
 @media (max-width: 640px) {
