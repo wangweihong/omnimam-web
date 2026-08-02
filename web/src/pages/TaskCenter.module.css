@@ -11,7 +11,7 @@
     flex-direction: column;
   }
 
-  /* LEGACY: Group/DAG/Schedule list shell; remove after those views consume list-system. */
+  /* LEGACY: Group/DAG list shell; remove after those views consume list-system. */
   .resourceTable {
     width: 100%;
     min-width: 980px;
@@ -21,7 +21,7 @@
     background: var(--panel);
   }
 
-  /* LEGACY: Group/DAG/Schedule column template; remove with resourceTable after migration. */
+  /* LEGACY: Group/DAG column template; remove with resourceTable after migration. */
   .resourceRow {
     grid-template-columns: 48px minmax(260px, 2.2fr) minmax(132px, 0.9fr) minmax(180px, 1.2fr) minmax(120px, 0.8fr) minmax(168px, 1fr) 88px;
   }

@@ -21,6 +21,7 @@ interface DataTableProps<T> extends Omit<React.ComponentPropsWithoutRef<"div">, 
   sort?: SortState
   onSortChange?: (sort: SortState) => void
   rowActions?: readonly RowAction<T>[] | ((row: T) => readonly RowAction<T>[])
+  rowActionVisibleCount?: number
   onRowClick?: (row: T) => void
   busy?: boolean
   loading?: boolean
@@ -39,6 +40,7 @@ function DataTable<T>({
   sort,
   onSortChange,
   rowActions,
+  rowActionVisibleCount,
   onRowClick,
   busy,
   loading = false,
@@ -147,7 +149,7 @@ function DataTable<T>({
                   {column.render(row, rowIndex)}
                 </div>
               ))}
-              {hasRowActions ? <div className={cn(styles.tableCell, styles.end)} role="cell" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActions row={row} actions={actions} /></div> : null}
+              {hasRowActions ? <div className={cn(styles.tableCell, styles.end)} role="cell" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActions row={row} actions={actions} visibleCount={rowActionVisibleCount} /></div> : null}
             </div>
           )
         }) : null}

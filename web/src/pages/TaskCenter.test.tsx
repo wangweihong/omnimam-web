@@ -244,12 +244,14 @@ describe("Task Center localized resource names", () => {
 
   it("renders localized schedule and target summary names", async () => {
     api.listTaskSchedules.mockResolvedValue({ total: 1, items: [schedule] });
-    renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
+    const { container } = renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
 
     const scheduleName = await screen.findByText("素材派生补全巡检");
-    const scheduleRow = scheduleName.closest<HTMLElement>('[role="button"]');
+    const scheduleRow = scheduleName.closest<HTMLElement>('[role="row"]');
     expect(scheduleRow).not.toBeNull();
     expect(scheduleRow).toHaveTextContent("生成素材派生");
+    expect(screen.getByRole("table", { name: "调度计划" })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="list-shell"]')).not.toBeInTheDocument();
   });
 
   it("runs an active schedule with a stable request idempotency key", async () => {
@@ -265,10 +267,7 @@ describe("Task Center localized resource names", () => {
     renderTaskPage(<TaskCenter view="schedules" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />,
       ["/task-center/schedules"]);
 
-    const actionButtons = await screen.findAllByRole("button", { name: "操作调度计划 素材派生补全巡检" });
-    const actions = actionButtons[actionButtons.length - 1];
-    fireEvent.pointerDown(actions, { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "立即执行" }));
+    fireEvent.click(await screen.findByRole("button", { name: "立即执行" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "立即执行" }));
 
@@ -301,11 +300,9 @@ describe("Task Center localized resource names", () => {
       ["/task-center/schedules"]);
 
     const reconcileLabels = await screen.findAllByText(/轻量巡检/);
-    const scheduleRow = reconcileLabels[reconcileLabels.length - 1].closest<HTMLElement>('[role="button"]');
+    const scheduleRow = reconcileLabels[reconcileLabels.length - 1].closest<HTMLElement>('[role="row"]');
     expect(scheduleRow).not.toBeNull();
-    const actions = within(scheduleRow!).getByRole("button", { name: "操作调度计划 素材派生补全巡检" });
-    fireEvent.pointerDown(actions, { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "编辑运行参数" }));
+    fireEvent.click(within(scheduleRow!).getByRole("button", { name: "编辑" }));
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByText("CRON")).not.toBeInTheDocument();
