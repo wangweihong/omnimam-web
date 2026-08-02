@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, Database, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { clearAuthSession, featureEnabled, getMe, hasPermission, isSystemAdmin, logoutCurrentSession, readAuthSession, type MeResponse } from "@omnimam/shared";
+import { clearAuthSession, featureEnabled, getMe, hasPermission, isSystemAdmin, isUnauthorized, logoutCurrentSession, readAuthSession, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
@@ -142,10 +142,10 @@ const navItems: NavEntry[] = [
     labelKey: "identity.nav.identity",
     descriptionKey: "identity.nav.identityDesc",
     icon: ShieldCheck,
-    permission: ["identity.user.read", "identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.permission.read", "identity.service_account.read", "identity.auth.session"],
+    permission: ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage"],
     basePath: "/identity",
     children: [
-      { type: "item", path: "/identity/users", labelKey: "identity.nav.users", descriptionKey: "identity.pages.usersDesc", icon: UserRound, permission: ["identity.user.read", "identity.user.manage"] },
+      { type: "item", path: "/identity/users", labelKey: "identity.nav.users", descriptionKey: "identity.pages.usersDesc", icon: UserRound, permission: "identity.user.manage" },
       { type: "item", path: "/identity/groups", labelKey: "identity.nav.groups", descriptionKey: "identity.pages.groupsDesc", icon: UsersRound, permission: "identity.group.manage" },
       { type: "item", path: "/identity/roles", labelKey: "identity.nav.roles", descriptionKey: "identity.pages.rolesDesc", icon: KeyRound, permission: "identity.role.manage" },
       { type: "item", path: "/identity/permissions", labelKey: "identity.nav.permissions", descriptionKey: "identity.pages.permissionsDesc", icon: ListChecks, permission: "identity.permission.read" },
@@ -631,7 +631,7 @@ function AuthenticatedApp() {
             <Route path="/applications/engines/:engineId" element={<ApplicationEngineDetail canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
-            <Route path="/identity/*" element={<IdentityManagement me={me} permissions={identityPermissions(me)} />} />
+            <Route path="/identity/*" element={<IdentityRoute me={me} permissions={identityPermissions(me)} />} />
             <Route path="/platform/overview" element={<PlatformOverviewPage />} />
             <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
             <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
@@ -741,9 +741,16 @@ function identityPermissions(me: MeResponse | null): IdentityPermissions {
   };
 }
 
-function isUnauthorized(error: unknown) {
-  if (error instanceof Error && "status" in error && (error as { status?: number }).status === 401) return true;
-  return error instanceof Error && /unauthenticated|token_revoked|token_expired/i.test(error.message);
+function IdentityRoute({ me, permissions }: { me: MeResponse | null; permissions: IdentityPermissions }) {
+  const location = useLocation();
+  const view = location.pathname.split("/")[2];
+  const isPersonalView = view === "profile" || view === "sessions";
+  if (!isPersonalView && !hasIdentityAdminAccess(me)) return <Navigate to="/dashboard" replace />;
+  return <IdentityManagement me={me} permissions={permissions} />;
+}
+
+function hasIdentityAdminAccess(me: MeResponse | null) {
+  return ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage"].some((permission) => hasPermission(me, permission));
 }
 
 function PlatformPlaceholderRoute() {

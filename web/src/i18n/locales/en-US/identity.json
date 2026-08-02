@@ -17,6 +17,8 @@
     "registerTab": "Register",
     "identity": "Username or email",
     "password": "Password",
+    "confirmPassword": "Confirm password",
+    "passwordPolicy": "At least 8 characters, including a lowercase letter and a number",
     "displayName": "Display name",
     "username": "Username",
     "email": "Email",
@@ -31,7 +33,14 @@
     "registerSuccess": "Account created and secure session created",
     "invalid": "Enter your login details",
     "registerInvalid": "Enter a username, email, and password",
-    "passwordMismatch": "The passwords do not match"
+    "passwordMismatch": "The passwords do not match",
+    "errors": {
+      "invalidCredentials": "The username or password is invalid.",
+      "accountPending": "The account is pending approval.",
+      "accountDisabled": "The account is disabled.",
+      "accountLocked": "The account is temporarily locked.",
+      "firstLoginRequired": "The first-login flow must be completed."
+    }
   },
   "nav": {
     "identity": "Identity & Access",

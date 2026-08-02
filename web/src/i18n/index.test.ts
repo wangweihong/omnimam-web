@@ -69,6 +69,7 @@ describe("i18n runtime", () => {
     await setLanguagePreference("zh-CN");
     expect(getLocalizedErrorMessage(error)).toBe("中文错误");
     expect(getLocalizedErrorMessage({ messages: { "zh-CN": "中文回退" }, detail: "detail" })).toBe("中文回退");
+    expect(getLocalizedErrorMessage({ messages: { cn: "中文别名", en: "English alias" }, detail: "detail" })).toBe("中文别名");
     expect(getLocalizedErrorMessage({ detail: "detail", code: "E_TEST" })).toBe("detail");
     expect(getLocalizedErrorMessage({ code: "E_TEST" })).toBe("E_TEST");
   });

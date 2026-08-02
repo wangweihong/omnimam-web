@@ -17,6 +17,8 @@
     "registerTab": "注册",
     "identity": "用户名或邮箱",
     "password": "密码",
+    "confirmPassword": "确认密码",
+    "passwordPolicy": "至少 8 位，且包含小写字母和数字",
     "displayName": "显示名称",
     "username": "用户名",
     "email": "邮箱",
@@ -31,7 +33,14 @@
     "registerSuccess": "注册成功，已创建安全会话",
     "invalid": "请输入完整的登录信息",
     "registerInvalid": "请填写用户名、邮箱和密码",
-    "passwordMismatch": "两次输入的密码不一致"
+    "passwordMismatch": "两次输入的密码不一致",
+    "errors": {
+      "invalidCredentials": "用户名或密码错误。",
+      "accountPending": "账号正在等待审批。",
+      "accountDisabled": "账号已禁用。",
+      "accountLocked": "账号已临时锁定。",
+      "firstLoginRequired": "必须完成首次登录引导。"
+    }
   },
   "nav": {
     "identity": "身份与访问",

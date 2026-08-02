@@ -26,8 +26,10 @@ const loginSchema = z.object({
 const registerSchema = z.object({
   username: z.string().trim().min(1),
   email: z.string().trim().email(),
-  display_name: z.string().trim().min(1),
-  password: z.string().min(1),
+  password: z.string()
+    .min(8, i18nText("auth.passwordPolicy", {}, "identity"))
+    .regex(/[a-z]/, i18nText("auth.passwordPolicy", {}, "identity"))
+    .regex(/[0-9]/, i18nText("auth.passwordPolicy", {}, "identity")),
   confirm_password: z.string().min(1),
   terms: z.boolean().refine((value) => value, "")
 }).refine((values) => values.password === values.confirm_password, {
@@ -45,7 +47,7 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void })
   const [mode, setMode] = useState<Mode>("login");
   const [requestError, setRequestError] = useState<unknown>(null);
   const loginForm = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { login: "", password: "", remember: false } });
-  const registerForm = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: { username: "", email: "", display_name: "", password: "", confirm_password: "", terms: false } });
+  const registerForm = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: { username: "", email: "", password: "", confirm_password: "", terms: false } });
 
   function switchMode(nextMode: Mode) {
     setMode(nextMode);
@@ -69,7 +71,7 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void })
   async function submitRegister(values: RegisterValues) {
     setRequestError(null);
     try {
-      const response = await register_user({ username: values.username, email: values.email, password: values.password, display_name: values.display_name });
+      const response = await register_user({ username: values.username, email: values.email, password: values.password, display_name: values.username });
       const auth = unwrapAuth(response);
       storeAuthSession({ accessToken: auth.access_token, refreshToken: auth.refresh_token, expiresIn: auth.expires_in, remember: true });
       toast.success(i18nText("auth.registerSuccess", {}, "identity"));
@@ -147,13 +149,10 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void })
                 <AuthField label={i18nText("auth.email", {}, "identity")} error={registerForm.formState.errors.email?.message}>
                   <Input className={styles.input} type="email" autoComplete="email" {...registerForm.register("email")} />
                 </AuthField>
-                <AuthField label={i18nText("auth.displayName", {}, "identity")} error={registerForm.formState.errors.display_name?.message}>
-                  <Input className={styles.input} autoComplete="name" {...registerForm.register("display_name")} />
-                </AuthField>
-                <AuthField label={i18nText("auth.password", {}, "identity")} error={registerForm.formState.errors.password?.message}>
+                <AuthField label={i18nText("auth.password", {}, "identity")} description={i18nText("auth.passwordPolicy", {}, "identity")} error={registerForm.formState.errors.password?.message}>
                   <Input className={styles.input} type="password" autoComplete="new-password" {...registerForm.register("password")} />
                 </AuthField>
-                <AuthField label={i18nText("auth.password", {}, "identity")} error={registerForm.formState.errors.confirm_password?.message}>
+                <AuthField label={i18nText("auth.confirmPassword", {}, "identity")} error={registerForm.formState.errors.confirm_password?.message}>
                   <Input className={styles.input} type="password" autoComplete="new-password" {...registerForm.register("confirm_password")} />
                 </AuthField>
                 <Controller name="terms" control={registerForm.control} render={({ field }) => <label className={styles.terms}><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />{i18nText("auth.terms", {}, "identity")}</label>} />
@@ -172,12 +171,13 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void })
   );
 }
 
-function AuthField({ label, error, children }: { label: string; error?: string; children: ReactElement }) {
+function AuthField({ label, description, error, children }: { label: string; description?: string; error?: string; children: ReactElement }) {
   const id = `auth-${useId().replace(/:/g, "")}`;
   return (
     <div className={styles.field}>
       <Label className={styles.fieldLabel} htmlFor={id}>{label}</Label>
       {cloneElement(children as ReactElement<{ id?: string; "aria-invalid"?: boolean }>, { id, "aria-invalid": Boolean(error) })}
+      {description ? <p className={styles.fieldDescription}>{description}</p> : null}
       {error ? <p className={styles.fieldError}>{error}</p> : null}
     </div>
   );
@@ -189,5 +189,24 @@ function unwrapAuth(response: AuthResponse | ErrorResponse): AuthResponse {
 }
 
 function errorMessage(error: unknown) {
+  const value = error && typeof error === "object" ? error as { code?: string | number; value?: string | number } : null;
+  const translationKey = [value?.code, value?.value]
+    .map((code) => code === undefined ? "" : String(code))
+    .map((code) => loginErrorTranslationKeys[code])
+    .find(Boolean);
+  if (translationKey) return i18nText(translationKey, {}, "identity");
   return getLocalizedErrorMessage(error);
 }
+
+const loginErrorTranslationKeys: Record<string, string> = {
+  ERR_IDENTITY_INVALID_CREDENTIALS: "auth.errors.invalidCredentials",
+  "220200": "auth.errors.invalidCredentials",
+  ERR_IDENTITY_ACCOUNT_PENDING: "auth.errors.accountPending",
+  "220201": "auth.errors.accountPending",
+  ERR_IDENTITY_ACCOUNT_DISABLED: "auth.errors.accountDisabled",
+  "220202": "auth.errors.accountDisabled",
+  ERR_IDENTITY_ACCOUNT_LOCKED: "auth.errors.accountLocked",
+  "220203": "auth.errors.accountLocked",
+  ERR_IDENTITY_FIRST_LOGIN_REQUIRED: "auth.errors.firstLoginRequired",
+  "220204": "auth.errors.firstLoginRequired"
+};

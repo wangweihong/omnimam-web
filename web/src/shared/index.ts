@@ -8,4 +8,5 @@ export * as applicationPlatformApi from "./api/generated/application-platform-cl
 export * from "./api/platform";
 export * from "./api/types";
 export * from "./auth/features";
+export * from "./auth/errors";
 export * from "./auth/session";

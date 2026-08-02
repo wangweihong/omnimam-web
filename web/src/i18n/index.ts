@@ -147,7 +147,7 @@ interface ErrorLike {
   detail?: string;
   code?: string | number;
   status?: number;
-  messages?: Record<string, string | undefined>;
+  messages?: Record<string, unknown>;
 }
 
 export function getLocalizedErrorMessage(error: unknown, fallbackKey = "errors.requestFailed") {
@@ -155,7 +155,8 @@ export function getLocalizedErrorMessage(error: unknown, fallbackKey = "errors.r
   if (value && typeof value === "object") {
     const messages = value.messages;
     const locale = getActiveLocale();
-    const localized = messages?.[locale] || messages?.["zh-CN"] || messages?.["en-US"];
+    const messageKeys = locale === "zh-CN" ? ["zh-CN", "cn", "zh"] : ["en-US", "en"];
+    const localized = messageKeys.map((key) => messages?.[key]).find((message): message is string => typeof message === "string" && Boolean(message.trim()));
     if (localized) return localized;
     if (value.detail) return value.detail;
     if (value.message) return value.message;
