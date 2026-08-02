@@ -94,7 +94,6 @@ import { ProviderCapabilityParameterDialog } from "../components/ui/provider-cap
 import { ProviderCapabilitySelectorDialog } from "../components/ui/provider-capability-selector-dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
 import { IconButton } from "../components/ui/icon-button";
 import {
   DataTable,
@@ -203,7 +202,6 @@ interface LocalRuntimeFormSchema {
 type LocalApplicationRun = ApplicationRun;
 
 const defaultPageSize = 20;
-const pageSizeOptions = [10, 20, 50, 100];
 const applicationPageSizeOptions = [20, 50, 100] as const;
 const applicationSortFields = new Set(["name", "capability", "visibility", "run_enabled", "canvas_enabled", "current_version"]);
 const healthStatuses: EngineHealthStatus[] = ["unknown", "online", "offline", "degraded"];
@@ -703,7 +701,6 @@ export function ApplicationDetail() {
   );
 }
 
-// LEGACY: Template list remains on the compatibility ListShell until its own List System migration.
 function TemplatesPage() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -758,22 +755,101 @@ function TemplatesPage() {
     }
   }
 
+  const templateColumns: DataTableColumn<ApplicationTemplate>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.11885009a3bf", {}, "application-platform"),
+      width: "minmax(260px, 1.8fr)",
+      render: (template) => <span><strong>{template.name}</strong><small className="block truncate text-muted-foreground">{template.id}</small></span>,
+    },
+    {
+      id: "capability",
+      header: i18nText("auto.20619a44e7f7", {}, "application-platform"),
+      width: "minmax(220px, 1.4fr)",
+      render: (template) => <span className={styles.codeValue}>{template.capability_definition_id}</span>,
+    },
+    {
+      id: "source",
+      header: i18nText("auto.0849562a58c2", {}, "application-platform"),
+      width: "minmax(160px, 1fr)",
+      render: (template) => <StatusBadge value={template.capability_source_type} />,
+    },
+    {
+      id: "current_version",
+      header: i18nText("auto.cb04b29ad55f", {}, "application-platform"),
+      width: "minmax(180px, 1.2fr)",
+      render: (template) => <span className={styles.codeValue}>{template.current_version_id || "-"}</span>,
+    },
+    {
+      id: "updated_at",
+      header: i18nText("auto.6014e6470ec8", {}, "application-platform"),
+      width: "minmax(180px, 1fr)",
+      render: (template) => formatDateTime(template.updated_at),
+    },
+  ];
+
+  function templateRowActions(template: ApplicationTemplate): RowAction<ApplicationTemplate>[] {
+    return [{
+      id: "view",
+      label: i18nText("auto.7d90d85a69dc", {}, "application-platform"),
+      onSelect: (item) => navigate(`/applications/templates/${encodeURIComponent(item.id)}`),
+    }];
+  }
+
   return (
     <section className="application-platform-page">
       <PageHeader title={i18nText("auto.b84421c58d73", {}, "application-platform")} />
-      <ApiErrorView error={error} title={i18nText("auto.50c6f7d57398", {}, "application-platform")} />
-      <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>{i18nText("auto.cc2947cac264", {}, "application-platform")}</strong>}>
-          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); refreshFirstPage(); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.5373b1d70bd2", {}, "application-platform")} />
-          <Tooltip>
-            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.2e2ead8e61c4", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}><RefreshCw /></Button></TooltipTrigger>
-            <TooltipContent>{i18nText("auto.2e2ead8e61c4", {}, "application-platform")}</TooltipContent>
-          </Tooltip>
-          <button className="button primary" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}><Plus size={16} />{i18nText("auto.2c5383dd3b57", {}, "application-platform")}</button>
-        </ListToolbar>
-        <ListTableViewport><TemplateTable templates={templates} onOpen={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)} /></ListTableViewport>
-        <TableFooter total={total} itemCount={templates.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
-      </ListShell>
+      <ListPage
+        aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}
+        toolbar={(
+          <ListSystemToolbar
+            search={(
+              <ListSearch
+                value={state.keyword}
+                onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))}
+                onSearch={refreshFirstPage}
+                placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")}
+                aria-label={i18nText("auto.5373b1d70bd2", {}, "application-platform")}
+              />
+            )}
+            utilityActions={(
+              <IconButton size="table" label={i18nText("auto.2e2ead8e61c4", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}>
+                <RefreshCw className={loading ? "animate-spin" : ""} />
+              </IconButton>
+            )}
+            primaryActions={(
+              <Button size="table" type="button" onClick={() => { setDialogError(null); setDialog("create"); }}>
+                <Plus />{i18nText("auto.2c5383dd3b57", {}, "application-platform")}
+              </Button>
+            )}
+          />
+        )}
+        pagination={(
+          <ListSystemPagination
+            pagination={{ page: currentPage, pageSize: state.pageSize as 20 | 50 | 100, total }}
+            itemCount={templates.length}
+            loading={loading}
+            pageSizeOptions={applicationPageSizeOptions}
+            onPageChange={(pageNum) => setState((current) => ({ ...current, pageNum }))}
+            onPageSizeChange={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))}
+          />
+        )}
+      >
+        <DataTable
+          aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}
+          rows={templates}
+          columns={templateColumns}
+          getRowId={(template) => template.id}
+          getRowLabel={(template) => template.name}
+          rowActions={templateRowActions}
+          onRowClick={(template) => navigate(`/applications/templates/${encodeURIComponent(template.id)}`)}
+          loading={loading}
+          busy={loading}
+          emptyState={<ListEmptyState title={i18nText("auto.10c6063a00b9", {}, "application-platform")} />}
+          errorState={error ? <ListErrorState title={i18nText("auto.50c6f7d57398", {}, "application-platform")} message={getLocalizedErrorMessage(error)} onRetry={() => void load(currentPage)} /> : undefined}
+          minWidth={1120}
+        />
+      </ListPage>
       {dialog === "create" ? <TemplateDialog busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitTemplate} /> : null}
     </section>
   );
@@ -1456,25 +1532,6 @@ export function ApplicationTemplateDetail() {
       {dialog === "version" && template ? <TemplateVersionDialog template={template} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitVersion} /> : null}
       {dialog === "application" && selectedVersion && template ? <TemplateApplicationDialog template={template} version={selectedVersion} busy={busy} error={dialogError} onCancel={() => setDialog(null)} onSubmit={submitApplication} /> : null}
     </section>
-  );
-}
-
-function TemplateTable({ templates, onOpen }: { templates: ApplicationTemplate[]; onOpen: (template: ApplicationTemplate) => void }) {
-  return (
-    <div className={cn(styles.dataTable, styles.platformTable)} aria-label={i18nText("auto.cc2947cac264", {}, "application-platform")}>
-      <div className={cn(styles.headerRow, styles.domainRow, styles.templateRow)}><span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.11885009a3bf", {}, "application-platform")}</span><span>{i18nText("auto.20619a44e7f7", {}, "application-platform")}</span><span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span><span>{i18nText("auto.cb04b29ad55f", {}, "application-platform")}</span><span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span></div>
-      {templates.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.10c6063a00b9", {}, "application-platform")}</EmptyState> : templates.map((template, index) => (
-        <div className={cn(styles.dataRow, styles.domainRow, styles.templateRow, styles.interactiveRow)} key={template.id} onClick={() => onOpen(template)} role="button" tabIndex={0}>
-          <span className={styles.sequenceCell}>{index + 1}</span>
-          <span><strong>{template.name}</strong><small>{template.id}</small></span>
-          <span>{template.capability_definition_id}</span>
-          <span><StatusBadge value={template.capability_source_type} /></span>
-          <span>{template.current_version_id || "-"}</span>
-          <span>{formatDateTime(template.updated_at)}</span>
-          <span className={styles.actionCell}><button className="icon-button" type="button" title={i18nText("auto.7d90d85a69dc", {}, "application-platform")} aria-label={i18nText("auto.7d90d85a69dc", {}, "application-platform")}><FileCode2 size={15} /></button></span>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -2496,10 +2553,6 @@ function RuntimeField({ field, value, onChange }: { field: LocalRuntimeFormField
   return (
     <TextField label={label} value={String(value ?? "")} onChange={(next) => onChange(next)} required={field.required} disabled={Boolean(field.unavailable_reason)} description={field.unavailable_reason || undefined} />
   );
-}
-
-function TableFooter({ total, itemCount, pageNum, pageSize, pageTotal, loading, onPage, onPageSize }: { total: number; itemCount: number; pageNum: number; pageSize: number; pageTotal: number; loading: boolean; onPage: (pageNum: number) => void; onPageSize: (pageSize: number) => void }) {
-  return <ListPagination total={total} itemCount={itemCount} pageIndex={pageNum} pageSize={pageSize} pageCount={pageTotal} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={onPage} onPageSizeChange={onPageSize} />;
 }
 
 function normalizePageNumber(value: string | null) {

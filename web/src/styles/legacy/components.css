@@ -6,11 +6,6 @@
  * Legacy 文件总行数不得增长。
  */
 @reference "tailwindcss";
-.workflow-table{ font-size: var(--text-base); }
-.workflow-table .workflow-row{ grid-template-columns: 56px minmax(220px, 1.6fr) minmax(140px, 1fr) 120px 170px; }
-.workflow-row > span:first-child{ text-align: center; }
-.workflow-row strong, .workflow-row small{ display: block; }
-.workflow-row small{ margin-top: 3px; color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; }
 .workflow-detail-layout{ display: grid; grid-template-columns: minmax(220px, 20%) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .workflow-detail-sidebar{ display: grid; gap: 14px; border-right: 1px solid var(--border); padding-right: 20px; }
 .workflow-detail-field{ display: grid; gap: var(--space-1); min-width: 0; }
@@ -1416,9 +1411,6 @@
 .engine-instance-row.is-disabled{ cursor: not-allowed; opacity: .68; }
 .engine-instance-row .engine-instance-selection-cell{ display: flex; justify-content: center; overflow: visible; }
 .engine-instance-row .engine-instance-disabled-reason{ color: var(--bad); }
-.provider-capability-row{
-  grid-template-columns: 56px minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(120px, .8fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(110px, .8fr) 96px;
-}
 .omni-table-row.clickable{
   cursor: pointer;
 }
@@ -1431,7 +1423,6 @@
   outline-offset: -3px;
 }
 .engine-instance-row span,
-.provider-capability-row span,
 .application-reference-row span,
 .resource-template-picker-row span{
   min-width: 0;
@@ -1441,8 +1432,6 @@
 }
 .engine-instance-row strong,
 .engine-instance-row small,
-.provider-capability-row strong,
-.provider-capability-row small,
 .application-reference-row strong,
 .application-reference-row small,
 .resource-template-picker-row strong,
@@ -1454,7 +1443,6 @@
   white-space: nowrap;
 }
 .engine-instance-row small,
-.provider-capability-row small,
 .application-reference-row small,
 .resource-template-picker-row small{
   margin-top: 4px;
@@ -1513,34 +1501,6 @@
 .provider-capability-registry-warning p{
   margin: 4px 0 0;
   font-size: var(--text-base);
-}
-.provider-capability-catalog-table{
-  width: 100%;
-  min-width: 1540px;
-  border: 0;
-  border-radius: 0;
-}
-.provider-capability-catalog-row{
-  grid-template-columns: 56px minmax(230px, 1.8fr) minmax(130px, .9fr) minmax(160px, 1fr) minmax(150px, 1fr) 120px 112px 72px 96px 80px minmax(150px, 1fr) 72px;
-}
-.provider-capability-catalog-row > span{
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.provider-capability-catalog-row strong,
-.provider-capability-catalog-row small{
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.provider-capability-catalog-row small{
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
 }
 .provider-capability-detail-layout{
   display: grid;

@@ -2,13 +2,13 @@
 
 ## Current Goal And Status
 
-- Goal: migrate the Application Platform Engine list to the same List System table used by Task Center Atomic Tasks, while preserving released Application Platform contracts and existing engine actions.
-- Status: complete. Task Center Atomic/Group/DAG/Schedule and Application Platform application/engine lists use the shared List System.
+- Goal: migrate the Application Platform Template list to the shared List System used by Task Center Atomic Tasks, while preserving released contracts and existing template workflows.
+- Status: complete. The engine, Provider Capability, Workflow, and Template lists use the shared List System.
 - SSOT: `spec-v1.10.0`, commit `9f1d82047e043905af70eb3dbf96d04ccc686b1c`; `ssot` and `SSOT_VERSION` match.
 
 ## Current In-Progress Work
 
-- None. Keep `EngineInstanceTable` and its legacy selectors for engine selector dialogs and workflows that still depend on selection behavior.
+- None for this migration. Preserve template keyword search, server-side pagination, create permission/flow, detail navigation, page-local sequences, and API parameters.
 
 ## Work Completed In This Session
 
@@ -28,6 +28,14 @@
 - Preserved engine type/health filters, server-side keyword and pagination parameters, row navigation, object_info actions, enable/disable, edit, health check, delete, permissions, and API contracts.
 - Added focused Application Platform engine list tests covering standard table rendering, filters, 0-based pagination, loading/empty/error states, row navigation, and permission-gated actions.
 - Marked the retained engine selector table CSS as `LEGACY`; the migrated main list no longer consumes those selectors.
+- Renamed the engine object_info row action to “同步目录” / “Sync catalog”; the click handler remains `viewObjectInfo` and no API behavior changes.
+- Migrated the Provider Capability and Workflow lists; detail pages and workflow run tables remain outside this list scope.
+- Migrated `/applications/provider-capabilities` and `/applications/workflows` to shared `ListPage`, toolbar/search/filter controls, `DataTable`, standard states, and `ListPagination`.
+- Added focused Provider Capability and Workflow list tests covering shared table structure, API parameters, filters, pagination contract, row navigation, empty state, and read permission gating.
+- Removed the now-unused legacy workflow and provider capability catalog list CSS after reference search; retained detail-page, workflow-run, and selector styles.
+- Migrated the Application Platform Template list; template detail and version tables remain outside this list scope.
+- Migrated `/applications/templates` to shared `ListPage`, toolbar/search controls, `DataTable`, standard states, and `ListPagination`; template creation and row/detail navigation behavior remain unchanged.
+- Added template list regression coverage to `ApplicationPlatform.test.tsx`.
 
 ## Files Modified
 
@@ -35,6 +43,13 @@
 - `web/src/pages/TaskCenter.test.tsx`
 - `web/src/pages/ApplicationPlatform.tsx`
 - `web/src/pages/ApplicationPlatform.test.tsx`
+- `web/src/pages/ProviderCapabilities.tsx`
+- `web/src/pages/ApplicationWorkflows.tsx`
+- `web/src/pages/ProviderCapabilities.test.tsx`
+- `web/src/pages/ApplicationWorkflows.test.tsx`
+- `web/src/pages/ApplicationPlatform.test.tsx`
+- `web/src/i18n/locales/zh-CN/application-platform.json`
+- `web/src/i18n/locales/en-US/application-platform.json`
 - `web/src/i18n/locales/zh-CN/task-center.json`
 - `web/src/i18n/locales/en-US/task-center.json`
 - `web/src/pages/TaskCenter.module.css`
@@ -58,17 +73,25 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - The only shared UI API change is the optional `DataTable.rowActionVisibleCount` prop.
 - Engine migration is intended to be a UI composition change only; the existing generated client calls and engine fields remain authoritative.
 - No new API, field, permission, state, error code, dependency, or runtime configuration was introduced.
+- The “同步目录” label is a presentation change only; it does not turn the existing view action into a refresh/sync API call.
+- Provider Capability, Workflow, and Template changes are intended as list composition changes only; generated API client calls and business permissions remain authoritative.
 
 ## Verification
 
 - Focused: `npx vitest run src/pages/TaskCenter.test.tsx` passed, 1 file / 10 tests for Task Center lists and actions.
-- Full: `npm test -- --run` passed, 72 files / 310 tests.
+- Previous Task Center/Engine full verification: `npm test -- --run` passed, 72 files / 310 tests.
 - Full `npm run lint`, `npm run build`, `npm run check:i18n`, and `git diff --check` passed. List Table contract check passed for 173 source files and 1 built CSS file.
 - Browser: `/task-center/schedules` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, table overflow stayed inside the table viewport, rows were `58px`, search/filter controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
 - Browser: `/task-center/groups` and `/task-center/dags` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/filter controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
 - Known build warning: existing large chunk warning remains.
 - Focused engine verification: `npm test -- --run src/pages/ApplicationPlatform.test.tsx` passed, 1 file / 6 tests; `npm run typecheck` passed.
 - Browser: `/applications/engines` passed at `1280 × 720`, default desktop width, and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/filter controls did not overlap, and no application error logs were present. The only browser warnings were the existing Electron CSP warning. Temporary viewport override was reset.
+- Copy follow-up verification: `npm test -- --run src/pages/ApplicationPlatform.test.tsx`, `npm run check:i18n`, and `git diff --check` passed; browser confirmed the Chinese action label “同步目录”.
+- Focused Provider Capability/Workflow verification: `npm test -- --run src/pages/ProviderCapabilities.test.tsx src/pages/ApplicationWorkflows.test.tsx` passed, 2 files / 4 tests; `npm run typecheck` passed.
+- Focused Template verification: `npm test -- --run src/pages/ApplicationPlatform.test.tsx` passed, 1 file / 8 tests; `npm run typecheck` passed.
+- Full verification: `npm test -- --run` passed, 74 files / 314 tests; `npm run lint`, `npm run build`, `npm run check:i18n`, and `git diff --check` passed. List Table contract check passed for 175 source files and 1 built CSS file. Existing large chunk warning remains.
+- Browser: `/applications/provider-capabilities` and `/applications/workflows` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/filter controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
+- Browser: `/applications/templates` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/action controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
 
 ## Outstanding Tasks
 
@@ -81,7 +104,7 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 
 ## Recommended Next Step
 
-Keep the completed engine List System migration intact. Preserve unrelated dirty worktree files listed above.
+Keep the completed Application Platform list migrations intact. Preserve unrelated dirty worktree files listed above.
 
 Next Prompt:
 

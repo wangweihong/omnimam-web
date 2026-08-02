@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronLeft, ExternalLink, Eye, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ExternalLink, RefreshCw } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   get_provider_capability,
@@ -17,7 +17,20 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { EmptyState } from "../components/ui/empty-state";
 import { LoadingState } from "../components/ui/loading-state";
-import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { IconButton } from "../components/ui/icon-button";
+import {
+  DataTable,
+  ListEmptyState,
+  ListErrorState,
+  ListFilterBar,
+  ListPage,
+  ListPagination as ListSystemPagination,
+  ListSearch,
+  ListSelectFilter as ListSystemSelectFilter,
+  ListToolbar as ListSystemToolbar,
+  type DataTableColumn,
+  type RowAction,
+} from "../components/ui/list-system";
 import { Panel } from "../components/ui/panel";
 import { ProviderCapabilityDetailPanel } from "../components/ui/provider-capability-detail-panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
@@ -87,119 +100,146 @@ export function ProviderCapabilities() {
     () => [["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...engineTypes.map((engineType) => [engineType.id, engineType.name] as [string, string])],
     [engineTypes]
   );
+  const providerCapabilityColumns: DataTableColumn<ProviderCapability>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.245cb3737921", {}, "application-platform"),
+      width: "minmax(230px, 1.8fr)",
+      render: (capability) => <span><strong>{capability.name}</strong><small className="block truncate text-muted-foreground">{capability.id}</small></span>,
+    },
+    {
+      id: "revision",
+      header: "Revision",
+      width: "minmax(130px, .9fr)",
+      render: (capability) => capability.revision,
+    },
+    {
+      id: "engine_type",
+      header: i18nText("auto.073d368bea8d", {}, "application-platform"),
+      width: "minmax(160px, 1fr)",
+      render: (capability) => capability.application_engine_type_id,
+    },
+    {
+      id: "kind",
+      header: i18nText("providerCapability.kind", {}, "application-platform"),
+      width: "minmax(150px, 1fr)",
+      render: (capability) => <span><strong>{getStatusLabel(capability.kind)}</strong><small className="block truncate text-muted-foreground">{getStatusLabel(capability.binding_policy)}</small></span>,
+    },
+    {
+      id: "origin",
+      header: i18nText("providerCapability.origin", {}, "application-platform"),
+      width: "minmax(120px, .8fr)",
+      render: (capability) => <StatusBadge value={capability.origin} />,
+    },
+    {
+      id: "availability",
+      header: i18nText("auto.39cbe62d4fe5", {}, "application-platform"),
+      width: "minmax(120px, .8fr)",
+      render: (capability) => <StatusBadge value={capability.availability} />,
+    },
+    {
+      id: "models",
+      header: i18nText("auto.2f633c646a6f", {}, "application-platform"),
+      width: "minmax(88px, .6fr)",
+      align: "center",
+      render: (capability) => capability.models.length,
+    },
+    {
+      id: "operations",
+      header: "Operation",
+      width: "minmax(104px, .7fr)",
+      align: "center",
+      render: (capability) => capability.operations.length,
+    },
+    {
+      id: "variants",
+      header: "Variant",
+      width: "minmax(88px, .6fr)",
+      align: "center",
+      render: (capability) => capability.variants.length,
+    },
+    {
+      id: "loaded_at",
+      header: i18nText("auto.74643f80158b", {}, "application-platform"),
+      width: "minmax(160px, 1fr)",
+      render: (capability) => formatDateTime(capability.loaded_at),
+    },
+  ];
+
+  function providerCapabilityRowActions(capability: ProviderCapability): RowAction<ProviderCapability>[] {
+    return [{
+      id: "view",
+      label: i18nText("auto.f3037c7eb5c5", {}, "application-platform"),
+      onSelect: openCapability,
+    }];
+  }
 
   return (
     <section className="application-platform-page provider-capability-page">
       <PageHeader title={i18nText("auto.7bffd4a870ec", {}, "application-platform")} />
       {registryStatus === "degraded" ? <RegistryDegradedNotice /> : null}
-      {error ? (
-        <div className="provider-capability-error">
-          <ApiErrorView className="mb-0 flex-[1_1_520px]" error={error} title={i18nText("auto.730e5249a19e", {}, "application-platform")} />
-          <Button variant="outline" type="button" onClick={() => void load(currentPage)} disabled={loading}>
-            <RefreshCw />{i18nText("auto.33a57499644a", {}, "application-platform")}</Button>
-        </div>
-      ) : null}
-      <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>{i18nText("auto.08b82a180e2b", {}, "application-platform")}</strong>}>
-          <ListSearchField
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                searchFromFirstPage();
-              }
-            }}
-            placeholder={i18nText("auto.3a4360b74233", {}, "application-platform")}
-            aria-label={i18nText("auto.3e63740c50de", {}, "application-platform")}
+      <ListPage
+        aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")}
+        toolbar={(
+          <ListSystemToolbar
+            search={(
+              <ListSearch
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                onSearch={searchFromFirstPage}
+                placeholder={i18nText("auto.3a4360b74233", {}, "application-platform")}
+                aria-label={i18nText("auto.3e63740c50de", {}, "application-platform")}
+              />
+            )}
+            filters={(
+              <ListFilterBar>
+                <ListSystemSelectFilter
+                  label={i18nText("auto.073d368bea8d", {}, "application-platform")}
+                  value={engineTypeID || "__all"}
+                  onValueChange={(value) => { setEngineTypeID(value === "__all" ? "" : value); setPageNum(0); }}
+                  options={engineTypeOptions}
+                />
+                <ListSystemSelectFilter
+                  label={i18nText("auto.386b9cc2338e", {}, "application-platform")}
+                  value={availability || "__all"}
+                  onValueChange={(value) => { setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability); setPageNum(0); }}
+                  options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, getStatusLabel(item)] as const)]}
+                />
+              </ListFilterBar>
+            )}
+            utilityActions={(
+              <IconButton size="table" label={i18nText("auto.3a5f6065e1d6", {}, "application-platform")} disabled={loading} onClick={() => void load(currentPage)}>
+                <RefreshCw className={loading ? "animate-spin" : ""} />
+              </IconButton>
+            )}
           />
-          <ListSelectFilter
-            label={i18nText("auto.073d368bea8d", {}, "application-platform")}
-            value={engineTypeID || "__all"}
-            onValueChange={(value) => {
-              setEngineTypeID(value === "__all" ? "" : value);
-              setPageNum(0);
-            }}
-            options={engineTypeOptions}
+        )}
+        pagination={(
+          <ListSystemPagination
+            pagination={{ page: currentPage, pageSize: pageSize as 20 | 50 | 100, total }}
+            itemCount={items.length}
+            loading={loading}
+            pageSizeOptions={[20, 50, 100]}
+            onPageChange={setPageNum}
+            onPageSizeChange={(nextPageSize) => { setPageSize(nextPageSize); setPageNum(0); }}
           />
-          <ListSelectFilter
-            label={i18nText("auto.386b9cc2338e", {}, "application-platform")}
-            value={availability || "__all"}
-            onValueChange={(value) => {
-              setAvailability(value === "__all" ? "" : value as ProviderCapabilityAvailability);
-              setPageNum(0);
-            }}
-            options={[["__all", i18nText("auto.e38923aaa49a", {}, "application-platform")], ...availabilityOptions.map((item) => [item, getStatusLabel(item)] as const)]}
-          />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.3a5f6065e1d6", {}, "application-platform")} onClick={() => void load(currentPage)} disabled={loading}>
-                <RefreshCw className={loading ? "is-spinning" : undefined} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{i18nText("auto.3a5f6065e1d6", {}, "application-platform")}</TooltipContent>
-          </Tooltip>
-        </ListToolbar>
-        <ListTableViewport>
-          <div className="omni-table provider-capability-catalog-table" aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")} aria-busy={loading}>
-            <div className="table-head provider-capability-catalog-row">
-              <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>Revision</span><span>{i18nText("auto.073d368bea8d", {}, "application-platform")}</span><span>{i18nText("providerCapability.kind", {}, "application-platform")}</span><span>{i18nText("providerCapability.origin", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.74643f80158b", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span>
-            </div>
-            {loading && items.length === 0 ? <LoadingState variant="row" inTable>{i18nText("auto.e62d54a8a125", {}, "application-platform")}</LoadingState> : null}
-            {!loading && !error && items.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.1a123665dcb1", {}, "application-platform")}</EmptyState> : null}
-            {items.map((capability, index) => (
-              <div
-                className="omni-table-row provider-capability-catalog-row clickable"
-                key={capability.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openCapability(capability)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openCapability(capability);
-                  }
-                }}
-              >
-                <span className="table-sequence-cell">{index + 1}</span>
-                <span><strong>{capability.name}</strong><small>{capability.id}</small></span>
-                <span>{capability.revision}</span>
-                <span>{capability.application_engine_type_id}</span>
-                <span><strong>{getStatusLabel(capability.kind)}</strong><small>{getStatusLabel(capability.binding_policy)}</small></span>
-                <span><StatusBadge value={capability.origin} /></span>
-                <span><StatusBadge value={capability.availability} /></span>
-                <span>{capability.models.length}</span>
-                <span>{capability.operations.length}</span>
-                <span>{capability.variants.length}</span>
-                <span>{formatDateTime(capability.loaded_at)}</span>
-                <span className="task-actions" onClick={(event) => event.stopPropagation()}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" type="button" aria-label={i18nText("auto.546aa614b8d9", {
-                        value0: capability.name
-                      }, "application-platform")} onClick={() => openCapability(capability)}><Eye /></Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{i18nText("auto.f3037c7eb5c5", {}, "application-platform")}</TooltipContent>
-                  </Tooltip>
-                </span>
-              </div>
-            ))}
-          </div>
-        </ListTableViewport>
-        <ListPagination
-          total={total}
-          itemCount={items.length}
-          pageIndex={currentPage}
-          pageSize={pageSize}
-          pageCount={pageCount}
+        )}
+      >
+        <DataTable
+          aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")}
+          rows={items}
+          columns={providerCapabilityColumns}
+          getRowId={(capability) => capability.id}
+          getRowLabel={(capability) => capability.name}
+          rowActions={providerCapabilityRowActions}
+          onRowClick={openCapability}
           loading={loading}
-          onPageChange={setPageNum}
-          onPageSizeChange={(nextPageSize) => {
-            setPageSize(nextPageSize);
-            setPageNum(0);
-          }}
+          busy={loading}
+          emptyState={<ListEmptyState title={i18nText("auto.1a123665dcb1", {}, "application-platform")} />}
+          errorState={error ? <ListErrorState title={i18nText("auto.730e5249a19e", {}, "application-platform")} message={getLocalizedErrorMessage(error)} onRetry={() => void load(currentPage)} /> : undefined}
+          minWidth={1600}
         />
-      </ListShell>
+      </ListPage>
     </section>
   );
 }

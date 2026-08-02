@@ -81,6 +81,7 @@ import {
 } from "../components/ui/form-layout";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { IconButton } from "../components/ui/icon-button";
 import {
   ListPagination,
   ListSearchField,
@@ -89,6 +90,16 @@ import {
   ListTableViewport,
   ListToolbar,
 } from "../components/ui/list";
+import {
+  DataTable,
+  ListEmptyState,
+  ListErrorState,
+  ListPage,
+  ListPagination as ListSystemPagination,
+  ListSearch,
+  ListToolbar as ListSystemToolbar,
+  type DataTableColumn,
+} from "../components/ui/list-system";
 import {
   Select,
   SelectContent,
@@ -110,6 +121,7 @@ import { getEngineCapabilityOptions } from "@/shared/application-workflow-capabi
 import { deriveComfyTemplateFixedParameters } from "@/shared/comfy-workflow-template-contract";
 
 const pageSizes = [10, 20, 50, 100];
+const workflowPageSizeOptions = [20, 50, 100] as const;
 const mediaTypes = ["image", "video", "audio", "text", "pdf", "other"] as const;
 
 interface WorkflowPermissions {
@@ -212,6 +224,33 @@ export function ApplicationWorkflows({
     }
   }
 
+  const workflowColumns: DataTableColumn<ComfyUIWorkflow>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.b7bfb65958b1", {}, "application-platform"),
+      width: "minmax(260px, 1.8fr)",
+      render: (workflow) => <span><strong>{workflow.name}</strong><small className="block truncate text-muted-foreground">{workflow.source_checksum}</small></span>,
+    },
+    {
+      id: "source_type",
+      header: i18nText("auto.0849562a58c2", {}, "application-platform"),
+      width: "minmax(160px, 1fr)",
+      render: (workflow) => <StatusBadge value={workflow.source_type} />,
+    },
+    {
+      id: "conversion_status",
+      header: i18nText("auto.2e3451dc607a", {}, "application-platform"),
+      width: "minmax(140px, .9fr)",
+      render: (workflow) => <StatusBadge value={workflow.api_conversion_status} />,
+    },
+    {
+      id: "updated_at",
+      header: i18nText("auto.6014e6470ec8", {}, "application-platform"),
+      width: "minmax(180px, 1fr)",
+      render: (workflow) => formatTime(workflow.updated_at),
+    },
+  ];
+
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   return (
     <section className="application-platform-page workflow-page">
@@ -222,98 +261,57 @@ export function ApplicationWorkflows({
           title={i18nText("auto.38ee66f7dcd4", {}, "application-platform")}
         />
       ) : null}
-      <ApiErrorView error={error} title={i18nText("auto.1a17e9681be8", {}, "application-platform")} />
       {permissions.canRead ? (
-        <ListShell className="application-platform-shell">
-          <ListToolbar leading={<strong>{i18nText("auto.9ae395a609c7", {}, "application-platform")}</strong>}>
-            <ListSearchField
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter")
-                  pageNum === 0 ? void load(0) : setPageNum(0);
-              }}
-              placeholder={i18nText("auto.ac4430d7ef3e", {}, "application-platform")}
-              aria-label={i18nText("auto.b5e96095a2ed", {}, "application-platform")}
-            />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={i18nText("auto.067bad7870a2", {}, "application-platform")}
-                  disabled={loading}
-                  onClick={() => void load(pageNum)}
-                >
-                  <RefreshCw />
+        <ListPage
+          aria-label={i18nText("auto.9ae395a609c7", {}, "application-platform")}
+          toolbar={(
+            <ListSystemToolbar
+              search={(
+                <ListSearch
+                  value={keyword}
+                  onChange={(event) => setKeyword(event.target.value)}
+                  onSearch={() => { pageNum === 0 ? void load(0) : setPageNum(0); }}
+                  placeholder={i18nText("auto.ac4430d7ef3e", {}, "application-platform")}
+                  aria-label={i18nText("auto.b5e96095a2ed", {}, "application-platform")}
+                />
+              )}
+              utilityActions={(
+                <IconButton size="table" label={i18nText("auto.067bad7870a2", {}, "application-platform")} disabled={loading} onClick={() => void load(pageNum)}>
+                  <RefreshCw className={loading ? "animate-spin" : ""} />
+                </IconButton>
+              )}
+              primaryActions={permissions.canManage ? (
+                <Button size="table" type="button" onClick={() => setShowImport(true)}>
+                  <Plus />{i18nText("auto.84b32aa35a9f", {}, "application-platform")}
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent>{i18nText("auto.067bad7870a2", {}, "application-platform")}</TooltipContent>
-            </Tooltip>
-            {permissions.canManage ? (
-              <Button
-                onClick={() => setShowImport(true)}
-              >
-                <Plus />{i18nText("auto.84b32aa35a9f", {}, "application-platform")}</Button>
-            ) : null}
-          </ListToolbar>
-          <ListTableViewport>
-            <div className="omni-table application-platform-table workflow-table">
-              <div className="table-head workflow-row">
-                <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span>
-                <span>{i18nText("auto.b7bfb65958b1", {}, "application-platform")}</span>
-                <span>{i18nText("auto.0849562a58c2", {}, "application-platform")}</span>
-                <span>{i18nText("auto.2e3451dc607a", {}, "application-platform")}</span>
-                <span>{i18nText("auto.6014e6470ec8", {}, "application-platform")}</span>
-              </div>
-              {workflows.map((workflow, index) => (
-                <div
-                  className="omni-table-row workflow-row clickable"
-                  key={workflow.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() =>
-                    navigate(
-                      `/applications/workflows/${encodeURIComponent(workflow.id)}`,
-                    )
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter")
-                      navigate(
-                        `/applications/workflows/${encodeURIComponent(workflow.id)}`,
-                      );
-                  }}
-                >
-                  <span>{index + 1}</span>
-                  <span>
-                    <strong>{workflow.name}</strong>
-                    <small>{workflow.source_checksum}</small>
-                  </span>
-                  <span><StatusBadge value={workflow.source_type} /></span>
-                  <span><StatusBadge value={workflow.api_conversion_status} /></span>
-                  <span>{formatTime(workflow.updated_at)}</span>
-                </div>
-              ))}
-              {!loading && workflows.length === 0 ? (
-                <EmptyState variant="row" inTable>{i18nText("auto.340051daa4f1", {}, "application-platform")}</EmptyState>
-              ) : null}
-            </div>
-          </ListTableViewport>
-          <ListPagination
-            total={total}
-            itemCount={workflows.length}
-            pageIndex={pageNum}
-            pageSize={pageSize}
-            pageCount={pageCount}
+              ) : undefined}
+            />
+          )}
+          pagination={(
+            <ListSystemPagination
+              pagination={{ page: pageNum, pageSize: pageSize as 20 | 50 | 100, total }}
+              itemCount={workflows.length}
+              loading={loading}
+              pageSizeOptions={workflowPageSizeOptions}
+              onPageChange={setPageNum}
+              onPageSizeChange={(value) => { setPageSize(value); setPageNum(0); }}
+            />
+          )}
+        >
+          <DataTable
+            aria-label={i18nText("auto.9ae395a609c7", {}, "application-platform")}
+            rows={workflows}
+            columns={workflowColumns}
+            getRowId={(workflow) => workflow.id}
+            getRowLabel={(workflow) => workflow.name}
+            onRowClick={(workflow) => navigate(`/applications/workflows/${encodeURIComponent(workflow.id)}`)}
             loading={loading}
-            pageSizeOptions={pageSizes}
-            onPageChange={setPageNum}
-            onPageSizeChange={(value) => {
-              setPageSize(value);
-              setPageNum(0);
-            }}
+            busy={loading}
+            emptyState={<ListEmptyState title={i18nText("auto.340051daa4f1", {}, "application-platform")} />}
+            errorState={error ? <ListErrorState title={i18nText("auto.1a17e9681be8", {}, "application-platform")} message={getLocalizedErrorMessage(error)} onRetry={() => void load(pageNum)} /> : undefined}
+            minWidth={920}
           />
-        </ListShell>
+        </ListPage>
       ) : null}
       {showImport ? (
         <ImportDialog

@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Application, ApplicationEngineType, EngineInstanceSummary } from "../shared/api/generated/application-platform-client";
+import type { Application, ApplicationEngineType, ApplicationTemplate, EngineInstanceSummary } from "../shared/api/generated/application-platform-client";
 import { i18n } from "../i18n";
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui/tooltip";
@@ -11,6 +11,7 @@ import { ApplicationEngines, ApplicationPlatform } from "./ApplicationPlatform";
 
 const api = vi.hoisted(() => ({
   listApplications: vi.fn(),
+  listApplicationTemplates: vi.fn(),
   listApplicationEngineTypes: vi.fn(),
   listEngineInstances: vi.fn(),
 }));
@@ -18,6 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../shared/api/generated/application-platform-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("../shared/api/generated/application-platform-client")>(),
   list_applications: api.listApplications,
+  list_application_templates: api.listApplicationTemplates,
   list_application_engine_types: api.listApplicationEngineTypes,
   list_engine_instances: api.listEngineInstances,
 }));
@@ -79,6 +81,18 @@ const engines: EngineInstanceSummary[] = [{
   region: "cn-east-1",
 }];
 
+const templates: ApplicationTemplate[] = [{
+  id: "template-image",
+  name: "Image Template",
+  description: "Image template",
+  capability_definition_id: "image.text_to_image",
+  capability_source_type: "provider_capability",
+  current_version_id: "template-version-1",
+  created_at: "2026-08-01T01:00:00Z",
+  updated_at: "2026-08-02T01:00:00Z",
+  resource_version: 1,
+}];
+
 const previousLanguage = i18n.resolvedLanguage;
 const originalScrollIntoView = Element.prototype.scrollIntoView;
 
@@ -90,6 +104,8 @@ beforeAll(async () => {
 beforeEach(() => {
   api.listApplications.mockReset();
   api.listApplications.mockResolvedValue({ total: 102, items: applications });
+  api.listApplicationTemplates.mockReset();
+  api.listApplicationTemplates.mockResolvedValue({ total: 41, items: templates });
   api.listApplicationEngineTypes.mockReset();
   api.listApplicationEngineTypes.mockResolvedValue({ total: engineTypes.length, items: engineTypes });
   api.listEngineInstances.mockReset();
@@ -127,6 +143,17 @@ function renderEngines(canManageEngines = true, initialEntry = "/applications/en
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/applications/engines" element={<><ApplicationEngines canManageEngines={canManageEngines} /><LocationProbe /></>} />
+        <Route path="*" element={<LocationProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  ));
+}
+
+function renderTemplates(initialEntry = "/applications/templates") {
+  return render(providers(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route path="/applications/templates" element={<><ApplicationPlatform viewMode="templates" /><LocationProbe /></>} />
         <Route path="*" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>,
@@ -195,6 +222,7 @@ describe("ApplicationPlatform engine list", () => {
     expect(within(table).getByText("序号")).toBeInTheDocument();
     expect(within(table).getByText("1")).toBeInTheDocument();
     expect(within(table).getByText("Comfy Production")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "同步目录" })).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "输入页码" })).toHaveValue(1);
     expect(screen.getByRole("button", { name: "新建引擎" })).toBeInTheDocument();
 
@@ -266,5 +294,32 @@ describe("ApplicationPlatform engine list", () => {
     expect(row).not.toBeNull();
     fireEvent.click(row!);
     await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/applications/engines/engine-comfy"));
+  });
+});
+
+describe("ApplicationPlatform template list", () => {
+  it("uses the standard table while preserving template queries and navigation", async () => {
+    const { container } = renderTemplates();
+    const table = await screen.findByRole("table", { name: "模板列表" });
+    await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+
+    expect(container.querySelector('[data-slot="list-page"]')).toBeInTheDocument();
+    expect(container.querySelector(".list-shell")).not.toBeInTheDocument();
+    expect(api.listApplicationTemplates).toHaveBeenCalledWith({ page_num: 0, page_size: 20, keyword: undefined });
+    expect(within(table).getByText("序号")).toBeInTheDocument();
+    expect(within(table).getByText("Image Template")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "新建模板" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看模板" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Image Template"));
+    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/applications/templates/template-image"));
+  });
+
+  it("renders the shared template empty state", async () => {
+    api.listApplicationTemplates.mockResolvedValue({ total: 0, items: [] });
+    const { container } = renderTemplates();
+    await screen.findByRole("table", { name: "模板列表" });
+    expect(await screen.findByText("暂无模板")).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="list-empty-state"]')).toBeInTheDocument();
   });
 });
