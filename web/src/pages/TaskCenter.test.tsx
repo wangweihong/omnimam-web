@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
-import type { AtomicTask, ScheduleExecution, ScheduleReconcileState, TaskAttempt, TaskSchedule } from "@/shared/api/generated/task-center-client";
+import type { AtomicTask, DAGTaskGroup, ScheduleExecution, ScheduleReconcileState, TaskAttempt, TaskGroup, TaskSchedule } from "@/shared/api/generated/task-center-client";
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { TaskCenter, TaskResourceDetail } from "./TaskCenter";
@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   getAtomicTask: vi.fn(),
   listAtomicTasks: vi.fn(),
   listAtomicTaskAttempts: vi.fn(),
+  listTaskGroups: vi.fn(),
+  listDAGTaskGroups: vi.fn(),
   listTaskSchedules: vi.fn(),
   getTaskSchedule: vi.fn(),
   listTaskScheduleExecutions: vi.fn(),
@@ -26,6 +28,8 @@ vi.mock("@omnimam/shared", async (importOriginal) => ({
   get_atomic_task: api.getAtomicTask,
   list_atomic_tasks: api.listAtomicTasks,
   list_atomic_task_attempts: api.listAtomicTaskAttempts,
+  list_task_groups: api.listTaskGroups,
+  list_dag_task_groups: api.listDAGTaskGroups,
   list_task_schedules: api.listTaskSchedules,
   get_task_schedule: api.getTaskSchedule,
   list_task_schedule_executions: api.listTaskScheduleExecutions,
@@ -40,6 +44,8 @@ const names = {
   retry: { "zh-CN": "原始生成任务", "en-US": "Original generation task" },
   schedule: { "zh-CN": "素材派生补全巡检", "en-US": "Backfill asset representations" },
   target: { "zh-CN": "生成素材派生", "en-US": "Generate asset representation" },
+  group: { "zh-CN": "素材批处理组", "en-US": "Asset batch group" },
+  dag: { "zh-CN": "素材处理 DAG", "en-US": "Asset processing DAG" },
 };
 
 const atomicTask: AtomicTask = {
@@ -97,6 +103,41 @@ const schedule: TaskSchedule = {
   summary: {},
   project_id: "project-1",
   namespace: "asset",
+  resource_version: 1,
+  created_at: "2026-07-23T01:00:00Z",
+  updated_at: "2026-07-23T01:01:00Z",
+};
+
+const taskGroup: TaskGroup = {
+  id: "group-1",
+  name: "Asset batch group",
+  name_i18n: names.group,
+  mode: "SERIAL",
+  tasks: [{ key: "generate", name: "Generate asset", function_ref: "asset.generate" }],
+  strategy: { fail_fast: true },
+  project_id: "project-1",
+  namespace: "asset",
+  status: "RUNNING",
+  progress: 0.5,
+  summary: { total: 1, running: 1 },
+  resource_version: 1,
+  created_at: "2026-07-23T01:00:00Z",
+  updated_at: "2026-07-23T01:01:00Z",
+};
+
+const dagTaskGroup: DAGTaskGroup = {
+  id: "dag-1",
+  name: "Asset processing DAG",
+  name_i18n: names.dag,
+  nodes: [{ key: "generate", task: { key: "generate", name: "Generate asset", function_ref: "asset.generate" } }],
+  edges: [],
+  project_id: "project-1",
+  namespace: "asset",
+  status: "RUNNING",
+  progress: 0.5,
+  summary: { total: 1, running: 1 },
+  runtime_definition_name: "asset_processing",
+  runtime_definition_version: 1,
   resource_version: 1,
   created_at: "2026-07-23T01:00:00Z",
   updated_at: "2026-07-23T01:01:00Z",
@@ -162,6 +203,8 @@ describe("Task Center localized resource names", () => {
     api.getAtomicTask.mockReset();
     api.listAtomicTasks.mockReset();
     api.listAtomicTaskAttempts.mockReset();
+    api.listTaskGroups.mockReset();
+    api.listDAGTaskGroups.mockReset();
     api.listTaskSchedules.mockReset();
     api.getTaskSchedule.mockReset();
     api.listTaskScheduleExecutions.mockReset();
@@ -251,6 +294,43 @@ describe("Task Center localized resource names", () => {
     expect(scheduleRow).not.toBeNull();
     expect(scheduleRow).toHaveTextContent("生成素材派生");
     expect(screen.getByRole("table", { name: "调度计划" })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="list-shell"]')).not.toBeInTheDocument();
+  });
+
+  it("uses the standard list system for task groups with 0-based pagination and row actions", async () => {
+    api.listTaskGroups.mockResolvedValue({ total: 21, items: [taskGroup] });
+    const { container } = renderTaskPage(
+      <TaskCenter view="groups" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />,
+      ["/task-center/groups?page_num=1&page_size=20"],
+    );
+
+    const table = await screen.findByRole("table", { name: "任务组" });
+    await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+    expect(api.listTaskGroups).toHaveBeenCalledWith(expect.objectContaining({ page_num: 1, page_size: 20 }));
+    expect(within(table).getByRole("columnheader", { name: "模式" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "输入页码" })).toHaveValue(2);
+    const row = screen.getByText("素材批处理组").closest<HTMLElement>('[role="row"]');
+    expect(row).not.toBeNull();
+    expect(row!.querySelector('[data-slot="sequence-column"]')).toHaveTextContent("1");
+    expect(within(row!).getByRole("button", { name: "取消" })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="list-shell"]')).not.toBeInTheDocument();
+  });
+
+  it("uses the standard list system for DAG task groups with node and edge structure", async () => {
+    api.listDAGTaskGroups.mockResolvedValue({ total: 1, items: [dagTaskGroup] });
+    const { container } = renderTaskPage(
+      <TaskCenter view="dags" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />,
+      ["/task-center/dags"],
+    );
+
+    const table = await screen.findByRole("table", { name: "DAG 任务组" });
+    await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+    expect(api.listDAGTaskGroups).toHaveBeenCalledWith(expect.objectContaining({ page_num: 0, page_size: 20 }));
+    expect(within(table).getByRole("columnheader", { name: "节点 / 边" })).toBeInTheDocument();
+    const row = screen.getByText("素材处理 DAG").closest<HTMLElement>('[role="row"]');
+    expect(row).not.toBeNull();
+    expect(row).toHaveTextContent("1 / 0");
+    expect(within(row!).getByRole("button", { name: "取消" })).toBeInTheDocument();
     expect(container.querySelector('[data-slot="list-shell"]')).not.toBeInTheDocument();
   });
 

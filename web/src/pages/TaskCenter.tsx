@@ -56,7 +56,6 @@ import { Card } from "../components/ui/card";
 import { DAGRunWorkbench } from "../components/ui/dag-run-workbench";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { EmptyState } from "../components/ui/empty-state";
-import { LoadingState } from "../components/ui/loading-state";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,7 +67,7 @@ import { FormGrid, FormGridItem, FormSection } from "../components/ui/form-layou
 import { IconButton } from "../components/ui/icon-button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import { ListPagination, ListTableViewport } from "../components/ui/list";
 import {
   BatchActionBar,
   DataTable,
@@ -219,7 +218,6 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(pageNum, pageCount - 1);
   const confirmCopy = confirm ? confirmationCopy(confirm) : null;
-  const statuses = view === "atomic" ? atomicStatuses : view === "schedules" ? scheduleStatuses : groupStatuses;
   const atomicItems = useMemo(
     () => view === "atomic" ? sortAtomicTasks(items as AtomicTask[], sort) : [],
     [items, sort, view]
@@ -362,7 +360,96 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
     return actions;
   }
 
-  const isListSystemView = view === "atomic" || view === "schedules";
+  const groupColumns: DataTableColumn<TaskGroup>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.8ad18f239f42", {}, "task-center"),
+      width: "minmax(260px, 2.2fr)",
+      render: (item) => <span><strong>{resourceName(item)}</strong>{item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>,
+    },
+    {
+      id: "status",
+      header: i18nText("auto.eda64897c756", {}, "task-center"),
+      width: "minmax(132px, .9fr)",
+      render: (item) => <StatusBadge value={item.status} />,
+    },
+    {
+      id: "mode",
+      header: secondaryColumnLabel("groups"),
+      width: "minmax(180px, 1.2fr)",
+      render: (item) => item.mode,
+    },
+    {
+      id: "progress",
+      header: i18nText("auto.169dfcc5056a", {}, "task-center"),
+      width: "minmax(120px, .8fr)",
+      render: (item) => formatProgress(item.progress),
+    },
+    {
+      id: "created_at",
+      header: i18nText("auto.d07d0744b393", {}, "task-center"),
+      width: "minmax(168px, 1fr)",
+      render: (item) => formatTime(item.created_at),
+    },
+  ];
+
+  const dagColumns: DataTableColumn<DAGTaskGroup>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.8ad18f239f42", {}, "task-center"),
+      width: "minmax(260px, 2.2fr)",
+      render: (item) => <span><strong>{resourceName(item)}</strong>{item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>,
+    },
+    {
+      id: "status",
+      header: i18nText("auto.eda64897c756", {}, "task-center"),
+      width: "minmax(132px, .9fr)",
+      render: (item) => <StatusBadge value={item.status} />,
+    },
+    {
+      id: "structure",
+      header: secondaryColumnLabel("dags"),
+      width: "minmax(180px, 1.2fr)",
+      render: (item) => {
+        const structure = inspectDAGStructure(item);
+        return <span className={!structure.valid ? styles.structureAnomaly : undefined}>{structure.valid ? `${structure.nodeCount} / ${structure.edgeCount}` : i18nText("auto.565b6e87aeaa", {}, "task-center")}</span>;
+      },
+    },
+    {
+      id: "progress",
+      header: i18nText("auto.169dfcc5056a", {}, "task-center"),
+      width: "minmax(120px, .8fr)",
+      render: (item) => formatProgress(item.progress),
+    },
+    {
+      id: "created_at",
+      header: i18nText("auto.d07d0744b393", {}, "task-center"),
+      width: "minmax(168px, 1fr)",
+      render: (item) => formatTime(item.created_at),
+    },
+  ];
+
+  function groupRowActions<T extends TaskGroup | DAGTaskGroup>(groupView: "groups" | "dags", item: T): RowAction<T>[] {
+    if (!props.canOperateGroups) return [];
+    const actions: RowAction<T>[] = [];
+    if (!terminalGroupStatuses.has(item.status)) {
+      actions.push({
+        id: "cancel",
+        label: i18nText("auto.9f04cfd1712e", {}, "task-center"),
+        onSelect: () => { setActionError(null); setConfirm(confirmState("cancel", groupView, item)); },
+      });
+    }
+    if (retryableStatuses.has(item.status) && !hasInvalidDAGStructure(groupView, item)) {
+      actions.push({
+        id: "retry",
+        label: i18nText("auto.e533e190d14f", {}, "task-center"),
+        onSelect: () => { setActionError(null); setConfirm(confirmState("retry", groupView, item)); },
+      });
+    }
+    return actions;
+  }
+
+  const isListSystemView = view === "atomic" || view === "schedules" || view === "groups" || view === "dags";
 
   return (
     <section className={styles.root}>
@@ -389,7 +476,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
                     label={i18nText("auto.eda64897c756", {}, "task-center")}
                     value={status || "__all"}
                     onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
-                    options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...(view === "atomic" ? atomicStatuses : scheduleStatuses).map((item) => [item, getStatusLabel(item)] as const)]}
+                    options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...(view === "atomic" ? atomicStatuses : view === "schedules" ? scheduleStatuses : groupStatuses).map((item) => [item, getStatusLabel(item)] as const)]}
                   />
                   {view === "schedules" ? (
                     <ListSystemSelectFilter
@@ -456,7 +543,7 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
               errorState={error && items.length === 0 ? <ListErrorState title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} message={getLocalizedErrorMessage(error)} onRetry={() => void listQuery.refetch()} /> : undefined}
               minWidth={1120}
             />
-          ) : (
+          ) : view === "schedules" ? (
             <DataTable
               aria-label={viewLabel(view)}
               rows={items as TaskSchedule[]}
@@ -472,62 +559,39 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
               errorState={error && items.length === 0 ? <ListErrorState title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} message={getLocalizedErrorMessage(error)} onRetry={() => void listQuery.refetch()} /> : undefined}
               minWidth={1180}
             />
+          ) : view === "groups" ? (
+            <DataTable
+              aria-label={viewLabel(view)}
+              rows={items as TaskGroup[]}
+              columns={groupColumns}
+              getRowId={(item) => item.id}
+              getRowLabel={(item) => resourceName(item)}
+              rowActions={props.canOperateGroups ? (item) => groupRowActions("groups", item) : undefined}
+              onRowClick={openItem}
+              loading={loading && items.length === 0}
+              busy={loading}
+              emptyState={<ListEmptyState title={`${i18nText("auto.534fe8082a82", {}, "task-center")}${viewLabel(view)}`} />}
+              errorState={error && items.length === 0 ? <ListErrorState title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} message={getLocalizedErrorMessage(error)} onRetry={() => void listQuery.refetch()} /> : undefined}
+              minWidth={1120}
+            />
+          ) : (
+            <DataTable
+              aria-label={viewLabel(view)}
+              rows={items as DAGTaskGroup[]}
+              columns={dagColumns}
+              getRowId={(item) => item.id}
+              getRowLabel={(item) => resourceName(item)}
+              rowActions={props.canOperateGroups ? (item) => groupRowActions("dags", item) : undefined}
+              onRowClick={openItem}
+              loading={loading && items.length === 0}
+              busy={loading}
+              emptyState={<ListEmptyState title={`${i18nText("auto.534fe8082a82", {}, "task-center")}${viewLabel(view)}`} />}
+              errorState={error && items.length === 0 ? <ListErrorState title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} message={getLocalizedErrorMessage(error)} onRetry={() => void listQuery.refetch()} /> : undefined}
+              minWidth={1120}
+            />
           )}
         </ListPage>
-      ) : (
-        /* LEGACY: Group/DAG lists retain the pre-List-System shell until their own migration. */
-        <>
-          <ApiErrorView error={error} title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} />
-          <ListShell>
-            <ListToolbar>
-              <ListSearchField
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }}
-                placeholder={i18nText("auto.1789f0629682", { value0: viewLabel(view) }, "task-center")}
-                aria-label={i18nText("auto.cb4ab567f94a", { value0: viewLabel(view) }, "task-center")}
-              />
-              <ListSelectFilter
-                label={i18nText("auto.eda64897c756", {}, "task-center")}
-                value={status || "__all"}
-                onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
-                options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, getStatusLabel(item)] as const)]}
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.1f33f6893a75", { value0: viewLabel(view) }, "task-center")} disabled={loading} onClick={() => void listQuery.refetch()}>
-                    <RefreshCw className={loading ? "animate-spin" : ""} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{i18nText("auto.6c1e85051f98", {}, "task-center")}{viewLabel(view)}</TooltipContent>
-              </Tooltip>
-            </ListToolbar>
-            <ListTableViewport>
-              <div className={styles.resourceTable} aria-busy={loading}>
-                <div className={cn("table-head", styles.resourceRow)}>
-                  <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
-                </div>
-                {loading && items.length === 0 ? (
-                  <LoadingState variant="row" inTable withIndicator><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</LoadingState>
-                ) : items.length === 0 ? (
-                  <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
-                ) : items.map((item, index) => (
-                  <div className={cn(styles.dataRow, styles.resourceRow, styles.interactiveRow)} key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
-                    <span className="table-sequence-cell">{index + 1}</span>
-                    <span><strong>{resourceName(item)}</strong>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
-                    <span><StatusBadge value={item.status} /></span>
-                    <span className={hasInvalidDAGStructure(view, item) ? styles.structureAnomaly : undefined}>{secondaryColumnValue(view, item)}</span>
-                    <span>{formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
-                    <span>{formatTime(item.created_at)}</span>
-                    <span className={styles.actions} onClick={(event) => event.stopPropagation()}>{renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); })}</span>
-                  </div>
-                ))}
-              </div>
-            </ListTableViewport>
-            <ListPagination total={total} itemCount={items.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(normalizePageSize(next)); setPageNum(0); }} />
-          </ListShell>
-        </>
-      )}
+      ) : null}
       {confirm && confirmCopy ? <ConfirmDialog {...confirmCopy} busy={actionBusy} error={actionError} onCancel={() => { setActionError(null); setConfirm(null); }} onConfirm={runConfirmedAction} /> : null}
       {editingSchedule ? <ReconcileScheduleEditDialog schedule={editingSchedule} busy={editBusy} error={editError} onCancel={() => { if (!editBusy) { setEditError(null); setEditingSchedule(null); } }} onSubmit={saveReconcileSchedule} /> : null}
     </section>
@@ -914,19 +978,6 @@ function resourceName(item: TaskResource) {
   return getTaskDisplayName({ name: item.name || ("function_ref" in item ? item.function_ref : "-"), nameI18n: item.name_i18n });
 }
 function secondaryColumnLabel(view: TaskView) { return view === "atomic" ? i18nText("auto.ba0c8099eeba", {}, "task-center") : view === "groups" ? i18nText("auto.90b10d6b98bd", {}, "task-center") : view === "dags" ? i18nText("auto.d6b8d4155b50", {}, "task-center") : i18nText("auto.217105781ac7", {}, "task-center"); }
-function secondaryColumnValue(view: TaskView, item: TaskResource) {
-  if (view === "atomic") return (item as AtomicTask).function_ref;
-  if (view === "groups") return (item as TaskGroup).mode;
-  if (view === "dags") {
-    const structure = inspectDAGStructure(item as DAGTaskGroup);
-    return structure.valid ? `${structure.nodeCount} / ${structure.edgeCount}` : i18nText("auto.565b6e87aeaa", {}, "task-center");
-  }
-  const schedule = item as TaskSchedule;
-  return schedule.execution_mode === "RECONCILE"
-    ? schedule.reconcile_spec?.display_name || schedule.reconcile_spec?.reconcile_ref || "-"
-    : schedule.target_summary ? getTaskDisplayName({ name: schedule.target_summary.name, nameI18n: schedule.target_summary.name_i18n }) : schedule.target?.type || i18nText("auto.4211edb1f41b", {}, "task-center");
-}
-
 function detailFields(view: TaskView, item: TaskResource): Array<[string, ReactNode]> {
   if (view === "atomic") {
     const task = item as AtomicTask;
