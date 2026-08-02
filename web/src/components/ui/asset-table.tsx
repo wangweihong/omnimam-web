@@ -41,10 +41,10 @@ export function AssetTable({ assets, mode = "list", selectedIds = new Set(), onS
   }
   return (
     <ListTableViewport>
-      <div className="table asset-library-table">
+      <div className="omni-table asset-library-table">
         <div className={`table-head ${rowClassName}`}><span>{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span>{selectable ? <span><Checkbox checked={assets.some((asset) => selectedIds.has(asset.id)) && !assets.every((asset) => selectedIds.has(asset.id)) ? "indeterminate" : assets.length > 0 && assets.every((asset) => selectedIds.has(asset.id))} onCheckedChange={(checked) => onSelectionChange?.(checked === true ? new Set(assets.map((asset) => asset.id)) : new Set())} aria-label={i18nText("auto.cb70fd366d4b", {}, "asset-library")} /></span> : null}<span>{i18nText("auto.49300f58097c", {}, "asset-library")}</span><span>{i18nText("auto.8c6d7bf6dd88", {}, "asset-library")}</span><span>{i18nText("auto.7cbaa0975c90", {}, "asset-library")}</span><span>{i18nText("auto.35f4d7e8bded", {}, "asset-library")}</span><span>{i18nText("auto.d7b4df1af76d", {}, "asset-library")}</span><span>{i18nText("auto.e1f31660a02b", {}, "asset-library")}</span>{actions ? <span>{i18nText("auto.b0e7cb527d96", {}, "asset-library")}</span> : null}</div>
         {assets.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.40aafc8628a1", {}, "asset-library")}</EmptyState> : assets.map((asset, index) => (
-          <div className={`table-row ${rowClassName}`} key={asset.id} role="button" tabIndex={0} onClick={() => onOpen(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(asset); } }}>
+          <div className={`omni-table-row ${rowClassName}`} key={asset.id} role="button" tabIndex={0} onClick={() => onOpen(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(asset); } }}>
             <span className="table-sequence-cell">{index + 1}</span>
             {selectable ? <span onClick={(event) => event.stopPropagation()}><Checkbox checked={selectedIds.has(asset.id)} onCheckedChange={(checked) => toggle(asset.id, checked === true)} aria-label={i18nText("auto.f3452b96c799", {
               value0: asset.display_name

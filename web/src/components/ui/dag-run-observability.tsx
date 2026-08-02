@@ -172,7 +172,7 @@ export function DAGAttemptLogsPanel({ task, attempt }: { task: AtomicTask | null
     <ApiErrorView error={query.error || downloadError} title={query.error ? i18nText("dagWorkbench.logsLoadError", {}, "task-center") : i18nText("dagWorkbench.logsDownloadError", {}, "task-center")} />
     {query.isFetching && !items.length ? <ObservabilityLoading label={i18nText("dagWorkbench.loadingLogs", {}, "task-center")} /> : null}
     {!query.isFetching && !query.error && !items.length ? <ObservabilityEmpty icon={<FileText />} label={i18nText("dagWorkbench.noLogs", {}, "task-center")} /> : null}
-    {items.length ? <ListTableViewport><div className="table dag-log-table"><div className="table-head dag-log-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.occurredAt", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logLevel", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logSource", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logMessage", {}, "task-center")}</span></div>{items.map((log) => <DAGLogRow key={`${log.sequence}-${log.occurred_at}`} log={log} />)}</div></ListTableViewport> : null}
+    {items.length ? <ListTableViewport><div className="omni-table dag-log-table"><div className="table-head dag-log-table-row"><span>{i18nText("dagWorkbench.sequence", {}, "task-center")}</span><span>{i18nText("dagWorkbench.occurredAt", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logLevel", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logSource", {}, "task-center")}</span><span>{i18nText("dagWorkbench.logMessage", {}, "task-center")}</span></div>{items.map((log) => <DAGLogRow key={`${log.sequence}-${log.occurred_at}`} log={log} />)}</div></ListTableViewport> : null}
     <div className="dag-log-cursors">
       <IconButton label={i18nText("dagWorkbench.previousLogs", {}, "task-center")} disabled={!query.data?.previous_cursor || query.isFetching} onClick={() => { setCursor(query.data?.previous_cursor || undefined); setDirection("backward"); }}><ChevronLeft /></IconButton>
       <span>{i18nText("dagWorkbench.logCount", { count: query.data?.total ?? 0 }, "task-center")}</span>
@@ -207,7 +207,7 @@ function DAGEventRow({ event }: { event: DAGExecutionEvent }) {
 }
 
 function DAGLogRow({ log }: { log: TaskAttemptLog }) {
-  return <div className={`table-row dag-log-table-row is-${log.level.toLocaleLowerCase()}`}><span>{log.sequence}</span><span>{formatDateTime(log.occurred_at)}</span><span>{log.level}</span><span>{log.source}</span><span>{log.message}</span></div>;
+  return <div className={`omni-table-row dag-log-table-row is-${log.level.toLocaleLowerCase()}`}><span>{log.sequence}</span><span>{formatDateTime(log.occurred_at)}</span><span>{log.level}</span><span>{log.source}</span><span>{log.message}</span></div>;
 }
 
 function TimelineRow({ row, domain, onSelect }: { row: DAGTimelineRow; domain: { min: number; max: number }; onSelect: (nodeKey: string, taskId: string) => void }) {

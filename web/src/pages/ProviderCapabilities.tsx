@@ -141,7 +141,7 @@ export function ProviderCapabilities() {
           </Tooltip>
         </ListToolbar>
         <ListTableViewport>
-          <div className="table provider-capability-catalog-table" aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")} aria-busy={loading}>
+          <div className="omni-table provider-capability-catalog-table" aria-label={i18nText("auto.08b82a180e2b", {}, "application-platform")} aria-busy={loading}>
             <div className="table-head provider-capability-catalog-row">
               <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span><span>{i18nText("auto.245cb3737921", {}, "application-platform")}</span><span>Revision</span><span>{i18nText("auto.073d368bea8d", {}, "application-platform")}</span><span>{i18nText("providerCapability.kind", {}, "application-platform")}</span><span>{i18nText("providerCapability.origin", {}, "application-platform")}</span><span>{i18nText("auto.39cbe62d4fe5", {}, "application-platform")}</span><span>{i18nText("auto.2f633c646a6f", {}, "application-platform")}</span><span>Operation</span><span>Variant</span><span>{i18nText("auto.74643f80158b", {}, "application-platform")}</span><span>{i18nText("auto.e8b7bc8c1430", {}, "application-platform")}</span>
             </div>
@@ -149,7 +149,7 @@ export function ProviderCapabilities() {
             {!loading && !error && items.length === 0 ? <EmptyState variant="row" inTable>{i18nText("auto.1a123665dcb1", {}, "application-platform")}</EmptyState> : null}
             {items.map((capability, index) => (
               <div
-                className="table-row provider-capability-catalog-row clickable"
+                className="omni-table-row provider-capability-catalog-row clickable"
                 key={capability.id}
                 role="button"
                 tabIndex={0}

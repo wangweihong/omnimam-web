@@ -46,7 +46,7 @@ export function AssetStorageDetails({ index, representation, canReadRepresentati
 
   return (
     <div className="asset-storage-details">
-      <div className="table-row representation-row">
+      <div className="omni-table-row representation-row">
         <span className="table-sequence-cell">{index + 1}</span>
         <span>{getAssetRepresentationTypeLabel(representation.representation_type)}<small>{representation.id}</small></span>
         <span>{representation.profile} · v{representation.profile_version}</span>

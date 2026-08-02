@@ -182,10 +182,10 @@ export function Canvases({ permissions }: { permissions: CanvasListPermissions }
             {permissions.canCreate ? <Button onClick={openCreateDialog}><Plus />{canvasText("createCanvas")}</Button> : null}
           </ListToolbar>
           <ListTableViewport>
-            <div className="table canvas-management-table">
+            <div className="omni-table canvas-management-table">
               <div className="table-head canvas-management-row"><span>{canvasText("index")}</span><span>{canvasText("name")}</span><span>{canvasText("visibility")}</span><span>{canvasText("draft")}</span><span>{canvasText("latestVersion")}</span><span>{canvasText("updatedAt")}</span><span>{canvasText("actions")}</span></div>
               {canvases.map((canvas, index) => (
-                <div className="table-row canvas-management-row clickable" key={canvas.canvas_id} role="button" tabIndex={0} onClick={() => navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`)} onKeyDown={(event) => { if (event.key === "Enter") navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`); }}>
+                <div className="omni-table-row canvas-management-row clickable" key={canvas.canvas_id} role="button" tabIndex={0} onClick={() => navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`)} onKeyDown={(event) => { if (event.key === "Enter") navigate(`/canvases/${encodeURIComponent(canvas.canvas_id)}`); }}>
                   <span>{index + 1}</span>
                   <span className="canvas-management-name"><GitBranch /><span><strong>{canvas.name}</strong><small>{canvas.description || canvas.canvas_id}</small></span></span>
                   <span>{canvas.visibility === "PROJECT" ? canvasText("project") : canvasText("private")}</span>

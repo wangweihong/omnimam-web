@@ -258,7 +258,7 @@ export function ApplicationWorkflows({
             ) : null}
           </ListToolbar>
           <ListTableViewport>
-            <div className="table application-platform-table workflow-table">
+            <div className="omni-table application-platform-table workflow-table">
               <div className="table-head workflow-row">
                 <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span>
                 <span>{i18nText("auto.b7bfb65958b1", {}, "application-platform")}</span>
@@ -268,7 +268,7 @@ export function ApplicationWorkflows({
               </div>
               {workflows.map((workflow, index) => (
                 <div
-                  className="table-row workflow-row clickable"
+                  className="omni-table-row workflow-row clickable"
                   key={workflow.id}
                   role="button"
                   tabIndex={0}

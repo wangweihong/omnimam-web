@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { checkBuiltCss, checkSourceClassNames } from "../scripts/check-list-table-contract.mjs"
 
 const stylesRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/styles")
 const legacyBudgets = {
@@ -53,6 +54,36 @@ describe("style ownership", () => {
     expect(legacy).not.toMatch(/\.asset-virtual-(?:spacer|row)\b/)
     expect(legacy).not.toMatch(/\.asset-(?:browser-footer|load-retry|list-header|sort-button|sort-indicator|list-columns|selection-marquee)\b/)
     expect(legacy).not.toMatch(/\.collection-(?:asset-list-columns|grid-sort-header|grid-select-all)\b/)
+  })
+
+  it("uses project-owned class names for the shared legacy list contract", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+
+    expect(legacy).toMatch(/\.omni-table\s*\{/)
+    expect(legacy).toMatch(/\.omni-table-row\s*\{/)
+    expect(legacy).not.toMatch(/\.table\s*\{/)
+    expect(legacy).not.toMatch(/\.table-row(?=[.{,:\s])/)
+  })
+
+  it("accepts project-owned list classes and grid rows", () => {
+    expect(() => checkSourceClassNames([
+      { path: "List.tsx", source: '<div className="omni-table"><div className="omni-table-row" /></div>' },
+    ])).not.toThrow()
+    expect(() => checkBuiltCss([
+      { path: "app.css", source: ".omni-table{width:100%}.table-head,.omni-table-row{display:grid}" },
+    ])).not.toThrow()
+  })
+
+  it("rejects collision-prone source classes", () => {
+    expect(() => checkSourceClassNames([
+      { path: "List.tsx", source: '<div className={`table ${active ? "table-row" : ""}`} />' },
+    ])).toThrow(/collision-prone class/)
+  })
+
+  it("rejects native table display values in built CSS", () => {
+    expect(() => checkBuiltCss([
+      { path: "app.css", source: ".omni-table{display:table}.omni-table-row{display:table-row}" },
+    ])).toThrow(/native table display/)
   })
 
   it("keeps migrated Asset editor workspace selectors out of Legacy", () => {

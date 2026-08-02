@@ -42,9 +42,9 @@ export function AssetBatchCollectionDialog({ assetIds, onClose, onSaved }: { ass
         <DialogHeader><DialogTitle>{i18nText("workspace.addToCollection", {}, "asset-library")}</DialogTitle></DialogHeader>
         <ApiErrorView error={collections.error} title={i18nText("workspace.collectionLoadFailed", {}, "asset-library")} />
         <ListTableViewport className="asset-batch-collection-list">
-          <div className="table asset-batch-collection-table">
+          <div className="omni-table asset-batch-collection-table">
             <div className="table-head asset-batch-collection-row"><span>{i18nText("auto.1aea96c3ba24", {}, "asset-library")}</span><span>{i18nText("auto.9047aa74e9b6", {}, "asset-library")}</span><span>{i18nText("auto.24234e968314", {}, "asset-library")}</span></div>
-            {(collections.data?.items || []).map((collection, index) => <button type="button" key={collection.id} className={`table-row asset-batch-collection-row ${selected?.id === collection.id ? "selected" : ""}`} onClick={() => setSelected(collection)}><span className="table-sequence-cell">{index + 1}</span><span><strong>{collection.name}</strong><small>{collection.description || "-"}</small></span><span>{collection.item_count}</span></button>)}
+            {(collections.data?.items || []).map((collection, index) => <button type="button" key={collection.id} className={`omni-table-row asset-batch-collection-row ${selected?.id === collection.id ? "selected" : ""}`} onClick={() => setSelected(collection)}><span className="table-sequence-cell">{index + 1}</span><span><strong>{collection.name}</strong><small>{collection.description || "-"}</small></span><span>{collection.item_count}</span></button>)}
           </div>
         </ListTableViewport>
         {error ? <ApiErrorView error={error} title={i18nText("workspace.collectionBatchFailedTitle", {}, "asset-library")} /> : null}

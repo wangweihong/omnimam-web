@@ -106,7 +106,7 @@ function ProviderCapabilitySelectorDialog({
             </Tooltip>
           </ListToolbar>
           <ListTableViewport>
-            <div className="table provider-capability-selector-table" aria-label={i18nText("providerCapability.engineCapabilityList", {}, "application-platform")} aria-busy={loading}>
+            <div className="omni-table provider-capability-selector-table" aria-label={i18nText("providerCapability.engineCapabilityList", {}, "application-platform")} aria-busy={loading}>
               <div className="table-head provider-capability-selector-row">
                 <span>{i18nText("auto.f23c46416c0c", {}, "application-platform")}</span>
                 <span />
@@ -121,7 +121,7 @@ function ProviderCapabilitySelectorDialog({
                 const checked = capability.id === draftSelectedID;
                 return (
                   <div
-                    className={`table-row provider-capability-selector-row clickable${checked ? " is-selected" : ""}`}
+                    className={`omni-table-row provider-capability-selector-row clickable${checked ? " is-selected" : ""}`}
                     key={capability.id}
                     role="button"
                     tabIndex={0}

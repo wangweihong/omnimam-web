@@ -1259,7 +1259,7 @@
   background: var(--accent);
   color: #fff;
 }
-.table{
+.omni-table{
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1267,7 +1267,7 @@
   background: var(--panel);
 }
 .table-head,
-.table-row{
+.omni-table-row{
   display: grid;
   grid-template-columns: 1.5fr 1fr 1fr 1fr 80px;
   gap: var(--space-3);
@@ -1313,7 +1313,7 @@
 .table-sort-header.active{
   color: var(--text);
 }
-.table-row{
+.omni-table-row{
   border-top: 1px solid var(--border);
 }
 .task-health-panel{
@@ -1473,14 +1473,14 @@
 .provider-capability-row{
   grid-template-columns: 56px minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(120px, .8fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(110px, .8fr) 96px;
 }
-.table-row.clickable{
+.omni-table-row.clickable{
   cursor: pointer;
 }
-.table-row.clickable:hover,
-.table-row.clickable:focus-visible{
+.omni-table-row.clickable:hover,
+.omni-table-row.clickable:focus-visible{
   background: var(--panel-soft);
 }
-.table-row.clickable:focus-visible{
+.omni-table-row.clickable:focus-visible{
   outline: 3px solid var(--table-row-focus-outline-color);
   outline-offset: -3px;
 }

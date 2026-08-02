@@ -91,7 +91,7 @@ function EngineInstanceTable({
   }
 
   return (
-    <div className="table application-platform-table engine-instance-table" aria-label={ariaLabel || t("engine.list")}>
+    <div className="omni-table application-platform-table engine-instance-table" aria-label={ariaLabel || t("engine.list")}>
       <div className={`table-head ${rowClassName}`}>
         <span>{t("list.sequence")}</span>
         {selectionMode === "multiple" ? (
@@ -113,7 +113,7 @@ function EngineInstanceTable({
         const interactive = Boolean(onRowClick || selectionMode !== "none");
         return (
           <div
-            className={`table-row ${rowClassName}${interactive ? " clickable" : ""}${selected ? " is-selected" : ""}${disabledReason ? " is-disabled" : ""}`}
+            className={`omni-table-row ${rowClassName}${interactive ? " clickable" : ""}${selected ? " is-selected" : ""}${disabledReason ? " is-disabled" : ""}`}
             key={engine.id}
             role={interactive ? "button" : undefined}
             tabIndex={interactive && !disabledReason ? 0 : undefined}

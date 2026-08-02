@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run check:list-table-contract",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run",
@@ -22,6 +22,7 @@
     "check:font-tokens": "node scripts/check-tailwind-font-tokens.mjs",
     "check:semantic-tokens": "node scripts/check-semantic-visual-tokens.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:list-table-contract": "node scripts/check-list-table-contract.mjs",
     "generate:clients": "npm run generate:task-center-client && npm run generate:application-platform-client && npm run generate:workflow-canvas-client && npm run generate:asset-library-client && npm run generate:model-management-client && npm run generate:ai-chat-client && npm run generate:notification-center-client && npm run generate:sse-client",
     "generate:ai-chat-client": "node scripts/generate-ai-chat-client.mjs",
     "generate:application-platform-client": "node scripts/generate-application-platform-client.mjs",

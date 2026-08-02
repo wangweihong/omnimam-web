@@ -2,13 +2,17 @@
 
 ## Current Goal And Status
 
-- Active goal: migrate exactly one visual unit from `demo/new-laytou.html`: the Task Center domain overview.
-- Status: complete. `/task-center` now uses the existing Demo-derived domain components while preserving the existing Task Center list/detail routes, APIs, permissions, state, and task operations.
-- Previous diagnosis: the shared management-list display anomaly is caused by Tailwind utility collisions with legacy `.table` and `.table-row`; no list-fix implementation has started.
+- Current goal: repair the shared list layout by replacing the collision-prone `.table` / `.table-row` presentation contract with project-owned classes and guarding the built CSS.
+- Status: complete. All shared-list consumers and Legacy selectors use `omni-table` / `omni-table-row`; source, built-CSS, automated, and real-page verification pass.
+- Previous completed goal: `/task-center` now uses the existing Demo-derived domain components while preserving the existing Task Center list/detail routes, APIs, permissions, state, and task operations.
 - Previous outstanding goal: implement specialized Canvas UI for six system built-in nodes after the required SSOT release. Video preview screen fitting and fullscreen verification are complete.
 
 ## Completed This Session
 
+- Resumed the shared list-layout repair from this handoff, re-read the required SSOT workflow and Web rules, and confirmed `SSOT_VERSION` still matches released `spec-v1.10.0` at `9f1d82047e043905af70eb3dbf96d04ccc686b1c`.
+- Renamed the shared Legacy selectors from `.table` / `.table-row` to `.omni-table` / `.omni-table-row`, matching all twelve already-migrated consumers.
+- Added `scripts/check-list-table-contract.mjs` and wired it to `npm run build`; it uses the TypeScript AST to reject collision-prone JSX class tokens and PostCSS to verify the built stylesheet preserves grid rows without native table display remapping.
+- Added focused contract and style-ownership regression coverage in the tracked `tests/style-ownership.test.ts`; the test rejects both source-class regressions and native table display values in built CSS.
 - Added the Task Center domain overview using the existing Demo-derived domain hero, submodule, summary, recent-content, work-item, progress, theme, and responsive components without adding CSS.
 - Added permission-filtered links to the existing running/all/failed atomic-task views, task groups, DAG groups, and schedules; existing list/detail URLs and task operations remain unchanged.
 - Connected the overview to released `list_atomic_tasks` queries for recent tasks and RUNNING/PENDING/FAILED totals. “Completed today” remains unavailable because the released list contract does not expose a completion-time aggregate.
@@ -39,7 +43,7 @@
 
 - No Task Center overview work remains in progress.
 - No Application Platform overview work remains in progress.
-- No list-fix implementation has started.
+- No shared list-layout repair work remains in progress.
 - Canvas built-in-node Web implementation has not started.
 
 ## Files Added, Modified, Renamed, Or Removed
@@ -57,6 +61,22 @@
 - Modified: `web/src/i18n/locales/en-US/common.json`.
 - Modified: `web/src/i18n/locales/zh-CN/task-center.json`.
 - Modified: `web/src/i18n/locales/en-US/task-center.json`.
+- Modified: `web/src/styles/legacy/components.css`.
+- Modified: `web/package.json`.
+- Modified: `web/tests/style-ownership.test.ts`.
+- Added: `web/scripts/check-list-table-contract.mjs`.
+- Modified: `web/src/components/ui/application-run-artifact-table.tsx`.
+- Modified: `web/src/components/ui/asset-batch-collection-dialog.tsx`.
+- Modified: `web/src/components/ui/asset-storage-details.tsx`.
+- Modified: `web/src/components/ui/asset-table.tsx`.
+- Modified: `web/src/components/ui/dag-run-observability.tsx`.
+- Modified: `web/src/components/ui/dag-run-workbench.tsx`.
+- Modified: `web/src/components/ui/engine-instance-table.tsx`.
+- Modified: `web/src/components/ui/provider-capability-selector-dialog.tsx`.
+- Modified: `web/src/pages/ApplicationWorkflows.tsx`.
+- Modified: `web/src/pages/Assets.tsx`.
+- Modified: `web/src/pages/Canvases.tsx`.
+- Modified: `web/src/pages/ProviderCapabilities.tsx`.
 - Modified: `docs/HANDOFF.md`.
 - Modified: `docs/frontend-ui-migration-plan.md`.
 - Modified: `web/tsconfig.tsbuildinfo`.
@@ -70,13 +90,15 @@
 - `promptGroup` is hidden from the palette and automatically inserted/collapsed by edge editing.
 - Group deletion preserves member nodes; output previews use Artifact/Asset derived media rather than original heavy content.
 - Video.js dimensions are synchronized from the runtime preview container because its unlayered dynamic source-dimension rule otherwise overrides the layered `vjs-fill` CSS.
-- Recommended list repair: replace the collision-prone generic `table` and `table-row` class contract with project-owned names in shared list markup/CSS. Do not rely on `!important` or a one-page override because at least 13 TSX files use the shared class pattern.
+- The shared list repair uses project-owned `omni-table` and `omni-table-row` names across markup and Legacy CSS. It does not add `!important`, change Cascade Layer order, or apply page-specific overrides.
+- `check-list-table-contract.mjs` parses JSX with the TypeScript AST and built CSS with PostCSS so the guard follows the actual class and stylesheet structures instead of relying on a raw text check.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
 - Added no API, schema, dependency, permission, error-code, business-state, or runtime-configuration changes. `/task-center` is now the domain overview; legacy `/task-center?view=...` redirects and all concrete Task Center list/detail URLs remain available.
 - Planned: regenerate/adjust client types for `compile_time` and `compiler_key` after updating to released `spec-v1.10.0`.
 - No new frontend dependency or private API contract is planned.
+- `npm run build` now runs `check:list-table-contract` after Vite emits production assets; no dependency was added because TypeScript and PostCSS are existing development dependencies.
 - The video fix changes only runtime geometry; no media API, schema, permission, error code, or playback semantics changed.
 
 ## Verification
@@ -103,14 +125,16 @@
 - Real-page list diagnosis: Artifact returned 3 items but rendered each row at `170.5px`; recycle bin returned 20 items and rendered each at `125.5px`; provider capabilities returned 9 items and rendered each at `174.5px`.
 - Browser-only control measurement after restoring the intended display modes: Artifact, recycle-bin, and provider-capability rows all rendered at `70px`; Canvas row rendered at `60px`.
 - Compiled-style inspection verified `.table` computes to `display: table` and `.table-row` computes to `display: table-row`; no console or page errors were observed.
+- Final shared-list verification: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and `git diff --check` pass. Full Vitest result is 70 files / 291 tests; the build guard checked 157 source files and one compressed CSS asset.
+- Real production-preview checks passed at `1440 × 1000` and `390 × 844` for `/assets/artifacts`, `/assets/recycle-bin`, `/applications/provider-capabilities`, and `/canvases`. Every table computed to `display: block`, every data row computed to `display: grid`, and row heights were stable at `54-70px`.
+- Artifact, recycle-bin, provider-capability, and Canvas pages had zero document/workspace horizontal overflow at both viewports. Mobile wide tables overflowed only inside their intended `.list-table-viewport` scroller.
+- No application console errors were observed. The only browser warnings were the Codex/Electron development container's own CSP warning; the build retains the known large-chunk warning.
 
 ## Outstanding Tasks
 
 - Continue Task Center migration with one list page only; do not combine atomic tasks, task groups, DAG groups, or schedules in one task.
 - Implement built-in renderers, Asset selection/upload, loop form, group behavior, promptGroup normalization and output previews.
 - Preserve and merge existing bilingual `canvas.json` edits.
-- Rename the shared legacy `table`/`table-row` class contract, update all consumers and CSS selectors, and add a regression check that asserts the built stylesheet cannot remap list rows to native table display modes.
-- Run focused component tests, full typecheck/lint/build, and real desktop/mobile list layout checks after the rename.
 
 ## Known Issues And Risks
 
@@ -118,7 +142,7 @@
 - The Vite development mock can transiently show the existing realtime reconnect banner after its SSE stream ends; Task Center overview requests, console checks, and rendered data remain successful.
 - The video screen-fit investigation is complete; the unrelated Dashboard/domain migration is already preserved in commit `486b8d4`.
 - The existing production build has a known large-chunk warning.
-- Tailwind utilities are intentionally last in the declared cascade order, so increasing selector specificity inside the earlier `legacy` layer will not solve the collision. A durable fix must remove the utility-name collision or move the owned display contract to an appropriate later layer.
+- Tailwind utilities remain last in the declared cascade order. The repaired markup no longer uses the colliding utility names, and the production build now rejects their reintroduction into shared list markup.
 
 ## Recommended Next Step
 
