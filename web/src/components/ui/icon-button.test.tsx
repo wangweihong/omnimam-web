@@ -58,6 +58,17 @@ describe("IconButton", () => {
     )
   })
 
+  it("offers a compact table size without changing the default geometry", () => {
+    renderIconButton(
+      <IconButton label="Next page" size="table">
+        <Bell />
+      </IconButton>,
+    )
+
+    expect(screen.getByRole("button", { name: "Next page" })).toHaveClass("size-8", "rounded-[9px]")
+    expect(iconButtonVariants()).toContain("size-[var(--icon-button-size)]")
+  })
+
   it("renders the Demo notification dot without exposing duplicate speech", () => {
     renderIconButton(
       <IconButton label="Notifications" tooltip={false}>

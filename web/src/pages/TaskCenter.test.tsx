@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguagePreference } from "@/i18n";
@@ -171,7 +171,10 @@ describe("Task Center localized resource names", () => {
     await setLanguagePreference("zh-CN");
   });
 
-  afterEach(async () => setLanguagePreference("en-US"));
+  afterEach(async () => {
+    cleanup();
+    await setLanguagePreference("en-US");
+  });
 
   it("renders localized resource and schedule-source names while preserving custom names", async () => {
     api.listAtomicTasks.mockResolvedValue({ total: 2, items: [atomicTask, customTask] });
@@ -183,9 +186,60 @@ describe("Task Center localized resource names", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("素材派生补全巡检");
     expect(screen.getByText("用户自定义 application.execute")).toBeInTheDocument();
     expect(screen.queryByText("Generate system preview")).not.toBeInTheDocument();
-    const resourceRow = screen.getByText("生成系统预览").closest<HTMLElement>('[role="button"]');
+    const resourceRow = screen.getByText("生成系统预览").closest<HTMLElement>('[role="row"]');
     expect(resourceRow).not.toBeNull();
     expect(within(resourceRow!).queryByText(atomicTask.id)).not.toBeInTheDocument();
+  });
+
+  it("uses the standard list system with page-local sequence, selection, sorting, row actions, and 0-based URL pagination", async () => {
+    api.listAtomicTasks.mockResolvedValue({ total: 65, items: [atomicTask, customTask] });
+    const { container } = renderTaskPage(
+      <>
+        <TaskCenter view="atomic" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />
+        <LocationProbe />
+      </>,
+      ["/task-center/atomic?page_num=2&page_size=20"],
+    );
+
+    const table = await screen.findByRole("table", { name: "原子任务" });
+    await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+    expect(container.querySelector('[data-slot="list-result-summary"]')).not.toBeInTheDocument();
+    expect(api.listAtomicTasks).toHaveBeenCalledWith(expect.objectContaining({ page_num: 2, page_size: 20 }));
+    expect(api.listAtomicTasks.mock.calls[0][0]).not.toHaveProperty("sort");
+    const headers = within(table).getAllByRole("columnheader");
+    expect(within(headers[0]).getByRole("checkbox", { name: "选择当前页" })).toBeInTheDocument();
+    expect(headers[1]).toHaveTextContent("序号");
+    expect(screen.getByRole("spinbutton", { name: "输入页码" })).toHaveValue(3);
+
+    const taskRow = screen.getByText("生成系统预览").closest<HTMLElement>('[role="row"]');
+    expect(taskRow).not.toBeNull();
+    expect(taskRow!.querySelector('[data-slot="sequence-column"]')).toHaveTextContent("1");
+    expect(within(taskRow!).getByRole("button", { name: "取消" })).toBeInTheDocument();
+    fireEvent.click(within(taskRow!).getByRole("checkbox", { name: "选择 生成系统预览" }));
+    expect(screen.getByText("已选择 1 项")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "选择全部筛选结果" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /按.*名称.*升序.*排序/ }));
+    await waitFor(() => expect(screen.getByTestId("location-search")).toHaveTextContent("sort=name"));
+    expect(screen.getByTestId("location-search")).toHaveTextContent("direction=asc");
+    expect(screen.getByTestId("location-search")).toHaveTextContent("page_num=2");
+
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    await waitFor(() => expect(screen.getByTestId("location-search")).toHaveTextContent("page_num=3"));
+    expect(taskRow!.querySelector('[data-slot="sequence-column"]')).toHaveTextContent("1");
+  });
+
+  it("renders the atomic-task loading skeleton and empty state inside the standard table", async () => {
+    let resolveList: ((value: { total: number; items: AtomicTask[] }) => void) | undefined;
+    api.listAtomicTasks.mockImplementation(() => new Promise((resolve) => { resolveList = resolve; }));
+    const { container } = renderTaskPage(<TaskCenter view="atomic" canOperateAtomic canOperateGroups canManageSchedules canAdministerSystemSchedules />);
+
+    expect(await screen.findByRole("table", { name: "原子任务" })).toHaveAttribute("aria-busy", "true");
+    expect(container.querySelector('[data-slot="list-skeleton"]')).toBeInTheDocument();
+
+    await act(async () => resolveList?.({ total: 0, items: [] }));
+    expect(await screen.findByText("暂无原子任务")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "原子任务" })).toHaveAttribute("aria-busy", "false");
   });
 
   it("renders localized schedule and target summary names", async () => {
@@ -364,6 +418,11 @@ function renderTaskPage(node: React.ReactNode, initialEntries = ["/task-center/a
       </ToastProvider>
     </QueryClientProvider>,
   );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location-search">{location.search}</output>;
 }
 
 function formatUserDateTime(value: string) {

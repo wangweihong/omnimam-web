@@ -11,6 +11,8 @@ import styles from "./list-toolbar.module.css"
 
 type ListOption = readonly [value: string, label: React.ReactNode]
 
+/** @deprecated Use the components from ./list-system for new list migrations. */
+
 function ListShell({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="list-shell" className={cn("list-shell", className)} {...props} />
 }

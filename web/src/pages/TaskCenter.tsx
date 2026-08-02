@@ -65,16 +65,32 @@ import {
   DropdownMenuTrigger
 } from "../components/ui/dropdown-menu";
 import { FormGrid, FormGridItem, FormSection } from "../components/ui/form-layout";
+import { IconButton } from "../components/ui/icon-button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { ListPagination, ListSearchField, ListSelectFilter, ListShell, ListTableViewport, ListToolbar } from "../components/ui/list";
+import {
+  BatchActionBar,
+  DataTable,
+  ListEmptyState,
+  ListErrorState,
+  ListFilterBar,
+  ListPage,
+  ListPagination as ListSystemPagination,
+  ListSearch,
+  ListSelectFilter as ListSystemSelectFilter,
+  ListToolbar as ListSystemToolbar,
+  type DataTableColumn,
+  type RowAction,
+  type SortState,
+} from "../components/ui/list-system";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { TaskScheduleDetail } from "../components/ui/task-schedule-detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { queryKeys } from "../shared/query-keys";
 import { createUUID } from "../shared/uuid";
 
-import { formatDateTime, getAssetRepresentationTypeLabel, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
+import { formatDateTime, getAssetRepresentationTypeLabel, getLocalizedErrorMessage, getStatusLabel, getTaskDisplayName, translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import styles from "./TaskCenter.module.css";
 import { buildScheduleCron, parseScheduleFrequency, type ScheduleFrequency } from "./task-schedule-frequency";
@@ -83,7 +99,8 @@ const atomicStatuses: AtomicTaskStatus[] = ["PENDING", "BLOCKED", "READY", "RUNN
 const groupStatuses: GroupStatus[] = ["PENDING", "RUNNING", "CANCEL_REQUESTED", "SUCCESS", "FAILED", "CANCELED", "TIMEOUT"];
 const scheduleStatuses: TaskScheduleStatus[] = ["ACTIVE", "PAUSED", "COMPLETED", "DELETED"];
 const scheduleExecutionModes: TaskScheduleExecutionMode[] = ["MATERIALIZED", "RECONCILE"];
-const pageSizeOptions = [10, 20, 50, 100];
+const pageSizeOptions = [20, 50, 100] as const;
+const atomicSortFields = new Set(["name", "status", "function", "progress", "created_at"]);
 const terminalAtomicStatuses = new Set<AtomicTaskStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT", "SKIPPED"]);
 const terminalGroupStatuses = new Set<GroupStatus>(["SUCCESS", "FAILED", "CANCELED", "TIMEOUT"]);
 const retryableStatuses = new Set<string>(["FAILED", "CANCELED", "TIMEOUT"]);
@@ -120,6 +137,8 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const [executionMode, setExecutionMode] = useState(searchParams.get("execution_mode") || "");
   const [pageNum, setPageNum] = useState(Math.max(0, Number(searchParams.get("page_num")) || 0));
   const [pageSize, setPageSize] = useState(normalizePageSize(Number(searchParams.get("page_size"))));
+  const [sort, setSort] = useState<SortState | undefined>(() => view === "atomic" ? parseAtomicSort(searchParams) : undefined);
+  const [selectedTaskIDs, setSelectedTaskIDs] = useState<Set<string | number>>(() => new Set());
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -139,18 +158,22 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const error = listQuery.error;
 
   useEffect(() => {
-    setSearchParams(buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize }), { replace: true });
-  }, [appliedKeyword, executionMode, pageNum, pageSize, setSearchParams, status, view]);
+    setSearchParams(buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize, sort: view === "atomic" ? sort : undefined }), { replace: true });
+  }, [appliedKeyword, executionMode, pageNum, pageSize, setSearchParams, sort, status, view]);
+
+  useEffect(() => {
+    setSelectedTaskIDs(new Set());
+  }, [appliedKeyword, pageSize, status, view]);
 
   function submitSearch() {
-    setSearchParams(buildSearchParams({ keyword, status, executionMode, pageNum: 0, pageSize }), { replace: true });
+    setSearchParams(buildSearchParams({ keyword, status, executionMode, pageNum: 0, pageSize, sort: view === "atomic" ? sort : undefined }), { replace: true });
     setAppliedKeyword(keyword);
     if (pageNum === 0 && keyword === appliedKeyword) void listQuery.refetch();
     else setPageNum(0);
   }
 
   function openItem(item: TaskResource) {
-    navigate(`/task-center/${view}/${encodeURIComponent(item.id)}?${buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize })}`);
+    navigate(`/task-center/${view}/${encodeURIComponent(item.id)}?${buildSearchParams({ keyword: appliedKeyword, status, executionMode, pageNum, pageSize, sort: view === "atomic" ? sort : undefined })}`);
   }
 
   async function saveReconcileSchedule(values: ReconcileScheduleFormValues) {
@@ -197,77 +220,217 @@ export function TaskCenter(props: TaskPermissions & { view: TaskView }) {
   const currentPage = Math.min(pageNum, pageCount - 1);
   const confirmCopy = confirm ? confirmationCopy(confirm) : null;
   const statuses = view === "atomic" ? atomicStatuses : view === "schedules" ? scheduleStatuses : groupStatuses;
+  const atomicItems = useMemo(
+    () => view === "atomic" ? sortAtomicTasks(items as AtomicTask[], sort) : [],
+    [items, sort, view]
+  );
+  const atomicColumns: DataTableColumn<AtomicTask>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.8ad18f239f42", {}, "task-center"),
+      sortable: true,
+      width: "minmax(260px, 2.2fr)",
+      render: (item) => <span><strong>{resourceName(item)}</strong>{item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>,
+    },
+    {
+      id: "status",
+      header: i18nText("auto.eda64897c756", {}, "task-center"),
+      sortable: true,
+      width: "minmax(132px, .9fr)",
+      render: (item) => <StatusBadge value={item.status} />,
+    },
+    {
+      id: "function",
+      header: secondaryColumnLabel("atomic"),
+      sortable: true,
+      width: "minmax(180px, 1.2fr)",
+      render: (item) => item.function_ref,
+    },
+    {
+      id: "progress",
+      header: i18nText("auto.169dfcc5056a", {}, "task-center"),
+      sortable: true,
+      width: "minmax(120px, .8fr)",
+      render: (item) => formatProgress(item.progress),
+    },
+    {
+      id: "created_at",
+      header: i18nText("auto.d07d0744b393", {}, "task-center"),
+      sortable: true,
+      width: "minmax(168px, 1fr)",
+      render: (item) => formatTime(item.created_at),
+    },
+  ];
+
+  function atomicRowActions(item: AtomicTask): RowAction<AtomicTask>[] {
+    if (!props.canOperateAtomic) return [];
+    const actions: RowAction<AtomicTask>[] = [];
+    if (!terminalAtomicStatuses.has(item.status)) {
+      actions.push({ id: "cancel", label: i18nText("auto.9f04cfd1712e", {}, "task-center"), onSelect: () => { setActionError(null); setConfirm(confirmState("cancel", "atomic", item)); } });
+    }
+    if (retryableStatuses.has(item.status)) {
+      actions.push({ id: "retry", label: i18nText("auto.e533e190d14f", {}, "task-center"), onSelect: () => { setActionError(null); setConfirm(confirmState("retry", "atomic", item)); } });
+    }
+    return actions;
+  }
+
+  function setCurrentPageSelection(rowsOnPage: readonly AtomicTask[], selected: boolean) {
+    setSelectedTaskIDs((current) => {
+      const next = new Set(current);
+      for (const item of rowsOnPage) {
+        if (selected) next.add(item.id);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+  }
 
   return (
     <section className={styles.root}>
       <PageHeader title={i18nText("auto.b910b62fc86e", {
         value0: viewLabel(view)
       }, "task-center")} />
-      <ApiErrorView error={error} title={i18nText("auto.e6c943d02cbd", {
-        value0: viewLabel(view)
-      }, "task-center")} />
-      <ListShell>
-        <ListToolbar>
-          <ListSearchField
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }}
-            placeholder={i18nText("auto.1789f0629682", {
-              value0: viewLabel(view)
-            }, "task-center")}
-            aria-label={i18nText("auto.cb4ab567f94a", {
-              value0: viewLabel(view)
-            }, "task-center")}
-          />
-          <ListSelectFilter
-            label={i18nText("auto.eda64897c756", {}, "task-center")}
-            value={status || "__all"}
-            onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
-            options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, getStatusLabel(item)] as const)]}
-          />
-          {view === "schedules" ? (
-            <ListSelectFilter
-              label={i18nText("auto.a97c04826558", {}, "task-center")}
-              value={executionMode || "__all"}
-              onValueChange={(value) => { setExecutionMode(value === "__all" ? "" : value); setPageNum(0); }}
-              options={[["__all", i18nText("auto.728edd89c9bf", {}, "task-center")], ...scheduleExecutionModes.map((item) => [item, scheduleExecutionModeLabel(item)] as const)]}
+      {view === "atomic" ? (
+        <ListPage
+          aria-label={viewLabel(view)}
+          toolbar={(
+            <ListSystemToolbar
+              search={(
+                <ListSearch
+                  value={keyword}
+                  onChange={(event) => setKeyword(event.target.value)}
+                  onSearch={submitSearch}
+                  placeholder={i18nText("auto.1789f0629682", { value0: viewLabel(view) }, "task-center")}
+                  aria-label={i18nText("auto.cb4ab567f94a", { value0: viewLabel(view) }, "task-center")}
+                />
+              )}
+              filters={(
+                <ListFilterBar>
+                  <ListSystemSelectFilter
+                    label={i18nText("auto.eda64897c756", {}, "task-center")}
+                    value={status || "__all"}
+                    onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
+                    options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...atomicStatuses.map((item) => [item, getStatusLabel(item)] as const)]}
+                  />
+                </ListFilterBar>
+              )}
+              utilityActions={(
+                <IconButton
+                  size="table"
+                  label={i18nText("auto.1f33f6893a75", { value0: viewLabel(view) }, "task-center")}
+                  disabled={loading}
+                  onClick={() => void listQuery.refetch()}
+                >
+                  <RefreshCw className={loading ? "animate-spin" : ""} />
+                </IconButton>
+              )}
             />
-          ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.1f33f6893a75", {
-                value0: viewLabel(view)
-              }, "task-center")} disabled={loading} onClick={() => void listQuery.refetch()}>
-                <RefreshCw className={loading ? "animate-spin" : ""} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{i18nText("auto.6c1e85051f98", {}, "task-center")}{viewLabel(view)}</TooltipContent>
-          </Tooltip>
-        </ListToolbar>
-        <ListTableViewport>
-          <div className={styles.resourceTable} aria-busy={loading}>
-            <div className={cn("table-head", styles.resourceRow)}>
-              <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
-            </div>
-            {loading && items.length === 0 ? (
-              <LoadingState variant="row" inTable withIndicator><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</LoadingState>
-            ) : items.length === 0 ? (
-              <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
-            ) : items.map((item, index) => (
-              <div className={cn(styles.dataRow, styles.resourceRow, styles.interactiveRow)} key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
-                <span className="table-sequence-cell">{index + 1}</span>
-                <span><strong>{resourceName(item)}</strong>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
-                <span><StatusBadge value={item.status} /></span>
-                <span className={hasInvalidDAGStructure(view, item) ? styles.structureAnomaly : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
-                <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
-                <span>{formatTime(item.created_at)}</span>
-                <span className={styles.actions} onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
+          )}
+          batchActionBar={(
+            <BatchActionBar
+              selectedCount={selectedTaskIDs.size}
+              onSelectCurrentPage={() => setCurrentPageSelection(atomicItems, true)}
+              showSelectAllResults
+              selectAllResultsDisabled
+              selectAllResultsDisabledReason={i18nText("list.selectAllResultsUnavailable", {}, "common")}
+              onClearSelection={() => setSelectedTaskIDs(new Set())}
+            />
+          )}
+          pagination={(
+            <ListSystemPagination
+              pagination={{ page: currentPage, pageSize, total }}
+              itemCount={items.length}
+              loading={loading}
+              pageSizeOptions={pageSizeOptions}
+              onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))}
+              onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }}
+            />
+          )}
+        >
+          <DataTable
+            aria-label={viewLabel(view)}
+            rows={atomicItems}
+            columns={atomicColumns}
+            getRowId={(item) => item.id}
+            getRowLabel={(item) => resourceName(item)}
+            selection={{
+              selectedRowIds: selectedTaskIDs,
+              onRowSelectionChange: (item, selected) => setCurrentPageSelection([item], selected),
+              onPageSelectionChange: setCurrentPageSelection,
+            }}
+            sort={sort}
+            onSortChange={setSort}
+            rowActions={props.canOperateAtomic ? atomicRowActions : undefined}
+            onRowClick={openItem}
+            loading={loading && items.length === 0}
+            busy={loading}
+            emptyState={<ListEmptyState title={`${i18nText("auto.534fe8082a82", {}, "task-center")}${viewLabel(view)}`} />}
+            errorState={error && items.length === 0 ? <ListErrorState title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} message={getLocalizedErrorMessage(error)} onRetry={() => void listQuery.refetch()} /> : undefined}
+            minWidth={1120}
+          />
+        </ListPage>
+      ) : (
+        /* LEGACY: Group/DAG/Schedule lists retain the pre-List-System shell until their own migration. */
+        <>
+          <ApiErrorView error={error} title={i18nText("auto.e6c943d02cbd", { value0: viewLabel(view) }, "task-center")} />
+          <ListShell>
+            <ListToolbar>
+              <ListSearchField
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") submitSearch(); }}
+                placeholder={i18nText("auto.1789f0629682", { value0: viewLabel(view) }, "task-center")}
+                aria-label={i18nText("auto.cb4ab567f94a", { value0: viewLabel(view) }, "task-center")}
+              />
+              <ListSelectFilter
+                label={i18nText("auto.eda64897c756", {}, "task-center")}
+                value={status || "__all"}
+                onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPageNum(0); }}
+                options={[["__all", i18nText("auto.b171c9891425", {}, "task-center")], ...statuses.map((item) => [item, getStatusLabel(item)] as const)]}
+              />
+              {view === "schedules" ? (
+                <ListSelectFilter
+                  label={i18nText("auto.a97c04826558", {}, "task-center")}
+                  value={executionMode || "__all"}
+                  onValueChange={(value) => { setExecutionMode(value === "__all" ? "" : value); setPageNum(0); }}
+                  options={[["__all", i18nText("auto.728edd89c9bf", {}, "task-center")], ...scheduleExecutionModes.map((item) => [item, scheduleExecutionModeLabel(item)] as const)]}
+                />
+              ) : null}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.1f33f6893a75", { value0: viewLabel(view) }, "task-center")} disabled={loading} onClick={() => void listQuery.refetch()}>
+                    <RefreshCw className={loading ? "animate-spin" : ""} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{i18nText("auto.6c1e85051f98", {}, "task-center")}{viewLabel(view)}</TooltipContent>
+              </Tooltip>
+            </ListToolbar>
+            <ListTableViewport>
+              <div className={styles.resourceTable} aria-busy={loading}>
+                <div className={cn("table-head", styles.resourceRow)}>
+                  <span>{i18nText("auto.4c16d7341b8f", {}, "task-center")}</span><span>{i18nText("auto.8ad18f239f42", {}, "task-center")}</span><span>{i18nText("auto.eda64897c756", {}, "task-center")}</span><span>{secondaryColumnLabel(view)}</span><span>{view === "schedules" ? i18nText("auto.b3c2ee4ea16f", {}, "task-center") : i18nText("auto.169dfcc5056a", {}, "task-center")}</span><span>{i18nText("auto.d07d0744b393", {}, "task-center")}</span><span>{i18nText("auto.49aec72adc4f", {}, "task-center")}</span>
+                </div>
+                {loading && items.length === 0 ? (
+                  <LoadingState variant="row" inTable withIndicator><LoaderCircle size={16} className="animate-spin" />{i18nText("auto.2542361b2a0f", {}, "task-center")}</LoadingState>
+                ) : items.length === 0 ? (
+                  <EmptyState variant="row" inTable>{i18nText("auto.534fe8082a82", {}, "task-center")}{viewLabel(view)}</EmptyState>
+                ) : items.map((item, index) => (
+                  <div className={cn(styles.dataRow, styles.resourceRow, styles.interactiveRow)} key={item.id} role="button" tabIndex={0} onClick={() => openItem(item)} onKeyDown={(event) => handleRowKeyDown(event, () => openItem(item))}>
+                    <span className="table-sequence-cell">{index + 1}</span>
+                    <span><strong>{resourceName(item)}</strong>{"schedule_source" in item && item.schedule_source ? <ScheduleSourceLink source={item.schedule_source} navigate={navigate} /> : null}</span>
+                    <span><StatusBadge value={item.status} /></span>
+                    <span className={hasInvalidDAGStructure(view, item) ? styles.structureAnomaly : undefined}>{view === "schedules" ? <ScheduleModeAndTarget schedule={item as TaskSchedule} /> : secondaryColumnValue(view, item)}</span>
+                    <span>{view === "schedules" ? formatTime((item as TaskSchedule).next_trigger_at) : formatProgress((item as AtomicTask | TaskGroup | DAGTaskGroup).progress)}</span>
+                    <span>{formatTime(item.created_at)}</span>
+                    <span className={styles.actions} onClick={(event) => event.stopPropagation()}>{view !== "schedules" || props.canManageSchedules ? renderActions(view, item, (action) => { setActionError(null); setConfirm(confirmState(action, view, item)); }, props.canAdministerSystemSchedules, (schedule) => { setEditError(null); setEditingSchedule(schedule); }) : null}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </ListTableViewport>
-        <ListPagination total={total} itemCount={items.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(next); setPageNum(0); }} />
-      </ListShell>
+            </ListTableViewport>
+            <ListPagination total={total} itemCount={items.length} pageIndex={currentPage} pageSize={pageSize} pageCount={pageCount} loading={loading} pageSizeOptions={pageSizeOptions} onPageChange={(next) => setPageNum(Math.max(0, Math.min(pageCount - 1, next)))} onPageSizeChange={(next) => { setPageSize(normalizePageSize(next)); setPageNum(0); }} />
+          </ListShell>
+        </>
+      )}
       {confirm && confirmCopy ? <ConfirmDialog {...confirmCopy} busy={actionBusy} error={actionError} onCancel={() => { setActionError(null); setConfirm(null); }} onConfirm={runConfirmedAction} /> : null}
       {editingSchedule ? <ReconcileScheduleEditDialog schedule={editingSchedule} busy={editBusy} error={editError} onCancel={() => { if (!editBusy) { setEditError(null); setEditingSchedule(null); } }} onSubmit={saveReconcileSchedule} /> : null}
     </section>
@@ -631,7 +794,23 @@ function parseView(value: string | null): TaskView {
   return value === "groups" || value === "dags" || value === "schedules" ? value : "atomic";
 }
 
-function normalizePageSize(value: number) { return pageSizeOptions.includes(value) ? value : 20; }
+function normalizePageSize(value: number): (typeof pageSizeOptions)[number] { return pageSizeOptions.includes(value as (typeof pageSizeOptions)[number]) ? value as (typeof pageSizeOptions)[number] : 20; }
+function parseAtomicSort(params: URLSearchParams): SortState | undefined {
+  const field = params.get("sort");
+  const direction = params.get("direction");
+  return field && atomicSortFields.has(field) && (direction === "asc" || direction === "desc") ? { field, direction } : undefined;
+}
+function sortAtomicTasks(items: AtomicTask[], sort?: SortState) {
+  if (!sort) return items;
+  const direction = sort.direction === "asc" ? 1 : -1;
+  return [...items].sort((left, right) => {
+    if (sort.field === "progress") return ((left.progress ?? 0) - (right.progress ?? 0)) * direction;
+    if (sort.field === "created_at") return (new Date(left.created_at).getTime() - new Date(right.created_at).getTime()) * direction;
+    const leftValue = sort.field === "name" ? resourceName(left) : sort.field === "function" ? left.function_ref : left.status;
+    const rightValue = sort.field === "name" ? resourceName(right) : sort.field === "function" ? right.function_ref : right.status;
+    return leftValue.localeCompare(rightValue) * direction;
+  });
+}
 function viewLabel(view: TaskView) { return ({ atomic: i18nText("auto.6ecd3456335b", {}, "task-center"), groups: i18nText("auto.24771b1d375d", {}, "task-center"), dags: i18nText("auto.cb31818904e7", {}, "task-center"), schedules: i18nText("auto.158c2975cb88", {}, "task-center") } as const)[view]; }
 function relatedTitle(view: TaskView) { return view === "atomic" ? i18nText("auto.8c3ba1ab5b78", {}, "task-center") : view === "schedules" ? i18nText("auto.a194afa0cf10", {}, "task-center") : i18nText("auto.0fb7ed734b70", {}, "task-center"); }
 function resourceName(item: TaskResource) {
@@ -732,7 +911,7 @@ function confirmationCopy(confirm: ConfirmState) {
 function actionSuccessCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.fab75a1e8c9b", {}, "task-center"), retry: i18nText("auto.e07760d967df", {}, "task-center"), pause: i18nText("auto.0f4c4b5deb6c", {}, "task-center"), resume: i18nText("auto.73bc9b1c5e07", {}, "task-center"), run: i18nText("manualRun.success", {}, "task-center"), delete: i18nText("auto.73ed115129fa", {}, "task-center") } as const)[action]; }
 function actionErrorCopy(action: ConfirmAction) { return ({ cancel: i18nText("auto.0b060807751a", {}, "task-center"), retry: i18nText("auto.bf22f5604efb", {}, "task-center"), pause: i18nText("auto.bc5414229cfa", {}, "task-center"), resume: i18nText("auto.8cfae3dcbbc8", {}, "task-center"), run: i18nText("manualRun.error", {}, "task-center"), delete: i18nText("auto.360d3b00820e", {}, "task-center") } as const)[action]; }
 function confirmState(action: ConfirmAction, view: TaskView, item: TaskResource): ConfirmState { return { action, view, item, idempotencyKey: action === "run" ? createUUID() : undefined }; }
-function buildSearchParams(state: { keyword: string; status: string; executionMode: string; pageNum: number; pageSize: number }) { const params = new URLSearchParams(); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.executionMode) params.set("execution_mode", state.executionMode); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); return params; }
+function buildSearchParams(state: { keyword: string; status: string; executionMode: string; pageNum: number; pageSize: number; sort?: SortState }) { const params = new URLSearchParams(); if (state.keyword) params.set("keyword", state.keyword); if (state.status) params.set("status", state.status); if (state.executionMode) params.set("execution_mode", state.executionMode); if (state.pageNum) params.set("page_num", String(state.pageNum)); if (state.pageSize !== 20) params.set("page_size", String(state.pageSize)); if (state.sort) { params.set("sort", state.sort.field); params.set("direction", state.sort.direction); } return params; }
 function handleRowKeyDown(event: KeyboardEvent<HTMLDivElement>, open: () => void) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }
 function formatProgress(value?: number) { return `${Math.round(Math.max(0, Math.min(1, value || 0)) * 100)}%`; }
 function formatTime(value?: string) { return formatDateTime(value); }

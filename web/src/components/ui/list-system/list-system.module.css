@@ -1,0 +1,542 @@
+@layer components {
+  .listPage {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .queryControls,
+  .actionControls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+  }
+
+  .listSearch {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: min(280px, 100%);
+    max-width: 420px;
+    color: var(--muted);
+  }
+
+  .listSearch > svg {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    z-index: 1;
+    width: 16px;
+    height: 16px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .listSearchInput {
+    padding-left: 32px;
+  }
+
+  .filterBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+  }
+
+  .selectFilter {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 32px;
+    color: var(--muted);
+  }
+
+  .selectFilter > span {
+    font-size: 12px;
+    font-weight: 680;
+    white-space: nowrap;
+  }
+
+  .filterTrigger {
+    min-width: 136px;
+  }
+
+  .queryControls {
+    flex: 1 1 520px;
+  }
+
+  .actionControls {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+  }
+
+  .resultSummary {
+    min-height: 42px;
+    display: flex;
+    gap: var(--space-2) 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .resultSummary strong {
+    color: var(--text);
+    font-weight: 680;
+  }
+
+  .resultTrailing {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .batchActionBar {
+    min-height: 48px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 14px;
+    border-bottom: 1px solid color-mix(in oklab, var(--accent-strong) 24%, transparent);
+    background: var(--accent-soft);
+  }
+
+  .batchSummary,
+  .batchActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+  }
+
+  .batchSummary {
+    font-size: 11px;
+  }
+
+  .batchSummary strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 680;
+  }
+
+  .batchDivider {
+    width: 1px;
+    height: 20px;
+    background: var(--line);
+  }
+
+  .batchLink {
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    color: var(--accent-strong);
+    background: transparent;
+    font: inherit;
+    font-weight: 650;
+  }
+
+  .batchLink:hover,
+  .batchLink:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+
+  .batchLink:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+    text-decoration: none;
+  }
+
+  .batchButton,
+  .batchMoreButton,
+  .rowActionButton,
+  .rowActionMenuButton,
+  .jumpButton {
+    min-height: 32px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 620;
+  }
+
+  .tableViewport {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .table {
+    width: 100%;
+    min-width: 960px;
+  }
+
+  .tableRow {
+    min-height: 58px;
+    display: grid;
+    grid-template-columns: var(--list-table-columns);
+    gap: 0;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tableRow[data-selected="true"] {
+    background: var(--accent-soft);
+  }
+
+  .tableRow[data-disabled="true"] {
+    opacity: 0.64;
+  }
+
+  .tableRow[data-interactive="true"] {
+    cursor: pointer;
+  }
+
+  .tableRow[data-interactive="true"]:hover,
+  .tableRow[data-interactive="true"]:focus-visible {
+    background: var(--panel-soft);
+    outline: none;
+  }
+
+  .tableHeader {
+    min-height: 46px;
+    background: var(--panel-soft);
+  }
+
+  .tableCell {
+    min-width: 0;
+    padding: 8px 12px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tableHeader .tableCell {
+    min-height: 46px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 14px;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 680;
+    letter-spacing: 0.05px;
+  }
+
+  .checkCell {
+    display: inline-flex;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  .sequenceHeader,
+  .sequenceCell,
+  .sequenceValue {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .sequenceValue {
+    display: inline-block;
+    width: 100%;
+  }
+
+  .start {
+    text-align: left;
+  }
+
+  .center {
+    text-align: center;
+  }
+
+  .end {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .sortableHeader {
+    min-width: 0;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 3px 0 0;
+    border: 0;
+    border-radius: 7px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    font-weight: inherit;
+    text-align: left;
+  }
+
+  .sortableHeader:hover,
+  .sortableHeader:focus-visible {
+    color: var(--accent-strong);
+    outline: none;
+  }
+
+  .sortableHeader:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  .sortLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sortIndicator {
+    width: 12px;
+    height: 18px;
+    flex: 0 0 12px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .sortUp,
+  .sortDown {
+    width: 0;
+    height: 0;
+    display: block;
+    opacity: 0.35;
+    transition: border-color 160ms ease, opacity 160ms ease, filter 160ms ease;
+  }
+
+  .sortUp {
+    border-right: 4px solid transparent;
+    border-bottom: 5px solid var(--muted);
+    border-left: 4px solid transparent;
+  }
+
+  .sortDown {
+    border-top: 5px solid var(--muted);
+    border-right: 4px solid transparent;
+    border-left: 4px solid transparent;
+  }
+
+  .sortableHeader:hover .sortUp,
+  .sortableHeader:hover .sortDown {
+    opacity: 0.62;
+  }
+
+  .sortableHeader[data-direction="asc"] .sortUp {
+    border-bottom-color: var(--accent-strong);
+    opacity: 1;
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent-strong) 35%, transparent));
+  }
+
+  .sortableHeader[data-direction="asc"] .sortDown,
+  .sortableHeader[data-direction="desc"] .sortUp {
+    opacity: 0.22;
+  }
+
+  .sortableHeader[data-direction="desc"] .sortDown {
+    border-top-color: var(--accent-strong);
+    opacity: 1;
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent-strong) 35%, transparent));
+  }
+
+  .rowActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: flex-end;
+    overflow: visible;
+  }
+
+  .skeletonBody {
+    display: contents;
+  }
+
+  .skeletonRow {
+    pointer-events: none;
+  }
+
+  .skeletonLine {
+    width: 100%;
+    height: 12px;
+    display: block;
+    border-radius: var(--radius-full);
+    background: color-mix(in oklab, var(--muted) 18%, transparent);
+  }
+
+  .stateRow {
+    min-height: 112px;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .stateRow strong {
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .stateRow p {
+    margin: 6px 0 0;
+    font-size: 12px;
+  }
+
+  .errorState > div {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: center;
+    text-align: left;
+  }
+
+  .errorState svg {
+    width: 18px;
+    height: 18px;
+    color: var(--bad);
+  }
+
+  .pagination {
+    min-height: 58px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) 14px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px 9px 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .paginationSummary,
+  .paginationControls,
+  .pageSizeControl,
+  .pageJump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+  }
+
+  .paginationControls {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .pageSizeTrigger {
+    min-width: 98px;
+    background: var(--surface-strong);
+  }
+
+  .pageInput {
+    width: 54px;
+    text-align: center;
+  }
+
+  .pageJump {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 920px) {
+    .toolbar,
+    .queryControls,
+    .actionControls {
+      align-items: stretch;
+    }
+
+    .queryControls {
+      flex-basis: 100%;
+      width: 100%;
+    }
+
+    .queryControls > .listSearch,
+    .queryControls > .filterBar {
+      flex: 0 0 100%;
+      width: 100%;
+      max-width: none;
+    }
+
+    .listSearch {
+      flex-basis: 100%;
+      max-width: none;
+    }
+
+    .queryControls,
+    .actionControls {
+      flex: 1 1 100%;
+    }
+
+    .actionControls {
+      justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .batchActionBar,
+    .pagination {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .batchActions,
+    .paginationControls {
+      justify-content: flex-start;
+      width: 100%;
+    }
+
+    .paginationControls {
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .pageJump {
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+
+    .pageInput {
+      width: 40px;
+    }
+
+    .jumpButton {
+      padding-inline: 8px;
+    }
+  }
+}

@@ -1259,7 +1259,7 @@
   background: var(--accent);
   color: #fff;
 }
-.omni-table{
+.omni-table{ /* @deprecated Migrate existing consumers to components/ui/list-system; do not extend this block. */
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1368,20 +1368,6 @@
   gap: var(--space-2);
   align-items: center;
 }
-.task-table-bulk-actions{
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: 32px;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-.task-table-bulk-actions.visible{
-  visibility: visible;
-  opacity: 1;
-}
-.task-selected-count,
 .list-pagination strong{
   color: var(--text);
 }
@@ -1401,48 +1387,7 @@
   min-width: 88px;
   background: var(--panel);
 }
-.task-center-layout{
-  display: grid;
-  gap: var(--space-3);
-  align-items: start;
-}
-.task-run-table{
-  width: 100%;
-  min-width: 1040px;
-  border: 0;
-  border-radius: 0;
-}
-.task-run-table .table-head{
-  border-top: 0;
-}
-.task-run-table-row{
-  grid-template-columns: 48px 36px minmax(320px, 2.8fr) minmax(96px, 0.8fr) minmax(124px, 0.9fr) 72px 72px minmax(132px, 1fr) 96px;
-}
-.task-select-cell{
-  display: inline-grid;
-  place-items: center;
-}
-.task-run-table-row span{
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task-run-table-row strong,
-.task-run-table-row small{
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task-run-table-row small{
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.task-actions{
+.task-actions{ /* LEGACY: Shared action/sequence compatibility styles for lists not yet migrated. */
   display: flex;
   gap: 6px;
   justify-content: flex-end;
@@ -1525,7 +1470,7 @@
   gap: var(--space-2);
   align-items: center;
 }
-.table-sequence-cell{
+.table-sequence-cell{ /* LEGACY: Shared sequence compatibility style; remove after remaining lists migrate. */
   justify-self: center;
   text-align: center;
   color: var(--muted);
@@ -4008,7 +3953,7 @@
     height: 420px;
   }
 
-  .list-pagination {
+  .list-pagination { /* @deprecated Legacy List System responsive override. */
     align-items: stretch;
   }
 

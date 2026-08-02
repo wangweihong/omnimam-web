@@ -12,6 +12,8 @@
 
 当前进度：通用领域页已收敛为共享 `DomainPage` 组件体系，包含 `DomainHero`、`DomainActions`、`SubmoduleGrid`、`DomainSummary` 和 `RecentContent`；素材库 `/assets`、创作画布 `/canvases/overview`、应用中心 `/applications/overview` 与任务中心 `/task-center` 已接入同一套结构和 CSS。任务中心概览只复用正式 `list_atomic_tasks` 数据和既有权限，不改变列表、详情与任务操作逻辑；当前契约不能支持的“今日完成”聚合保持不可用，不使用 Demo 假数据。App Shell 侧栏已按 Demo 拆分为两种信息架构：首页只显示权限可见的一级领域入口与领域解释，领域内显示返回主页、同领域子模块和跨领域快捷入口，不再使用首页分组展开或折叠态 flyout。任务中心后续必须按列表页、详情页、创建/编辑页、弹窗与抽屉、各类状态逐个迁移，不得在同一任务合并多个视觉单元。首页 PR 5.4“系统动态”已按 Demo 完成动态列表、状态点、时间信息和实时标签迁移；首页其他视觉单元保持不动。
 
+列表系统阶段 1 已按 `demo/omnimam_table_system_examples_v6_demo.html` 落地到 `web/src/components/ui/list-system/`。共享层现已提供 ListPage、ListToolbar、ResultSummary、DataTable、SortableHeader、页内 SequenceColumn、BatchActionBar、RowActions、完整 Pagination 及 Loading/Empty/Error State；支持批量选择时列顺序为 `checkbox / 页内序号 / 业务字段 / 操作`，每页数量为 `20 / 50 / 100`，URL 与 API 的 `page_num` 保持 0-based，用户可见页码使用 1-based。阶段 2 的 `/task-center/atomic` 与 `/applications/apps` 已完成接入：原子任务和应用列表的排序均在已加载页面内执行，`sort` / `direction` 只保存在 URL；应用列表按正式契约保留服务端关键词/可见性/运行筛选且不显示选择列；Group/DAG/Schedule、模板及其他列表仍保留旧壳并已标记 `LEGACY`。旧 `list.tsx` 与 Legacy 列表 CSS 继续作为其他未迁移页面的兼容路径。
+
 ## 1. 执行摘要
 
 当前前端是一个 React 18 + Vite 6 + React Router 6 的单页应用。整体采用“单一应用壳层 + 页面级功能模块 + 全局 CSS”的结构，功能已经自然分成三类：管理后台、AI 工作空间和无限画布。
@@ -169,15 +171,15 @@ Canvases 是画布资源入口，Canvas Editor 是高度交互的沉浸式编辑
 | `StatusBadge` | 状态文本和 tone | Application Platform、Task Center | 应将业务状态映射与视觉 Badge 分层 |
 | `ToastViewport` | Provider、hook、Toast 列表 | App 入口及多个业务页 | 应保留业务调用接口，替换底层视觉实现 |
 
-### 5.2 缺失的共享层
+### 5.2 共享层迁移状态
 
-以下模式已多次出现，但仍在页面内部重复实现：
+以下模式已多次出现；基础列表系统已迁移，其余模式仍需继续收敛：
 
 - Button、IconButton、Tooltip、DropdownMenu。
 - Dialog、DialogActions、FormField、RequiredLabel。
 - Input、Select、Textarea、Checkbox、Switch。
-- DataTable shell、序号列、选择列、SortableHeader、Pagination。
-- EmptyState、LoadingState、阻断错误状态。
+- List System 已完成共享层，业务页仍需逐页迁移：DataTable、页内序号列、选择列、SortableHeader、Pagination。
+- List System 已完成列表专用 EmptyState、LoadingState、阻断错误状态；非列表场景继续复用现有状态组件。
 - ResourceSelector、SearchField、FilterField。
 - DetailLayout、MetadataList、JSON/Code block。
 
@@ -312,7 +314,7 @@ web/src/
 `components/ui` 只处理通用视觉、交互和可访问性；`components/patterns` 固化 OmniMAM 规则。例如：
 
 - `Dialog` 是 primitive；`ConfirmDialog` 固化取消在左、确认在右和危险按钮语义。
-- `Table` 是 primitive；`DataTableShell` 固化工具栏、序号首列、搜索筛选和底部分页。
+- `Table` 是 primitive；List System 固化工具栏、批量栏、选择列、页内序号、搜索筛选和底部分页，范围摘要与总数只在底部分页展示。
 - `Select` 是 primitive；`ResourceSelector` 固化资源名展示、搜索、分页和禁止手填 ID。
 - `Badge` 是 primitive；`StatusBadge` 负责已知业务状态到视觉 tone 的映射。
 
@@ -335,7 +337,7 @@ web/src/
 
 - 优先迁移 Button、IconButton、Dialog、Toast、Input、Select、Textarea、Checkbox、Tabs、Tooltip、DropdownMenu。
 - 建立 ConfirmDialog、DialogActions、FormField、RequiredLabel、PageHeader、StatusBadge。
-- 建立 DataTableShell、Pagination、SearchField、FilterField、Empty/Loading/Error State。
+- 使用已落地的 List System；后续按业务页迁移列定义、查询、筛选和动作，继续补齐共享 SearchField、FilterField。
 - 保留现有组件出口或提供薄兼容层，避免一次性改完全部调用方。
 
 退出条件：组件具备明确 variants、键盘行为、可访问名称和独立示例；不再新增页面私有的同义基础组件。

@@ -31,6 +31,7 @@ describe("shadcn primitive style variants", () => {
     expect(dialogContentVariants({ variant: "panel" })).toContain("sm:max-w-[768px]")
     expect(buttonVariants({ variant: "danger", surface: "panel" })).toContain("text-destructive")
     expect(buttonVariants({ variant: "danger", surface: "panel" })).toContain("--surface-control-on-media")
+    expect(buttonVariants({ size: "table" })).toContain("h-8")
   })
 
   it("maps the shared Button primary and ghost states to the Demo tokens", () => {

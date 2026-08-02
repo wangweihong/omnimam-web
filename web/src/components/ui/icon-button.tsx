@@ -8,6 +8,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
 const iconButtonVariants = cva(
   "relative size-[var(--icon-button-size)] max-w-full rounded-[var(--icon-button-radius)] border border-[var(--line)] bg-[var(--icon-button-background)] p-0 text-[var(--icon-button-foreground)] shadow-none transition-all duration-[var(--icon-button-transition-duration)] ease-[var(--icon-button-transition-easing)] hover:-translate-y-[var(--icon-button-hover-lift)] hover:bg-[var(--icon-button-hover-background)] hover:text-[var(--icon-button-foreground)] active:translate-y-0 active:bg-[var(--icon-button-hover-background)] disabled:translate-y-0 disabled:bg-[var(--icon-button-background)] disabled:text-[var(--icon-button-foreground)] [&_svg:not([class*='size-'])]:size-[var(--icon-button-icon-size)]",
+  {
+    variants: {
+      size: {
+        default: "",
+        table: "size-8 rounded-[9px] [&_svg:not([class*='size-'])]:size-4",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  },
 )
 
 type IconButtonProps = Omit<
@@ -21,7 +32,7 @@ type IconButtonProps = Omit<
   }
 
 const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { children, className, disabled, label, title, tooltip = label, type = "button", ...props },
+  { children, className, disabled, label, size = "default", title, tooltip = label, type = "button", ...props },
   ref,
 ) {
   const button = (
@@ -29,12 +40,12 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(function
       ref={ref}
       data-slot="icon-button"
       variant="ghost"
-      size="icon-lg"
+      size={size === "table" ? "icon" : "icon-lg"}
       type={type}
       aria-label={label}
       disabled={disabled}
       title={title ?? (disabled && typeof tooltip === "string" ? tooltip : undefined)}
-      className={cn(iconButtonVariants({ className }))}
+      className={cn(iconButtonVariants({ size, className }))}
       {...props}
     >
       {children}

@@ -2,151 +2,89 @@
 
 ## Current Goal And Status
 
-- Current goal: repair the shared list layout by replacing the collision-prone `.table` / `.table-row` presentation contract with project-owned classes and guarding the built CSS.
-- Status: complete. All shared-list consumers and Legacy selectors use `omni-table` / `omni-table-row`; source, built-CSS, automated, and real-page verification pass.
-- Previous completed goal: `/task-center` now uses the existing Demo-derived domain components while preserving the existing Task Center list/detail routes, APIs, permissions, state, and task operations.
-- Previous outstanding goal: implement specialized Canvas UI for six system built-in nodes after the required SSOT release. Video preview screen fitting and fullscreen verification are complete.
+- Goal: fix the List System search placeholder being covered by the magnifier icon.
+- Status: complete. Search inputs reserve explicit left space for the icon, so placeholder text starts after the icon at narrow and desktop widths.
+- SSOT: `spec-v1.10.0`, commit `9f1d82047e043905af70eb3dbf96d04ccc686b1c`; `ssot` and `SSOT_VERSION` match.
 
 ## Completed This Session
 
-- Resumed the shared list-layout repair from this handoff, re-read the required SSOT workflow and Web rules, and confirmed `SSOT_VERSION` still matches released `spec-v1.10.0` at `9f1d82047e043905af70eb3dbf96d04ccc686b1c`.
-- Renamed the shared Legacy selectors from `.table` / `.table-row` to `.omni-table` / `.omni-table-row`, matching all twelve already-migrated consumers.
-- Added `scripts/check-list-table-contract.mjs` and wired it to `npm run build`; it uses the TypeScript AST to reject collision-prone JSX class tokens and PostCSS to verify the built stylesheet preserves grid rows without native table display remapping.
-- Added focused contract and style-ownership regression coverage in the tracked `tests/style-ownership.test.ts`; the test rejects both source-class regressions and native table display values in built CSS.
-- Added the Task Center domain overview using the existing Demo-derived domain hero, submodule, summary, recent-content, work-item, progress, theme, and responsive components without adding CSS.
-- Added permission-filtered links to the existing running/all/failed atomic-task views, task groups, DAG groups, and schedules; existing list/detail URLs and task operations remain unchanged.
-- Connected the overview to released `list_atomic_tasks` queries for recent tasks and RUNNING/PENDING/FAILED totals. “Completed today” remains unavailable because the released list contract does not expose a completion-time aggregate.
-- Added a `/task-center` overview route while preserving legacy `/task-center?view=...` redirects and added the overview to domain navigation and shortcuts.
-- Added bilingual Task Center overview copy and focused regression coverage.
-- Kept the Shell breadcrumb as non-heading text on `/task-center`, leaving the Demo-derived Hero as the page's single `h1`.
-- Added the Application Platform domain overview at `/applications/overview`, reusing the Demo-derived domain hero, submodule grid, summary, recent-content, work-item, progress, theme, and responsive shell components without adding CSS.
-- Added permission-filtered overview cards for applications, templates, workflows, provider capabilities, and engines; existing Application Platform URLs remain unchanged.
-- Connected the overview to the released `list_applications` API for total and recent application data. Summary values without released aggregate support remain unavailable instead of using Demo placeholder numbers.
-- Added a `?create=1` entry that opens the existing application create dialog and then removes the query parameter.
-- Added bilingual overview and navigation copy plus focused overview regression coverage.
-- Read the SSOT product workflow, Web rules, and OmniMAM design-system skill.
-- Identified the generic Canvas palette/editor, existing Asset upload/preview components, and existing dirty Canvas locale files that must be preserved.
-- Fixed Video.js retaining the source `854 × 480` dimensions on initial asset-detail entry instead of fitting the full preview workspace.
-- Committed the video fit implementation and regression test as `08b3caa` (`fix(web): fit video preview to workspace`); unrelated dirty worktree changes were not staged.
-- Committed the image screen-fit and realtime zero-cursor recovery fixes as `66860e9` (`fix(web): handle image fitting and realtime cursor reset`); SSOT and untracked Demo changes were not staged.
-- Added container-driven player sizing with `ResizeObserver`; the player now follows preview panel and viewport resizes while the video remains proportionally contained.
-- Added a regression test for player sizing and observer cleanup, preserving the pre-existing image fit changes in the same files.
-- Started a real-backend Vite service at `http://127.0.0.1:4174` for verification.
-- Committed the previously completed Dashboard, domain overview, and domain navigation migration separately as `486b8d4` (`feat(web): migrate dashboard and domain navigation`); it is no longer part of the dirty worktree.
-- Updated Web `ssot` and `SSOT_VERSION` to local released tag `spec-v1.10.0` at `9f1d82047e043905af70eb3dbf96d04ccc686b1c`.
-- Reproduced the list failure on `http://127.0.0.1:9990` for Artifact, recycle-bin, provider-capability, and Canvas management pages.
-- Confirmed the compiled CSS contains legacy `.table`/`.table-row` rules followed by Tailwind utilities `.table{display:table}` and `.table-row{display:table-row}`; the later `utilities` layer wins over the intended legacy block/grid layout.
-- Confirmed this is a shared CSS class collision rather than an API or data-volume defect. The affected API calls all returned HTTP 200 with valid item counts.
-- Used a browser-only diagnostic override to restore `.table` to block and `.table-row` to grid; row heights immediately normalized across the reported pages.
+- Migrated `/task-center/atomic` to `@/components/ui/list-system` with toolbar, search/status filter, checkbox selection, empty batch bar, page-local sequence, paired-arrow sorting, text row actions, URL/API 0-based pagination, visible 1-based page input, loading skeleton, empty state, and error state.
+- Kept URL `page_num` and API `page_num` 0-based while converting only the visible page input to 1-based. Sequence is `rowIndex + 1` and restarts on each page; page sizes are `20 / 50 / 100`.
+- Preserved the released `list_atomic_tasks` contract. API fields remain `keyword`, `status`, `page_num`, and `page_size`; local `sort` / `direction` are URL-only because the released operation has no sorting parameters. No batch business API was invented.
+- Reused existing `Button`, `IconButton`, `Tooltip`, `DropdownMenu`, `Checkbox`, and `StatusBadge`; `table` size variants were added only where the List System needs compact controls. `SortableHeader` and `SequenceColumn` are provided by the new List System.
+- Marked the Group/DAG/Schedule branch in `TaskCenter.tsx` and its `resourceTable` / `resourceRow` CSS as `LEGACY` cleanup targets. Removed unreferenced Legacy selectors `.task-table-bulk-actions`, `.task-run-table*`, `.task-select-cell`, `.task-center-layout`, and `.task-selected-count`. Kept shared `.task-actions` and `.table-sequence-cell` with inline legacy markers because unmigrated pages still use them.
+- Added test cleanup and regression coverage for localized names, page-local sequence, selection/batch state, sorting URL state, visible 1-based pagination with 0-based API state, loading, and empty state.
+- Updated `web/AGENTS.md` and `docs/frontend-ui-migration-plan.md` for the approved List System structure, page-local sequence, split visible/API pagination bases, and migration status.
+- Confirmed application-list contract: `list_applications` supports `keyword`, `visibility`, `run_enabled`, `page_num`, and `page_size`; it has no sort or batch operation parameters. Local page sorting will remain URL-only and no selection column will be shown.
+- Migrated `/applications/apps` to List System with URL query state, server-side keyword/status filters, current-page local sorting, page-local sequence, compact utility/primary actions, text row actions, pagination, loading, empty, and error states. Removed the old application-table renderer and its unreferenced CSS rules; marked the template list as `LEGACY`.
+- Application-list focused verification passes: 3 files / 6 tests (including overview and template helper coverage).
+- Fixed responsive pagination wrapping in `web/src/components/ui/list-system/list-system.module.css`: pagination controls and page jump are non-wrapping, mobile spacing and input/button dimensions are compact, and the control row uses an internal horizontal overflow fallback.
+- Corrected `ListPagination` to display page `currentPage + 1` and convert entered visible pages back to 0-based callbacks; removed `sequenceOffset` so `SequenceColumn` always renders page-local `rowIndex + 1`.
+- Removed the top `ResultSummary` slot from `ListPage` and its migrated page call sites; bottom `ListPagination` remains the single range/total summary surface.
+- Added narrow-toolbar rules in `web/src/components/ui/list-system/list-system.module.css` so query controls and their search/filter children each occupy a full row below `920px`.
+- Added the `pl-8` list-search composition and regression coverage so the Input utility padding cannot collapse the icon reservation.
 
-## In Progress
+## Files Added Or Modified
 
-- No Task Center overview work remains in progress.
-- No Application Platform overview work remains in progress.
-- No shared list-layout repair work remains in progress.
-- Canvas built-in-node Web implementation has not started.
+- Added `web/src/components/ui/list-system/` shared List System components, types, styles, barrel, and tests.
+- Modified `web/src/components/ui/list-system/list-system.module.css` for narrow-screen pagination layout.
+- Modified `web/src/components/ui/list-system/ListPagination.tsx`, `DataTable.tsx`, `SequenceColumn.tsx`, and migrated list tests for visible 1-based pages and page-local sequence.
+- Modified `web/src/components/ui/list-system/ListPage.tsx`, `web/src/pages/TaskCenter.tsx`, and `web/src/pages/ApplicationPlatform.tsx` to remove duplicate top summaries; added regression assertions in both page tests.
+- Modified `web/src/components/ui/list-system/list-system.module.css` for narrow search/filter row separation.
+- Modified `web/src/components/ui/list-system/ListSearch.tsx` and `list-system.test.tsx` for magnifier spacing coverage.
+- Modified `web/src/pages/TaskCenter.tsx`, `TaskCenter.test.tsx`, and `TaskCenter.module.css`.
+- Added `web/src/pages/ApplicationPlatform.test.tsx` for application-list regression coverage.
+- Modified `web/src/pages/ApplicationPlatform.tsx` and `web/src/pages/Applications.module.css`; removed the old application-list renderer and its dead CSS, while marking the template list branch `LEGACY`.
+- Modified `web/src/styles/legacy/components.css` to remove dead selectors and mark retained compatibility selectors.
+- Modified: `web/src/pages/ApplicationPlatform.test.tsx` added focused application-list regression coverage.
+- Modified existing UI primitive variants and exports, `web/AGENTS.md`, `docs/frontend-ui-migration-plan.md`, `docs/HANDOFF.md`, and affected locale/common files from the List System implementation.
+- Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/tsconfig.tsbuildinfo` remain user-owned and must not be reverted.
 
-## Files Added, Modified, Renamed, Or Removed
+## Key Decisions
 
-- Added: `web/src/pages/TaskCenterOverview.tsx`.
-- Added: `web/src/pages/TaskCenterOverview.test.tsx`.
-- Added: `web/src/pages/ApplicationOverview.tsx`.
-- Added: `web/src/pages/ApplicationOverview.test.tsx`.
-- Modified: `web/src/App.tsx`.
-- Modified: `web/src/pages/ApplicationPlatform.tsx`.
-- Modified: `web/src/shared/query-keys.ts`.
-- Modified: `web/src/i18n/locales/zh-CN/application-platform.json`.
-- Modified: `web/src/i18n/locales/en-US/application-platform.json`.
-- Modified: `web/src/i18n/locales/zh-CN/common.json`.
-- Modified: `web/src/i18n/locales/en-US/common.json`.
-- Modified: `web/src/i18n/locales/zh-CN/task-center.json`.
-- Modified: `web/src/i18n/locales/en-US/task-center.json`.
-- Modified: `web/src/styles/legacy/components.css`.
-- Modified: `web/package.json`.
-- Modified: `web/tests/style-ownership.test.ts`.
-- Added: `web/scripts/check-list-table-contract.mjs`.
-- Modified: `web/src/components/ui/application-run-artifact-table.tsx`.
-- Modified: `web/src/components/ui/asset-batch-collection-dialog.tsx`.
-- Modified: `web/src/components/ui/asset-storage-details.tsx`.
-- Modified: `web/src/components/ui/asset-table.tsx`.
-- Modified: `web/src/components/ui/dag-run-observability.tsx`.
-- Modified: `web/src/components/ui/dag-run-workbench.tsx`.
-- Modified: `web/src/components/ui/engine-instance-table.tsx`.
-- Modified: `web/src/components/ui/provider-capability-selector-dialog.tsx`.
-- Modified: `web/src/pages/ApplicationWorkflows.tsx`.
-- Modified: `web/src/pages/Assets.tsx`.
-- Modified: `web/src/pages/Canvases.tsx`.
-- Modified: `web/src/pages/ProviderCapabilities.tsx`.
-- Modified: `docs/HANDOFF.md`.
-- Modified: `docs/frontend-ui-migration-plan.md`.
-- Modified: `web/tsconfig.tsbuildinfo`.
-- Existing unrelated SSOT, handoff, and untracked Demo changes remain outside commits `486b8d4` and `66860e9`.
+- `DataTable` owns selection, sequence, sorting, row layout, actions, and loading/empty/error placement. Business pages provide columns, data, query state, permissions, and operation callbacks.
+- Sorting is current-page-only for atomic tasks and is never sent to the API.
+- Application-list sorting is current-page-only and is never sent to `list_applications`; filters remain server-side according to the released contract.
+- There is no cross-page selection or synthetic batch operation. “Select all filtered results” remains visibly disabled when the contract has no matching operation.
+- Asset Library is explicitly out of scope. Do not combine atomic tasks with Group, DAG, Schedule, detail, or another domain list migration.
 
-## Key Architectural Or Design Decisions
+## API And Configuration
 
-- `demo/new-laytou.html` is the visual SSOT. This task reuses the already migrated `DomainPage`, `DomainHero`, `SubmoduleCard`, summary, recent-content, token, theme, and responsive shell implementation instead of creating a second visual system.
-- Keep `/applications/apps` and every existing Application Platform route unchanged. Add `/applications/overview` as the domain overview route and permission-filter its cards/actions using the existing `/api/v1/me` permission facts.
-- Reuse the existing Canvas editor and Asset resource/upload controls; add renderer dispatch rather than a second editor state source.
-- `promptGroup` is hidden from the palette and automatically inserted/collapsed by edge editing.
-- Group deletion preserves member nodes; output previews use Artifact/Asset derived media rather than original heavy content.
-- Video.js dimensions are synchronized from the runtime preview container because its unlayered dynamic source-dimension rule otherwise overrides the layered `vjs-fill` CSS.
-- The shared list repair uses project-owned `omni-table` and `omni-table-row` names across markup and Legacy CSS. It does not add `!important`, change Cascade Layer order, or apply page-specific overrides.
-- `check-list-table-contract.mjs` parses JSX with the TypeScript AST and built CSS with PostCSS so the guard follows the actual class and stylesheet structures instead of relying on a raw text check.
-
-## API, Schema, Dependency, Or Configuration Changes
-
-- Added no API, schema, dependency, permission, error-code, business-state, or runtime-configuration changes. `/task-center` is now the domain overview; legacy `/task-center?view=...` redirects and all concrete Task Center list/detail URLs remain available.
-- Planned: regenerate/adjust client types for `compile_time` and `compiler_key` after updating to released `spec-v1.10.0`.
-- No new frontend dependency or private API contract is planned.
-- `npm run build` now runs `check:list-table-contract` after Vite emits production assets; no dependency was added because TypeScript and PostCSS are existing development dependencies.
-- The video fix changes only runtime geometry; no media API, schema, permission, error code, or playback semantics changed.
+- No API path, request/response field, schema, permission, error code, business state, dependency, or runtime configuration was added or changed.
+- The existing build runs `check:list-table-contract`; it passed after the migration.
 
 ## Verification
 
-- Task Center overview focused test passed: 1 file / 3 tests.
-- Task Center overview `npm run typecheck`, `npm run check:i18n`, and `git diff --check` passed.
-- Full Vitest passed: 70 files / 287 tests.
-- `npm run lint` and `npm run build` passed; build retains only the known large-chunk warning.
-- Chromium checks passed at `1440 × 1000` in light Chinese and collapsed dark English, and at `390 × 844` in mobile light Chinese. Each page had one `h1`, six cards, four summary rows, three recent items, no horizontal overflow, no console/page errors, and no failed HTTP responses.
-- Sidebar geometry matched the Demo at `278px` expanded and `84px` collapsed; the mobile drawer opened at `276px`. Mobile cards rendered at `328 × 76px`, and all recent items remained reachable through `.workspace-content` scrolling.
-- Direct Demo comparison confirmed the same desktop content width (`1118px`), hero padding/radius (`28px`), columns (`734.656px / 367.344px`, `16px` gap), card size (`344.328px × 76px`), and six/four/three submodule-summary-recent structure.
-- Application overview focused test passed: 1 file / 3 tests.
-- Application overview `npm run typecheck`, `npm run check:i18n`, JSON parsing, and `git diff --check` passed.
-- Full Vitest passed: 69 files / 284 tests.
-- `npm run lint` and `npm run build` passed; build retains only the known large-chunk warning.
-- Real Chromium checks passed at `1440 × 1000` in light Chinese and dark English, and at `390 × 844` in mobile light Chinese. No console errors, failed HTTP responses, duplicate H1, or horizontal overflow were observed.
-- Sidebar geometry matched the Demo at `278px` expanded and `84px` collapsed; the mobile drawer opened at `276px` and all overview content remained reachable through `.workspace-content` scrolling.
-- The existing application create dialog opened from the overview, removed `?create=1`, rendered at approximately `752 × 380`, and had no horizontal overflow.
-- Performed: current worktree/pin review and relevant implementation entrypoint discovery.
-- Video verification: focused test passed (1 file / 11 tests), `npm run typecheck`, `npm run lint`, `npm run build`, and `git diff --check` passed; build retains only the known large-chunk warning.
-- Image/realtime verification for `66860e9`: focused tests passed (2 files / 16 tests), full Vitest passed (68 files / 281 tests), `npm run typecheck`, `npm run build`, and `git diff --check` passed; build retains only the known large-chunk warning.
-- Chromium real-page verification passed: viewer/player were both `594 × 492` at a `1280 × 720` viewport and both `914 × 772` after resizing to `1600 × 1000`.
-- Chromium fullscreen verification passed: the fullscreen control was visible, the player covered `1440 × 900`, exited back to the workspace size, and produced no console errors.
-- Real-page list diagnosis: Artifact returned 3 items but rendered each row at `170.5px`; recycle bin returned 20 items and rendered each at `125.5px`; provider capabilities returned 9 items and rendered each at `174.5px`.
-- Browser-only control measurement after restoring the intended display modes: Artifact, recycle-bin, and provider-capability rows all rendered at `70px`; Canvas row rendered at `60px`.
-- Compiled-style inspection verified `.table` computes to `display: table` and `.table-row` computes to `display: table-row`; no console or page errors were observed.
-- Final shared-list verification: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and `git diff --check` pass. Full Vitest result is 70 files / 291 tests; the build guard checked 157 source files and one compressed CSS asset.
-- Real production-preview checks passed at `1440 × 1000` and `390 × 844` for `/assets/artifacts`, `/assets/recycle-bin`, `/applications/provider-capabilities`, and `/canvases`. Every table computed to `display: block`, every data row computed to `display: grid`, and row heights were stable at `54-70px`.
-- Artifact, recycle-bin, provider-capability, and Canvas pages had zero document/workspace horizontal overflow at both viewports. Mobile wide tables overflowed only inside their intended `.list-table-viewport` scroller.
-- No application console errors were observed. The only browser warnings were the Codex/Electron development container's own CSP warning; the build retains the known large-chunk warning.
+- Focused: `npx vitest run src/components/ui/list-system/list-system.test.tsx src/pages/TaskCenter.test.tsx src/pages/ApplicationPlatform.test.tsx` passed, 3 files / 17 tests.
+- Full: `npm test` (72 files / 303 tests), `npm run lint`, `npm run build`, and `git diff --check` passed; the build includes TypeScript and the list-table contract check.
+- Build guard: 172 source files and 1 built CSS file passed the list-table contract check. The existing large-chunk warning remains.
+- Browser: `/task-center/atomic` passed at `1440 × 1000` and `390 × 844`; visible page input is 1-based while URL/API state remains 0-based, sorting persisted `sort=name&direction=asc`, selection showed the batch bar with filtered-all disabled, mobile table overflow stayed inside its scroll container, rows were `58px`, document overflow was `0`, and browser error logs were empty.
+- Application list focused verification: `npx vitest run src/pages/ApplicationPlatform.test.tsx src/pages/ApplicationPlatform.template.test.ts src/pages/ApplicationOverview.test.tsx` passed, 3 files / 6 tests.
+- Application list full verification passed: `npm run typecheck -- --pretty false`, `npm run check:i18n`, `npm run lint`, `npm test` (72 files / 303 tests), `npm run build`, and `git diff --check`. Build list-table contract check passed for 173 source files and 1 built CSS file; the existing large-chunk warning remains.
+- Application browser verification passed at `1440 × 1000` and `390 × 844`: visible page input is 1-based, `sort=name&direction=asc` persisted, server filter query state was retained, desktop and document overflow were `0`, mobile overflow stayed inside the `1208px` table viewport, row actions remained text buttons, and browser error logs were empty.
+- Pagination browser verification passed at `1440 × 1000` and `390 × 844`: desktop pagination height was `58px`; mobile control row height was `34px`; page prefix/input/total/jump/buttons stayed on one line and document overflow was `0`; browser error logs were empty.
+- Page regression tests assert the migrated pages do not render `[data-slot="list-result-summary"]`; the bottom pagination range remains present.
+- Browser verification of `/applications/apps` confirmed `list-result-summary` count `0`, `list-pagination` count `1`, and the bottom text still contains `第 1–1 项，共 1 项`.
+- Narrow browser verification of `/task-center/atomic` at `407 × 278` confirmed search and filter rectangles do not overlap; the temporary viewport was reset afterward.
+- Browser verification at `407 × 278` measured `32px` input left padding, a `6px` gap after the icon, and no placeholder/icon overlap; the temporary viewport was reset afterward.
 
 ## Outstanding Tasks
 
-- Continue Task Center migration with one list page only; do not combine atomic tasks, task groups, DAG groups, or schedules in one task.
-- Implement built-in renderers, Asset selection/upload, loop form, group behavior, promptGroup normalization and output previews.
-- Preserve and merge existing bilingual `canvas.json` edits.
+- Migrate the next approved business list one page at a time, starting with Application Platform templates only after a separate scope is confirmed.
+- Migrate the next approved business list one page at a time to `@/components/ui/list-system`, preserving its released API, permissions, query base, and operations.
+- After each migration, remove only verified dead selectors and keep the Legacy CSS budget non-increasing.
+- Group/DAG/Schedule Task Center lists remain unmigrated and are explicitly marked `LEGACY`.
+- Canvas built-in renderers, Asset selection/upload, loop form, group behavior, promptGroup normalization, and output previews remain future work; preserve existing bilingual `canvas.json` edits.
 
-## Known Issues And Risks
+## Known Risks
 
-- The worktree still contains unrelated user changes; especially the uncommitted released SSOT pin update and untracked `demo/` must not be reverted.
-- The Vite development mock can transiently show the existing realtime reconnect banner after its SSE stream ends; Task Center overview requests, console checks, and rendered data remain successful.
-- The video screen-fit investigation is complete; the unrelated Dashboard/domain migration is already preserved in commit `486b8d4`.
-- The existing production build has a known large-chunk warning.
-- Tailwind utilities remain last in the declared cascade order. The repaired markup no longer uses the colliding utility names, and the production build now rejects their reintroduction into shared list markup.
+- Unmigrated pages still depend on `list.tsx` and Legacy compatibility selectors. Their markers are cleanup guidance, not permission to delete shared selectors without a reference search.
+- The worktree contains unrelated user changes; do not reset or revert them.
+- The production build retains the known large-chunk warning.
 
 ## Recommended Next Step
 
-Migrate `/task-center/atomic` as the next single Task Center visual unit. Preserve its current query parameters, API calls, permissions, actions, pagination, and task navigation; do not migrate another list or detail page in the same task.
+Read `docs/frontend-ui-migration-plan.md`, choose the next approved business list, and migrate only that page to `@/components/ui/list-system`. Keep the completed `/task-center/atomic` and `/applications/apps` implementations, plus their `LEGACY` markers, intact.
 
 Next Prompt:
 
