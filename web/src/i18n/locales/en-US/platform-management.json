@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "platform": "Platform Management",
+    "platformDesc": "Overview, auth config, and audit",
+    "overview": "System Overview",
+    "authConfig": "Auth Configuration",
+    "audit": "Audit Logs",
+    "infrastructure": "Infrastructure",
+    "services": "Services & Components",
+    "storage": "Storage Management",
+    "maintenance": "System Maintenance"
+  },
+  "pages": {
+    "overviewTitle": "System overview",
+    "overviewDesc": "View read-only platform metadata and recent administrative operations.",
+    "authConfigTitle": "System authentication configuration",
+    "authConfigDesc": "Maintain registration mode, password policy, failure protection, presence window, and token lifetimes.",
+    "auditTitle": "Audit logs",
+    "auditDesc": "Query redacted administrative audit records across domains.",
+    "placeholderStatus": "Not implemented",
+    "infrastructureDesc": "Future scope: Runtime Providers, compute nodes, Docker Hosts, Kubernetes Clusters, and Edge Nodes.",
+    "servicesDesc": "Future scope: OmniMAM service instances, versions, health, and log entry points.",
+    "storageDesc": "Future scope: Blob Storage Backends, capacity, mounts, health checks, and cleanup policies.",
+    "maintenanceDesc": "Future scope: migrations, cache cleanup, backup/restore, upgrades, and diagnostics export."
+  },
+  "fields": {
+    "platformName": "Platform",
+    "version": "Version",
+    "environment": "Environment",
+    "deploymentMode": "Deployment mode",
+    "timezone": "Timezone",
+    "startedAt": "Started at",
+    "uptime": "Uptime",
+    "registrationMode": "Registration mode",
+    "allowRegistration": "Allow self-registration",
+    "passwordPolicy": "Password policy",
+    "hashPolicy": "Password hash policy",
+    "failurePolicy": "Login failure policy",
+    "presenceWindow": "Presence window (seconds)",
+    "accessLifetime": "Access Token lifetime (seconds)",
+    "refreshLifetime": "Refresh Token lifetime (seconds)",
+    "time": "Time",
+    "operator": "Operator",
+    "module": "Module",
+    "action": "Action",
+    "resource": "Resource",
+    "result": "Result",
+    "requestId": "Request ID",
+    "details": "Details"
+  },
+  "actions": {
+    "refresh": "Refresh system overview",
+    "save": "Save configuration",
+    "export": "Export",
+    "view": "View details",
+    "back": "Back to overview"
+  },
+  "status": {
+    "SUCCESS": "Success",
+    "FAILED": "Failed",
+    "DENIED": "Denied",
+    "OPEN": "Open registration",
+    "ADMIN_APPROVAL": "Admin approval",
+    "standalone": "Standalone",
+    "distributed": "Distributed"
+  },
+  "empty": "No audit records",
+  "detail": {
+    "title": "Audit log details",
+    "source": "Request source",
+    "target": "Target resource",
+    "result": "Operation result",
+    "request": "Request trace",
+    "payload": "Redacted change detail"
+  },
+  "toast": {
+    "saved": "System authentication configuration saved",
+    "exported": "Audit logs exported"
+  }
+}

@@ -10,7 +10,9 @@ export type TranslationNamespace =
   | "ai-chat"
   | "canvas"
   | "model-management"
-  | "notification-center";
+  | "notification-center"
+  | "identity"
+  | "platform-management";
 
 export function isSupportedLocale(value: string | undefined): value is SupportedLocale {
   return value === "zh-CN" || value === "en-US";

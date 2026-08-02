@@ -1,0 +1,193 @@
+import { cloneElement, useId, useState, type ReactElement } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
+import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { login_user, register_user, type AuthResponse } from "../shared/api/generated/identity-client";
+import { storeAuthSession } from "../shared/auth/session";
+import { useLanguage } from "../i18n/LanguageProvider";
+import { translate as i18nText } from "../i18n";
+import { useToast } from "../components/ToastViewport";
+import { Button, Checkbox, Input, Label, LanguageMenu } from "../components/ui";
+import { ModeToggle } from "../components/mode-toggle";
+import brandMark from "../assets/brand/omnimam-mark.webp";
+import brandWordmark from "../assets/brand/omnimam-wordmark.webp";
+import styles from "./LoginPage.module.css";
+
+type Mode = "login" | "register";
+
+const loginSchema = z.object({
+  login: z.string().trim().min(1),
+  password: z.string().min(1),
+  remember: z.boolean()
+});
+
+const registerSchema = z.object({
+  username: z.string().trim().min(1),
+  email: z.string().trim().email(),
+  display_name: z.string().trim().min(1),
+  password: z.string().min(1),
+  confirm_password: z.string().min(1),
+  terms: z.boolean().refine((value) => value, "")
+}).refine((values) => values.password === values.confirm_password, {
+  path: ["confirm_password"],
+  message: i18nText("auth.passwordMismatch", {}, "identity")
+});
+
+type LoginValues = z.infer<typeof loginSchema>;
+type RegisterValues = z.infer<typeof registerSchema>;
+
+export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { locale } = useLanguage();
+  const [mode, setMode] = useState<Mode>("login");
+  const [requestError, setRequestError] = useState<unknown>(null);
+  const loginForm = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { login: "", password: "", remember: false } });
+  const registerForm = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: { username: "", email: "", display_name: "", password: "", confirm_password: "", terms: false } });
+
+  function switchMode(nextMode: Mode) {
+    setMode(nextMode);
+    setRequestError(null);
+  }
+
+  async function submitLogin(values: LoginValues) {
+    setRequestError(null);
+    try {
+      const response = await login_user({ login: values.login, password: values.password, client_id: "omnimam-web", device_info: navigator.userAgent });
+      const auth = unwrapAuth(response);
+      storeAuthSession({ accessToken: auth.access_token, refreshToken: auth.refresh_token, expiresIn: auth.expires_in, remember: values.remember });
+      toast.success(i18nText("auth.loginSuccess", {}, "identity"));
+      onAuthenticated?.();
+      navigate(auth.first_login_required ? "/identity/profile?firstLogin=1" : "/dashboard", { replace: true });
+    } catch (error) {
+      setRequestError(error);
+    }
+  }
+
+  async function submitRegister(values: RegisterValues) {
+    setRequestError(null);
+    try {
+      const response = await register_user({ username: values.username, email: values.email, password: values.password, display_name: values.display_name });
+      const auth = unwrapAuth(response);
+      storeAuthSession({ accessToken: auth.access_token, refreshToken: auth.refresh_token, expiresIn: auth.expires_in, remember: true });
+      toast.success(i18nText("auth.registerSuccess", {}, "identity"));
+      onAuthenticated?.();
+      navigate(auth.first_login_required ? "/identity/profile?firstLogin=1" : "/dashboard", { replace: true });
+    } catch (error) {
+      setRequestError(error);
+    }
+  }
+
+  return (
+    <main className={styles.root} data-locale={locale}>
+      <div className={styles.utility}>
+        <LanguageMenu />
+        <ModeToggle />
+      </div>
+      <div className={styles.shell}>
+        <section className={styles.brandStage} aria-label="OmniMAM">
+          <div className={styles.brandLockup}>
+            <img className={styles.brandMark} src={brandMark} alt="" aria-hidden="true" />
+            <div className={styles.brandWordmark}>
+              <img src={brandWordmark} alt="OmniMAM" />
+              <span>Creative Intelligence Studio</span>
+            </div>
+          </div>
+          <div className={styles.heroCopy}>
+            <p className={styles.kicker}>{i18nText("brand.kicker", {}, "identity")}</p>
+            <h1 dangerouslySetInnerHTML={{ __html: i18nText("brand.hero", {}, "identity") }} />
+            <p>{i18nText("brand.heroDesc", {}, "identity")}</p>
+          </div>
+          <div className={styles.nodeFlow} aria-hidden="true">
+            <div className={styles.node}><strong>{i18nText("brand.idea", {}, "identity")}</strong><span>INPUT</span></div>
+            <span className={styles.nodeLine} />
+            <div className={styles.node}><strong>{i18nText("brand.workflow", {}, "identity")}</strong><span>PROCESS</span></div>
+            <span className={styles.nodeLine} />
+            <div className={styles.node}><strong>{i18nText("brand.intelligence", {}, "identity")}</strong><span>OUTPUT</span></div>
+          </div>
+        </section>
+        <section className={styles.formStage}>
+          <div className={styles.formWrap}>
+            <div className={styles.formHeader}>
+              <h2>{i18nText(mode === "login" ? "auth.loginTitle" : "auth.registerTitle", {}, "identity")}</h2>
+              <p>{i18nText(mode === "login" ? "auth.loginDesc" : "auth.registerDesc", {}, "identity")}</p>
+            </div>
+            <div className={styles.tabs} role="tablist" aria-label={i18nText("auth.loginTitle", {}, "identity")}>
+              <button className={`${styles.tab} ${mode === "login" ? styles.tabActive : ""}`} type="button" role="tab" aria-selected={mode === "login"} onClick={() => switchMode("login")}>
+                {i18nText("auth.loginTab", {}, "identity")}
+              </button>
+              <button className={`${styles.tab} ${mode === "register" ? styles.tabActive : ""}`} type="button" role="tab" aria-selected={mode === "register"} onClick={() => switchMode("register")}>
+                {i18nText("auth.registerTab", {}, "identity")}
+              </button>
+            </div>
+            {mode === "login" ? (
+              <form className={styles.form} onSubmit={loginForm.handleSubmit(submitLogin)}>
+                <AuthField label={i18nText("auth.identity", {}, "identity")} error={loginForm.formState.errors.login?.message}>
+                  <Input className={styles.input} autoComplete="username" placeholder={i18nText("auth.identity", {}, "identity")} {...loginForm.register("login")} />
+                </AuthField>
+                <AuthField label={i18nText("auth.password", {}, "identity")} error={loginForm.formState.errors.password?.message}>
+                  <Input className={styles.input} type="password" autoComplete="current-password" placeholder={i18nText("auth.password", {}, "identity")} {...loginForm.register("password")} />
+                </AuthField>
+                <div className={styles.formRow}>
+                  <Controller name="remember" control={loginForm.control} render={({ field }) => <label className={styles.remember}><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />{i18nText("auth.remember", {}, "identity")}</label>} />
+                  <button className={styles.forgot} type="button" onClick={() => toast.info(i18nText("auth.recoveryDisabled", {}, "identity"))}>{i18nText("auth.forgot", {}, "identity")}</button>
+                </div>
+                {requestError ? <p className={styles.fieldError} role="alert">{errorMessage(requestError)}</p> : null}
+                <Button className={styles.submit} type="submit" disabled={loginForm.formState.isSubmitting}>
+                  {i18nText("auth.loginButton", {}, "identity")}<ArrowRight aria-hidden="true" />
+                </Button>
+              </form>
+            ) : (
+              <form className={styles.form} onSubmit={registerForm.handleSubmit(submitRegister)}>
+                <AuthField label={i18nText("auth.username", {}, "identity")} error={registerForm.formState.errors.username?.message}>
+                  <Input className={styles.input} autoComplete="username" {...registerForm.register("username")} />
+                </AuthField>
+                <AuthField label={i18nText("auth.email", {}, "identity")} error={registerForm.formState.errors.email?.message}>
+                  <Input className={styles.input} type="email" autoComplete="email" {...registerForm.register("email")} />
+                </AuthField>
+                <AuthField label={i18nText("auth.displayName", {}, "identity")} error={registerForm.formState.errors.display_name?.message}>
+                  <Input className={styles.input} autoComplete="name" {...registerForm.register("display_name")} />
+                </AuthField>
+                <AuthField label={i18nText("auth.password", {}, "identity")} error={registerForm.formState.errors.password?.message}>
+                  <Input className={styles.input} type="password" autoComplete="new-password" {...registerForm.register("password")} />
+                </AuthField>
+                <AuthField label={i18nText("auth.password", {}, "identity")} error={registerForm.formState.errors.confirm_password?.message}>
+                  <Input className={styles.input} type="password" autoComplete="new-password" {...registerForm.register("confirm_password")} />
+                </AuthField>
+                <Controller name="terms" control={registerForm.control} render={({ field }) => <label className={styles.terms}><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />{i18nText("auth.terms", {}, "identity")}</label>} />
+                {requestError ? <p className={styles.fieldError} role="alert">{errorMessage(requestError)}</p> : null}
+                <Button className={styles.submit} type="submit" disabled={registerForm.formState.isSubmitting}>
+                  {i18nText("auth.registerButton", {}, "identity")}<Check aria-hidden="true" />
+                </Button>
+              </form>
+            )}
+            <div className={styles.localSession}><ShieldCheck aria-hidden="true" size={13} />{i18nText("auth.localOnly", {}, "identity")}</div>
+            {mode === "login" ? <p className={styles.terms}>{i18nText("auth.terms", {}, "identity")}</p> : null}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function AuthField({ label, error, children }: { label: string; error?: string; children: ReactElement }) {
+  const id = `auth-${useId().replace(/:/g, "")}`;
+  return (
+    <div className={styles.field}>
+      <Label className={styles.fieldLabel} htmlFor={id}>{label}</Label>
+      {cloneElement(children as ReactElement<{ id?: string; "aria-invalid"?: boolean }>, { id, "aria-invalid": Boolean(error) })}
+      {error ? <p className={styles.fieldError}>{error}</p> : null}
+    </div>
+  );
+}
+
+function unwrapAuth(response: AuthResponse | { code: string; message?: string }): AuthResponse {
+  if ("access_token" in response) return response;
+  throw new Error(response.message || response.code);
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : i18nText("states.requestFailed");
+}

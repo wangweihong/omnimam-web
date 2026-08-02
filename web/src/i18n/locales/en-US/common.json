@@ -100,6 +100,7 @@
     "helpOpened": "Triggered: help",
     "globalCreate": "Create",
     "globalCreateOpened": "Global create menu opened",
+    "userMenu": "Open user menu",
     "userRoleFallback": "User",
     "enterFullscreen": "Enter fullscreen workspace",
     "exitFullscreen": "Exit fullscreen workspace",
@@ -123,7 +124,8 @@
     "search": "Search",
     "copy": "Copy",
     "back": "Back",
-    "submit": "Submit"
+    "submit": "Submit",
+    "logout": "Log out"
   },
   "states": {
     "loading": "Loading...",
@@ -132,7 +134,8 @@
     "requestFailed": "Request failed",
     "unknownError": "Unknown error",
     "unavailable": "Unavailable",
-    "notFound": "Not found"
+    "notFound": "Not found",
+    "all": "All"
   },
   "status": {
     "ready": "Ready",
@@ -287,6 +290,50 @@
     "availableList": "Available engines",
     "noAvailable": "No available engine instances",
     "automatic": "Select automatically"
+  },
+  "identity": {
+    "nav": {
+      "identity": "Identity & Access",
+      "identityDesc": "Users, roles, groups, and sessions",
+      "users": "Users",
+      "groups": "Groups",
+      "roles": "Roles & Permissions",
+      "permissions": "Permission Catalog",
+      "serviceAccounts": "Service Accounts",
+      "sessions": "Sessions",
+      "profile": "Profile"
+    },
+    "pages": {
+      "usersDesc": "Maintain platform users, account status, and role grants.",
+      "groupsDesc": "Grant roles and resource access through static groups.",
+      "rolesDesc": "Roles are collections of registered permission codes.",
+      "permissionsDesc": "View registered permission codes and risk levels.",
+      "serviceAccountsDesc": "Provide independent service identities for controlled runtimes.",
+      "sessionsDesc": "Review active devices and revoke sessions.",
+      "profileDesc": "Maintain your profile and change your password."
+    }
+  },
+  "platform-management": {
+    "nav": {
+      "platform": "Platform Management",
+      "platformDesc": "Overview, auth config, and audit",
+      "overview": "System Overview",
+      "authConfig": "Auth Configuration",
+      "audit": "Audit Logs",
+      "infrastructure": "Infrastructure",
+      "services": "Services & Components",
+      "storage": "Storage Management",
+      "maintenance": "System Maintenance"
+    },
+    "pages": {
+      "overviewDesc": "View read-only platform metadata and recent administrative operations.",
+      "authConfigDesc": "Maintain system authentication policy.",
+      "auditDesc": "Query redacted administrative audit records across domains.",
+      "infrastructureDesc": "Future scope: Runtime Providers, compute nodes, and Edge Nodes.",
+      "servicesDesc": "Future scope: OmniMAM service instances, versions, health, and logs.",
+      "storageDesc": "Future scope: Blob Storage Backends and capacity policies.",
+      "maintenanceDesc": "Future scope: migrations, backup/restore, upgrades, and diagnostics."
+    }
   },
   "auto": {
     "944f918509fa": "Close Tip",

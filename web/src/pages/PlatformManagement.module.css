@@ -1,0 +1,240 @@
+@layer pages {
+  .root {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-4);
+    font-family: var(--font-ui);
+  }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 176px;
+    padding: 28px 32px;
+    border: 1px solid var(--domain-hero-ring-border);
+    border-radius: var(--radius-lg);
+    color: var(--domain-hero-foreground);
+    background: var(--domain-hero-overlay);
+    box-shadow: var(--shadow-md);
+  }
+
+  .hero::after {
+    position: absolute;
+    right: -90px;
+    bottom: -165px;
+    width: 360px;
+    height: 360px;
+    content: "";
+    border: 1px solid var(--domain-hero-ring-border);
+    border-radius: var(--radius-full);
+  }
+
+  .heroCopy {
+    position: relative;
+    z-index: 1;
+    max-width: 720px;
+  }
+
+  .heroKicker {
+    margin: 0 0 8px;
+    color: var(--dashboard-hero-eyebrow-foreground);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    color: var(--domain-hero-foreground);
+    font-size: clamp(25px, 3vw, 36px);
+    letter-spacing: 0;
+    line-height: 1.05;
+  }
+
+  .hero p {
+    max-width: 660px;
+    margin: 12px 0 0;
+    color: var(--domain-hero-description-foreground);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .overviewGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .metaGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--line);
+  }
+
+  .metaItem {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    padding: 15px;
+    background: var(--surface);
+  }
+
+  .metaItem span {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .metaItem strong {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .panel {
+    display: grid;
+    gap: var(--space-4);
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .panelHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .panelHeader h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 18px;
+  }
+
+  .panelHeader p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .fieldGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .field {
+    display: grid;
+    gap: 7px;
+  }
+
+  .fieldWide {
+    grid-column: 1 / -1;
+  }
+
+  .field small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .jsonValue {
+    max-height: 260px;
+    overflow: auto;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    background: var(--surface-soft);
+    font-family: var(--font-code);
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .auditIdentity {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .auditIdentity strong,
+  .auditIdentity small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .auditIdentity small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .code {
+    color: var(--text);
+    font-family: var(--font-code);
+    font-size: 11px;
+  }
+
+  .placeholder {
+    display: grid;
+    place-items: center;
+    min-height: 360px;
+    padding: 32px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    text-align: center;
+  }
+
+  .placeholder h2 {
+    margin: 14px 0 8px;
+    color: var(--text);
+    font-size: 22px;
+  }
+
+  .placeholder p {
+    max-width: 580px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 900px) {
+    .overviewGrid,
+    .fieldGrid {
+      grid-template-columns: 1fr;
+    }
+
+    .fieldWide {
+      grid-column: auto;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .hero {
+      min-height: 160px;
+      padding: 24px;
+    }
+
+    .metaGrid {
+      grid-template-columns: 1fr;
+    }
+
+    .panelHeader {
+      flex-direction: column;
+    }
+  }
+}

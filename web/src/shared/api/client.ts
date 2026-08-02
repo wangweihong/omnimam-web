@@ -1,4 +1,5 @@
 import type { CoreErrorResponse } from "./types";
+import { getAccessToken } from "../auth/session";
 
 export class ApiError extends Error {
   code: number | string;
@@ -55,6 +56,8 @@ export class ApiClient {
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const url = this.buildURL(path, options.query);
     const headers = new Headers(options.headers);
+    const accessToken = getAccessToken();
+    if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
     const { body, query, ...requestOptions } = options;
     void query;
     const init: RequestInit = { ...requestOptions, headers };

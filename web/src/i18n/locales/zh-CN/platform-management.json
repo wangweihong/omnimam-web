@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "platform": "平台管理",
+    "platformDesc": "系统概览、认证配置与审计",
+    "overview": "系统概览",
+    "authConfig": "认证配置",
+    "audit": "审计日志",
+    "infrastructure": "基础设施",
+    "services": "服务与组件",
+    "storage": "存储管理",
+    "maintenance": "系统维护"
+  },
+  "pages": {
+    "overviewTitle": "系统概览",
+    "overviewDesc": "查看平台只读基础信息和最近管理操作。",
+    "authConfigTitle": "系统认证配置",
+    "authConfigDesc": "维护注册模式、密码策略、登录失败保护、在线窗口和 Token 生命周期。",
+    "auditTitle": "审计日志",
+    "auditDesc": "查询跨 domain 的脱敏管理审计记录。",
+    "placeholderStatus": "尚未实现",
+    "infrastructureDesc": "后续用于管理 Runtime Provider、计算节点、Docker Host、Kubernetes Cluster 和 Edge Node。",
+    "servicesDesc": "后续用于查看 OmniMAM 核心服务实例、版本、健康状态与日志入口。",
+    "storageDesc": "后续用于管理 Blob Storage Backend、容量、挂载、健康检测与清理策略。",
+    "maintenanceDesc": "后续用于数据迁移、缓存清理、备份恢复、升级与诊断信息导出。"
+  },
+  "fields": {
+    "platformName": "平台名称",
+    "version": "版本",
+    "environment": "部署环境",
+    "deploymentMode": "部署模式",
+    "timezone": "系统时区",
+    "startedAt": "启动时间",
+    "uptime": "运行时长",
+    "registrationMode": "注册模式",
+    "allowRegistration": "允许自主注册",
+    "passwordPolicy": "密码策略",
+    "hashPolicy": "密码哈希策略",
+    "failurePolicy": "登录失败策略",
+    "presenceWindow": "在线窗口（秒）",
+    "accessLifetime": "Access Token 生命周期（秒）",
+    "refreshLifetime": "Refresh Token 生命周期（秒）",
+    "time": "时间",
+    "operator": "操作者",
+    "module": "模块",
+    "action": "操作",
+    "resource": "资源",
+    "result": "结果",
+    "requestId": "Request ID",
+    "details": "详情"
+  },
+  "actions": {
+    "refresh": "刷新系统概览",
+    "save": "保存配置",
+    "export": "导出",
+    "view": "查看详情",
+    "back": "返回系统概览"
+  },
+  "status": {
+    "SUCCESS": "成功",
+    "FAILED": "失败",
+    "DENIED": "拒绝",
+    "OPEN": "开放注册",
+    "ADMIN_APPROVAL": "管理员审批",
+    "standalone": "单体部署",
+    "distributed": "分布式部署"
+  },
+  "empty": "暂无审计记录",
+  "detail": {
+    "title": "审计日志详情",
+    "source": "请求来源",
+    "target": "目标资源",
+    "result": "操作结果",
+    "request": "请求链路",
+    "payload": "脱敏变更内容"
+  },
+  "toast": {
+    "saved": "系统认证配置已保存",
+    "exported": "审计日志已导出"
+  }
+}

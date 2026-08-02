@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import { translate } from "../../i18n";
+import { get_current_permissions, get_current_user, logout_current_session, type PermissionProjection, type User as IdentityUser } from "./generated/identity-client";
 import {
   createModelProvider,
   createProviderModel as createProviderModelV2,
@@ -135,7 +136,23 @@ function toLegacySystemLLMConfig(config: DefaultModelConfig): SystemLLMConfig {
 }
 
 export function getMe() {
-  return apiClient.get<MeResponse>("/me");
+  return Promise.all([get_current_user(), get_current_permissions()]).then(([userResponse, permissionsResponse]) => {
+    const user = userResponse as IdentityUser;
+    const permissions = permissionsResponse as PermissionProjection;
+    return {
+    user: {
+      id: user.id,
+      name: user.display_name || user.username
+    },
+    roles: [],
+    permissions: permissions.permission_codes,
+    feature_flags: {}
+    } satisfies MeResponse;
+  });
+}
+
+export function logoutCurrentSession() {
+  return logout_current_session();
 }
 
 export function listProviders() {

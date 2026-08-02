@@ -374,13 +374,27 @@
   border-top: 1px solid var(--shell-sidebar-divider);
 }
 .sidebar-user{
+  width: 100%;
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) 28px;
   align-items: center;
   gap: 10px;
   margin-top: 14px;
   padding: 12px 8px 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
   border-top: 1px solid var(--shell-sidebar-divider);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.sidebar-user:hover,
+.sidebar-user:focus-visible{
+  background: var(--shell-sidebar-hover);
 }
 .avatar{
   width: 38px;

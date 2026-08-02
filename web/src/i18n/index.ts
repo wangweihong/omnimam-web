@@ -17,6 +17,10 @@ import zhModelManagement from "./locales/zh-CN/model-management.json";
 import enModelManagement from "./locales/en-US/model-management.json";
 import zhNotificationCenter from "./locales/zh-CN/notification-center.json";
 import enNotificationCenter from "./locales/en-US/notification-center.json";
+import zhIdentity from "./locales/zh-CN/identity.json";
+import enIdentity from "./locales/en-US/identity.json";
+import zhPlatformManagement from "./locales/zh-CN/platform-management.json";
+import enPlatformManagement from "./locales/en-US/platform-management.json";
 import type { LanguagePreference, SupportedLocale, TranslationNamespace } from "./types";
 import { isSupportedLocale } from "./types";
 
@@ -24,8 +28,8 @@ export const languageStorageKey = "omnimam-language";
 const legacyLanguageStorageKey = "omnimam-ui-language";
 
 const resources = {
-  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement, "notification-center": zhNotificationCenter },
-  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement, "notification-center": enNotificationCenter }
+  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement, "notification-center": zhNotificationCenter, identity: zhIdentity, "platform-management": zhPlatformManagement },
+  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement, "notification-center": enNotificationCenter, identity: enIdentity, "platform-management": enPlatformManagement }
 } as const;
 
 export function resolveBrowserLocale(language?: string | null): SupportedLocale {
@@ -61,7 +65,7 @@ export const i18nReady = i18n
     fallbackLng: "zh-CN",
     supportedLngs: ["zh-CN", "en-US"],
     defaultNS: "common",
-    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management", "notification-center"],
+    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management", "notification-center", "identity", "platform-management"],
     initAsync: false,
     interpolation: { escapeValue: false },
     detection: { order: ["navigator"], caches: [] }

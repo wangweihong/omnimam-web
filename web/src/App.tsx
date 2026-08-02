@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, FileCode2, FolderTree, GitBranch, Images, Info, Layers3, LayoutDashboard, ListChecks, Maximize2, Menu, Minimize2, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Trash2, Upload, Workflow } from "lucide-react";
+import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, Database, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { featureEnabled, getMe, hasPermission, isSystemAdmin, type MeResponse } from "@omnimam/shared";
+import { clearAuthSession, featureEnabled, getMe, hasPermission, isSystemAdmin, logoutCurrentSession, readAuthSession, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
 import { ApiErrorView } from "./components/ApiErrorView";
 import { ModeToggle } from "./components/mode-toggle";
@@ -11,7 +11,7 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { Button, ErrorBoundary, IconButton, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type SidebarDomain } from "./components/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorBoundary, IconButton, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type SidebarDomain } from "./components/ui";
 import { useToast } from "./components/ToastViewport";
 import { Dashboard, type DashboardModule } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
@@ -32,6 +32,9 @@ import brandMark from "./assets/brand/omnimam-mark.webp";
 import brandWordmark from "./assets/brand/omnimam-wordmark.webp";
 import aboutVisual from "./assets/brand/omnimam-about.webp";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "./shared/shell-preferences";
+import { LoginPage } from "./pages/LoginPage";
+import { IdentityManagement, type IdentityPermissions } from "./pages/IdentityManagement";
+import { PlatformAuditLogsPage, PlatformAuthConfigPage, PlatformComingSoonPage, PlatformOverviewPage } from "./pages/PlatformManagement";
 
 type NavPermission = string | string[];
 
@@ -133,14 +136,49 @@ const navItems: NavEntry[] = [
     ]
   },
   { type: "item", path: "/providers", labelKey: "nav.modelManagement", descriptionKey: "navDescriptions.modelManagement", icon: Bot, permission: "provider.manage" }
+  ,{
+    type: "group",
+    id: "identity",
+    labelKey: "identity.nav.identity",
+    descriptionKey: "identity.nav.identityDesc",
+    icon: ShieldCheck,
+    permission: ["identity.user.read", "identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.permission.read", "identity.service_account.read", "identity.auth.session"],
+    basePath: "/identity",
+    children: [
+      { type: "item", path: "/identity/users", labelKey: "identity.nav.users", descriptionKey: "identity.pages.usersDesc", icon: UserRound, permission: ["identity.user.read", "identity.user.manage"] },
+      { type: "item", path: "/identity/groups", labelKey: "identity.nav.groups", descriptionKey: "identity.pages.groupsDesc", icon: UsersRound, permission: "identity.group.manage" },
+      { type: "item", path: "/identity/roles", labelKey: "identity.nav.roles", descriptionKey: "identity.pages.rolesDesc", icon: KeyRound, permission: "identity.role.manage" },
+      { type: "item", path: "/identity/permissions", labelKey: "identity.nav.permissions", descriptionKey: "identity.pages.permissionsDesc", icon: ListChecks, permission: "identity.permission.read" },
+      { type: "item", path: "/identity/service-accounts", labelKey: "identity.nav.serviceAccounts", descriptionKey: "identity.pages.serviceAccountsDesc", icon: Bot, permission: ["identity.service_account.read", "identity.service_account.manage"] },
+      { type: "item", path: "/identity/sessions", labelKey: "identity.nav.sessions", descriptionKey: "identity.pages.sessionsDesc", icon: MonitorSmartphone, permission: "identity.auth.session" },
+      { type: "item", path: "/identity/profile", labelKey: "identity.nav.profile", descriptionKey: "identity.pages.profileDesc", icon: UserRound, permission: "identity.user.read" }
+    ]
+  },
+  {
+    type: "group",
+    id: "platform",
+    labelKey: "platform-management.nav.platform",
+    descriptionKey: "platform-management.nav.platformDesc",
+    icon: Settings2,
+    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read"],
+    basePath: "/platform",
+    children: [
+      { type: "item", path: "/platform/overview", labelKey: "platform-management.nav.overview", descriptionKey: "platform-management.pages.overviewDesc", icon: LayoutDashboard, permission: "platform.overview.read" },
+      { type: "item", path: "/platform/auth-config", labelKey: "platform-management.nav.authConfig", descriptionKey: "platform-management.pages.authConfigDesc", icon: ShieldCheck, permission: ["platform.auth_config.read", "platform.auth_config.manage"] },
+      { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" },
+      { type: "item", path: "/platform/infrastructure", labelKey: "platform-management.nav.infrastructure", descriptionKey: "platform-management.pages.infrastructureDesc", icon: Server, permission: "platform.overview.read" },
+      { type: "item", path: "/platform/services", labelKey: "platform-management.nav.services", descriptionKey: "platform-management.pages.servicesDesc", icon: Boxes, permission: "platform.overview.read" },
+      { type: "item", path: "/platform/storage", labelKey: "platform-management.nav.storage", descriptionKey: "platform-management.pages.storageDesc", icon: Database, permission: "platform.overview.read" },
+      { type: "item", path: "/platform/maintenance", labelKey: "platform-management.nav.maintenance", descriptionKey: "platform-management.pages.maintenanceDesc", icon: Wrench, permission: "platform.overview.read" }
+    ]
+  }
 ];
 
 export function App() {
-  return (
-    <WorkspaceHeaderProvider>
-      <AuthenticatedApp />
-    </WorkspaceHeaderProvider>
-  );
+  const location = useLocation();
+  if (location.pathname === "/login") return readAuthSession() ? <Navigate to="/dashboard" replace /> : <LoginPage />;
+  if (!readAuthSession()) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  return <WorkspaceHeaderProvider><AuthenticatedApp /></WorkspaceHeaderProvider>;
 }
 
 function AuthenticatedApp() {
@@ -155,6 +193,7 @@ function AuthenticatedApp() {
   const [sidebarExpanded, setSidebarExpanded] = useState(() => !readSidebarCollapsed());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [shellSearch, setShellSearch] = useState("");
   const [workspaceFullscreen, setWorkspaceFullscreen] = useState(false);
   const shellSearchInputRef = useRef<HTMLInputElement>(null);
@@ -165,9 +204,27 @@ function AuthenticatedApp() {
     try {
       setMe(await getMe());
     } catch (err) {
+      if (isUnauthorized(err)) {
+        clearAuthSession();
+        navigate("/login", { replace: true });
+        return;
+      }
       setError(err);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logoutCurrentSession();
+    } catch {
+      // Local credentials must be removed even when the session is already invalid or the API is unavailable.
+    } finally {
+      clearAuthSession();
+      navigate("/login", { replace: true });
     }
   }
 
@@ -445,14 +502,30 @@ function AuthenticatedApp() {
             <NavigationItemTail>↗</NavigationItemTail>
           </NavigationItem>
         </div>
-        <div className="sidebar-user">
-          <div className="avatar" aria-hidden="true">{getUserInitials(me?.user?.name)}</div>
-          <div className="user-meta">
-            <strong>{me?.user?.name || "default-user"}</strong>
-            <small>{me?.roles?.[0] || translate("shell.userRoleFallback")}</small>
-          </div>
-          <CheckCircle2 className="user-status" size={16} aria-label={translate("status.online")} />
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="sidebar-user" type="button" aria-label={translate("shell.userMenu")}>
+              <div className="avatar" aria-hidden="true">{getUserInitials(me?.user?.name)}</div>
+              <div className="user-meta">
+                <strong>{me?.user?.name || "default-user"}</strong>
+                <small>{me?.roles?.[0] || translate("shell.userRoleFallback")}</small>
+              </div>
+              <CheckCircle2 className="user-status" size={16} aria-label={translate("status.online")} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="end" sideOffset={8} className="w-48">
+            <DropdownMenuLabel>{me?.user?.name || "default-user"}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => navigate("/identity/profile")}>
+              <UserRound aria-hidden="true" />
+              {translate("nav.profile", undefined, "identity")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="danger" disabled={loggingOut} onSelect={() => void handleLogout()}>
+              <LogOut aria-hidden="true" />
+              {translate("actions.logout")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </aside>
       <button className="sidebar-backdrop" type="button" aria-label={translate("shell.closeSidebar")} onClick={() => setMobileSidebarOpen(false)} />
       <main className="workspace main">
@@ -558,6 +631,11 @@ function AuthenticatedApp() {
             <Route path="/applications/engines/:engineId" element={<ApplicationEngineDetail canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
+            <Route path="/identity/*" element={<IdentityManagement me={me} permissions={identityPermissions(me)} />} />
+            <Route path="/platform/overview" element={<PlatformOverviewPage />} />
+            <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
+            <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
+            <Route path="/platform/:module" element={<PlatformPlaceholderRoute />} />
             <Route path="/task-center" element={new URLSearchParams(location.search).has("view") ? (
               <Navigate to={taskCenterLandingPath(me, location.search)} replace />
             ) : (
@@ -648,6 +726,30 @@ function hasNavPermission(me: MeResponse | null, permission: NavPermission) {
     return permission.some((item) => hasPermission(me, item));
   }
   return hasPermission(me, permission);
+}
+
+function identityPermissions(me: MeResponse | null): IdentityPermissions {
+  return {
+    canReadUsers: hasPermission(me, "identity.user.read"),
+    canManageUsers: hasPermission(me, "identity.user.manage"),
+    canManageGroups: hasPermission(me, "identity.group.manage"),
+    canManageRoles: hasPermission(me, "identity.role.manage"),
+    canReadPermissions: hasPermission(me, "identity.permission.read"),
+    canReadServiceAccounts: hasPermission(me, "identity.service_account.read"),
+    canManageServiceAccounts: hasPermission(me, "identity.service_account.manage"),
+    canManageSessions: hasPermission(me, "identity.auth.session")
+  };
+}
+
+function isUnauthorized(error: unknown) {
+  if (error instanceof Error && "status" in error && (error as { status?: number }).status === 401) return true;
+  return error instanceof Error && /unauthenticated|token_revoked|token_expired/i.test(error.message);
+}
+
+function PlatformPlaceholderRoute() {
+  const location = useLocation();
+  const module = location.pathname.split("/")[2] as "infrastructure" | "services" | "storage" | "maintenance";
+  return <PlatformComingSoonPage module={module} />;
 }
 
 function getUserInitials(name?: string) {
@@ -777,6 +879,17 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       title: translate("nav.modelManagement"),
       layoutMode: "management"
     };
+  }
+  if (pathname.startsWith("/identity/")) {
+    const segments = pathname.split("/").filter(Boolean);
+    return { title: path("identity.nav.identity", `identity.nav.${segments[1] || "users"}`), layoutMode: "management" };
+  }
+  if (pathname === "/platform/overview") return { title: path("platform-management.nav.platform", "platform-management.nav.overview"), layoutMode: "management" };
+  if (pathname === "/platform/auth-config") return { title: path("platform-management.nav.platform", "platform-management.nav.authConfig"), layoutMode: "management" };
+  if (pathname === "/platform/audit-logs") return { title: path("platform-management.nav.platform", "platform-management.nav.audit"), layoutMode: "management" };
+  if (pathname.startsWith("/platform/")) {
+    const module = pathname.split("/")[2] || "overview";
+    return { title: path("platform-management.nav.platform", `platform-management.nav.${module}`), layoutMode: "management" };
   }
   return {
     title: translate("nav.dashboard"),

@@ -20,6 +20,21 @@
   --blue: #6da7ff;
   --purple: #a48bff;
   --shadow: 0 18px 50px rgba(31, 35, 28, 0.09);
+  /* Auth and management surfaces derived from demo/iam.html and demo/platform.html. */
+  --auth-page-background: radial-gradient(circle at 85% 0%, rgba(127, 226, 122, .18), transparent 32%), radial-gradient(circle at 15% 100%, rgba(109, 167, 255, .14), transparent 30%), var(--bg);
+  --auth-stage-background: radial-gradient(circle at 72% 18%, rgba(63, 129, 255, .28), transparent 32%), radial-gradient(circle at 18% 82%, rgba(127, 226, 122, .16), transparent 34%), linear-gradient(155deg, rgba(127, 226, 122, .08), transparent 38%), #121510;
+  --auth-stage-foreground: #f2f4ec;
+  --auth-stage-secondary-foreground: #9ee5ff;
+  --auth-stage-muted-foreground: rgba(255, 255, 255, .58);
+  --auth-stage-soft-foreground: rgba(255, 255, 255, .8);
+  --auth-stage-ring-border: rgba(255, 255, 255, .07);
+  --auth-stage-ring-accent-border: rgba(127, 226, 122, .16);
+  --auth-stage-control-background: rgba(255, 255, 255, .06);
+  --auth-stage-control-border: rgba(255, 255, 255, .13);
+  --auth-stage-node-foreground: #f6faf3;
+  --auth-stage-node-muted-foreground: rgba(255, 255, 255, .42);
+  --auth-form-background: rgba(255, 255, 255, .68);
+  --auth-form-control-background: rgba(255, 255, 255, .72);
   /* Shared IconButton colors copied from the Demo shell control. */
   --icon-button-background: rgba(255, 255, 255, 0.7);
   --icon-button-hover-background: #ffffff;

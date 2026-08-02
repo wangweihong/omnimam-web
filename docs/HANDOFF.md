@@ -2,18 +2,26 @@
 
 ## Current Goal And Status
 
-- Goal: clean up old CSS that is no longer referenced or has been marked as legacy after the list migrations.
-- Status: complete. The previous list migrations are complete; this cleanup removed only confirmed dead Legacy rules and preserved runtime/third-party compatibility rules.
-- SSOT: `spec-v1.10.0`, commit `9f1d82047e043905af70eb3dbf96d04ccc686b1c`; `ssot` and `SSOT_VERSION` match.
+- Goal: add the missing current-device user logout flow to the authenticated Web shell, using SSOT `spec-v1.11.0` as the product/contract authority.
+- Status: complete for the requested frontend scope. The authenticated shell now exposes current-device logout through the existing Identity contract.
+- SSOT: `spec-v1.11.0`, submodule commit `926813505ce320f1450db2caf1e8f1ba3e258118`; `SSOT_VERSION` matches the submodule.
 
 ## Current In-Progress Work
 
-- None. The Legacy CSS audit, deletion pass, reference scan, and verification are complete.
-- Final Legacy CSS size is 4,544 lines for `components.css` and 622 lines for `ai-chat.css` (5,166 total); the removed candidates have no remaining Legacy/source references.
+- None for the requested logout scope.
+- Last successful action: full test, lint, build, i18n, list-contract, and diff verification passed.
 
 ## Work Completed In This Session
 
-- Read the required SSOT workflow, Task Center context/S1/S2 Schedule contracts, Web rules, and OmniMAM design-system rules.
+- Read the required SSOT workflow and `web/AGENTS.md`, plus the OmniMAM design-system and browser verification instructions.
+- Confirmed the remote `spec-v1.11.0` release is formal implementation basis for `identity` and `platform-management`, including S1/S2/API/permission/error contracts.
+- Audited `demo/iam.html` and `demo/platform.html` as visual references and identified demo-only capabilities that conflict with v1.11.0 scope.
+- Pinned the `ssot` submodule and `SSOT_VERSION` to `spec-v1.11.0`.
+- Added generated Identity and Platform Management clients from the v1.11.0 OpenAPI contracts, plus reproducible generation scripts.
+- Added token session storage and Bearer injection to the shared API client; migrated the shell bootstrap from the legacy `/me` shape to Identity `/iam/auth/me` plus `/iam/auth/permissions`.
+- Added the demo-derived login/register page with first-login redirect to profile/password change.
+- Added Identity routes for users, groups, roles, permission catalog, service accounts, sessions, and profile; actions use released Identity operation IDs and permission codes.
+- Added Platform Management routes for overview, auth config, audit logs/details, and the four released placeholder routes; excluded v1.11.0-deferred credential CRUD, cross-domain metrics, maintenance actions, and PAT UI.
 - Migrated `/task-center/schedules` in `web/src/pages/TaskCenter.tsx` to `ListPage`, `ListToolbar`, `ListSearch`, `ListFilterBar`, `DataTable`, `ListPagination`, and shared Loading/Empty/Error states.
 - Preserved server-side `keyword`, `status`, `execution_mode`, `page_num`, and `page_size` query behavior. URL/API pagination remains 0-based and visible page input remains 1-based.
 - Preserved Schedule permissions and operations: run, pause, resume, delete, and system RECONCILE parameter editing. No batch action, API, field, state, permission, or error code was added.
@@ -40,8 +48,40 @@
 - Audited both Legacy CSS files and removed confirmed-unused DAG/old workflow list, asset row/preview, Application mapping/preview, Provider technical detail, Canvas/card/metric, historical task-detail metric/attempt, resource-picker, standalone utility, and AI Chat rules.
 - Preserved dynamic class names, third-party selectors, current detail-page styles, parameter/selector dialogs, shared modal/list styles, and compatibility rules still consumed by source.
 - Final Legacy CSS size is 4,544 lines for `components.css` and 622 lines for `ai-chat.css` (5,166 total); the removed candidates have no remaining Legacy/source references.
+- Fixed the login page responsive composition: desktop brand stage no longer forces viewport overflow, and the 390px mobile brand stage keeps the hero description clear of the node flow.
+- Added `logoutCurrentSession` as the shared wrapper for released `logout_current_session`, and added a sidebar user DropdownMenu with profile navigation and current-device logout.
+- Logout always clears both browser storage locations and redirects to `/login` after the API attempt, including expired-session and unavailable-backend cases.
+- Added `web/src/shared/api/platform.test.ts` to verify the logout endpoint and Bearer access-token propagation.
 
 ## Files Modified
+
+- `SSOT_VERSION`
+- `ssot` (submodule pin)
+- `web/package.json`
+- `web/scripts/generate-identity-client.mjs`
+- `web/scripts/generate-platform-management-client.mjs`
+- `web/src/App.tsx`
+- `web/src/pages/LoginPage.tsx`
+- `web/src/pages/LoginPage.module.css`
+- `web/src/pages/IdentityManagement.tsx`
+- `web/src/pages/IdentityManagement.module.css`
+- `web/src/pages/PlatformManagement.tsx`
+- `web/src/pages/PlatformManagement.module.css`
+- `web/src/shared/auth/session.ts`
+- `web/src/shared/api/client.ts`
+- `web/src/shared/api/platform.ts`
+- `web/src/shared/api/platform.test.ts`
+- `web/src/shared/api/generated/identity-client.ts`
+- `web/src/shared/api/generated/platform-management-client.ts`
+- `web/src/shared/index.ts`
+- `web/src/i18n/index.ts`
+- `web/src/i18n/types.ts`
+- `web/src/i18n/locales/zh-CN/common.json`
+- `web/src/i18n/locales/en-US/common.json`
+- `web/src/i18n/locales/zh-CN/identity.json`
+- `web/src/i18n/locales/en-US/identity.json`
+- `web/src/i18n/locales/zh-CN/platform-management.json`
+- `web/src/i18n/locales/en-US/platform-management.json`
 
 - `web/src/pages/TaskCenter.tsx`
 - `web/src/pages/TaskCenter.test.tsx`
@@ -75,6 +115,9 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 ## API, Schema, And Configuration
 
 - No API path, request/response field, schema, permission, error code, dependency, or runtime configuration changed.
+- Added only generated frontend clients for released v1.11.0 Identity and Platform Management contracts; no new API, field, permission, error code, business state, or backend configuration was introduced.
+- The frontend stores the released `access_token` / `refresh_token` pair in session or local storage according to the explicit “keep signed in” choice and sends the access token as a Bearer header.
+- The authenticated shell uses only the released current-device logout operation; it does not add a new API, field, permission, or all-device logout behavior.
 - The only shared UI API change is the optional `DataTable.rowActionVisibleCount` prop.
 - Engine migration is intended to be a UI composition change only; the existing generated client calls and engine fields remain authoritative.
 - No new API, field, permission, state, error code, dependency, or runtime configuration was introduced.
@@ -82,6 +125,9 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - Provider Capability, Workflow, and Template changes are intended as list composition changes only; generated API client calls and business permissions remain authoritative.
 
 ## Verification
+
+- `npm run typecheck` passed.
+- `npm run check:i18n` passed for 10 namespaces and 2 locales.
 
 - Focused: `npx vitest run src/pages/TaskCenter.test.tsx` passed, 1 file / 10 tests for Task Center lists and actions.
 - Previous Task Center/Engine full verification: `npm test -- --run` passed, 72 files / 310 tests.
@@ -99,19 +145,27 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - Browser: `/applications/templates` passed at `1280 × 720` and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, table overflow stayed inside the table viewport, search/action controls did not overlap, and browser error logs were empty. Temporary viewport override was reset.
 - CSS cleanup verification: full `npm test -- --run` passed, 74 files / 316 tests; `npm run lint` passed including style governance and style audit; `npm run build` passed with the existing large chunk warning; `npm run check:i18n`, `npm run check:list-table-contract`, `npm run typecheck`, and `git diff --check` passed.
 - Browser after final cleanup: `/applications/templates` passed at default size, `1280 × 720`, and `390 × 844`; document overflow was `0`, `list-shell` count was `0`, mobile table overflow remained contained within the table viewport, alerts were empty, and browser error logs were empty. Temporary viewport override was reset.
+- Browser: `/login` matched the demo-derived composition at `1280 × 720` and `390 × 844`; after the responsive fix, desktop and mobile horizontal overflow were `0`, desktop document height matched the viewport, and mobile hero/node overlap was `0`.
+- Browser: login/register tab switching worked; the register form exposed the expected five inputs and terms checkbox with `0` horizontal overflow at `390 × 844`. Unauthenticated `/identity/users` and `/platform/overview` redirected to `/login?next=...`.
+- Post-fix full verification: `npm test -- --run` passed, 74 files / 316 tests; `npm run lint`, `npm run build`, `npm run check:i18n`, `npm run check:list-table-contract`, and `git diff --check` passed. Existing large chunk warning remains.
+- Final browser cleanup: temporary viewport override was reset; default viewport was `1280 × 720`, document overflow was `0`, and no application errors were logged. Existing React Router future-flag and Electron CSP warnings remain.
+- Logout verification: `npm test -- --run` passed 75 files / 317 tests; focused API test confirmed `POST /api/v1/iam/auth/logout` and the Bearer header. Browser route protection previously confirmed unauthenticated `/identity/profile` redirects to `/login?next=...` with zero horizontal overflow. A post-build authenticated-state browser recheck could not attach after the dev server cleared its tab, so menu click behavior remains covered by the implementation and API test rather than a final authenticated browser session.
 
 ## Outstanding Tasks
 
-- None.
+- None for the requested logout scope.
 
 ## Known Risks
 
 - Unmigrated pages still depend on `list.tsx` and other Legacy compatibility selectors. Do not delete shared selectors without a new reference search.
 - The worktree contains unrelated user changes listed above.
+- The backend may not expose the v1.11.0 endpoints in the local dev environment; the frontend should show the contract-driven error state rather than mock business data.
+- Logout API failure can leave server-side session state active; the client must still clear browser credentials and redirect to prevent continued local use.
+- The local environment did not provide an authenticated backend/browser session for final visual clicking of the user menu; verify that flow against a v1.11.0 backend when available.
 
 ## Recommended Next Step
 
-Keep the Legacy files reduced and only remove additional rules after a fresh source/dynamic-runtime reference audit. Preserve unrelated dirty worktree files listed above.
+When a v1.11.0 backend and test account are available, click the sidebar user menu once at desktop and mobile sizes and confirm the logout request, redirect, and revoked-session behavior.
 
 Next Prompt:
 

@@ -100,6 +100,7 @@
     "helpOpened": "已触发：help",
     "globalCreate": "新建",
     "globalCreateOpened": "已打开全局新建菜单",
+    "userMenu": "打开用户菜单",
     "userRoleFallback": "用户",
     "enterFullscreen": "进入全屏工作区",
     "exitFullscreen": "退出全屏工作区",
@@ -123,7 +124,8 @@
     "search": "搜索",
     "copy": "复制",
     "back": "返回",
-    "submit": "提交"
+    "submit": "提交",
+    "logout": "退出登录"
   },
   "states": {
     "loading": "正在加载...",
@@ -132,7 +134,8 @@
     "requestFailed": "请求失败",
     "unknownError": "未知错误",
     "unavailable": "不可用",
-    "notFound": "未找到"
+    "notFound": "未找到",
+    "all": "全部"
   },
   "status": {
     "ready": "就绪",
@@ -287,6 +290,50 @@
     "availableList": "可选引擎列表",
     "noAvailable": "暂无可选引擎实例",
     "automatic": "由系统自动选择"
+  },
+  "identity": {
+    "nav": {
+      "identity": "身份与访问",
+      "identityDesc": "用户、角色、组和会话",
+      "users": "用户",
+      "groups": "用户组",
+      "roles": "角色与权限",
+      "permissions": "权限目录",
+      "serviceAccounts": "服务账号",
+      "sessions": "登录会话",
+      "profile": "个人资料"
+    },
+    "pages": {
+      "usersDesc": "维护平台用户、账号状态和角色归属。",
+      "groupsDesc": "通过静态用户组批量授予角色和资源访问权限。",
+      "rolesDesc": "角色是已登记权限码的集合。",
+      "permissionsDesc": "查看系统注册的权限码和风险等级。",
+      "serviceAccountsDesc": "为受控运行实体提供独立服务身份。",
+      "sessionsDesc": "查看当前账号的活动设备并撤销会话。",
+      "profileDesc": "维护当前用户资料并完成密码修改。"
+    }
+  },
+  "platform-management": {
+    "nav": {
+      "platform": "平台管理",
+      "platformDesc": "系统概览、认证配置与审计",
+      "overview": "系统概览",
+      "authConfig": "认证配置",
+      "audit": "审计日志",
+      "infrastructure": "基础设施",
+      "services": "服务与组件",
+      "storage": "存储管理",
+      "maintenance": "系统维护"
+    },
+    "pages": {
+      "overviewDesc": "查看平台只读基础信息和最近管理操作。",
+      "authConfigDesc": "维护系统认证策略。",
+      "auditDesc": "查询跨 domain 的脱敏管理审计记录。",
+      "infrastructureDesc": "后续用于管理 Runtime Provider、计算节点和 Edge Node。",
+      "servicesDesc": "后续用于查看 OmniMAM 核心服务实例、版本、健康状态与日志。",
+      "storageDesc": "后续用于管理 Blob Storage Backend 和容量策略。",
+      "maintenanceDesc": "后续用于迁移、备份恢复、升级与诊断。"
+    }
   },
   "auto": {
     "944f918509fa": "关闭提示",
