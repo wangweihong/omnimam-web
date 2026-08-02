@@ -1400,6 +1400,7 @@
   justify-content: flex-end;
   align-items: center;
 }
+/* LEGACY: retained for EngineInstanceTable consumers in selector dialogs and workflow forms. */
 .application-platform-table{
   width: 100%;
   min-width: 960px;

@@ -2,14 +2,12 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo,
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  Activity,
   Boxes,
   ChevronLeft,
+  Copy,
   Eye,
   FileCode2,
-  FileJson2,
   Link2,
-  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -215,6 +213,13 @@ const defaultTemplateContract = "{\n  \"fields\": []\n}";
 const defaultInputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultOutputSchema = "{\n  \"type\": \"object\",\n  \"properties\": {}\n}";
 const defaultParameterPolicies = "{\n  \n}";
+
+function formatEngineObjectInfoStatus(engine: EngineInstanceSummary) {
+  if (engine.application_engine_type_id !== "comfyui") return "-";
+  if (!engine.object_info_available) return <StatusBadge value="missing" />;
+  return <StatusBadge value={engine.object_info_stale ? "stale" : "available"} />;
+}
+
 function semanticVersionSchema() { return z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, i18nText("validation.semanticVersion", {}, "application-platform")); }
 function jsonObjectTextSchema() { return z.string().superRefine((value, ctx) => {
   try {
@@ -986,48 +991,212 @@ export function ApplicationEngines({
     });
   }
 
+  async function copyEngineID(engine: EngineInstanceSummary) {
+    try {
+      await navigator.clipboard.writeText(engine.id);
+      toast.success(i18nText("engine.copiedId", {}, "common"), engine.id);
+    } catch (err) {
+      toast.error(i18nText("engine.copyIdFailed", {}, "common"), err);
+    }
+  }
+
+  const engineTypeLabels = useMemo(
+    () => new Map(engineTypes.map((type) => [type.id, type.name])),
+    [engineTypes],
+  );
+  const engineColumns: DataTableColumn<EngineInstanceSummary>[] = [
+    {
+      id: "name",
+      header: i18nText("engine.name", {}, "common"),
+      width: "minmax(240px, 1.8fr)",
+      render: (engine) => (
+        <span className="block min-w-0">
+          <span className="flex min-w-0 items-center gap-1">
+            <strong className="truncate">{engine.name}</strong>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  className="size-6 shrink-0 text-muted-foreground"
+                  variant="ghost"
+                  size="icon-sm"
+                  type="button"
+                  aria-label={i18nText("engine.copyId", { name: engine.name }, "common")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void copyEngineID(engine);
+                  }}
+                >
+                  <Copy size={13} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent><span className="font-mono">{engine.id}</span></TooltipContent>
+            </Tooltip>
+          </span>
+          {engine.description ? <small className="block truncate text-muted-foreground">{engine.description}</small> : null}
+        </span>
+      ),
+    },
+    {
+      id: "endpoint",
+      header: i18nText("engine.endpoint", {}, "common"),
+      width: "minmax(240px, 1.6fr)",
+      render: (engine) => <span className={styles.codeValue} title={engine.base_url}>{engine.base_url}</span>,
+    },
+    {
+      id: "type",
+      header: i18nText("engine.type", {}, "common"),
+      width: "minmax(150px, 1fr)",
+      render: (engine) => <span title={engine.application_engine_type_id}>{engineTypeLabels.get(engine.application_engine_type_id) || engine.application_engine_type_id}</span>,
+    },
+    {
+      id: "enabled",
+      header: i18nText("engine.enabled", {}, "common"),
+      width: "minmax(110px, .8fr)",
+      render: (engine) => <StatusBadge value={engine.enabled ? "enabled" : "disabled"} />,
+    },
+    {
+      id: "health",
+      header: i18nText("engine.health", {}, "common"),
+      width: "minmax(120px, .9fr)",
+      render: (engine) => <StatusBadge value={engine.health_status} />,
+    },
+    {
+      id: "catalog",
+      header: i18nText("engine.catalog", {}, "common"),
+      width: "minmax(140px, 1fr)",
+      render: (engine) => formatEngineObjectInfoStatus(engine),
+    },
+    {
+      id: "region",
+      header: i18nText("engine.region", {}, "common"),
+      width: "minmax(120px, .8fr)",
+      render: (engine) => engine.region || "-",
+    },
+  ];
+
+  function engineRowActions(engine: EngineInstanceSummary): RowAction<EngineInstanceSummary>[] {
+    const actions: RowAction<EngineInstanceSummary>[] = [];
+    if (engine.application_engine_type_id === "comfyui") {
+      actions.push({
+        id: "view-object-info",
+        label: i18nText("auto.ada4295dd300", {}, "application-platform"),
+        disabled: !engine.object_info_available,
+        onSelect: () => void viewObjectInfo(engine),
+      });
+      if (canManageEngines) {
+        actions.push({
+          id: "refresh-object-info",
+          label: i18nText("auto.f08aec134721", {}, "application-platform"),
+          disabled: refreshingObjectInfoID === engine.id || !engine.enabled || engine.health_status !== "online",
+          onSelect: () => void refreshObjectInfo(engine),
+        });
+      }
+    }
+    if (!canManageEngines) return actions;
+    actions.push({
+      id: "toggle",
+      label: engine.enabled ? i18nText("actions.pause", {}, "application-platform") : i18nText("actions.enable", {}, "application-platform"),
+      disabled: togglingEngineId === engine.id,
+      onSelect: () => void toggleEngine(engine),
+    });
+    actions.push({
+      id: "edit",
+      label: i18nText("auto.97ac5755c3e0", {}, "application-platform"),
+      onSelect: () => void editEngine(engine),
+    });
+    actions.push({
+      id: "health-check",
+      label: i18nText("auto.9e1266c7f6b1", {}, "application-platform"),
+      onSelect: () => void checkEngineHealth(engine),
+    });
+    actions.push({
+      id: "delete",
+      label: i18nText("auto.8664a289fbd2", {}, "application-platform"),
+      variant: "danger",
+      onSelect: () => confirmDeleteEngine(engine),
+    });
+    return actions;
+  }
+
   return (
     <section className="application-platform-page">
       <PageHeader title={i18nText("auto.f53d7da4a0d4", {}, "application-platform")} />
-      <ApiErrorView error={error} title={i18nText("auto.9b671d99ec6b", {}, "application-platform")} />
-      <ListShell className="application-platform-shell">
-        <ListToolbar leading={<strong>{i18nText("auto.df33253e3eeb", {}, "application-platform")}</strong>}>
-          <ListSearchField value={state.keyword} onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); state.pageNum === 0 ? void load(0) : setState((current) => ({ ...current, pageNum: 0 })); } }} placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")} aria-label={i18nText("auto.2e1a3a5cec02", {}, "application-platform")} />
-          <ListSelectFilter label={i18nText("auto.81cfd1d7322b", {}, "application-platform")} value={engineTypeFilter || "__all"} onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.59df81775fae", {}, "application-platform")], ...engineTypes.map((type) => [type.id, type.name] as [string, string])]} />
-          <ListSelectFilter label={i18nText("auto.b0df22db69e5", {}, "application-platform")} value={healthFilter || "__all"} onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }} options={[["__all", i18nText("auto.f76641e8a0b6", {}, "application-platform")], ...healthStatuses.map((status) => [status, getStatusLabel(status)] as [string, string])]} />
-          <Tooltip>
-            <TooltipTrigger asChild><Button variant="outline" size="icon" type="button" aria-label={i18nText("auto.ffe48f706663", {}, "application-platform")} disabled={loading} onClick={() => void load(currentPage)}><RefreshCw /></Button></TooltipTrigger>
-            <TooltipContent>{i18nText("auto.ffe48f706663", {}, "application-platform")}</TooltipContent>
-          </Tooltip>
-          {canManageEngines ? <Button type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}><Plus size={16} />{i18nText("auto.bac2ba7d163b", {}, "application-platform")}</Button> : null}
-        </ListToolbar>
-        <ListTableViewport>
-        <EngineInstanceTable
-          engines={engines}
+      <ListPage
+        aria-label={i18nText("auto.df33253e3eeb", {}, "application-platform")}
+        toolbar={(
+          <ListSystemToolbar
+            search={(
+              <ListSearch
+                value={state.keyword}
+                onChange={(event) => setState((current) => ({ ...current, keyword: event.target.value }))}
+                onSearch={() => {
+                  if (state.pageNum === 0) void load(0);
+                  else setState((current) => ({ ...current, pageNum: 0 }));
+                }}
+                placeholder={i18nText("auto.0a2e4e9c831a", {}, "application-platform")}
+                aria-label={i18nText("auto.2e1a3a5cec02", {}, "application-platform")}
+              />
+            )}
+            filters={(
+              <ListFilterBar>
+                <ListSystemSelectFilter
+                  label={i18nText("auto.81cfd1d7322b", {}, "application-platform")}
+                  value={engineTypeFilter || "__all"}
+                  onValueChange={(value) => { setEngineTypeFilter(value === "__all" ? "" : value); setState((current) => ({ ...current, pageNum: 0 })); }}
+                  options={[["__all", i18nText("auto.59df81775fae", {}, "application-platform")], ...engineTypes.map((type) => [type.id, type.name] as const)]}
+                />
+                <ListSystemSelectFilter
+                  label={i18nText("auto.b0df22db69e5", {}, "application-platform")}
+                  value={healthFilter || "__all"}
+                  onValueChange={(value) => { setHealthFilter(value === "__all" ? "" : value as EngineHealthStatus); setState((current) => ({ ...current, pageNum: 0 })); }}
+                  options={[["__all", i18nText("auto.f76641e8a0b6", {}, "application-platform")], ...healthStatuses.map((status) => [status, getStatusLabel(status)] as const)]}
+                />
+              </ListFilterBar>
+            )}
+            utilityActions={(
+              <IconButton
+                size="table"
+                label={i18nText("auto.ffe48f706663", {}, "application-platform")}
+                disabled={loading}
+                onClick={() => void load(currentPage)}
+              >
+                <RefreshCw className={loading ? "animate-spin" : ""} />
+              </IconButton>
+            )}
+            primaryActions={canManageEngines ? (
+              <Button size="table" type="button" onClick={() => { setEditingEngine(null); setDialogError(null); setDialog("engine"); }}>
+                <Plus />{i18nText("auto.bac2ba7d163b", {}, "application-platform")}
+              </Button>
+            ) : undefined}
+          />
+        )}
+        pagination={(
+          <ListSystemPagination
+            pagination={{ page: currentPage, pageSize: state.pageSize as 20 | 50 | 100, total }}
+            itemCount={engines.length}
+            loading={loading}
+            pageSizeOptions={applicationPageSizeOptions}
+            onPageChange={(pageNum) => setState((current) => ({ ...current, pageNum }))}
+            onPageSizeChange={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))}
+          />
+        )}
+      >
+        <DataTable
+          aria-label={i18nText("auto.df33253e3eeb", {}, "application-platform")}
+          rows={engines}
+          columns={engineColumns}
+          getRowId={(engine) => engine.id}
+          getRowLabel={(engine) => engine.name}
+          rowActions={engineRowActions}
+          rowActionVisibleCount={1}
           onRowClick={(engine) => navigate(`/applications/engines/${encodeURIComponent(engine.id)}`, { state: { engine } })}
-          renderActions={(engine) => <>
-            {engine.application_engine_type_id === "comfyui" ? <>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.5e7cd73222b6", {
-                value0: engine.name
-              }, "application-platform")} disabled={!engine.object_info_available} onClick={() => void viewObjectInfo(engine)}><FileJson2 size={15} /></Button></TooltipTrigger><TooltipContent>{engine.object_info_available ? i18nText("auto.ada4295dd300", {}, "application-platform") : i18nText("auto.03c7504f946e", {}, "application-platform")}</TooltipContent></Tooltip>
-              {canManageEngines ? <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.c31445dee072", {
-                value0: engine.name
-              }, "application-platform")} disabled={refreshingObjectInfoID === engine.id || !engine.enabled || engine.health_status !== "online"} onClick={() => void refreshObjectInfo(engine)}><RefreshCw className={refreshingObjectInfoID === engine.id ? "spin" : ""} size={15} /></Button></TooltipTrigger><TooltipContent>{!engine.enabled ? i18nText("auto.44a117ec221e", {}, "application-platform") : engine.health_status !== "online" ? i18nText("auto.0d049824c119", {}, "application-platform") : i18nText("auto.f08aec134721", {}, "application-platform")}</TooltipContent></Tooltip> : null}
-            </> : null}
-            {canManageEngines ? <>
-              <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" type="button" aria-label={i18nText("auto.46a0019847bc", {
-                value0: engine.enabled ? i18nText("actions.pause", {}, "application-platform") : i18nText("actions.enable", {}, "application-platform"),
-                value1: engine.name
-              }, "application-platform")} disabled={togglingEngineId === engine.id} onClick={() => void toggleEngine(engine)}>{engine.enabled ? <Pause size={15} /> : <Play size={15} />}</Button></TooltipTrigger><TooltipContent>{engine.enabled ? i18nText("auto.8c4f2af74797", {}, "application-platform") : i18nText("auto.f5cf9d33b05c", {}, "application-platform")}</TooltipContent></Tooltip>
-              <button className="icon-button" type="button" title={i18nText("auto.97ac5755c3e0", {}, "application-platform")} aria-label={i18nText("auto.97ac5755c3e0", {}, "application-platform")} onClick={() => void editEngine(engine)}><ServerCog size={15} /></button>
-              <button className="icon-button" type="button" title={i18nText("auto.9e1266c7f6b1", {}, "application-platform")} aria-label={i18nText("auto.9e1266c7f6b1", {}, "application-platform")} onClick={() => void checkEngineHealth(engine)}><Activity size={15} /></button>
-              <button className="icon-button danger" type="button" title={i18nText("auto.8664a289fbd2", {}, "application-platform")} aria-label={i18nText("auto.8664a289fbd2", {}, "application-platform")} onClick={() => confirmDeleteEngine(engine)}><Trash2 size={15} /></button>
-            </> : null}
-          </>}
+          loading={loading}
+          busy={loading}
+          emptyState={<ListEmptyState title={i18nText("engine.empty", {}, "common")} />}
+          errorState={error ? <ListErrorState title={i18nText("auto.9b671d99ec6b", {}, "application-platform")} message={getLocalizedErrorMessage(error)} onRetry={() => void load(currentPage)} /> : undefined}
+          minWidth={1280}
         />
-        </ListTableViewport>
-        <TableFooter total={total} itemCount={engines.length} pageNum={currentPage} pageSize={state.pageSize} pageTotal={pageTotal} loading={loading} onPage={(pageNum) => setState((current) => ({ ...current, pageNum }))} onPageSize={(pageSize) => setState((current) => ({ ...current, pageNum: 0, pageSize }))} />
-      </ListShell>
+      </ListPage>
       {dialog === "engine" ? <EngineDialog engine={editingEngine} engineTypes={engineTypes} busy={busy} error={dialogError} onCancel={() => { setDialog(null); setEditingEngine(null); }} onSubmit={submitEngine} /> : null}
       {confirm ? <ConfirmDialog title={confirm.title} description={confirm.description} confirmLabel={confirm.label} tone="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
       {objectInfoEngine ? <ObjectInfoDialog engine={objectInfoEngine} value={objectInfo} loading={objectInfoLoading} error={objectInfoError} onClose={() => setObjectInfoEngine(null)} /> : null}

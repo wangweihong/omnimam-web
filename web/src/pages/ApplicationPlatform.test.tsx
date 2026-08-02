@@ -1,21 +1,25 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Application } from "../shared/api/generated/application-platform-client";
+import type { Application, ApplicationEngineType, EngineInstanceSummary } from "../shared/api/generated/application-platform-client";
 import { i18n } from "../i18n";
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui/tooltip";
-import { ApplicationPlatform } from "./ApplicationPlatform";
+import { ApplicationEngines, ApplicationPlatform } from "./ApplicationPlatform";
 
 const api = vi.hoisted(() => ({
   listApplications: vi.fn(),
+  listApplicationEngineTypes: vi.fn(),
+  listEngineInstances: vi.fn(),
 }));
 
 vi.mock("../shared/api/generated/application-platform-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("../shared/api/generated/application-platform-client")>(),
   list_applications: api.listApplications,
+  list_application_engine_types: api.listApplicationEngineTypes,
+  list_engine_instances: api.listEngineInstances,
 }));
 
 const applications: Application[] = [
@@ -51,20 +55,51 @@ const applications: Application[] = [
   },
 ];
 
+const engineTypes: ApplicationEngineType[] = [{
+  id: "comfyui",
+  name: "ComfyUI",
+  enabled: true,
+  engine_adapter_id: "comfyui",
+  operation_executors: {},
+  capability_definitions: { "zh-CN": [], "en-US": [] },
+}];
+
+const engines: EngineInstanceSummary[] = [{
+  id: "engine-comfy",
+  name: "Comfy Production",
+  description: "Production engine",
+  application_engine_type_id: "comfyui",
+  base_url: "https://comfy.example.test",
+  enabled: true,
+  health_status: "online",
+  unhealthy_reason: "",
+  object_info_available: true,
+  object_info_refreshed_at: "2026-08-01T01:00:00Z",
+  object_info_stale: false,
+  region: "cn-east-1",
+}];
+
 const previousLanguage = i18n.resolvedLanguage;
+const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 beforeAll(async () => {
   await i18n.changeLanguage("zh-CN");
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 beforeEach(() => {
   api.listApplications.mockReset();
   api.listApplications.mockResolvedValue({ total: 102, items: applications });
+  api.listApplicationEngineTypes.mockReset();
+  api.listApplicationEngineTypes.mockResolvedValue({ total: engineTypes.length, items: engineTypes });
+  api.listEngineInstances.mockReset();
+  api.listEngineInstances.mockResolvedValue({ total: 41, items: engines });
 });
 
 afterEach(cleanup);
 
 afterAll(async () => {
+  Element.prototype.scrollIntoView = originalScrollIntoView;
   await i18n.changeLanguage(previousLanguage);
 });
 
@@ -74,7 +109,7 @@ function providers(children: ReactNode) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location-search">{location.search}</output>;
+  return <><output data-testid="location-search">{location.search}</output><output data-testid="location-path">{location.pathname}</output></>;
 }
 
 function renderApplications(initialEntry = "/applications/apps") {
@@ -82,6 +117,17 @@ function renderApplications(initialEntry = "/applications/apps") {
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/applications/apps" element={<><ApplicationPlatform viewMode="applications" /><LocationProbe /></>} />
+      </Routes>
+    </MemoryRouter>,
+  ));
+}
+
+function renderEngines(canManageEngines = true, initialEntry = "/applications/engines") {
+  return render(providers(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route path="/applications/engines" element={<><ApplicationEngines canManageEngines={canManageEngines} /><LocationProbe /></>} />
+        <Route path="*" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>,
   ));
@@ -130,5 +176,95 @@ describe("ApplicationPlatform application list", () => {
     await act(async () => resolveList?.({ total: 0, items: [] }));
     expect(await screen.findByText("暂无应用")).toBeInTheDocument();
     expect(table).toHaveAttribute("aria-busy", "false");
+  });
+});
+
+describe("ApplicationPlatform engine list", () => {
+  it("uses the standard table, preserves filters and resets page-local sequence", async () => {
+    renderEngines();
+
+    const table = await screen.findByRole("table", { name: "引擎列表" });
+    await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+    expect(api.listEngineInstances).toHaveBeenCalledWith({
+      page_num: 0,
+      page_size: 20,
+      keyword: undefined,
+      application_engine_type_id: undefined,
+      health_status: undefined,
+    });
+    expect(within(table).getByText("序号")).toBeInTheDocument();
+    expect(within(table).getByText("1")).toBeInTheDocument();
+    expect(within(table).getByText("Comfy Production")).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "输入页码" })).toHaveValue(1);
+    expect(screen.getByRole("button", { name: "新建引擎" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    await waitFor(() => expect(api.listEngineInstances).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 20,
+      keyword: undefined,
+      application_engine_type_id: undefined,
+      health_status: undefined,
+    }));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "类型" }));
+    fireEvent.click(await screen.findByRole("option", { name: "ComfyUI" }));
+    await waitFor(() => expect(api.listEngineInstances).toHaveBeenLastCalledWith({
+      page_num: 0,
+      page_size: 20,
+      keyword: undefined,
+      application_engine_type_id: "comfyui",
+      health_status: undefined,
+    }));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "健康" }));
+    fireEvent.click(await screen.findByRole("option", { name: "在线" }));
+    await waitFor(() => expect(api.listEngineInstances).toHaveBeenLastCalledWith({
+      page_num: 0,
+      page_size: 20,
+      keyword: undefined,
+      application_engine_type_id: "comfyui",
+      health_status: "online",
+    }));
+  });
+
+  it("keeps loading and empty states inside the shared table", async () => {
+    let resolveList: ((value: { total: number; items: EngineInstanceSummary[] }) => void) | undefined;
+    api.listEngineInstances.mockImplementation(() => new Promise((resolve) => { resolveList = resolve; }));
+    const { container } = renderEngines(false);
+    const table = await screen.findByRole("table", { name: "引擎列表" });
+    expect(table).toHaveAttribute("aria-busy", "true");
+    expect(container.querySelector('[data-slot="list-skeleton"]')).toBeInTheDocument();
+
+    await act(async () => resolveList?.({ total: 0, items: [] }));
+    expect(await screen.findByText("暂无引擎")).toBeInTheDocument();
+    expect(table).toHaveAttribute("aria-busy", "false");
+    expect(screen.queryByRole("button", { name: "新建引擎" })).not.toBeInTheDocument();
+  });
+
+  it("renders a table error state and keeps management actions permission-gated", async () => {
+    const requestError = new Error("engine request failed");
+    api.listEngineInstances.mockRejectedValue(requestError);
+    const firstRender = renderEngines(false);
+
+    expect(await screen.findByText("无法加载引擎实例")).toBeInTheDocument();
+    expect(screen.getByText("engine request failed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "新建引擎" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "更多操作" })).not.toBeInTheDocument();
+
+    firstRender.unmount();
+    api.listEngineInstances.mockResolvedValue({ total: 1, items: engines });
+    renderEngines(true);
+    await screen.findByText("Comfy Production");
+    expect(screen.getByRole("button", { name: "新建引擎" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "更多操作" })).toBeInTheDocument();
+  });
+
+  it("navigates to the engine detail from a row", async () => {
+    renderEngines(false);
+    const row = (await screen.findByText("Comfy Production")).closest<HTMLElement>('[role="row"]');
+    expect(row).not.toBeNull();
+    fireEvent.click(row!);
+    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/applications/engines/engine-comfy"));
   });
 });
