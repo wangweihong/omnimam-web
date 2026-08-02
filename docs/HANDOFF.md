@@ -2,13 +2,13 @@
 
 ## Current Goal And Status
 
-- Goal: add the missing current-device user logout flow to the authenticated Web shell, using SSOT `spec-v1.11.0` as the product/contract authority.
-- Status: complete for the requested frontend scope. The authenticated shell now exposes current-device logout through the existing Identity contract.
+- Goal: fix locale-aware login failure messages in the Identity login page.
+- Status: complete. Login API errors now use the current locale's server-projected message.
 - SSOT: `spec-v1.11.0`, submodule commit `926813505ce320f1450db2caf1e8f1ba3e258118`; `SSOT_VERSION` matches the submodule.
 
 ## Current In-Progress Work
 
-- None for the requested logout scope.
+- None for the requested login localization scope.
 - Last successful action: full test, lint, build, i18n, list-contract, and diff verification passed.
 
 ## Work Completed In This Session
@@ -52,6 +52,9 @@
 - Added `logoutCurrentSession` as the shared wrapper for released `logout_current_session`, and added a sidebar user DropdownMenu with profile navigation and current-device logout.
 - Logout always clears both browser storage locations and redirects to `/login` after the API attempt, including expired-session and unavailable-backend cases.
 - Added `web/src/shared/api/platform.test.ts` to verify the logout endpoint and Bearer access-token propagation.
+- Identified the login error regression: `LoginPage.errorMessage` used `error.message`, while `ApiError.messages` contains the locale-specific server messages.
+- Updated `LoginPage` to resolve request errors through `getLocalizedErrorMessage` and preserve generated `ErrorResponse` objects in `unwrapAuth`.
+- Added `LoginPage.test.tsx` covering invalid-credentials rendering in both `zh-CN` and `en-US`.
 
 ## Files Modified
 
@@ -62,6 +65,7 @@
 - `web/scripts/generate-platform-management-client.mjs`
 - `web/src/App.tsx`
 - `web/src/pages/LoginPage.tsx`
+- `web/src/pages/LoginPage.test.tsx`
 - `web/src/pages/LoginPage.module.css`
 - `web/src/pages/IdentityManagement.tsx`
 - `web/src/pages/IdentityManagement.module.css`
@@ -150,10 +154,11 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - Post-fix full verification: `npm test -- --run` passed, 74 files / 316 tests; `npm run lint`, `npm run build`, `npm run check:i18n`, `npm run check:list-table-contract`, and `git diff --check` passed. Existing large chunk warning remains.
 - Final browser cleanup: temporary viewport override was reset; default viewport was `1280 × 720`, document overflow was `0`, and no application errors were logged. Existing React Router future-flag and Electron CSP warnings remain.
 - Logout verification: `npm test -- --run` passed 75 files / 317 tests; focused API test confirmed `POST /api/v1/iam/auth/logout` and the Bearer header. Browser route protection previously confirmed unauthenticated `/identity/profile` redirects to `/login?next=...` with zero horizontal overflow. A post-build authenticated-state browser recheck could not attach after the dev server cleared its tab, so menu click behavior remains covered by the implementation and API test rather than a final authenticated browser session.
+- Login localization verification: focused login/i18n tests passed 2 files / 10 tests; full `npm test -- --run` passed 76 files / 319 tests; `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:i18n`, `npm run check:list-table-contract`, and `git diff --check` passed. Existing large chunk warning remains.
 
 ## Outstanding Tasks
 
-- None for the requested logout scope.
+- None for the requested login localization scope.
 
 ## Known Risks
 
@@ -162,10 +167,11 @@ Existing unrelated dirty changes in `ssot`, `SSOT_VERSION`, `demo/`, and `web/ts
 - The backend may not expose the v1.11.0 endpoints in the local dev environment; the frontend should show the contract-driven error state rather than mock business data.
 - Logout API failure can leave server-side session state active; the client must still clear browser credentials and redirect to prevent continued local use.
 - The local environment did not provide an authenticated backend/browser session for final visual clicking of the user menu; verify that flow against a v1.11.0 backend when available.
+- Login localization depends on the backend returning the released `messages` map; the fallback still displays the server detail/message when that map is absent.
 
 ## Recommended Next Step
 
-When a v1.11.0 backend and test account are available, click the sidebar user menu once at desktop and mobile sizes and confirm the logout request, redirect, and revoked-session behavior.
+When a v1.11.0 backend is available, submit invalid credentials in both supported locales and confirm the server-projected error message matches the selected locale.
 
 Next Prompt:
 

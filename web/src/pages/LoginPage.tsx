@@ -4,10 +4,10 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { login_user, register_user, type AuthResponse } from "../shared/api/generated/identity-client";
+import { login_user, register_user, type AuthResponse, type ErrorResponse } from "../shared/api/generated/identity-client";
 import { storeAuthSession } from "../shared/auth/session";
 import { useLanguage } from "../i18n/LanguageProvider";
-import { translate as i18nText } from "../i18n";
+import { getLocalizedErrorMessage, translate as i18nText } from "../i18n";
 import { useToast } from "../components/ToastViewport";
 import { Button, Checkbox, Input, Label, LanguageMenu } from "../components/ui";
 import { ModeToggle } from "../components/mode-toggle";
@@ -183,11 +183,11 @@ function AuthField({ label, error, children }: { label: string; error?: string; 
   );
 }
 
-function unwrapAuth(response: AuthResponse | { code: string; message?: string }): AuthResponse {
+function unwrapAuth(response: AuthResponse | ErrorResponse): AuthResponse {
   if ("access_token" in response) return response;
-  throw new Error(response.message || response.code);
+  throw response;
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : i18nText("states.requestFailed");
+  return getLocalizedErrorMessage(error);
 }
