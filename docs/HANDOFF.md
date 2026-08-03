@@ -2,71 +2,57 @@
 
 ## Current Goal And Status
 
-- Goal: 排查注册页显示英文 `The password does not satisfy the active security policy.` 的原因。
-- Status: 修复完成；注册密码策略错误已在中文和英文界面使用本地化文案。
+- Goal: 排查 SSOT `v1.14.0` 在当前 Web 仓库是否已经实现，并给出基于 release、源码和目标测试的证据。
+- Status: 审查进行中；已读取 SSOT 工作流规则和 Web 开发规则，已确认工作区存在用户未提交改动，尚未对实现状态下结论。
+- Scope: 仅检查 v1.14.0 版本入口、入口直接引用的规范、受影响 Web 模块源码及直接相关测试，不递归扫描整个仓库。
 
 ## Work Completed In This Session
 
-- Read `skills/ssot-product-workflow/SKILL.md`, `web/AGENTS.md`, and the previous handoff.
-- Located Identity error code `ERR_IDENTITY_PASSWORD_POLICY_FAILED` and its `cn`/`en` messages.
-- Located the affected `LoginPage` registration form and related auth error/i18n modules.
-- Confirmed `register_user` uses HTTP 200 business errors; `apiClient` preserves `code`, `value`, `message`, and `messages` before `LoginPage` renders the error.
-- Confirmed `LoginPage` maps only login errors 220200-220204; password-policy error 220209 falls through to `getLocalizedErrorMessage`.
-- Confirmed the generic fallback uses `messages.zh-CN` only when present; otherwise it renders `detail`, then `message`, which is the SSOT English text in the screenshot.
-- Existing user changes in Identity registration approval flow were preserved.
-- Added `auth.errors.passwordPolicyFailed` in both locales.
-- Mapped `ERR_IDENTITY_PASSWORD_POLICY_FAILED` and `220209` to the new local error key.
-- Added a registration regression test for a backend response containing only the released English `message`.
+- 读取 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md` 和本交接文档。
+- 检查 `git status --short`，确认本次审查必须避开并保留现有用户改动。
+- 已开始定位 `SSOT_VERSION`、`ssot` submodule 状态和 v1.14.0 相关入口文件。
 
 ## Current In-Progress Work
 
-- None.
+- 核对 `SSOT_VERSION` 声明与 `ssot` submodule commit/tag 是否一致。
+- 从 v1.14.0 入口定位受影响 Domain、S1/S2 规范，再与对应 Web 源码和测试逐项比对。
 
-## Files Modified
+## Files Added, Modified, Renamed, Or Removed
 
-- `docs/HANDOFF.md`
-- `web/src/pages/LoginPage.tsx`
-- `web/src/pages/LoginPage.test.tsx`
-- `web/src/i18n/locales/zh-CN/identity.json`
-- `web/src/i18n/locales/en-US/identity.json`
-
-Files inspected, not changed: `web/src/i18n/index.ts`, `web/src/shared/api/client.ts`, `web/src/i18n/index.test.ts`, and the released Identity SSOT excerpts.
+- Modified in this session: `docs/HANDOFF.md`。
+- Existing user changes: preserved; exact list is available from the initial `git status --short` check.
 
 ## Key Decisions
 
-- This is an error-handling/localization fix using the released SSOT error code and messages; no product contract, error code, or backend message will be invented or changed.
-- Read only the Identity SSOT entry/context/error excerpts and directly related Web source/tests.
-- The screenshot proves the active UI is Chinese, so the primary issue is not the language selector itself.
-- The missing 220209 frontend mapping is a confirmed Web gap. The screenshot also implies the runtime response did not expose a usable `messages.zh-CN`; the SSOT `ErrorResponse` requires `messages`, so the actual network body must be checked before assigning the remaining fault to the backend.
-- The numeric value and symbolic code intentionally share one translation key because SSOT defines them as the same business error.
+- 结论必须区分“SSOT 已发布”“Web 已实现”“测试已覆盖”，不能仅凭版本号或单个页面判断。
+- 不修改业务代码，除非审查发现需要在本任务内明确修复且用户后续要求实现；本轮目标是证据化排查。
 
-## API, Schema, Dependencies, And Configuration
+## API, Schema, Dependency, And Configuration Changes
 
-- No API, schema, dependency, or configuration changes. SSOT requires `ErrorResponse.messages`; the Web mapping also handles a backend response that only exposes the released English `message`.
+- 本次未修改 API、Schema、依赖或 Web 配置。
+- 后端需要补齐已发布 SSOT 中相关权限目录，并为本地管理员授予适用的显式权限；此操作不在当前 Web 仓库内。
 
-## Verification
+## Verification Performed And Remaining Checks
 
-- Confirmed `git submodule status ssot` and `SSOT_VERSION` point to the same `spec-v1.13.0` commit.
-- `npm run test -- src/pages/LoginPage.test.tsx src/i18n/index.test.ts`: passed, 2 files / 17 tests.
-- `npm run check:i18n`: passed for 13 namespaces and 2 locales.
-- `npm run typecheck`: passed.
-- `git diff --check` for the task files: passed.
+- 已完成：读取仓库规定的 SSOT/Web 规则并确认工作区脏状态。
+- Remaining: 完成版本一致性、规范入口、源码和目标测试比对；不运行全仓库测试。
+
+## Findings So Far
+
+- 暂无 v1.14.0 实现结论；上一任务的权限缺失记录已不作为本次审查结论。
 
 ## Outstanding Tasks
 
-- No Web implementation tasks remain.
-- Separately verify the backend `ErrorResponse.messages` field when a backend environment is available; the Web now handles this error even if only `message` is returned.
+- 完成 v1.14.0 的 SSOT 入口、直接引用规范、目标源码和直接相关测试审查。
+- 记录缺失实现、部分实现、已实现和验证缺口，并在结论前刷新本交接文档。
 
 ## Known Issues And Risks
 
-- The existing handoff described a completed, unrelated Canvas task and was replaced with the current task state.
-- The registration error test covers a response with only the released English `message`; a real backend response with `messages.zh-CN` should still be checked for contract compliance.
-- The backend should still be checked separately for compliance with the required `ErrorResponse.messages` field.
-- `web/tsconfig.tsbuildinfo` was already modified in the worktree and may be updated by TypeScript checks; it is not part of the functional fix.
+- 工作区包含多个用户未提交修改；审查结论必须标明哪些证据来自当前工作树，避免误把未提交变更当作基线实现。
 
-## Recommended Next Step
+## Exact Recommended Next Step
 
-Verify the backend registration error response contract when available; do not repeat the completed Web mapping and test work.
+读取 `SSOT_VERSION`、`git submodule status ssot` 和 v1.14.0 release 入口，确认当前 pin 后再按入口引用逐项核对 Web 实现。
 
 Next Prompt:
 

@@ -12,7 +12,7 @@
     "loginTitle": "Sign in to OmniMAM",
     "loginDesc": "Use your platform account to enter the creative workspace.",
     "registerTitle": "Create a personal account",
-    "registerDesc": "Registration creates a personal workspace with the base USER role.",
+    "registerDesc": "Submit a registration application. Platform access is available after approval.",
     "loginTab": "Sign in",
     "registerTab": "Register",
     "identity": "Username or email",
@@ -31,6 +31,7 @@
     "recoveryDisabled": "Email recovery is not available in this release. Contact a platform administrator.",
     "loginSuccess": "Signed in and secure session created",
     "registerSuccess": "Account created and secure session created",
+    "registrationPending": "Registration submitted and pending administrator approval.",
     "invalid": "Enter your login details",
     "registerInvalid": "Enter a username, email, and password",
     "passwordMismatch": "The passwords do not match",
@@ -51,6 +52,7 @@
     "roles": "Roles & Permissions",
     "permissions": "Permission Catalog",
     "serviceAccounts": "Service Accounts",
+    "registrationApplications": "Registration Applications",
     "sessions": "Sessions",
     "profile": "Profile"
   },
@@ -65,6 +67,8 @@
     "permissionsDesc": "View registered permission codes and risk levels.",
     "serviceAccountsTitle": "Service accounts",
     "serviceAccountsDesc": "Provide independent runtime identities for Workers, Agent Runtime, and automation.",
+    "registrationApplicationsTitle": "Registration applications",
+    "registrationApplicationsDesc": "Review pending personal account registrations and record approval decisions.",
     "sessionsTitle": "Sessions",
     "sessionsDesc": "Review active devices and revoke sessions no longer in use.",
     "profileTitle": "Profile",
@@ -89,6 +93,12 @@
     "ownerType": "Owner type",
     "source": "Source",
     "risk": "Risk"
+    ,"applicant": "Applicant",
+    "attempt": "Attempt",
+    "submittedAt": "Submitted",
+    "decision": "Decision",
+    "decisionReason": "Decision reason",
+    "currentSession": "Current session"
   },
   "actions": {
     "createUser": "New user",
@@ -108,10 +118,14 @@
     "save": "Save",
     "cancel": "Cancel",
     "view": "View"
+    ,"approve": "Approve",
+    "reject": "Reject"
   },
   "status": {
     "ACTIVE": "Active",
     "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
     "DISABLED": "Disabled",
     "LOCKED": "Locked",
     "DELETED": "Deleted",
@@ -134,10 +148,16 @@
     "credential": "Service account credential",
     "credentialOnce": "The complete credential is shown once after successful creation or rotation.",
     "credentialCopied": "Credential copied",
+    "initialPassword": "Initial password",
+    "initialPasswordOnce": "This initial password is shown once. Share it with the user through a secure channel.",
+    "rejectRegistration": "Reject registration application",
     "confirmDisable": "Disable this account?",
     "confirmDelete": "Delete this user?",
     "confirmRevoke": "Revoke this session?",
     "confirmLogoutAll": "Revoke all other sessions?"
+  },
+  "validation": {
+    "rejectionReasonRequired": "Enter a rejection reason"
   },
   "profile": {
     "displayName": "Display name",
@@ -161,7 +181,9 @@
     "deleted": "User deleted",
     "revoked": "Session revoked",
     "loggedOutAll": "Other sessions revoked",
-    "rotated": "Credential rotated"
+    "rotated": "Credential rotated",
+    "registrationApproved": "Registration approved",
+    "registrationRejected": "Registration rejected"
   },
   "empty": "No matching records",
   "credentialValue": "Credential"

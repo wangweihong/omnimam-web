@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, Database, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow, Wrench } from "lucide-react";
+import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, ClipboardCheck, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { clearAuthSession, featureEnabled, getMe, hasPermission, isSystemAdmin, isUnauthorized, logoutCurrentSession, readAuthSession, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
@@ -34,7 +34,7 @@ import aboutVisual from "./assets/brand/omnimam-about.webp";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "./shared/shell-preferences";
 import { LoginPage } from "./pages/LoginPage";
 import { IdentityManagement, type IdentityPermissions } from "./pages/IdentityManagement";
-import { PlatformAuditLogsPage, PlatformAuthConfigPage, PlatformComingSoonPage, PlatformOverviewPage } from "./pages/PlatformManagement";
+import { PlatformAuditLogsPage, PlatformAuthConfigPage, PlatformOverviewPage } from "./pages/PlatformManagement";
 
 type NavPermission = string | string[];
 
@@ -156,7 +156,7 @@ const navItems: NavEntry[] = [
     labelKey: "identity.nav.identity",
     descriptionKey: "identity.nav.identityDesc",
     icon: ShieldCheck,
-    permission: ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage"],
+    permission: ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage", "identity.registration.review"],
     basePath: "/identity",
     children: [
       { type: "item", path: "/identity/users", labelKey: "identity.nav.users", descriptionKey: "identity.pages.usersDesc", icon: UserRound, permission: "identity.user.manage" },
@@ -164,6 +164,7 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/identity/roles", labelKey: "identity.nav.roles", descriptionKey: "identity.pages.rolesDesc", icon: KeyRound, permission: "identity.role.manage" },
       { type: "item", path: "/identity/permissions", labelKey: "identity.nav.permissions", descriptionKey: "identity.pages.permissionsDesc", icon: ListChecks, permission: "identity.permission.read" },
       { type: "item", path: "/identity/service-accounts", labelKey: "identity.nav.serviceAccounts", descriptionKey: "identity.pages.serviceAccountsDesc", icon: Bot, permission: ["identity.service_account.read", "identity.service_account.manage"] },
+      { type: "item", path: "/identity/registration-applications", labelKey: "identity.nav.registrationApplications", descriptionKey: "identity.pages.registrationApplicationsDesc", icon: ClipboardCheck, permission: "identity.registration.review" },
       { type: "item", path: "/identity/sessions", labelKey: "identity.nav.sessions", descriptionKey: "identity.pages.sessionsDesc", icon: MonitorSmartphone, permission: "identity.auth.session" },
       { type: "item", path: "/identity/profile", labelKey: "identity.nav.profile", descriptionKey: "identity.pages.profileDesc", icon: UserRound, permission: "identity.user.read" }
     ]
@@ -179,11 +180,7 @@ const navItems: NavEntry[] = [
     children: [
       { type: "item", path: "/platform/overview", labelKey: "platform-management.nav.overview", descriptionKey: "platform-management.pages.overviewDesc", icon: LayoutDashboard, permission: "platform.overview.read" },
       { type: "item", path: "/platform/auth-config", labelKey: "platform-management.nav.authConfig", descriptionKey: "platform-management.pages.authConfigDesc", icon: ShieldCheck, permission: ["platform.auth_config.read", "platform.auth_config.manage"] },
-      { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" },
-      { type: "item", path: "/platform/infrastructure", labelKey: "platform-management.nav.infrastructure", descriptionKey: "platform-management.pages.infrastructureDesc", icon: Server, permission: "platform.overview.read" },
-      { type: "item", path: "/platform/services", labelKey: "platform-management.nav.services", descriptionKey: "platform-management.pages.servicesDesc", icon: Boxes, permission: "platform.overview.read" },
-      { type: "item", path: "/platform/storage", labelKey: "platform-management.nav.storage", descriptionKey: "platform-management.pages.storageDesc", icon: Database, permission: "platform.overview.read" },
-      { type: "item", path: "/platform/maintenance", labelKey: "platform-management.nav.maintenance", descriptionKey: "platform-management.pages.maintenanceDesc", icon: Wrench, permission: "platform.overview.read" }
+      { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" }
     ]
   }
 ];
@@ -667,7 +664,6 @@ function AuthenticatedApp() {
             <Route path="/platform/overview" element={<PlatformOverviewPage />} />
             <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
             <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
-            <Route path="/platform/:module" element={<PlatformPlaceholderRoute />} />
             <Route path="/studio" element={<Navigate to={studioLandingPath(studioPermissions)} replace />} />
             <Route path="/studio/infrastructure" element={hasNavPermission(me, ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"]) ? <InfrastructureOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/agents" element={studioPermissions.canReadAgents ? <AgentOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
@@ -776,6 +772,7 @@ function identityPermissions(me: MeResponse | null): IdentityPermissions {
     canReadPermissions: hasPermission(me, "identity.permission.read"),
     canReadServiceAccounts: hasPermission(me, "identity.service_account.read"),
     canManageServiceAccounts: hasPermission(me, "identity.service_account.manage"),
+    canReviewRegistrations: hasPermission(me, "identity.registration.review"),
     canManageSessions: hasPermission(me, "identity.auth.session")
   };
 }
@@ -789,13 +786,7 @@ function IdentityRoute({ me, permissions }: { me: MeResponse | null; permissions
 }
 
 function hasIdentityAdminAccess(me: MeResponse | null) {
-  return ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage"].some((permission) => hasPermission(me, permission));
-}
-
-function PlatformPlaceholderRoute() {
-  const location = useLocation();
-  const module = location.pathname.split("/")[2] as "infrastructure" | "services" | "storage" | "maintenance";
-  return <PlatformComingSoonPage module={module} />;
+  return ["identity.user.manage", "identity.group.manage", "identity.role.manage", "identity.service_account.read", "identity.service_account.manage", "identity.registration.review"].some((permission) => hasPermission(me, permission));
 }
 
 function getUserInitials(name?: string) {

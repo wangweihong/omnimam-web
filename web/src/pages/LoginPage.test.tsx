@@ -2,11 +2,24 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loginUser, registerUser } = vi.hoisted(() => ({ loginUser: vi.fn(), registerUser: vi.fn() }));
+const { loginStart, loginFinish, registerStart, registerFinish, opaqueStartLogin, opaqueFinishLogin, opaqueStartRegistration, opaqueFinishRegistration } = vi.hoisted(() => ({
+  loginStart: vi.fn(), loginFinish: vi.fn(), registerStart: vi.fn(), registerFinish: vi.fn(),
+  opaqueStartLogin: vi.fn(), opaqueFinishLogin: vi.fn(), opaqueStartRegistration: vi.fn(), opaqueFinishRegistration: vi.fn()
+}));
 
 vi.mock("../shared/api/generated/identity-client", () => ({
-  login_user: loginUser,
-  register_user: registerUser
+  login_start: loginStart,
+  login_finish: loginFinish,
+  register_start: registerStart,
+  register_finish: registerFinish
+}));
+
+vi.mock("../shared/auth/opaque", () => ({
+  startLogin: opaqueStartLogin,
+  finishLogin: opaqueFinishLogin,
+  startRegistration: opaqueStartRegistration,
+  finishRegistration: opaqueFinishRegistration,
+  clearState: vi.fn()
 }));
 
 import { ThemeProvider } from "../components/theme-provider";
@@ -18,14 +31,14 @@ import { LoginPage } from "./LoginPage";
 
 afterEach(cleanup);
 
-function renderLoginPage() {
+function renderLoginPage(onAuthenticated?: () => void) {
   return render(
     <ThemeProvider defaultTheme="light" storageKey="login-page-test-theme">
       <LanguageProvider>
         <ToastProvider>
           <TooltipProvider>
             <MemoryRouter>
-              <LoginPage />
+              <LoginPage onAuthenticated={onAuthenticated} />
             </MemoryRouter>
           </TooltipProvider>
         </ToastProvider>
@@ -38,9 +51,21 @@ describe("LoginPage request errors", () => {
   beforeEach(async () => {
     await i18nReady;
     await setLanguagePreference("zh-CN");
-    loginUser.mockReset();
-    registerUser.mockReset();
-    loginUser.mockRejectedValue({
+    loginStart.mockReset();
+    loginFinish.mockReset();
+    registerStart.mockReset();
+    registerFinish.mockReset();
+    opaqueStartLogin.mockReset();
+    opaqueFinishLogin.mockReset();
+    opaqueStartRegistration.mockReset();
+    opaqueFinishRegistration.mockReset();
+    registerStart.mockResolvedValue({ exchange_id: "exchange-1", registration_response: "registration-response" });
+    registerStart.mockResolvedValue({ exchange_id: "exchange-1", registration_response: "registration-response" });
+    opaqueStartLogin.mockResolvedValue({ state: { value: "login-state" }, ke1: "ke1" });
+    opaqueFinishLogin.mockResolvedValue({ finishLoginRequest: "ke3" });
+    opaqueStartRegistration.mockResolvedValue({ state: { value: "registration-state" }, registrationRequest: "registration-request" });
+    opaqueFinishRegistration.mockResolvedValue({ registrationRecord: "registration-record" });
+    loginStart.mockRejectedValue({
       code: "ERR_IDENTITY_INVALID_CREDENTIALS",
       message: "server fallback",
       messages: {
@@ -69,7 +94,7 @@ describe("LoginPage request errors", () => {
   });
 
   it("uses the released Chinese error copy when the backend fallback is English", async () => {
-    loginUser.mockRejectedValue({
+    loginStart.mockRejectedValue({
       code: "ERR_IDENTITY_INVALID_CREDENTIALS",
       value: 220200,
       message: "The username or password is invalid."
@@ -88,7 +113,13 @@ describe("LoginPage registration password policy", () => {
   beforeEach(async () => {
     await i18nReady;
     await setLanguagePreference("zh-CN");
-    registerUser.mockReset();
+    registerStart.mockReset();
+    registerFinish.mockReset();
+    opaqueStartRegistration.mockReset();
+    opaqueFinishRegistration.mockReset();
+    registerStart.mockResolvedValue({ exchange_id: "exchange-1", registration_response: "registration-response" });
+    opaqueStartRegistration.mockResolvedValue({ state: { value: "registration-state" }, registrationRequest: "registration-request" });
+    opaqueFinishRegistration.mockResolvedValue({ registrationRecord: "registration-record" });
   });
 
   afterEach(async () => {
@@ -117,11 +148,11 @@ describe("LoginPage registration password policy", () => {
     fireEvent.click(screen.getByRole("button", { name: "创建个人账号" }));
 
     expect(await screen.findByText("至少 8 位，且包含小写字母和数字")).toBeInTheDocument();
-    expect(registerUser).not.toHaveBeenCalled();
+    expect(registerStart).not.toHaveBeenCalled();
   });
 
   it("localizes a backend password policy error", async () => {
-    registerUser.mockRejectedValue({
+    registerStart.mockRejectedValue({
       code: "ERR_IDENTITY_PASSWORD_POLICY_FAILED",
       value: 220209,
       message: "The password does not satisfy the active security policy."
@@ -139,7 +170,7 @@ describe("LoginPage registration password policy", () => {
   });
 
   it("hides display name and submits the username as display_name", async () => {
-    registerUser.mockResolvedValue({
+    registerFinish.mockResolvedValue({
       access_token: "access-token",
       refresh_token: "refresh-token",
       expires_in: 3600,
@@ -156,11 +187,35 @@ describe("LoginPage registration password policy", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "创建个人账号" }));
 
-    await waitFor(() => expect(registerUser).toHaveBeenCalledWith({
-      username: "demo-user",
-      email: "demo@example.com",
-      password: "password1",
-      display_name: "demo-user"
+    await waitFor(() => expect(registerStart).toHaveBeenCalledWith({
+      username: "demo-user", email: "demo@example.com", display_name: "demo-user", registration_request: "registration-request"
     }));
+  });
+
+  it("keeps a pending registration unauthenticated", async () => {
+    await setLanguagePreference("en-US");
+    localStorage.removeItem("omnimam-auth-session");
+    sessionStorage.removeItem("omnimam-auth-session");
+    registerFinish.mockResolvedValue({
+      registration_application_id: "registration-1",
+      user_id: "user-1",
+      status: "PENDING",
+      submitted_at: "2026-08-03T00:00:00Z"
+    });
+    const onAuthenticated = vi.fn();
+    renderLoginPage(onAuthenticated);
+    fireEvent.click(screen.getByRole("tab", { name: "Register" }));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "pending-user" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pending@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password1" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "password1" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    const pendingMessages = await screen.findAllByText("Registration submitted and pending administrator approval.");
+    expect(pendingMessages.length).toBeGreaterThan(0);
+    expect(onAuthenticated).not.toHaveBeenCalled();
+    expect(localStorage.getItem("omnimam-auth-session")).toBeNull();
+    expect(sessionStorage.getItem("omnimam-auth-session")).toBeNull();
   });
 });

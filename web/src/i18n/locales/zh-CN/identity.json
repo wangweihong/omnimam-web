@@ -12,7 +12,7 @@
     "loginTitle": "登录 OmniMAM",
     "loginDesc": "使用平台账号进入你的创作工作台。",
     "registerTitle": "创建个人账号",
-    "registerDesc": "注册后直接获得个人工作空间与基础 USER 角色。",
+    "registerDesc": "提交个人账号注册申请，管理员审批通过后方可访问平台。",
     "loginTab": "登录",
     "registerTab": "注册",
     "identity": "用户名或邮箱",
@@ -31,6 +31,7 @@
     "recoveryDisabled": "当前版本不提供邮件找回，请联系平台管理员重置。",
     "loginSuccess": "登录成功，已创建安全会话",
     "registerSuccess": "注册成功，已创建安全会话",
+    "registrationPending": "注册申请已提交，正在等待管理员审批。",
     "invalid": "请输入完整的登录信息",
     "registerInvalid": "请填写用户名、邮箱和密码",
     "passwordMismatch": "两次输入的密码不一致",
@@ -51,6 +52,7 @@
     "roles": "角色与权限",
     "permissions": "权限目录",
     "serviceAccounts": "服务账号",
+    "registrationApplications": "注册申请",
     "sessions": "登录会话",
     "profile": "个人资料"
   },
@@ -65,6 +67,8 @@
     "permissionsDesc": "查看系统注册的权限码和风险等级。",
     "serviceAccountsTitle": "服务账号",
     "serviceAccountsDesc": "为 Worker、Agent Runtime 和自动化集成提供独立运行身份。",
+    "registrationApplicationsTitle": "注册申请",
+    "registrationApplicationsDesc": "审核待处理的个人账号注册申请并记录审批决定。",
     "sessionsTitle": "登录会话",
     "sessionsDesc": "查看当前账号的活动设备并撤销不再使用的会话。",
     "profileTitle": "个人资料",
@@ -89,6 +93,12 @@
     "ownerType": "主体类型",
     "source": "来源",
     "risk": "风险"
+    ,"applicant": "申请人",
+    "attempt": "申请次数",
+    "submittedAt": "提交时间",
+    "decision": "审批结果",
+    "decisionReason": "审批理由",
+    "currentSession": "当前会话"
   },
   "actions": {
     "createUser": "新建用户",
@@ -108,10 +118,14 @@
     "save": "保存",
     "cancel": "取消",
     "view": "查看"
+    ,"approve": "通过",
+    "reject": "驳回"
   },
   "status": {
     "ACTIVE": "有效",
     "PENDING": "待审批",
+    "APPROVED": "已通过",
+    "REJECTED": "已驳回",
     "DISABLED": "已停用",
     "LOCKED": "已锁定",
     "DELETED": "已删除",
@@ -134,10 +148,16 @@
     "credential": "服务账号凭据",
     "credentialOnce": "完整凭据只在本次创建或轮换成功后显示一次。",
     "credentialCopied": "凭据已复制",
+    "initialPassword": "初始密码",
+    "initialPasswordOnce": "初始密码仅在本次显示，请通过安全渠道交付给用户。",
+    "rejectRegistration": "驳回注册申请",
     "confirmDisable": "确认停用该账号？",
     "confirmDelete": "确认删除该用户？",
     "confirmRevoke": "确认撤销该会话？",
     "confirmLogoutAll": "确认撤销其他所有会话？"
+  },
+  "validation": {
+    "rejectionReasonRequired": "请输入驳回理由"
   },
   "profile": {
     "displayName": "显示名称",
@@ -161,7 +181,9 @@
     "deleted": "用户已删除",
     "revoked": "会话已撤销",
     "loggedOutAll": "其他会话已撤销",
-    "rotated": "凭据已轮换"
+    "rotated": "凭据已轮换",
+    "registrationApproved": "注册申请已通过",
+    "registrationRejected": "注册申请已驳回"
   },
   "empty": "暂无符合条件的记录",
   "credentialValue": "凭据"
