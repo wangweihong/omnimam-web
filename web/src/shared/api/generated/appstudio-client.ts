@@ -67,21 +67,10 @@ export interface StudioReleaseSummary {
 export interface StudioApplication {
   id: string;
   name: string;
-  description: string;
-  owner_user_id: string;
-  status: "CREATING" | "READY" | "ERROR" | "ARCHIVED";
-  status_reason_code?: string | null;
-  technology_profile: string;
-  runtime_profile: string;
-  source_repository_id?: string;
-  default_workspace_id: string;
-  default_workspace: StudioWorkspaceSummary;
-  current_production_release_id?: string | null;
-  current_production_release?: StudioReleaseSummary | null;
-  current_preview_release_id?: string | null;
-  current_preview_release?: StudioReleaseSummary | null;
-  archived_at?: string | null;
-  resource_version: number;
+  description?: string;
+  status: "CREATING" | "READY" | "ARCHIVED" | "ERROR";
+  workspace_id: string;
+  current_version_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -111,26 +100,11 @@ export interface StudioPreviewRuntimeSummary {
 
 export interface StudioWorkspace {
   id: string;
-  name: string;
-  description: string;
   studio_application_id: string;
-  studio_application: StudioApplicationSummary;
-  source_repository_id: string;
-  base_snapshot_id?: string | null;
-  base_snapshot?: StudioSourceSnapshotSummary | null;
   current_revision: number;
-  preview_runtime_id?: string | null;
-  preview_runtime?: StudioPreviewRuntimeSummary | null;
-  status: "initializing" | "ready" | "modifying" | "previewing" | "conflicted" | "locked" | "archived";
-  status_reason_code?: string | null;
-  resource_version: number;
+  status: "CREATING" | "READY" | "ARCHIVED" | "ERROR";
   created_at: string;
   updated_at: string;
-}
-
-export interface StudioWorkspaceListResponse {
-  total: number;
-  items: StudioWorkspace[];
 }
 
 export interface StudioSourceFile {
@@ -542,17 +516,8 @@ export interface ArchiveStudioApplicationParams {
   studio_application_id: string;
 }
 
-export interface ListStudioWorkspacesParams {
+export interface GetStudioApplicationWorkspaceParams {
   studio_application_id: string;
-  page_num?: number;
-  page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  statuses?: string;
 }
 
 export interface GetStudioWorkspaceParams {
@@ -748,8 +713,8 @@ export async function archive_studio_application(params: ArchiveStudioApplicatio
   return apiClient.post<StudioApplication | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/archive", undefined, { ...options });
 }
 
-export async function list_studio_workspaces(params: ListStudioWorkspacesParams, options: RequestOptions = {}): Promise<StudioWorkspaceListResponse | ErrorResponse> {
-  return apiClient.get<StudioWorkspaceListResponse | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/workspaces", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","statuses"]) });
+export async function get_studio_application_workspace(params: GetStudioApplicationWorkspaceParams, options: RequestOptions = {}): Promise<StudioWorkspace | ErrorResponse> {
+  return apiClient.get<StudioWorkspace | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/workspaces", { ...options });
 }
 
 export async function get_studio_workspace(params: GetStudioWorkspaceParams, options: RequestOptions = {}): Promise<StudioWorkspace | ErrorResponse> {

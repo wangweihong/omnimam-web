@@ -61,12 +61,12 @@ import {
   create_studio_application,
   create_studio_source_snapshot,
   get_studio_application,
+  get_studio_application_workspace,
   get_studio_preview_runtime,
   list_studio_applications,
   list_studio_application_versions,
   list_studio_builds,
   list_studio_releases,
-  list_studio_workspaces,
   run_studio_preview_check,
   update_studio_application,
   type ErrorResponse as AppStudioErrorResponse,
@@ -182,9 +182,7 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
   });
   const providers = providerQuery.data?.items ?? [];
   const agents = agentQuery.data?.items ?? [];
-  const applications = applicationQuery.data?.items ?? [];
   const activeAgentRuntimes = agents.filter((agent) => agent.current_runtime && agent.current_runtime.state !== "DELETED").length;
-  const studioRuntimes = applications.filter((application) => application.current_preview_release || application.current_production_release).length;
   const unavailableProviders = providers.filter((provider) => provider.status === "UNAVAILABLE" || provider.status === "DEGRADED").length;
   const error = providerQuery.error ?? agentQuery.error ?? applicationQuery.error;
 
@@ -198,7 +196,7 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
         metrics={[
           { label: translate("metrics.providers", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(providerQuery.data?.total) : "-" },
           { label: translate("metrics.agents", {}, "infrastructure"), value: permissions.canReadAgents ? formatNumber(activeAgentRuntimes) : "-" },
-          { label: translate("metrics.studio", {}, "infrastructure"), value: permissions.canReadStudioApplications ? formatNumber(studioRuntimes) : "-" },
+          { label: translate("metrics.studio", {}, "infrastructure"), value: "-" },
           { label: translate("metrics.alerts", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(unavailableProviders) : "-" },
         ]}
       />}
@@ -549,8 +547,6 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   });
   const applications = applicationQuery.data?.items ?? [];
   const ready = applications.filter((application) => application.status === "READY").length;
-  const previews = applications.filter((application) => application.current_preview_release?.status === "ready").length;
-  const published = applications.filter((application) => application.current_production_release?.status === "ready").length;
 
   return (
     <section className={`${styles.root} ${styles.appstudio}`}>
@@ -564,8 +560,8 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
         metrics={[
           { label: translate("metrics.projects", {}, "appstudio"), value: formatNumber(applicationQuery.data?.total) },
           { label: translate("metrics.ready", {}, "appstudio"), value: formatNumber(ready) },
-          { label: translate("metrics.preview", {}, "appstudio"), value: formatNumber(previews) },
-          { label: translate("metrics.published", {}, "appstudio"), value: formatNumber(published) },
+          { label: translate("metrics.preview", {}, "appstudio"), value: "-" },
+          { label: translate("metrics.published", {}, "appstudio"), value: "-" },
         ]}
       />
       <ListPage
@@ -584,9 +580,9 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
               <span className={styles.resourceIcon}><Braces /></span>
               <StatusBadge value={application.status} />
               <strong>{application.name}</strong>
-              <p>{application.description || application.technology_profile}</p>
-              <div className={styles.tagRow}><span>{application.technology_profile}</span><span>{application.runtime_profile}</span>{application.current_production_release ? <span>production</span> : null}</div>
-              <small>{application.default_workspace.name} · {formatDateTime(application.updated_at)}</small>
+              <p>{application.description || "-"}</p>
+              <div className={styles.tagRow}><span>{application.workspace_id}</span>{application.current_version_id ? <span>{application.current_version_id}</span> : null}</div>
+              <small>{formatDateTime(application.updated_at)}</small>
             </button>)}
           </div>
         ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
@@ -619,7 +615,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const workspaceQuery = useQuery({
     queryKey: queryKeys.appStudio.workspaces(studioApplicationId, { detail: true }),
     enabled: Boolean(studioApplicationId) && permissions.canReadStudioWorkspaces,
-    queryFn: async () => unwrapAppStudio(await list_studio_workspaces({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
+    queryFn: async () => unwrapAppStudio(await get_studio_application_workspace({ studio_application_id: studioApplicationId })),
   });
   const buildQuery = useQuery({
     queryKey: queryKeys.appStudio.builds(studioApplicationId, { detail: true }),
@@ -637,7 +633,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryFn: async () => unwrapAppStudio(await list_studio_application_versions({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const application = applicationQuery.data;
-  const workspace = workspaceQuery.data?.items.find((item) => item.id === application?.default_workspace_id) ?? workspaceQuery.data?.items[0];
+  const workspace = workspaceQuery.data;
   const previewQuery = useQuery({
     queryKey: queryKeys.appStudio.preview(workspace?.id ?? ""),
     enabled: Boolean(workspace?.id) && permissions.canOperatePreview,
@@ -684,7 +680,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   return (
     <section className={`${styles.root} ${styles.appstudio}`}>
       <DomainHero
-        eyebrow={`${application.technology_profile} · ${application.runtime_profile}`}
+        eyebrow="AppStudio"
         title={application.name}
         description={application.description || translate("hero.description", {}, "appstudio")}
         metrics={[
@@ -703,17 +699,17 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         <Card>
           <CardHeader><CardTitle>{translate("sections.workspace", {}, "appstudio")}</CardTitle><CardDescription>{translate("sections.workspaceDesc", {}, "appstudio")}</CardDescription></CardHeader>
           <CardContent className={styles.detailList}>
-            <Detail label={translate("fields.workspace", {}, "appstudio")} value={workspace?.name ?? application.default_workspace.name} />
-            <Detail label={translate("fields.revision", {}, "appstudio")} value={workspace?.current_revision ?? application.default_workspace.current_revision ?? "-"} />
-            <Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={workspace?.status ?? application.default_workspace.status} />} />
+            <Detail label={translate("fields.workspace", {}, "appstudio")} value={workspace?.id ?? application.workspace_id} />
+            <Detail label={translate("fields.revision", {}, "appstudio")} value={workspace?.current_revision ?? "-"} />
+            <Detail label={translate("fields.status", {}, "appstudio")} value={workspace ? <StatusBadge value={workspace.status} /> : "-"} />
             <Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(workspace?.updated_at ?? application.updated_at)} />
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle><CardDescription>{translate("sections.workspaceDesc", {}, "appstudio")}</CardDescription></CardHeader>
           <CardContent className={styles.detailList}>
-            <Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? workspace?.preview_runtime?.status ?? "stopped"} />} />
-            <Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.workspace_revision ?? workspace?.preview_runtime?.workspace_revision ?? "-"} />
+            <Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "stopped"} />} />
+            <Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.workspace_revision ?? "-"} />
             <Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(preview?.updated_at)} />
             <Detail label={translate("actions.openEndpoint", {}, "appstudio")} value={preview?.endpoint?.url ? <Button asChild size="table" variant="link"><a href={preview.endpoint.url} target="_blank" rel="noreferrer"><ExternalLink />{preview.endpoint.url}</a></Button> : "-"} />
           </CardContent>
@@ -779,7 +775,7 @@ function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpe
               <Controller control={form.control} name="provider" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hermes">Hermes</SelectItem><SelectItem value="opencode">OpenCode</SelectItem></SelectContent></Select>} />
             </FormField>
             {kind === "coding" ? <FormField label={translate("fields.workspace", {}, "agent")} required error={form.formState.errors.studio_workspace_id?.message}>
-              <Button className={styles.resourcePickerButton} type="button" variant="outline" onClick={() => setWorkspaceSelectorOpen(true)}><FolderCode />{selectedWorkspace?.name || translate("actions.select")}</Button>
+              <Button className={styles.resourcePickerButton} type="button" variant="outline" onClick={() => setWorkspaceSelectorOpen(true)}><FolderCode />{selectedWorkspace?.id || translate("actions.select")}</Button>
             </FormField> : null}
             <div className={styles.fullWidth}><FormField label={translate("fields.description", {}, "agent")}><Textarea {...form.register("description")} /></FormField></div>
             <div className={styles.fullWidth}><FormField label={translate("fields.systemPrompt", {}, "agent")}><Textarea {...form.register("system_prompt")} /></FormField></div>
@@ -802,10 +798,10 @@ function StudioWorkspaceSelectorDialog({ open, onOpenChange, onSelect }: { open:
   const workspaceQuery = useQuery({
     queryKey: queryKeys.appStudio.workspaces(application?.id ?? "", { selector: true }),
     enabled: open && Boolean(application),
-    queryFn: async () => unwrapAppStudio(await list_studio_workspaces({ studio_application_id: application?.id ?? "", page_num: 0, page_size: 100, statuses: "ready,previewing,modifying" })),
+    queryFn: async () => unwrapAppStudio(await get_studio_application_workspace({ studio_application_id: application?.id ?? "" })),
   });
   const applications = applicationQuery.data?.items ?? [];
-  const workspaces = workspaceQuery.data?.items ?? [];
+  const workspaces = workspaceQuery.data ? [workspaceQuery.data] : [];
   return <Dialog open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) setApplication(null); }}>
     <DialogContent className={styles.selectorDialog}>
       <DialogHeader><DialogTitle>{translate("fields.workspace", {}, "agent")}</DialogTitle></DialogHeader>
@@ -836,10 +832,10 @@ function SessionFormDialog({ agent, open, onOpenChange, onSaved }: { agent: Agen
 
 function AppEditDialog({ application, open, onOpenChange, onSaved }: { application: StudioApplication; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const toast = useToast();
-  const form = useForm<z.infer<typeof appEditSchema>>({ resolver: zodResolver(appEditSchema), values: { name: application.name, description: application.description } });
+  const form = useForm<z.infer<typeof appEditSchema>>({ resolver: zodResolver(appEditSchema), values: { name: application.name, description: application.description ?? "" } });
   async function submit(values: z.infer<typeof appEditSchema>) {
     try {
-      unwrapAppStudio(await update_studio_application({ studio_application_id: application.id }, { name: values.name, description: values.description, resource_version: application.resource_version }));
+      unwrapAppStudio(await update_studio_application({ studio_application_id: application.id }, { name: values.name, description: values.description }));
       toast.success(translate("toast.updated", {}, "appstudio"));
       onSaved();
     } catch (error) {
@@ -942,7 +938,7 @@ function selectorApplicationColumns(): DataTableColumn<StudioApplication>[] {
 
 function selectorWorkspaceColumns(): DataTableColumn<StudioWorkspace>[] {
   return [
-    { id: "name", header: translate("fields.workspace", {}, "agent"), width: "minmax(220px, 1.5fr)", render: (item) => <strong>{item.name}</strong> },
+    { id: "name", header: translate("fields.workspace", {}, "agent"), width: "minmax(220px, 1.5fr)", render: (item) => <strong>{item.id}</strong> },
     { id: "revision", header: translate("fields.revision", {}, "appstudio"), width: "100px", render: (item) => item.current_revision },
     { id: "status", header: translate("fields.status", {}, "appstudio"), width: "130px", render: (item) => <StatusBadge value={item.status} /> },
   ];
