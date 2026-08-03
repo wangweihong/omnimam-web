@@ -56,6 +56,13 @@ describe("style ownership", () => {
     expect(legacy).not.toMatch(/\.collection-(?:asset-list-columns|grid-sort-header|grid-select-all)\b/)
   })
 
+  it("keeps the error toast surface theme-aware", () => {
+    const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
+
+    expect(legacy).toMatch(/\.app-toast\.error\s*\{[^}]*border-color:\s*var\(--color-destructive-border\)/s)
+    expect(legacy).toMatch(/\.app-toast\.error\s*\{[^}]*background:\s*var\(--color-destructive-soft\)/s)
+  })
+
   it("uses project-owned class names for the shared legacy list contract", () => {
     const legacy = readFileSync(join(stylesRoot, "legacy", "components.css"), "utf8")
 
