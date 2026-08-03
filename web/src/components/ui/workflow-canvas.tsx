@@ -246,11 +246,11 @@ export function NodeConfigInspector({
 }) {
   const form = useForm<ConfigValues>({
     resolver: zodResolver(configFormSchema),
-    defaultValues: { config: node.config },
+    defaultValues: { config: asRecord(node.config) },
   });
 
   useEffect(() => {
-    form.reset({ config: node.config });
+    form.reset({ config: asRecord(node.config) });
   }, [form, node.config, node.node_id]);
 
   const schema = asRecord(definition?.config_schema);
@@ -259,7 +259,7 @@ export function NodeConfigInspector({
   const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
 
   function update(key: string, value: unknown) {
-    const next = { ...form.getValues("config"), [key]: value };
+    const next = { ...asRecord(form.getValues("config")), [key]: value };
     form.setValue("config", next, { shouldDirty: true, shouldValidate: true });
     onChange(next);
   }
@@ -281,7 +281,7 @@ export function NodeConfigInspector({
             render={({ field }) => renderConfigControl({
               id: `workflow-config-${node.node_id}-${key}`,
               property,
-              value: field.value[key] ?? property.default,
+              value: asRecord(field.value)[key] ?? property.default,
               disabled,
               onChange: (value) => update(key, value),
             })}
@@ -295,11 +295,11 @@ export function NodeConfigInspector({
 
 function WorkflowCanvasNodeCard({ data, selected }: NodeProps<WorkflowCanvasNode>) {
   const definition = data.definition;
-  const inputs = definition?.ports.filter((port) => port.direction === "input") || [];
-  const outputs = definition?.ports.filter((port) => port.direction === "output") || [];
+  const inputs = definition?.ports?.filter((port) => port.direction === "input") || [];
+  const outputs = definition?.ports?.filter((port) => port.direction === "output") || [];
   const Icon = nodeKindIcon(definition?.node_kind);
   const preview = data.outputs?.find((output) => output.previewRef);
-  const configEntries = Object.entries(data.instance.config).slice(0, 3);
+  const configEntries = Object.entries(asRecord(data.instance.config)).slice(0, 3);
   return (
     <article
       className={styles.nodeCard}

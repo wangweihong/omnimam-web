@@ -23,9 +23,17 @@ function toFormData(value: object): FormData {
 
 export interface ErrorResponse {
   code: string;
-  value: string;
-  message?: string;
-  details?: Record<string, unknown>;
+  value: number;
+  message: string;
+  messages: Record<string, unknown>;
+  detail?: string | null;
+  causes?: Record<string, unknown>[];
+  retryable: boolean;
+  data?: Record<string, unknown>;
+}
+
+export interface UnexpectedErrorResponse {
+  message: string;
 }
 
 export interface PlatformOverview {
@@ -51,7 +59,18 @@ export interface PlatformAuditLogSummary {
   target_type?: string | null;
   target_id?: string | null;
   result: "SUCCESS" | "FAILED" | "DENIED";
+  occurred_at: string;
   created_at: string;
+}
+
+export interface PasswordPolicy {
+  min_length: number;
+  max_length: number;
+  require_uppercase: boolean;
+  require_lowercase: boolean;
+  require_digit: boolean;
+  require_special_character: boolean;
+  disallow_username: boolean;
 }
 
 export interface PasswordHashPolicy {
@@ -64,13 +83,19 @@ export interface PasswordHashPolicy {
   salt_bytes: number;
 }
 
+export interface LoginFailurePolicy {
+  max_failed_attempts: number;
+  failure_window_seconds: number;
+  lockout_duration_seconds: number;
+}
+
 export interface SystemAuthConfig {
-  id: string;
+  id: "default";
   registration_mode: "OPEN" | "ADMIN_APPROVAL";
   allow_registration: boolean;
-  password_policy: Record<string, unknown>;
+  password_policy: PasswordPolicy;
   password_hash_policy: PasswordHashPolicy;
-  login_failure_policy: Record<string, unknown>;
+  login_failure_policy: LoginFailurePolicy;
   online_presence_window_seconds: number;
   access_token_lifetime: number;
   refresh_token_lifetime: number;
@@ -80,8 +105,8 @@ export interface SystemAuthConfig {
 
 export interface SystemAuthConfigReplaceRequest {
   registration_mode: "OPEN" | "ADMIN_APPROVAL";
-  password_policy: Record<string, unknown>;
-  login_failure_policy: Record<string, unknown>;
+  password_policy: PasswordPolicy;
+  login_failure_policy: LoginFailurePolicy;
   online_presence_window_seconds: number;
   access_token_lifetime: number;
   refresh_token_lifetime: number;
@@ -105,6 +130,7 @@ export interface AuditRecordRequest {
   ip_address?: string | null;
   user_agent?: string | null;
   detail?: Record<string, unknown> | null;
+  occurred_at: string;
   idempotency_key: string;
 }
 
@@ -126,6 +152,8 @@ export interface AuditLog {
   ip_address?: string | null;
   user_agent?: string | null;
   detail?: Record<string, unknown> | null;
+  idempotency_key: string;
+  occurred_at: string;
   created_at: string;
 }
 
@@ -137,12 +165,21 @@ export interface AuditLogListResponse {
 export interface ListPlatformAuditLogsParams {
   page_num?: number;
   page_size?: number;
+  keyword?: string;
+  search_fields?: string;
+  sort_field?: "occurred_at" | "created_at" | "action" | "result" | "source_domain";
+  sort_order?: "asc" | "desc";
   source_domain?: string;
   source_module?: string;
   principal_type?: "USER" | "SERVICE_ACCOUNT" | "ANONYMOUS";
   principal_id?: string;
   action?: string;
+  target_type?: string;
+  target_id?: string;
+  request_id?: string;
   result?: "SUCCESS" | "FAILED" | "DENIED";
+  occurred_after?: string;
+  occurred_before?: string;
   created_after?: string;
   created_before?: string;
 }
@@ -164,7 +201,7 @@ export async function replace_platform_auth_config(body: SystemAuthConfigReplace
 }
 
 export async function list_platform_audit_logs(params: ListPlatformAuditLogsParams = {}, options: RequestOptions = {}): Promise<AuditLogListResponse | ErrorResponse> {
-  return apiClient.get<AuditLogListResponse | ErrorResponse>("/platform/audit-logs", { ...options, query: pickQuery(params, ["page_num","page_size","source_domain","source_module","principal_type","principal_id","action","result","created_after","created_before"]) });
+  return apiClient.get<AuditLogListResponse | ErrorResponse>("/platform/audit-logs", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","source_domain","source_module","principal_type","principal_id","action","target_type","target_id","request_id","result","occurred_after","occurred_before","created_after","created_before"]) });
 }
 
 export async function get_platform_audit_log(params: GetPlatformAuditLogParams, options: RequestOptions = {}): Promise<AuditLog | ErrorResponse> {

@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniMAM Platform Management Demo</title>
+<style>
+:root{
+  --bg:#f3f1eb;
+  --surface:rgba(255,255,255,.84);
+  --surface-strong:#fff;
+  --surface-soft:#ece9e1;
+  --sidebar:#171914;
+  --text:#191b17;
+  --muted:#74766f;
+  --line:rgba(25,27,23,.10);
+  --accent:#7fe27a;
+  --accent-strong:#4fb95d;
+  --accent-soft:rgba(127,226,122,.16);
+  --blue:#6da7ff;
+  --purple:#a48bff;
+  --warning:#f5b94c;
+  --danger:#f16d6d;
+  --success:#4fb95d;
+  --radius-xl:28px;
+  --radius-lg:20px;
+  --radius-md:14px;
+  --shadow:0 18px 50px rgba(31,35,28,.09);
+}
+html[data-theme=dark]{
+  --bg:#10120f;
+  --surface:rgba(28,31,26,.90);
+  --surface-strong:#242820;
+  --surface-soft:#191c17;
+  --text:#f0f3eb;
+  --muted:#969c92;
+  --line:rgba(255,255,255,.09);
+  --accent-soft:rgba(127,226,122,.13);
+  --shadow:0 18px 55px rgba(0,0,0,.30);
+}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0}
+body{
+  color:var(--text);
+  background:
+    radial-gradient(circle at 84% 0%,rgba(127,226,122,.16),transparent 30%),
+    radial-gradient(circle at 14% 100%,rgba(109,167,255,.12),transparent 28%),
+    var(--bg);
+  font-family:Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{min-height:100vh;display:grid;grid-template-columns:278px minmax(0,1fr)}
+.sidebar{
+  position:sticky;top:0;height:100vh;padding:20px 16px;display:flex;flex-direction:column;color:#f2f4ec;
+  background:linear-gradient(160deg,rgba(127,226,122,.08),transparent 34%),var(--sidebar);
+  border-right:1px solid rgba(255,255,255,.06)
+}
+.brand{height:76px;display:flex;align-items:center;gap:12px;padding:0 8px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-icon{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#0d100b,#313c2d);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}
+.brand-mark{font-size:19px;font-weight:900;letter-spacing:-1px;color:var(--accent)}
+.brand-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.brand-copy strong{font-size:19px;letter-spacing:-.6px}
+.brand-copy span{color:rgba(220,235,216,.62);font-size:10.5px;letter-spacing:.45px}
+.side-head{margin:20px 8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.side-title{color:rgba(242,244,236,.42);font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
+.domain-back{border:0;color:rgba(242,244,236,.52);background:transparent;font-size:11px;padding:0}
+.nav{display:grid;gap:7px}
+.nav button{
+  min-height:46px;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;padding:7px 10px;
+  border:0;border-radius:14px;color:rgba(242,244,236,.66);background:transparent;text-align:left
+}
+.nav button:hover{background:rgba(255,255,255,.045);color:#fff}
+.nav button.active{color:#f6f8f1;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.04) inset}
+.nav .ico{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:#11130f;background:var(--accent);font-size:13px;font-weight:800}
+.nav button.placeholder .ico{color:#aeb3aa;background:rgba(255,255,255,.09)}
+.nav strong{display:block;font-size:12px}.nav small{display:block;margin-top:3px;color:rgba(242,244,236,.38);font-size:10px}
+.nav .tag{font-size:9px;color:#a7ada3}
+.side-note{margin-top:auto;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);color:rgba(242,244,236,.48);font-size:11px;line-height:1.7}
+.main{min-width:0;padding:18px 22px 40px}
+.topbar{height:64px;display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+.crumb{color:var(--muted);font-size:12px}.crumb strong{color:var(--text)}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quick-links{display:flex;align-items:center;gap:6px;margin-right:6px}
+.quick-link{height:36px;padding:0 11px;border:1px solid var(--line);border-radius:11px;color:var(--muted);background:var(--surface);font-size:11px;font-weight:620}
+.quick-link:hover{color:var(--text);border-color:rgba(79,185,93,.32)}
+.btn{height:38px;padding:0 13px;border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--surface-strong);font-size:12px;font-weight:650}
+.btn:hover{border-color:rgba(79,185,93,.35)}
+.btn.primary{color:#10120f;background:var(--accent);border-color:transparent}
+.btn.danger{color:#b84545;border-color:rgba(241,109,109,.24);background:rgba(241,109,109,.07)}
+.hero{position:relative;overflow:hidden;padding:27px 30px;border-radius:var(--radius-xl);color:white;background:linear-gradient(120deg,rgba(17,19,15,.98),rgba(35,40,31,.91));box-shadow:var(--shadow)}
+.hero::after{content:"";position:absolute;right:-70px;top:-105px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(127,226,122,.34),transparent 68%)}
+.hero small{position:relative;z-index:1;color:rgba(255,255,255,.6);font-size:11px;letter-spacing:.8px}
+.hero h1{position:relative;z-index:1;margin:13px 0 9px;font-size:35px;letter-spacing:-1.1px}
+.hero p{position:relative;z-index:1;max-width:850px;margin:0;color:rgba(255,255,255,.58);font-size:13px;line-height:1.75}
+.page{display:none;margin-top:22px}.page.active{display:block}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:12px}
+.section-head h2{margin:0;font-size:20px;letter-spacing:-.4px}.section-head p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.panel{overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);box-shadow:0 12px 34px rgba(31,35,28,.055);backdrop-filter:blur(14px)}
+.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.metric{padding:17px;border:1px solid var(--line);border-radius:17px;background:var(--surface)}
+.metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.metric-label{color:var(--muted);font-size:11px}.metric-icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--surface-soft)}
+.metric-value{margin-top:12px;font-size:28px;font-weight:760;letter-spacing:-1px}.metric-foot{margin-top:7px;color:var(--muted);font-size:10px}
+.metric-foot b{color:var(--success)}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,.8fr);gap:14px;margin-top:14px}
+.panel-head{min-height:62px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.panel-head strong{font-size:14px}.panel-head small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+.panel-body{padding:16px}
+.platform-card{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.platform-title{display:flex;align-items:center;gap:12px}
+.platform-logo{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:#10120f;background:var(--accent);font-weight:900}
+.platform-title h3{margin:0 0 5px;font-size:16px}.platform-title p{margin:0;color:var(--muted);font-size:11px}
+.platform-meta{display:grid;grid-template-columns:repeat(3,minmax(120px,1fr));gap:10px;margin-top:15px}
+.meta-box{padding:12px;border-radius:13px;background:var(--surface-soft)}
+.meta-box span{display:block;color:var(--muted);font-size:10px}.meta-box strong{display:block;margin-top:5px;font-size:12px}
+.health{display:flex;align-items:center;gap:8px;color:var(--success);font-size:11px;font-weight:700}.dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 5px rgba(79,185,93,.12)}
+.task-bars{display:grid;gap:12px}
+.task-row{display:grid;grid-template-columns:92px 1fr 44px;align-items:center;gap:10px}
+.task-row span,.task-row b{font-size:11px}.task-row b{text-align:right}
+.bar{height:8px;border-radius:999px;background:var(--surface-soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.activity-list{display:grid}
+.activity{display:grid;grid-template-columns:34px 1fr auto;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.activity:last-child{border-bottom:0}.activity-icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--surface-soft);font-size:12px}.activity strong{font-size:11px}.activity p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45}.activity time{color:var(--muted);font-size:10px;white-space:nowrap}
+.notice{padding:12px;border:1px solid rgba(245,185,76,.22);border-radius:14px;background:rgba(245,185,76,.08);color:#946812;font-size:11px;line-height:1.65}
+html[data-theme=dark] .notice{color:#e4bb65}
+.settings-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px}
+.settings-nav{padding:10px}
+.settings-nav button{width:100%;min-height:42px;padding:0 12px;border:0;border-radius:11px;color:var(--muted);background:transparent;text-align:left;font-size:11px;font-weight:650}
+.settings-nav button.active{color:var(--text);background:var(--accent-soft)}
+.setting-section{display:none}.setting-section.active{display:block}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field label{display:block;margin-bottom:6px;color:var(--muted);font-size:10px}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:11px;color:var(--text);background:var(--surface-strong);outline:none}
+.field input,.field select{height:39px;padding:0 10px}.field textarea{min-height:94px;padding:10px;resize:vertical}
+.field small{display:block;margin-top:6px;color:var(--muted);font-size:9.5px;line-height:1.45}
+.switch-row{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--surface-strong)}
+.switch-row strong{display:block;font-size:11px}.switch-row small{display:block;margin-top:4px;color:var(--muted);font-size:9.5px}
+.switch{position:relative;width:42px;height:24px;flex:0 0 42px}.switch input{opacity:0;width:0;height:0}.slider{position:absolute;inset:0;border-radius:999px;background:#c5c8c1;transition:.2s}.slider::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 2px 7px rgba(0,0,0,.22);transition:.2s}.switch input:checked+.slider{background:var(--accent-strong)}.switch input:checked+.slider::after{transform:translateX(18px)}
+.form-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.toolbar{padding:12px 14px;border-bottom:1px solid var(--line)}
+.toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.search{position:relative;max-width:520px;flex:1}.search span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}.search input{width:100%;height:38px;padding:0 12px 0 34px;border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--surface-strong);outline:none}
+.filters{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.filters select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:11px;color:var(--text);background:var(--surface-strong);font-size:11px}
+.table-wrap{width:100%;overflow:auto}table{width:100%;min-width:960px;border-collapse:collapse;table-layout:fixed}thead th{height:46px;padding:0 13px;color:var(--text);background:var(--surface-soft);border-bottom:1px solid var(--line);font-size:11px;font-weight:700;text-align:left;white-space:nowrap}tbody td{height:58px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle}tbody tr:hover{background:rgba(127,226,122,.05)}
+.status{height:23px;display:inline-flex;align-items:center;padding:0 8px;border-radius:999px;font-size:9.5px;font-weight:700}.status.active{color:#327b40;background:rgba(127,226,122,.17)}.status.disabled{color:#777;background:var(--surface-soft)}.status.failed{color:#b84545;background:rgba(241,109,109,.14)}.status.warning{color:#9d6e16;background:rgba(245,185,76,.16)}
+.secret{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-size:10px}.resource strong{display:block;font-size:11px}.resource small{display:block;margin-top:3px;color:var(--muted);font-size:9.5px}
+.row-actions{display:flex;justify-content:flex-end;gap:4px}.row-btn{height:30px;padding:0 9px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--surface-strong);font-size:10px;font-weight:650}.row-icon{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--surface-strong)}
+.pager{min-height:56px;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}.pager-right{display:flex;align-items:center;gap:6px}.page-btn{width:31px;height:31px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--surface-strong)}
+.audit-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.audit-box{padding:11px;border-radius:12px;background:var(--surface-soft)}.audit-box span{display:block;color:var(--muted);font-size:9.5px}.audit-box strong{display:block;margin-top:5px;font-size:10.5px;word-break:break-all}.codebox{margin-top:12px;padding:13px;border-radius:13px;color:#d7e4d0;background:#11140f;font:10.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.coming{min-height:440px;display:grid;place-items:center;text-align:center;padding:36px}.coming-icon{width:70px;height:70px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;color:#10120f;background:var(--accent);font-size:25px;font-weight:900}.coming h3{margin:0 0 9px;font-size:19px}.coming p{max-width:520px;margin:0 auto;color:var(--muted);font-size:11px;line-height:1.75}.coming-tags{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:18px}.coming-tags span{padding:7px 10px;border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:10px}
+.modal,.drawer-backdrop{position:fixed;inset:0;z-index:50;display:none;background:rgba(8,10,7,.48);backdrop-filter:blur(5px)}.modal.open,.drawer-backdrop.open{display:grid;place-items:center}.modal-card{width:min(620px,calc(100vw - 28px));max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:22px;background:var(--surface-strong);box-shadow:0 28px 80px rgba(0,0,0,.28)}.modal-head{padding:16px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.modal-head strong{font-size:14px}.close{width:32px;height:32px;border:1px solid var(--line);border-radius:10px;color:var(--text);background:var(--surface-soft)}.modal-body{padding:18px}.modal-actions{padding:14px 18px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line)}
+.drawer-backdrop{place-items:stretch end}.drawer{width:min(520px,92vw);height:100%;overflow:auto;background:var(--surface-strong);box-shadow:-20px 0 60px rgba(0,0,0,.25)}.drawer-head{position:sticky;top:0;z-index:2;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--surface-strong)}.drawer-body{padding:18px}
+.toast{position:fixed;left:50%;bottom:24px;z-index:80;transform:translate(-50%,20px);padding:10px 15px;border-radius:12px;color:white;background:#171914;font-size:11px;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
+html[data-theme=dark] thead th{color:#f0f3eb;background:#1c201a}
+@media(max-width:1180px){.app{grid-template-columns:236px minmax(0,1fr)}.metric-grid{grid-template-columns:repeat(2,1fr)}.overview-grid{grid-template-columns:1fr}.quick-links{display:none}}
+@media(max-width:920px){.app{grid-template-columns:1fr}.sidebar{display:none}.main{padding:14px}.settings-layout{grid-template-columns:1fr}.settings-nav{display:flex;overflow:auto}.settings-nav button{width:auto;white-space:nowrap}.toolbar-row{align-items:flex-start;flex-direction:column}.search{max-width:none;width:100%}.form-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.hero{padding:23px}.hero h1{font-size:29px}.metric-grid{grid-template-columns:1fr}.platform-card{grid-template-columns:1fr}.platform-meta{grid-template-columns:1fr}.topbar{height:auto;align-items:flex-start}.top-actions{justify-content:flex-end}.audit-detail{grid-template-columns:1fr}.pager{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><div class="brand-mark">OM</div></div>
+      <div class="brand-copy"><strong>OmniMAM</strong><span>Creative Intelligence Platform</span></div>
+    </div>
+    <div class="side-head"><span class="side-title" data-i18n="platformManagement">平台管理</span><button class="domain-back">← <span data-i18n="allModules">全部模块</span></button></div>
+    <div class="nav" id="sideNav">
+      <button class="active" data-page="overview"><span class="ico">◉</span><span><strong data-i18n="overview">系统概览</strong><small data-i18n="overviewDesc">平台信息与运行摘要</small></span><span>›</span></button>
+      <button data-page="settings"><span class="ico">⚙</span><span><strong data-i18n="settings">系统配置</strong><small data-i18n="settingsDesc">全局配置与功能开关</small></span><span>›</span></button>
+      <button data-page="credentials"><span class="ico">◆</span><span><strong data-i18n="credentials">安全与凭据</strong><small data-i18n="credentialsDesc">密钥、Token 与外部认证</small></span><span>›</span></button>
+      <button data-page="audit"><span class="ico">≡</span><span><strong data-i18n="audit">审计日志</strong><small data-i18n="auditDesc">管理操作与变更追踪</small></span><span>›</span></button>
+      <button class="placeholder" data-page="infrastructure"><span class="ico">⌘</span><span><strong data-i18n="infrastructure">基础设施</strong><small data-i18n="reservedEntry">保留入口 · 尚未实现</small></span><span class="tag">SOON</span></button>
+      <button class="placeholder" data-page="services"><span class="ico">▦</span><span><strong data-i18n="services">服务与组件</strong><small data-i18n="reservedEntry">保留入口 · 尚未实现</small></span><span class="tag">SOON</span></button>
+      <button class="placeholder" data-page="storage"><span class="ico">▤</span><span><strong data-i18n="storage">存储管理</strong><small data-i18n="reservedEntry">保留入口 · 尚未实现</small></span><span class="tag">SOON</span></button>
+      <button class="placeholder" data-page="maintenance"><span class="ico">✦</span><span><strong data-i18n="maintenance">系统维护</strong><small data-i18n="reservedEntry">保留入口 · 尚未实现</small></span><span class="tag">SOON</span></button>
+    </div>
+    <div class="side-note" data-i18n="sideNote">用户、角色、权限和登录认证统一由 IAM 模块负责；平台管理仅消费 IAM 的身份与权限结果。</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">OmniMAM › <strong id="crumbTitle">平台管理 / 系统概览</strong></div>
+      <div class="top-actions">
+        <div class="quick-links">
+          <button class="quick-link">任务中心</button><button class="quick-link">通知中心</button><button class="quick-link">IAM</button>
+        </div>
+        <button class="btn" id="langButton">EN</button>
+        <button class="btn" id="themeButton">☾ 深色</button>
+        <button class="btn primary" id="globalAction">＋ 新建凭据</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <small>● OMNIMAM DESIGN SYSTEM · PLATFORM ADMINISTRATION</small>
+      <h1 data-i18n="heroTitle">系统级管理，保持边界清晰。</h1>
+      <p data-i18n="heroDesc">平台管理只承载系统概览、全局配置、安全凭据与管理审计；用户与权限归 IAM，其余能力先保留入口，不提前建设空后端。</p>
+    </section>
+
+    <section class="page active" id="overview">
+      <div class="section-head"><div><h2 data-i18n="overview">系统概览</h2><p data-i18n="overviewIntro">聚合现有模块状态，不重复维护第二套运行事实。</p></div><button class="btn" id="refreshOverview">↻ <span data-i18n="refresh">刷新</span></button></div>
+      <div class="metric-grid">
+        <div class="metric"><div class="metric-top"><span class="metric-label" data-i18n="assets">素材数量</span><span class="metric-icon">▧</span></div><div class="metric-value">15,820</div><div class="metric-foot"><b>+6.2%</b> <span data-i18n="vsLastWeek">较上周</span></div></div>
+        <div class="metric"><div class="metric-top"><span class="metric-label" data-i18n="applications">应用数量</span><span class="metric-icon">◫</span></div><div class="metric-value">42</div><div class="metric-foot">36 <span data-i18n="published">已发布</span> · 6 <span data-i18n="draft">草稿</span></div></div>
+        <div class="metric"><div class="metric-top"><span class="metric-label" data-i18n="runningTasks">运行中任务</span><span class="metric-icon">▷</span></div><div class="metric-value">12</div><div class="metric-foot">8 GPU · 4 SaaS</div></div>
+        <div class="metric"><div class="metric-top"><span class="metric-label" data-i18n="unreadNotifications">未读系统通知</span><span class="metric-icon">●</span></div><div class="metric-value">4</div><div class="metric-foot">2 <span data-i18n="needAction">需要处理</span></div></div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="panel">
+          <div class="panel-head"><div><strong data-i18n="platformInfo">平台基本信息</strong><small data-i18n="platformInfoDesc">当前部署与运行摘要</small></div><span class="health"><i class="dot"></i><span data-i18n="healthy">运行正常</span></span></div>
+          <div class="panel-body">
+            <div class="platform-card">
+              <div>
+                <div class="platform-title"><div class="platform-logo">OM</div><div><h3>OmniMAM</h3><p>Creative Intelligence Platform</p></div></div>
+                <div class="platform-meta">
+                  <div class="meta-box"><span data-i18n="version">版本</span><strong>v1.0.0-dev.28</strong></div>
+                  <div class="meta-box"><span data-i18n="environment">环境</span><strong>production</strong></div>
+                  <div class="meta-box"><span data-i18n="deploymentMode">部署模式</span><strong>standalone</strong></div>
+                  <div class="meta-box"><span data-i18n="timezone">系统时区</span><strong>Asia/Shanghai</strong></div>
+                  <div class="meta-box"><span data-i18n="uptime">运行时长</span><strong>16d 08h 42m</strong></div>
+                  <div class="meta-box"><span data-i18n="startedAt">启动时间</span><strong>2026-07-17 05:55</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><strong data-i18n="taskSummary">任务运行摘要</strong><small data-i18n="todayData">今日数据</small></div><button class="btn" style="height:32px" data-i18n="openTaskCenter">打开任务中心</button></div>
+          <div class="panel-body task-bars">
+            <div class="task-row"><span data-i18n="success">成功</span><div class="bar"><i style="width:88%"></i></div><b>286</b></div>
+            <div class="task-row"><span data-i18n="running">运行中</span><div class="bar"><i style="width:42%;background:var(--blue)"></i></div><b>12</b></div>
+            <div class="task-row"><span data-i18n="pending">等待</span><div class="bar"><i style="width:28%;background:var(--warning)"></i></div><b>8</b></div>
+            <div class="task-row"><span data-i18n="failed">失败</span><div class="bar"><i style="width:12%;background:var(--danger)"></i></div><b>7</b></div>
+            <div class="task-row"><span data-i18n="cancelled">取消</span><div class="bar"><i style="width:16%;background:var(--purple)"></i></div><b>13</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="panel">
+          <div class="panel-head"><div><strong data-i18n="recentOps">最近管理操作</strong><small data-i18n="fromAudit">直接来自审计日志</small></div><button class="btn" style="height:32px" data-open-page="audit" data-i18n="viewAll">查看全部</button></div>
+          <div class="panel-body activity-list">
+            <div class="activity"><div class="activity-icon">⚙</div><div><strong>admin 修改任务默认超时时间</strong><p>task.default_timeout_seconds：3600 → 7200</p></div><time>8 分钟前</time></div>
+            <div class="activity"><div class="activity-icon">◆</div><div><strong>admin 更新 OpenAI Production 凭据</strong><p>Secret 已更新，凭据内容未写入审计日志</p></div><time>32 分钟前</time></div>
+            <div class="activity"><div class="activity-icon">●</div><div><strong>operator 验证 Seedance Official 凭据</strong><p>验证成功，响应耗时 486 ms</p></div><time>1 小时前</time></div>
+            <div class="activity"><div class="activity-icon">⚠</div><div><strong>admin 开启维护模式后又关闭</strong><p>持续 4 分钟，用于配置迁移检查</p></div><time>昨天</time></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><strong data-i18n="systemNotice">系统通知摘要</strong><small data-i18n="latestAlerts">最近告警与需要处理事项</small></div></div>
+          <div class="panel-body">
+            <div class="notice">对象存储凭据 <b>MinIO Production</b> 将在 14 天后到期，请尽快完成轮换。</div>
+            <div class="activity-list" style="margin-top:6px">
+              <div class="activity"><div class="activity-icon">!</div><div><strong>任务失败率高于过去 7 日均值</strong><p>今日失败 7 次，主要来自 gpu-worker-01。</p></div><time>18 分钟前</time></div>
+              <div class="activity"><div class="activity-icon">i</div><div><strong>系统配置有 1 项待重启生效</strong><p>notification.delivery.batch_size</p></div><time>3 小时前</time></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="settings">
+      <div class="section-head"><div><h2 data-i18n="settings">系统配置</h2><p data-i18n="settingsIntro">只维护允许在线调整的全局配置，部署级参数仍由环境变量或部署配置管理。</p></div></div>
+      <div class="settings-layout">
+        <div class="panel settings-nav" id="settingsNav">
+          <button class="active" data-setting="basic" data-i18n="basicSettings">基础配置</button>
+          <button data-setting="access" data-i18n="accessSettings">访问配置</button>
+          <button data-setting="asset" data-i18n="assetSettings">素材配置</button>
+          <button data-setting="task" data-i18n="taskSettings">任务配置</button>
+          <button data-setting="notification" data-i18n="notificationSettings">通知配置</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><strong id="settingTitle">基础配置</strong><small data-i18n="registeredOnly">仅展示代码注册表中允许在线修改的配置项</small></div><span class="status active" data-i18n="dynamicEffect">动态生效</span></div>
+          <div class="panel-body">
+            <div class="setting-section active" id="setting-basic">
+              <div class="form-grid">
+                <div class="field"><label>platform.name</label><input value="OmniMAM"><small data-i18n="platformNameHelp">平台显示名称，不影响服务标识。</small></div>
+                <div class="field"><label>platform.default_language</label><select><option>zh-CN</option><option>en-US</option></select><small data-i18n="defaultLanguageHelp">新用户首次进入时使用的默认语言。</small></div>
+                <div class="field"><label>platform.timezone</label><select><option>Asia/Shanghai</option><option>America/Los_Angeles</option><option>UTC</option></select><small data-i18n="timezoneHelp">用于系统展示和周期任务默认时区。</small></div>
+              </div>
+            </div>
+            <div class="setting-section" id="setting-access">
+              <div class="form-grid">
+                <div class="switch-row"><div><strong>access.allow_registration</strong><small data-i18n="registrationHelp">IAM 读取该开关决定是否开放自助注册。</small></div><label class="switch"><input type="checkbox"><span class="slider"></span></label></div>
+                <div class="switch-row"><div><strong>access.maintenance_mode</strong><small data-i18n="maintenanceHelp">开启后限制普通用户写操作，管理员仍可访问。</small></div><label class="switch"><input type="checkbox"><span class="slider"></span></label></div>
+              </div>
+            </div>
+            <div class="setting-section" id="setting-asset">
+              <div class="form-grid">
+                <div class="field"><label>asset.max_upload_size_mb</label><input type="number" value="10240"><small data-i18n="uploadLimitHelp">单文件最大上传容量，最终校验由 Asset Library 执行。</small></div>
+                <div class="field"><label>asset.allowed_file_types</label><input value="image, video, audio, document"><small data-i18n="fileTypesHelp">允许上传的素材大类。</small></div>
+              </div>
+            </div>
+            <div class="setting-section" id="setting-task">
+              <div class="form-grid">
+                <div class="field"><label>task.default_timeout_seconds</label><input type="number" value="7200"><small data-i18n="timeoutHelp">仅作为新任务未显式指定时的默认值。</small></div>
+                <div class="field"><label>task.max_retry_count</label><input type="number" value="3"><small data-i18n="retryHelp">允许范围 0–10。</small></div>
+              </div>
+            </div>
+            <div class="setting-section" id="setting-notification">
+              <div class="form-grid">
+                <div class="switch-row"><div><strong>notification.system_notification_enabled</strong><small data-i18n="systemNotificationHelp">控制 Notification Center 是否生成系统通知。</small></div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+                <div class="switch-row"><div><strong>notification.task_failure_notification_enabled</strong><small data-i18n="taskNotificationHelp">任务失败时生成用户可见通知。</small></div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+              </div>
+            </div>
+            <div class="form-actions"><button class="btn" data-i18n="reset">重置</button><button class="btn primary" id="saveSettings" data-i18n="saveChanges">保存修改</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="credentials">
+      <div class="section-head"><div><h2 data-i18n="credentials">安全与凭据</h2><p data-i18n="credentialIntro">业务对象只保存 credential_id；凭据保存后不可再次读取完整明文。</p></div><button class="btn primary" id="newCredential">＋ <span data-i18n="newCredential">新建凭据</span></button></div>
+      <div class="panel">
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <label class="search"><span>⌕</span><input id="credentialSearch" placeholder="搜索凭据名称、Provider……"></label>
+            <div class="filters"><select id="credentialType"><option value="">全部类型</option><option>API_KEY</option><option>BEARER_TOKEN</option><option>ACCESS_KEY_SECRET</option><option>OAUTH_CLIENT</option></select><select id="credentialStatus"><option value="">全部状态</option><option>ACTIVE</option><option>DISABLED</option></select><button class="btn" id="refreshCredentials">↻ 刷新</button></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <colgroup><col style="width:23%"><col style="width:16%"><col style="width:15%"><col style="width:17%"><col style="width:10%"><col style="width:12%"><col style="width:150px"></colgroup>
+            <thead><tr><th>名称</th><th>类型</th><th>Provider</th><th>凭据掩码</th><th>状态</th><th>更新时间</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody id="credentialBody"></tbody>
+          </table>
+        </div>
+        <div class="pager"><span id="credentialCount">共 5 项</span><div class="pager-right"><button class="page-btn">‹</button><button class="page-btn" style="background:var(--accent)">1</button><button class="page-btn">›</button></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="audit">
+      <div class="section-head"><div><h2 data-i18n="audit">审计日志</h2><p data-i18n="auditIntro">审计日志只追加、只读，不替代任务日志和服务运行日志。</p></div><button class="btn">⇩ <span data-i18n="export">导出</span></button></div>
+      <div class="panel">
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <label class="search"><span>⌕</span><input id="auditSearch" placeholder="搜索操作者、操作、资源 ID、Request ID……"></label>
+            <div class="filters"><select id="auditModule"><option value="">全部模块</option><option>platform_management</option><option>iam</option></select><select id="auditResult"><option value="">全部结果</option><option>SUCCESS</option><option>FAILED</option></select><select><option>最近 7 天</option><option>最近 30 天</option><option>全部时间</option></select></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <colgroup><col style="width:14%"><col style="width:12%"><col style="width:21%"><col style="width:16%"><col style="width:11%"><col style="width:17%"><col style="width:90px"></colgroup>
+            <thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>资源</th><th>结果</th><th>Request ID</th><th style="text-align:right">详情</th></tr></thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+        <div class="pager"><span id="auditCount">第 1–6 项，共 1,284 项</span><div class="pager-right"><button class="page-btn">«</button><button class="page-btn">‹</button><button class="page-btn" style="background:var(--accent)">1</button><button class="page-btn">2</button><button class="page-btn">3</button><button class="page-btn">›</button><button class="page-btn">»</button></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="infrastructure"><div class="panel coming"><div><div class="coming-icon">⌘</div><h3 data-i18n="infrastructure">基础设施</h3><p data-i18n="infrastructureComing">当前只保留入口。后续用于展示 Runtime Provider、计算节点、Docker Host、Kubernetes Cluster 与 Edge Node。</p><div class="coming-tags"><span>Runtime Provider</span><span>Compute Node</span><span>Edge Node</span></div></div></div></section>
+    <section class="page" id="services"><div class="panel coming"><div><div class="coming-icon">▦</div><h3 data-i18n="services">服务与组件</h3><p data-i18n="servicesComing">当前只保留入口。后续用于查看 OmniMAM 核心服务实例、版本、健康状态与日志入口。</p><div class="coming-tags"><span>API Server</span><span>Task Worker</span><span>Agent Service</span></div></div></div></section>
+    <section class="page" id="storage"><div class="panel coming"><div><div class="coming-icon">▤</div><h3 data-i18n="storage">存储管理</h3><p data-i18n="storageComing">当前只保留入口。后续用于管理 Blob Storage Backend、容量、挂载、健康检测与清理策略。</p><div class="coming-tags"><span>Blob Storage</span><span>Runtime Volume</span><span>Health Check</span></div></div></div></section>
+    <section class="page" id="maintenance"><div class="panel coming"><div><div class="coming-icon">✦</div><h3 data-i18n="maintenance">系统维护</h3><p data-i18n="maintenanceComing">当前只保留入口。后续用于数据迁移、缓存清理、备份恢复、升级与诊断信息导出。</p><div class="coming-tags"><span>Migration</span><span>Backup</span><span>Diagnostics</span></div></div></div></section>
+  </main>
+</div>
+
+<div class="modal" id="credentialModal">
+  <div class="modal-card">
+    <div class="modal-head"><strong id="credentialModalTitle">新建凭据</strong><button class="close" data-close-modal>×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>名称</label><input id="credentialName" placeholder="例如 OpenAI Production"></div>
+        <div class="field"><label>类型</label><select id="credentialFormType"><option>API_KEY</option><option>BEARER_TOKEN</option><option>ACCESS_KEY_SECRET</option><option>OAUTH_CLIENT</option><option>CUSTOM_SECRET</option></select></div>
+        <div class="field"><label>Provider</label><input id="credentialProvider" placeholder="例如 openai"></div>
+        <div class="field"><label>Base URL</label><input id="credentialBaseUrl" placeholder="https://api.example.com"></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>Secret</label><textarea id="credentialSecret" placeholder="仅在创建或更新时提交；保存后不可再次读取完整明文。"></textarea><small>Demo 不会持久化真实 Secret，仅生成掩码展示。</small></div>
+      <div class="notice" style="margin-top:14px">系统主密钥由部署环境注入，不通过平台管理页面展示或修改。</div>
+    </div>
+    <div class="modal-actions"><button class="btn" data-close-modal>取消</button><button class="btn primary" id="saveCredential">保存凭据</button></div>
+  </div>
+</div>
+
+<div class="drawer-backdrop" id="auditDrawer">
+  <div class="drawer">
+    <div class="drawer-head"><strong>审计日志详情</strong><button class="close" id="closeAuditDrawer">×</button></div>
+    <div class="drawer-body" id="auditDetail"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const toast=$("#toast");let toastTimer;
+function showToast(text){toast.textContent=text;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),1800)}
+
+const pageTitles={overview:"平台管理 / 系统概览",settings:"平台管理 / 系统配置",credentials:"平台管理 / 安全与凭据",audit:"平台管理 / 审计日志",infrastructure:"平台管理 / 基础设施",services:"平台管理 / 服务与组件",storage:"平台管理 / 存储管理",maintenance:"平台管理 / 系统维护"};
+function openPage(id){
+  $$(".page").forEach(x=>x.classList.toggle("active",x.id===id));
+  $$("#sideNav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
+  $("#crumbTitle").textContent=pageTitles[id]||id;
+  $("#globalAction").style.display=id==="credentials"?"inline-flex":"none";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+$$("#sideNav button").forEach(b=>b.onclick=()=>openPage(b.dataset.page));
+$$('[data-open-page]').forEach(b=>b.onclick=()=>openPage(b.dataset.openPage));
+
+const themeButton=$("#themeButton");
+themeButton.onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==="dark"?"light":"dark";themeButton.textContent=h.dataset.theme==="dark"?"☀ 浅色":"☾ 深色"};
+
+const i18n={
+  en:{platformManagement:"Platform Management",allModules:"All Modules",overview:"Overview",overviewDesc:"Platform and runtime summary",settings:"System Settings",settingsDesc:"Global settings and feature flags",credentials:"Security & Credentials",credentialsDesc:"Secrets, tokens and external auth",audit:"Audit Logs",auditDesc:"Administrative changes and traceability",infrastructure:"Infrastructure",services:"Services & Components",storage:"Storage Management",maintenance:"System Maintenance",reservedEntry:"Reserved entry · Not implemented",sideNote:"Users, roles, permissions and authentication are owned by IAM. Platform Management only consumes IAM identity and authorization results.",heroTitle:"System administration with explicit boundaries.",heroDesc:"Platform Management covers overview, global settings, credentials and administrative audit. Identity belongs to IAM; other capabilities remain visible as reserved entries only.",overviewIntro:"Aggregate existing domain states without creating a second source of truth.",refresh:"Refresh",assets:"Assets",applications:"Applications",runningTasks:"Running tasks",unreadNotifications:"Unread system notifications",vsLastWeek:"vs last week",published:"published",draft:"draft",needAction:"require action",platformInfo:"Platform information",platformInfoDesc:"Deployment and runtime summary",healthy:"Healthy",version:"Version",environment:"Environment",deploymentMode:"Deployment mode",timezone:"Timezone",uptime:"Uptime",startedAt:"Started at",taskSummary:"Task summary",todayData:"Today",openTaskCenter:"Open Task Center",success:"Succeeded",running:"Running",pending:"Pending",failed:"Failed",cancelled:"Cancelled",recentOps:"Recent administrative operations",fromAudit:"Directly sourced from audit logs",viewAll:"View all",systemNotice:"System notifications",latestAlerts:"Latest alerts and actions",settingsIntro:"Only online-editable global settings are managed here. Deployment parameters remain in environment variables or deployment configuration.",basicSettings:"Basic",accessSettings:"Access",assetSettings:"Assets",taskSettings:"Tasks",notificationSettings:"Notifications",registeredOnly:"Only code-registered and online-editable settings are shown",dynamicEffect:"Dynamic",platformNameHelp:"Display name only; does not change service identifiers.",defaultLanguageHelp:"Default language for first-time users.",timezoneHelp:"Default timezone for display and schedules.",registrationHelp:"IAM reads this flag to decide whether self-registration is enabled.",maintenanceHelp:"Restricts normal-user writes while administrators remain available.",uploadLimitHelp:"Single-file upload limit; final validation is performed by Asset Library.",fileTypesHelp:"Allowed asset categories.",timeoutHelp:"Used only when a new task does not explicitly specify a timeout.",retryHelp:"Allowed range: 0–10.",systemNotificationHelp:"Controls whether Notification Center creates system notifications.",taskNotificationHelp:"Creates user-visible notifications on task failure.",reset:"Reset",saveChanges:"Save changes",credentialIntro:"Business resources store credential_id only; full plaintext can never be read after saving.",newCredential:"New credential",auditIntro:"Audit logs are append-only and read-only; they do not replace task or service logs.",export:"Export",infrastructureComing:"Reserved entry only. Future scope: Runtime Providers, compute nodes, Docker hosts, Kubernetes clusters and edge nodes.",servicesComing:"Reserved entry only. Future scope: core service instances, versions, health and log entry points.",storageComing:"Reserved entry only. Future scope: Blob Storage Backends, capacity, mounts, health checks and cleanup policies.",maintenanceComing:"Reserved entry only. Future scope: migration, cache cleanup, backup/restore, upgrades and diagnostics."},
+  zh:{}
+};
+Object.keys(i18n.en).forEach(k=>{i18n.zh[k]=$(`[data-i18n="${k}"]`)?.textContent||k});
+let lang="zh";
+$("#langButton").onclick=()=>{lang=lang==="zh"?"en":"zh";document.documentElement.dataset.lang=lang;document.documentElement.lang=lang==="zh"?"zh-CN":"en";$$('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;if(i18n[lang][key])el.textContent=i18n[lang][key]});$("#langButton").textContent=lang==="zh"?"EN":"中";showToast(lang==="zh"?"已切换为中文":"Switched to English")};
+
+$("#refreshOverview").onclick=()=>showToast("系统概览已刷新");
+
+const settingTitleMap={basic:"基础配置",access:"访问配置",asset:"素材配置",task:"任务配置",notification:"通知配置"};
+$$("#settingsNav button").forEach(b=>b.onclick=()=>{$$("#settingsNav button").forEach(x=>x.classList.toggle("active",x===b));$$(".setting-section").forEach(x=>x.classList.toggle("active",x.id===`setting-${b.dataset.setting}`));$("#settingTitle").textContent=settingTitleMap[b.dataset.setting]});
+$("#saveSettings").onclick=()=>showToast("系统配置已保存，并已写入审计日志");
+
+let credentials=[
+  {name:"OpenAI Production",type:"API_KEY",provider:"openai",mask:"sk-proj-****8f21",status:"ACTIVE",updated:"8 分钟前"},
+  {name:"Seedance Official",type:"BEARER_TOKEN",provider:"volcengine",mask:"Bearer ****a921",status:"ACTIVE",updated:"2 小时前"},
+  {name:"MinIO Production",type:"ACCESS_KEY_SECRET",provider:"minio",mask:"OMNI****Q2W3",status:"ACTIVE",updated:"昨天"},
+  {name:"RunningHub Team",type:"API_KEY",provider:"runninghub",mask:"rh_****19fa",status:"ACTIVE",updated:"3 天前"},
+  {name:"Legacy Webhook",type:"CUSTOM_SECRET",provider:"custom",mask:"****e330",status:"DISABLED",updated:"12 天前"}
+];
+function renderCredentials(){
+  const q=$("#credentialSearch").value.toLowerCase().trim(),type=$("#credentialType").value,status=$("#credentialStatus").value;
+  const rows=credentials.filter(x=>(!q||`${x.name} ${x.provider}`.toLowerCase().includes(q))&&(!type||x.type===type)&&(!status||x.status===status));
+  $("#credentialCount").textContent=`共 ${rows.length} 项`;
+  $("#credentialBody").innerHTML=rows.map((x,i)=>`<tr><td><div class="resource"><strong>${x.name}</strong><small>credential_${String(i+1).padStart(2,"0")}</small></div></td><td>${x.type}</td><td>${x.provider}</td><td class="secret">${x.mask}</td><td><span class="status ${x.status==="ACTIVE"?"active":"disabled"}">${x.status}</span></td><td>${x.updated}</td><td><div class="row-actions"><button class="row-btn validate" data-index="${i}">验证</button><button class="row-btn edit" data-index="${i}">编辑</button><button class="row-icon toggle" data-index="${i}">···</button></div></td></tr>`).join("");
+  $$(".validate").forEach(b=>b.onclick=()=>showToast(`凭据验证成功：${rows[+b.dataset.index].name}`));
+  $$(".edit").forEach(b=>b.onclick=()=>openCredentialModal(rows[+b.dataset.index]));
+  $$(".toggle").forEach(b=>b.onclick=()=>showToast(`更多操作：${rows[+b.dataset.index].name}`));
+}
+["#credentialSearch","#credentialType","#credentialStatus"].forEach(s=>$(s).addEventListener($(s).tagName==="INPUT"?"input":"change",renderCredentials));
+$("#refreshCredentials").onclick=()=>{renderCredentials();showToast("凭据列表已刷新")};
+
+const modal=$("#credentialModal");
+function openCredentialModal(item){
+  modal.classList.add("open");
+  $("#credentialModalTitle").textContent=item?"编辑凭据":"新建凭据";
+  $("#credentialName").value=item?.name||"";$("#credentialFormType").value=item?.type||"API_KEY";$("#credentialProvider").value=item?.provider||"";$("#credentialBaseUrl").value="";$("#credentialSecret").value="";
+}
+$("#newCredential").onclick=()=>openCredentialModal();$("#globalAction").onclick=()=>openCredentialModal();
+$$('[data-close-modal]').forEach(b=>b.onclick=()=>modal.classList.remove("open"));
+modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open")});
+$("#saveCredential").onclick=()=>{const name=$("#credentialName").value.trim()||"Untitled Credential",type=$("#credentialFormType").value,provider=$("#credentialProvider").value.trim()||"custom";if($("#credentialModalTitle").textContent.includes("新建")){credentials.unshift({name,type,provider,mask:"****"+(Math.random().toString(16).slice(2,6)),status:"ACTIVE",updated:"刚刚"})}modal.classList.remove("open");renderCredentials();showToast("凭据已保存，明文已从页面清除")};
+
+const audits=[
+  {time:"2026-08-02 14:29",operator:"admin",action:"credential.update",resource:"OpenAI Production",result:"SUCCESS",request:"req_01J5Q9G9B8X2",module:"platform_management",changes:{before:{secret_changed:false},after:{secret_changed:true}}},
+  {time:"2026-08-02 14:05",operator:"admin",action:"platform.setting.update",resource:"task.default_timeout_seconds",result:"SUCCESS",request:"req_01J5Q8RCM1V7",module:"platform_management",changes:{before:{value:3600},after:{value:7200}}},
+  {time:"2026-08-02 13:42",operator:"operator",action:"credential.validate",resource:"Seedance Official",result:"SUCCESS",request:"req_01J5Q7E2N0P4",module:"platform_management",changes:{validated:true,latency_ms:486}},
+  {time:"2026-08-02 12:54",operator:"admin",action:"iam.permission.assign",resource:"platform_operator",result:"SUCCESS",request:"req_01J5Q5C4M8A9",module:"iam",changes:{permission:"platform.audit.read"}},
+  {time:"2026-08-02 11:36",operator:"admin",action:"credential.validate",resource:"Legacy Webhook",result:"FAILED",request:"req_01J5Q2K7T3H1",module:"platform_management",changes:{error_code:"AUTHENTICATION_FAILED"}},
+  {time:"2026-08-01 23:18",operator:"system",action:"platform.maintenance_mode.disable",resource:"OmniMAM",result:"SUCCESS",request:"req_01J5P9W6F4S2",module:"platform_management",changes:{before:{enabled:true},after:{enabled:false}}}
+];
+function renderAudits(){
+  const q=$("#auditSearch").value.toLowerCase().trim(),mod=$("#auditModule").value,res=$("#auditResult").value;
+  const rows=audits.filter(x=>(!q||`${x.operator} ${x.action} ${x.resource} ${x.request}`.toLowerCase().includes(q))&&(!mod||x.module===mod)&&(!res||x.result===res));
+  $("#auditBody").innerHTML=rows.map((x,i)=>`<tr><td>${x.time}</td><td>${x.operator}</td><td><div class="resource"><strong>${x.action}</strong><small>${x.module}</small></div></td><td>${x.resource}</td><td><span class="status ${x.result==="SUCCESS"?"active":"failed"}">${x.result}</span></td><td class="secret">${x.request}</td><td><div class="row-actions"><button class="row-btn audit-view" data-index="${i}">查看</button></div></td></tr>`).join("");
+  $$(".audit-view").forEach(b=>b.onclick=()=>openAudit(rows[+b.dataset.index]));
+}
+["#auditSearch","#auditModule","#auditResult"].forEach(s=>$(s).addEventListener($(s).tagName==="INPUT"?"input":"change",renderAudits));
+function openAudit(x){
+  $("#auditDetail").innerHTML=`<div class="audit-detail"><div class="audit-box"><span>操作者</span><strong>${x.operator}</strong></div><div class="audit-box"><span>模块</span><strong>${x.module}</strong></div><div class="audit-box"><span>结果</span><strong>${x.result}</strong></div><div class="audit-box"><span>操作</span><strong>${x.action}</strong></div><div class="audit-box"><span>资源</span><strong>${x.resource}</strong></div><div class="audit-box"><span>Request ID</span><strong>${x.request}</strong></div></div><div class="codebox">${JSON.stringify(x.changes,null,2)}</div><div class="notice" style="margin-top:12px">敏感字段已脱敏；审计日志不会记录 API Key、Token、Password、Cookie 或完整密文。</div>`;
+  $("#auditDrawer").classList.add("open");
+}
+$("#closeAuditDrawer").onclick=()=>$("#auditDrawer").classList.remove("open");
+$("#auditDrawer").addEventListener("click",e=>{if(e.target===$("#auditDrawer"))$("#auditDrawer").classList.remove("open")});
+
+renderCredentials();renderAudits();openPage("overview");
+</script>
+</body>
+</html>

@@ -147,6 +147,54 @@
     font-size: 11px;
   }
 
+  .policySection {
+    display: grid;
+    gap: var(--space-3);
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-soft);
+  }
+
+  .policySection h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .booleanGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .booleanField {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .inlineError,
+  .conflictNotice {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-destructive-border);
+    border-radius: var(--radius-md);
+    color: var(--color-destructive);
+    background: var(--color-destructive-soft);
+    font-size: 12px;
+  }
+
+  .conflictNotice {
+    border-color: color-mix(in oklab, var(--color-warning) 40%, var(--line));
+    color: var(--color-warning-foreground);
+    background: color-mix(in oklab, var(--color-warning) 10%, var(--surface));
+  }
+
   .jsonValue {
     max-height: 260px;
     overflow: auto;
@@ -187,31 +235,6 @@
     font-size: 11px;
   }
 
-  .placeholder {
-    display: grid;
-    place-items: center;
-    min-height: 360px;
-    padding: 32px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    text-align: center;
-  }
-
-  .placeholder h2 {
-    margin: 14px 0 8px;
-    color: var(--text);
-    font-size: 22px;
-  }
-
-  .placeholder p {
-    max-width: 580px;
-    margin: 0;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.7;
-  }
-
   @media (max-width: 900px) {
     .overviewGrid,
     .fieldGrid {
@@ -220,6 +243,10 @@
 
     .fieldWide {
       grid-column: auto;
+    }
+
+    .booleanGrid {
+      grid-template-columns: 1fr;
     }
   }
 

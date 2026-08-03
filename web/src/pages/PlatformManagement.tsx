@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ClipboardCopy, Database, Gauge, RefreshCw, Server, ShieldCheck, Wrench } from "lucide-react";
+import { ClipboardCopy, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   get_platform_auth_config,
   get_platform_overview,
@@ -13,9 +13,10 @@ import {
   type PlatformOverview,
   type SystemAuthConfig,
 } from "../shared/api/generated/platform-management-client";
+import { ApiError } from "../shared/api/client";
 import { useToast } from "../components/ToastViewport";
 import { formatDateTime, getLocalizedErrorMessage, translate as i18nText } from "../i18n";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusBadge, Textarea } from "../components/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusBadge } from "../components/ui";
 import { DataTable, ListEmptyState, ListErrorState, ListFilterBar, ListPage, ListPagination, ListSearch, ListSelectFilter, ListToolbar, type DataTableColumn } from "../components/ui/list-system";
 import styles from "./PlatformManagement.module.css";
 
@@ -25,6 +26,37 @@ export interface PlatformPermissions {
   canManageAuthConfig: boolean;
   canReadAudit: boolean;
 }
+
+const authConfigSchema = z.object({
+  registration_mode: z.enum(["OPEN", "ADMIN_APPROVAL"]),
+  password_policy: z.object({
+    min_length: z.number().int().min(8).max(64),
+    max_length: z.number().int().min(64).max(256),
+    require_uppercase: z.boolean(),
+    require_lowercase: z.boolean(),
+    require_digit: z.boolean(),
+    require_special_character: z.boolean(),
+    disallow_username: z.boolean(),
+  }),
+  login_failure_policy: z.object({
+    max_failed_attempts: z.number().int().min(3).max(20),
+    failure_window_seconds: z.number().int().min(60).max(86400),
+    lockout_duration_seconds: z.number().int().min(60).max(86400),
+  }),
+  online_presence_window_seconds: z.number().int().min(30).max(3600),
+  access_token_lifetime: z.number().int().min(300).max(86400),
+  refresh_token_lifetime: z.number().int().min(3600).max(31536000),
+  resource_version: z.number().int().min(0),
+}).superRefine((value, context) => {
+  if (value.password_policy.max_length < value.password_policy.min_length) {
+    context.addIssue({ code: "custom", path: ["password_policy", "max_length"], message: i18nText("validation.passwordMax", {}, "platform-management") });
+  }
+  if (value.refresh_token_lifetime <= value.access_token_lifetime) {
+    context.addIssue({ code: "custom", path: ["refresh_token_lifetime"], message: i18nText("validation.refreshLifetime", {}, "platform-management") });
+  }
+});
+
+type AuthConfigFormValues = z.infer<typeof authConfigSchema>;
 
 export function PlatformOverviewPage() {
   const toast = useToast();
@@ -50,27 +82,102 @@ export function PlatformOverviewPage() {
 export function PlatformAuthConfigPage({ canManage }: { canManage: boolean }) {
   const toast = useToast();
   const [config, setConfig] = useState<SystemAuthConfig | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const schema = z.object({ registration_mode: z.enum(["OPEN", "ADMIN_APPROVAL"]), password_policy: jsonSchema(), login_failure_policy: jsonSchema(), online_presence_window_seconds: z.number().int().min(1), access_token_lifetime: z.number().int().min(1), refresh_token_lifetime: z.number().int().min(1), resource_version: z.number().int().min(0) });
-  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
+  const form = useForm<AuthConfigFormValues>({
+    resolver: zodResolver(authConfigSchema),
+    defaultValues: {
+      registration_mode: "ADMIN_APPROVAL",
+      password_policy: { min_length: 12, max_length: 128, require_uppercase: true, require_lowercase: true, require_digit: true, require_special_character: true, disallow_username: true },
+      login_failure_policy: { max_failed_attempts: 5, failure_window_seconds: 900, lockout_duration_seconds: 900 },
+      online_presence_window_seconds: 300,
+      access_token_lifetime: 3600,
+      refresh_token_lifetime: 2592000,
+      resource_version: 0,
+    },
+  });
 
   async function load() {
-    setError(null);
-    try { const next = unwrap(await get_platform_auth_config()); setConfig(next); form.reset({ registration_mode: next.registration_mode, password_policy: JSON.stringify(next.password_policy, null, 2), login_failure_policy: JSON.stringify(next.login_failure_policy, null, 2), online_presence_window_seconds: next.online_presence_window_seconds, access_token_lifetime: next.access_token_lifetime, refresh_token_lifetime: next.refresh_token_lifetime, resource_version: next.resource_version }); } catch (loadError) { setError(loadError); }
+    setLoadError(null);
+    setSaveError(null);
+    setVersionConflict(false);
+    try {
+      const next = unwrap(await get_platform_auth_config());
+      setConfig(next);
+      form.reset(toAuthConfigFormValues(next));
+    } catch (nextError) {
+      setLoadError(nextError);
+    }
   }
 
   useEffect(() => { void load(); }, []);
 
-  async function submit(values: z.infer<typeof schema>) {
-    try {
-      const next = unwrap(await replace_platform_auth_config({ registration_mode: values.registration_mode, password_policy: JSON.parse(values.password_policy) as Record<string, unknown>, login_failure_policy: JSON.parse(values.login_failure_policy) as Record<string, unknown>, online_presence_window_seconds: values.online_presence_window_seconds, access_token_lifetime: values.access_token_lifetime, refresh_token_lifetime: values.refresh_token_lifetime, resource_version: values.resource_version }));
-      setConfig(next);
-      form.reset({ registration_mode: next.registration_mode, password_policy: JSON.stringify(next.password_policy, null, 2), login_failure_policy: JSON.stringify(next.login_failure_policy, null, 2), online_presence_window_seconds: next.online_presence_window_seconds, access_token_lifetime: next.access_token_lifetime, refresh_token_lifetime: next.refresh_token_lifetime, resource_version: next.resource_version });
-      toast.success(i18nText("toast.saved", {}, "platform-management"));
-    } catch (saveError) { setError(saveError); }
+  async function refreshLatestVersion() {
+    const latest = unwrap(await get_platform_auth_config());
+    setConfig(latest);
+    form.setValue("resource_version", latest.resource_version, { shouldDirty: true });
   }
 
-  return <PageFrame title="authConfigTitle" description="authConfigDesc"><Card><CardHeader><CardTitle>{i18nText("pages.authConfigTitle", {}, "platform-management")}</CardTitle><CardDescription>{i18nText("pages.authConfigDesc", {}, "platform-management")}</CardDescription></CardHeader><CardContent>{error ? <ListErrorState message={getLocalizedErrorMessage(error)} onRetry={() => void load()} /> : config ? <form className="grid gap-4" onSubmit={form.handleSubmit(submit)}><div className={styles.fieldGrid}><div className={styles.field}><Label>{i18nText("fields.registrationMode", {}, "platform-management")}</Label><Select value={form.watch("registration_mode")} disabled={!canManage} onValueChange={(value) => form.setValue("registration_mode", value as "OPEN" | "ADMIN_APPROVAL")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="OPEN">{i18nText("status.OPEN", {}, "platform-management")}</SelectItem><SelectItem value="ADMIN_APPROVAL">{i18nText("status.ADMIN_APPROVAL", {}, "platform-management")}</SelectItem></SelectContent></Select></div><ReadOnlyField label={i18nText("fields.allowRegistration", {}, "platform-management")} value={config.allow_registration ? i18nText("status.OPEN", {}, "platform-management") : i18nText("status.ADMIN_APPROVAL", {}, "platform-management")} /><Field label={i18nText("fields.presenceWindow", {}, "platform-management")} error={form.formState.errors.online_presence_window_seconds?.message}><Input type="number" disabled={!canManage} {...form.register("online_presence_window_seconds", { valueAsNumber: true })} /></Field><Field label={i18nText("fields.accessLifetime", {}, "platform-management")} error={form.formState.errors.access_token_lifetime?.message}><Input type="number" disabled={!canManage} {...form.register("access_token_lifetime", { valueAsNumber: true })} /></Field><Field label={i18nText("fields.refreshLifetime", {}, "platform-management")} error={form.formState.errors.refresh_token_lifetime?.message}><Input type="number" disabled={!canManage} {...form.register("refresh_token_lifetime", { valueAsNumber: true })} /></Field><ReadOnlyField label="Resource version" value={String(config.resource_version)} /></div><div className={styles.fieldGrid}><div className={`${styles.field} ${styles.fieldWide}`}><Label>{i18nText("fields.passwordPolicy", {}, "platform-management")}</Label><Textarea variant="code" disabled={!canManage} {...form.register("password_policy")} />{form.formState.errors.password_policy?.message ? <small>{form.formState.errors.password_policy.message}</small> : null}</div><div className={`${styles.field} ${styles.fieldWide}`}><Label>{i18nText("fields.failurePolicy", {}, "platform-management")}</Label><Textarea variant="code" disabled={!canManage} {...form.register("login_failure_policy")} />{form.formState.errors.login_failure_policy?.message ? <small>{form.formState.errors.login_failure_policy.message}</small> : null}</div></div><div className={styles.panel}><div className={styles.panelHeader}><div><h2>{i18nText("fields.hashPolicy", {}, "platform-management")}</h2><p>ARGON2ID_V1</p></div><ShieldCheck size={20} aria-hidden="true" /></div><div className={styles.metaGrid}><Meta label="Algorithm" value={config.password_hash_policy.algorithm} /><Meta label="Memory" value={`${config.password_hash_policy.memory_kib} KiB`} /><Meta label="Iterations" value={String(config.password_hash_policy.iterations)} /><Meta label="Parallelism" value={String(config.password_hash_policy.parallelism)} /></div></div><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => void load()}>{i18nText("actions.refresh", {}, "platform-management")}</Button>{canManage ? <Button type="submit" disabled={form.formState.isSubmitting}>{i18nText("actions.save", {}, "platform-management")}</Button> : null}</div></form> : <ListErrorState onRetry={() => void load()} />}</CardContent></Card></PageFrame>;
+  async function submit(values: AuthConfigFormValues) {
+    setSaveError(null);
+    try {
+      const next = unwrap(await replace_platform_auth_config(values));
+      setConfig(next);
+      form.reset(toAuthConfigFormValues(next));
+      setVersionConflict(false);
+      toast.success(i18nText("toast.saved", {}, "platform-management"));
+    } catch (nextError) {
+      setSaveError(nextError);
+      if (isAuthConfigVersionConflict(nextError)) {
+        setVersionConflict(true);
+        try { await refreshLatestVersion(); } catch (refreshError) { setVersionConflict(false); setSaveError(refreshError); }
+      }
+    }
+  }
+
+  if (loadError || !config) return <PageFrame title="authConfigTitle" description="authConfigDesc"><ListErrorState message={getLocalizedErrorMessage(loadError)} onRetry={() => void load()} /></PageFrame>;
+
+  const passwordErrors = form.formState.errors.password_policy;
+  const failureErrors = form.formState.errors.login_failure_policy;
+  return (
+    <PageFrame title="authConfigTitle" description="authConfigDesc">
+      <Card>
+        <CardHeader><CardTitle>{i18nText("pages.authConfigTitle", {}, "platform-management")}</CardTitle><CardDescription>{i18nText("pages.authConfigDesc", {}, "platform-management")}</CardDescription></CardHeader>
+        <CardContent>
+          <form className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+            {saveError ? <div className={versionConflict ? styles.conflictNotice : styles.inlineError} role="alert"><strong>{i18nText(versionConflict ? "states.versionConflict" : "states.saveFailed", {}, "platform-management")}</strong><span>{versionConflict ? i18nText("states.versionConflictDesc", { version: form.watch("resource_version") }, "platform-management") : getLocalizedErrorMessage(saveError)}</span></div> : null}
+            <div className={styles.fieldGrid}>
+              <div className={styles.field}><Label>{i18nText("fields.registrationMode", {}, "platform-management")}</Label><Select value={form.watch("registration_mode")} disabled={!canManage} onValueChange={(value) => form.setValue("registration_mode", value as AuthConfigFormValues["registration_mode"], { shouldDirty: true })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="OPEN">{i18nText("status.OPEN", {}, "platform-management")}</SelectItem><SelectItem value="ADMIN_APPROVAL">{i18nText("status.ADMIN_APPROVAL", {}, "platform-management")}</SelectItem></SelectContent></Select></div>
+              <ReadOnlyField label={i18nText("fields.allowRegistration", {}, "platform-management")} value={i18nText(config.allow_registration ? "status.YES" : "status.NO", {}, "platform-management")} />
+              <NumberField label="fields.presenceWindow" error={form.formState.errors.online_presence_window_seconds?.message} disabled={!canManage} inputProps={form.register("online_presence_window_seconds", { valueAsNumber: true })} />
+              <NumberField label="fields.accessLifetime" error={form.formState.errors.access_token_lifetime?.message} disabled={!canManage} inputProps={form.register("access_token_lifetime", { valueAsNumber: true })} />
+              <NumberField label="fields.refreshLifetime" error={form.formState.errors.refresh_token_lifetime?.message} disabled={!canManage} inputProps={form.register("refresh_token_lifetime", { valueAsNumber: true })} />
+              <ReadOnlyField label={i18nText("fields.resourceVersion", {}, "platform-management")} value={String(form.watch("resource_version"))} />
+            </div>
+            <section className={styles.policySection}>
+              <h2>{i18nText("fields.passwordPolicy", {}, "platform-management")}</h2>
+              <div className={styles.fieldGrid}>
+                <NumberField label="fields.passwordMinLength" error={passwordErrors?.min_length?.message} disabled={!canManage} inputProps={form.register("password_policy.min_length", { valueAsNumber: true })} />
+                <NumberField label="fields.passwordMaxLength" error={passwordErrors?.max_length?.message} disabled={!canManage} inputProps={form.register("password_policy.max_length", { valueAsNumber: true })} />
+              </div>
+              <div className={styles.booleanGrid}>{(["require_uppercase", "require_lowercase", "require_digit", "require_special_character", "disallow_username"] as const).map((field) => <Controller key={field} control={form.control} name={`password_policy.${field}`} render={({ field: controlled }) => <label className={styles.booleanField}><Checkbox disabled={!canManage} checked={controlled.value} onCheckedChange={(checked) => controlled.onChange(checked === true)} /><span>{i18nText(`fields.${field}`, {}, "platform-management")}</span></label>} />)}</div>
+            </section>
+            <section className={styles.policySection}>
+              <h2>{i18nText("fields.failurePolicy", {}, "platform-management")}</h2>
+              <div className={styles.fieldGrid}>
+                <NumberField label="fields.maxFailedAttempts" error={failureErrors?.max_failed_attempts?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.max_failed_attempts", { valueAsNumber: true })} />
+                <NumberField label="fields.failureWindow" error={failureErrors?.failure_window_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.failure_window_seconds", { valueAsNumber: true })} />
+                <NumberField label="fields.lockoutDuration" error={failureErrors?.lockout_duration_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.lockout_duration_seconds", { valueAsNumber: true })} />
+              </div>
+            </section>
+            <div className={styles.panel}><div className={styles.panelHeader}><div><h2>{i18nText("fields.hashPolicy", {}, "platform-management")}</h2><p>ARGON2ID_V1</p></div><ShieldCheck size={20} aria-hidden="true" /></div><div className={styles.metaGrid}><Meta label={i18nText("fields.algorithm", {}, "platform-management")} value={config.password_hash_policy.algorithm} /><Meta label={i18nText("fields.memory", {}, "platform-management")} value={`${config.password_hash_policy.memory_kib} KiB`} /><Meta label={i18nText("fields.iterations", {}, "platform-management")} value={String(config.password_hash_policy.iterations)} /><Meta label={i18nText("fields.parallelism", {}, "platform-management")} value={String(config.password_hash_policy.parallelism)} /></div></div>
+            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => void load()}>{i18nText("actions.refresh", {}, "platform-management")}</Button>{canManage ? <Button type="submit" disabled={form.formState.isSubmitting}>{i18nText(versionConflict ? "actions.retrySave" : "actions.save", {}, "platform-management")}</Button> : null}</div>
+          </form>
+        </CardContent>
+      </Card>
+    </PageFrame>
+  );
 }
 
 export function PlatformAuditLogsPage() {
@@ -95,17 +202,13 @@ export function PlatformAuditLogsPage() {
   return <PageFrame title="auditTitle" description="auditDesc"><ListPage aria-label={i18nText("pages.auditTitle", {}, "platform-management")} toolbar={<ListToolbar search={<ListSearch value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={search} placeholder={i18nText("fields.action", {}, "platform-management")} aria-label={i18nText("fields.action", {}, "platform-management")} />} filters={<ListFilterBar><ListSelectFilter label={i18nText("fields.result", {}, "platform-management")} value={result || "__all"} onValueChange={(value) => { setResult(value === "__all" ? "" : value); setPage(0); }} options={[["__all", i18nText("states.all", {}, "common")], ["SUCCESS", i18nText("status.SUCCESS", {}, "platform-management")], ["FAILED", i18nText("status.FAILED", {}, "platform-management")], ["DENIED", i18nText("status.DENIED", {}, "platform-management")]]} /></ListFilterBar>} utilityActions={<Button variant="outline" size="icon" type="button" aria-label={i18nText("actions.refresh", {}, "platform-management")} title={i18nText("actions.refresh", {}, "platform-management")} disabled={loading} onClick={() => void load(page)}><RefreshCw className={loading ? "animate-spin" : ""} /></Button>} primaryActions={<Button variant="outline" type="button" onClick={() => void exportLogs()}><ClipboardCopy />{i18nText("actions.export", {}, "platform-management")}</Button>} />} pagination={<ListPagination pagination={{ page, pageSize, total }} itemCount={items.length} loading={loading} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(0); }} />}><DataTable aria-label={i18nText("pages.auditTitle", {}, "platform-management")} rows={items} columns={columns} getRowId={(row) => row.id} getRowLabel={(row) => row.action} onRowClick={(row) => { void get_platform_audit_log({ audit_log_id: row.id }).then((value) => setDetail(unwrap(value))).catch(setError); }} loading={loading} errorState={error ? <ListErrorState message={getLocalizedErrorMessage(error)} onRetry={() => void load(page)} /> : undefined} emptyState={<ListEmptyState title={i18nText("empty", {}, "platform-management")} />} minWidth={1180} /></ListPage><AuditDetailDialog audit={detail} onClose={() => setDetail(null)} /></PageFrame>;
 }
 
-export function PlatformComingSoonPage({ module }: { module: "infrastructure" | "services" | "storage" | "maintenance" }) {
-  const icons = { infrastructure: Server, services: Gauge, storage: Database, maintenance: Wrench };
-  const Icon = icons[module];
-  return <section className={styles.root}><div className={styles.placeholder}><div><Icon size={32} aria-hidden="true" /><h2>{i18nText(`nav.${module}`, {}, "platform-management")}</h2><StatusBadge value="unknown" label={i18nText("pages.placeholderStatus", {}, "platform-management")} /><p>{i18nText(`pages.${module}Desc`, {}, "platform-management")}</p></div></div></section>;
-}
-
 function PageFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) { return <section className={styles.root}><section className={styles.hero}><div className={styles.heroCopy}><p className={styles.heroKicker}>PLATFORM MANAGEMENT</p><h1>{i18nText(`pages.${title}`, {}, "platform-management")}</h1><p>{i18nText(`pages.${description}`, {}, "platform-management")}</p></div></section>{children}</section>; }
 function Meta({ label, value }: { label: string; value: string }) { return <div className={styles.metaItem}><span>{label}</span><strong>{value}</strong></div>; }
 function ReadOnlyField({ label, value }: { label: string; value: string }) { return <div className={styles.field}><Label>{label}</Label><Input value={value} readOnly /></div>; }
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) { return <div className={styles.field}><Label>{label}</Label>{children}{error ? <small>{error}</small> : null}</div>; }
-function jsonSchema() { return z.string().refine((value) => { try { return Boolean(value.trim()) && typeof JSON.parse(value) === "object"; } catch { return false; } }, "Enter a valid JSON object"); }
+function NumberField({ label, error, disabled, inputProps }: { label: string; error?: string; disabled: boolean; inputProps: React.InputHTMLAttributes<HTMLInputElement> }) { return <Field label={i18nText(label, {}, "platform-management")} error={error}><Input type="number" disabled={disabled} {...inputProps} /></Field>; }
+function toAuthConfigFormValues(config: SystemAuthConfig): AuthConfigFormValues { return { registration_mode: config.registration_mode, password_policy: { ...config.password_policy }, login_failure_policy: { ...config.login_failure_policy }, online_presence_window_seconds: config.online_presence_window_seconds, access_token_lifetime: config.access_token_lifetime, refresh_token_lifetime: config.refresh_token_lifetime, resource_version: config.resource_version }; }
+function isAuthConfigVersionConflict(error: unknown) { return error instanceof ApiError && error.code === "ERR_PLATFORM_AUTH_CONFIG_VERSION_CONFLICT"; }
 function formatUptime(seconds: number) { const days = Math.floor(seconds / 86400); const hours = Math.floor((seconds % 86400) / 3600); const minutes = Math.floor((seconds % 3600) / 60); return days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`; }
 function unwrap<T extends object>(value: T): Exclude<T, { code: string; value: unknown }> { if ("code" in value && "value" in value) { const error = value as { code: string; message?: string }; throw new Error(error.message || error.code); } return value as Exclude<T, { code: string; value: unknown }>; }
 

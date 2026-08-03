@@ -4,11 +4,7 @@
     "platformDesc": "Overview, auth config, and audit",
     "overview": "System Overview",
     "authConfig": "Auth Configuration",
-    "audit": "Audit Logs",
-    "infrastructure": "Infrastructure",
-    "services": "Services & Components",
-    "storage": "Storage Management",
-    "maintenance": "System Maintenance"
+    "audit": "Audit Logs"
   },
   "pages": {
     "overviewTitle": "System overview",
@@ -16,12 +12,7 @@
     "authConfigTitle": "System authentication configuration",
     "authConfigDesc": "Maintain registration mode, password policy, failure protection, presence window, and token lifetimes.",
     "auditTitle": "Audit logs",
-    "auditDesc": "Query redacted administrative audit records across domains.",
-    "placeholderStatus": "Not implemented",
-    "infrastructureDesc": "Future scope: Runtime Providers, compute nodes, Docker Hosts, Kubernetes Clusters, and Edge Nodes.",
-    "servicesDesc": "Future scope: OmniMAM service instances, versions, health, and log entry points.",
-    "storageDesc": "Future scope: Blob Storage Backends, capacity, mounts, health checks, and cleanup policies.",
-    "maintenanceDesc": "Future scope: migrations, cache cleanup, backup/restore, upgrades, and diagnostics export."
+    "auditDesc": "Query redacted administrative audit records across domains."
   },
   "fields": {
     "platformName": "Platform",
@@ -36,6 +27,16 @@
     "passwordPolicy": "Password policy",
     "hashPolicy": "Password hash policy",
     "failurePolicy": "Login failure policy",
+    "passwordMinLength": "Minimum password length",
+    "passwordMaxLength": "Maximum password length",
+    "require_uppercase": "Require uppercase letter",
+    "require_lowercase": "Require lowercase letter",
+    "require_digit": "Require digit",
+    "require_special_character": "Require special character",
+    "disallow_username": "Disallow username in password",
+    "maxFailedAttempts": "Maximum failed attempts",
+    "failureWindow": "Failure window (seconds)",
+    "lockoutDuration": "Lockout duration (seconds)",
     "presenceWindow": "Presence window (seconds)",
     "accessLifetime": "Access Token lifetime (seconds)",
     "refreshLifetime": "Refresh Token lifetime (seconds)",
@@ -46,11 +47,17 @@
     "resource": "Resource",
     "result": "Result",
     "requestId": "Request ID",
-    "details": "Details"
+    "details": "Details",
+    "resourceVersion": "Resource version",
+    "algorithm": "Algorithm",
+    "memory": "Memory",
+    "iterations": "Iterations",
+    "parallelism": "Parallelism"
   },
   "actions": {
     "refresh": "Refresh system overview",
     "save": "Save configuration",
+    "retrySave": "Retry with latest version",
     "export": "Export",
     "view": "View details",
     "back": "Back to overview"
@@ -62,7 +69,18 @@
     "OPEN": "Open registration",
     "ADMIN_APPROVAL": "Admin approval",
     "standalone": "Standalone",
-    "distributed": "Distributed"
+    "distributed": "Distributed",
+    "YES": "Yes",
+    "NO": "No"
+  },
+  "states": {
+    "saveFailed": "Save failed",
+    "versionConflict": "Configuration changed by another administrator",
+    "versionConflictDesc": "Your edits are preserved and the latest server resource version is {{version}}. Review them, then explicitly retry the save."
+  },
+  "validation": {
+    "passwordMax": "Maximum password length cannot be less than the minimum",
+    "refreshLifetime": "Refresh Token lifetime must be greater than Access Token lifetime"
   },
   "empty": "No audit records",
   "detail": {
