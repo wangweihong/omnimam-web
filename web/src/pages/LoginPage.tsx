@@ -208,5 +208,7 @@ const loginErrorTranslationKeys: Record<string, string> = {
   ERR_IDENTITY_ACCOUNT_LOCKED: "auth.errors.accountLocked",
   "220203": "auth.errors.accountLocked",
   ERR_IDENTITY_FIRST_LOGIN_REQUIRED: "auth.errors.firstLoginRequired",
-  "220204": "auth.errors.firstLoginRequired"
+  "220204": "auth.errors.firstLoginRequired",
+  ERR_IDENTITY_PASSWORD_POLICY_FAILED: "auth.errors.passwordPolicyFailed",
+  "220209": "auth.errors.passwordPolicyFailed"
 };

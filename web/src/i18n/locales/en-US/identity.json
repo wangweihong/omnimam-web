@@ -39,7 +39,8 @@
       "accountPending": "The account is pending approval.",
       "accountDisabled": "The account is disabled.",
       "accountLocked": "The account is temporarily locked.",
-      "firstLoginRequired": "The first-login flow must be completed."
+      "firstLoginRequired": "The first-login flow must be completed.",
+      "passwordPolicyFailed": "The password does not satisfy the active security policy."
     }
   },
   "nav": {

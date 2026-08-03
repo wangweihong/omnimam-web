@@ -39,7 +39,8 @@
       "accountPending": "账号正在等待审批。",
       "accountDisabled": "账号已禁用。",
       "accountLocked": "账号已临时锁定。",
-      "firstLoginRequired": "必须完成首次登录引导。"
+      "firstLoginRequired": "必须完成首次登录引导。",
+      "passwordPolicyFailed": "密码不符合当前安全策略。"
     }
   },
   "nav": {

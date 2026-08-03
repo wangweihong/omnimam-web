@@ -120,6 +120,24 @@ describe("LoginPage registration password policy", () => {
     expect(registerUser).not.toHaveBeenCalled();
   });
 
+  it("localizes a backend password policy error", async () => {
+    registerUser.mockRejectedValue({
+      code: "ERR_IDENTITY_PASSWORD_POLICY_FAILED",
+      value: 220209,
+      message: "The password does not satisfy the active security policy."
+    });
+    renderLoginPage();
+    fireEvent.click(screen.getByRole("tab", { name: "注册" }));
+    fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "demo@example.com" } });
+    fireEvent.change(screen.getByLabelText("密码"), { target: { value: "password1" } });
+    fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "password1" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "创建个人账号" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("密码不符合当前安全策略。");
+  });
+
   it("hides display name and submits the username as display_name", async () => {
     registerUser.mockResolvedValue({
       access_token: "access-token",
