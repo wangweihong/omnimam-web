@@ -1,0 +1,40 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 7c4209b..a976624 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -71,6 +71,8 @@ impl From<Error> for JsError {
+ 
+ struct DefaultCipherSuite;
+ 
++const OPAQUE_CONTEXT: &[u8] = b"omnimam/identity/opaque/v1";
++
+ #[cfg(not(feature = "p256"))]
+ impl CipherSuite for DefaultCipherSuite {
+     type OprfCs = opaque_ke::Ristretto255;
+@@ -301,7 +303,7 @@ pub fn start_server_login(
+ 
+     let start_params = ServerLoginParameters {
+         identifiers: get_identifiers(&params.identifiers),
+-        context: None,
++        context: Some(OPAQUE_CONTEXT),
+     };
+ 
+     let server_login_start_result = ServerLogin::start(
+@@ -355,7 +357,7 @@ pub fn finish_server_login(
+ 
+     let finish_params = ServerLoginParameters {
+         identifiers: get_identifiers(&params.identifiers),
+-        context: None,
++        context: Some(OPAQUE_CONTEXT),
+     };
+ 
+     let server_login_finish_result = state
+@@ -442,7 +444,7 @@ pub fn finish_client_login(
+         .map_err(from_protocol_error("deserialize clientLoginState"))?;
+ 
+     let finish_params = ClientLoginFinishParameters::new(
+-        None,
++        Some(OPAQUE_CONTEXT),
+         get_identifiers(&params.identifiers),
+         custom_ksf.as_ref(),
+     );

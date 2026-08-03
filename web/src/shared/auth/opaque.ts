@@ -1,4 +1,4 @@
-import * as opaque from "@serenity-kit/opaque";
+import * as opaque from "@omnimam/opaque-context";
 
 const keyStretching = { "argon2id-custom": { iterations: 3, memory: 65536, parallelism: 4 } } as const;
 
