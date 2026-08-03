@@ -1,0 +1,19 @@
+{
+  "hero": {
+    "eyebrow": "AGENT SERVICE · RUNTIME BINDING",
+    "title": "管理 Agent、Session、Memory 与 Runtime Binding。",
+    "description": "Agent Service 管理持久业务对象、固定 Workspace、交互轮次与按需 Runtime；执行、重试、取消和超时统一引用 Task Center。"
+  },
+  "metrics": { "agents": "Agents", "running": "运行中", "suspended": "已挂起", "providers": "Runtime Providers" },
+  "sections": { "capabilities": "核心能力", "capabilitiesDesc": "按已发布合同进入 Agent 业务资源", "summary": "运行摘要", "summaryDesc": "基于当前筛选结果和 Provider 健康事实", "recent": "Agent 列表", "recentDesc": "最近更新的可见 Agent", "sessions": "Session", "sessionsDesc": "持续会话与 Task Center Invocation 投影", "runtime": "Agent Runtime", "runtimeDesc": "受控执行环境，不等同于 Agent 业务状态" },
+  "capabilities": { "agents": "Agent 列表", "agentsDesc": "查看和管理持久 Agent", "sessions": "Session 与 Invocation", "sessionsDesc": "持续对话、消息和执行轮次", "workspaces": "Agent Workspace", "workspacesDesc": "Platform Agent 的持久化工作区", "runtime": "Runtime", "runtimeDesc": "启动、挂起、重建和脱敏日志" },
+  "actions": { "create": "创建 Agent", "open": "打开", "refresh": "刷新 Agent", "startRuntime": "启动 Runtime", "suspendRuntime": "挂起 Runtime", "rebuildRuntime": "重建 Runtime", "disable": "停用", "enable": "启用", "delete": "删除", "newSession": "新建 Session", "send": "发送", "closeSession": "关闭 Session", "viewTask": "查看任务" },
+  "fields": { "name": "名称", "description": "描述", "kind": "类型", "provider": "Agent Provider", "workspace": "Workspace", "workspaceType": "Workspace 类型", "runtimeProvider": "Runtime Provider", "status": "状态", "lastActive": "最近活动", "createdAt": "创建时间", "systemPrompt": "System Prompt", "sessionTitle": "Session 标题", "message": "消息", "atomicTask": "AtomicTask" },
+  "kinds": { "platform": "Platform Agent", "coding": "Coding Agent" },
+  "providers": { "hermes": "Hermes", "opencode": "OpenCode" },
+  "summary": { "ready": "就绪", "running": "运行中", "idle": "空闲", "error": "异常" },
+  "empty": "暂无 Agent", "loading": "正在加载 Agent...", "loadFailed": "Agent 加载失败", "detailNotFound": "未找到 Agent", "sessionNotFound": "未找到 Session",
+  "validation": { "name": "请输入 Agent 名称", "workspace": "Coding Agent 必须选择 StudioWorkspace", "message": "请输入消息" },
+  "confirm": { "disable": "停用 Agent 后不能创建新 Invocation。", "enable": "启用此 Agent。", "suspend": "挂起 Runtime，但保留 Session、Memory 和 Workspace。", "delete": "删除 Agent 不会删除其绑定的 StudioWorkspace。", "closeSession": "关闭后该 Session 不再接收新消息。" },
+  "toast": { "created": "Agent 已创建", "updated": "Agent 已更新", "runtimeStarted": "Runtime 启动请求已提交", "runtimeSuspended": "Runtime 已挂起", "runtimeRebuilt": "Runtime 重建请求已提交", "sessionCreated": "Session 已创建", "messageSent": "消息已发送", "actionDone": "操作已完成" }
+}

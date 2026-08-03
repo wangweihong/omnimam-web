@@ -1,0 +1,13 @@
+{
+  "hero": { "eyebrow": "APPSTUDIO · SOURCE TO RELEASE", "title": "通过 Coding Agent 生成、验证并发布独立应用。", "description": "AppStudio 管理 StudioApplication、Workspace Revision、Preview、不可变 Snapshot、Build、Release 与 RuntimeInstance。" },
+  "metrics": { "projects": "Projects", "ready": "Ready", "preview": "Preview", "published": "Published" },
+  "sections": { "capabilities": "项目链路", "capabilitiesDesc": "从可编辑源码到固定制品发布", "summary": "项目摘要", "summaryDesc": "当前可见 StudioApplication 状态", "recent": "应用项目", "recentDesc": "最近更新的生成式应用", "workspace": "项目工作台", "workspaceDesc": "源码 Revision、Preview 和 ChangeSet", "builds": "Build", "buildsDesc": "只从不可变 Source Snapshot 构建", "releases": "Release", "releasesDesc": "固定 Artifact digest 与运行配置" },
+  "capabilities": { "projects": "应用项目", "projectsDesc": "管理 StudioApplication 与默认 Workspace", "workspace": "源码工作台", "workspaceDesc": "浏览文件、Revision、ChangeSet 和 Snapshot", "builds": "构建", "buildsDesc": "查看 Task Center 执行与 Artifact 摘要", "releases": "发布与部署", "releasesDesc": "查看 Release、Runtime 和访问入口" },
+  "actions": { "refresh": "刷新项目", "open": "打开项目", "edit": "编辑项目", "archive": "归档项目", "previewCheck": "运行 Preview 检查", "createSnapshot": "创建源码快照", "viewTask": "查看任务", "openEndpoint": "打开访问入口", "cancelBuild": "取消 Build", "rollback": "创建回滚 Release" },
+  "fields": { "name": "名称", "description": "描述", "status": "状态", "technologyProfile": "技术栈", "runtimeProfile": "Runtime Profile", "workspace": "Workspace", "revision": "Revision", "preview": "Preview", "build": "Build", "release": "Release", "environment": "环境", "artifact": "Artifact", "updatedAt": "更新时间", "createdAt": "创建时间", "checks": "检查项" },
+  "summary": { "creating": "创建中", "ready": "就绪", "error": "异常", "archived": "已归档" },
+  "empty": "暂无 AppStudio 项目", "loading": "正在加载 AppStudio...", "loadFailed": "AppStudio 加载失败", "notFound": "未找到 StudioApplication", "templateUnavailable": "当前已发布合同缺少模板发现接口，暂不能创建项目。",
+  "validation": { "name": "请输入项目名称", "checks": "请输入至少一个检查项" },
+  "confirm": { "archive": "归档不会删除历史 Snapshot、Build 或 Release。", "cancelBuild": "取消动作将委托 Task Center，不直接写 Build 终态。" },
+  "toast": { "updated": "项目已更新", "archived": "项目已归档", "previewRequested": "Preview 检查已提交", "snapshotCreated": "源码快照已创建", "buildCancelled": "Build 取消请求已提交" }
+}

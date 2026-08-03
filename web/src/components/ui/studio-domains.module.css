@@ -1,0 +1,336 @@
+@layer components {
+  .root {
+    display: grid;
+    min-width: 0;
+    gap: 18px;
+    font-family: var(--font-ui);
+  }
+
+  .agents {
+    --domain-hero-gradient: var(--domain-hero-gradient-agents);
+  }
+
+  .appstudio {
+    --domain-hero-gradient: var(--domain-hero-gradient-appstudio);
+  }
+
+  .cardList {
+    min-width: 0;
+  }
+
+  .cardGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .resourceCard {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px 12px;
+    min-width: 0;
+    min-height: 210px;
+    padding: 16px;
+    color: var(--text);
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+
+  .resourceCard:hover,
+  .resourceCard:focus-visible {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-md);
+    outline: none;
+    transform: translateY(-2px);
+  }
+
+  .resourceCard > strong,
+  .resourceCard > p,
+  .resourceCard > small,
+  .tagRow {
+    grid-column: 1 / -1;
+  }
+
+  .resourceCard > strong {
+    overflow: hidden;
+    font-size: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .resourceCard > p {
+    display: -webkit-box;
+    min-height: 42px;
+    overflow: hidden;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .resourceCard > small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .resourceIcon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    color: var(--shell-sidebar-active-foreground);
+    background: var(--accent);
+    border-radius: var(--radius-md);
+  }
+
+  .resourceIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .tagRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tagRow span {
+    max-width: 100%;
+    overflow: hidden;
+    padding: 4px 8px;
+    color: var(--muted);
+    background: var(--surface-soft);
+    border-radius: var(--radius-sm);
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .listState,
+  .pageState,
+  .selectorPrompt {
+    display: flex;
+    min-height: 240px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+  }
+
+  .pageState {
+    min-height: 480px;
+  }
+
+  .detailColumns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .detailList {
+    display: grid;
+  }
+
+  .detailRow {
+    display: grid;
+    grid-template-columns: minmax(130px, .7fr) minmax(0, 1.3fr);
+    gap: 16px;
+    align-items: center;
+    min-height: 46px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .detailRow:last-child {
+    border-bottom: 0;
+  }
+
+  .detailRow > span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .detailRow > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+
+  .cardActions,
+  .dangerActions,
+  .inlineActions,
+  .metaFooter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cardActions {
+    padding: 0 16px 16px;
+  }
+
+  .dangerActions {
+    justify-content: flex-end;
+  }
+
+  .inlineActions {
+    justify-content: flex-end;
+  }
+
+  .metaFooter {
+    justify-content: space-between;
+    padding: 0 4px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .tableContent {
+    padding: 0;
+  }
+
+  .identityCell {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .identityCell strong,
+  .identityCell small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .identityCell small {
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  .composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+  }
+
+  .composer > span {
+    grid-column: 1 / -1;
+  }
+
+  .form {
+    display: grid;
+    gap: 16px;
+  }
+
+  .formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .field {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .fullWidth {
+    grid-column: 1 / -1;
+  }
+
+  .required {
+    margin-left: 3px;
+    color: #FF3838;
+  }
+
+  .fieldError {
+    color: var(--destructive);
+    font-size: 11px;
+  }
+
+  .resourcePickerButton {
+    width: 100%;
+    justify-content: flex-start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .selectorDialog {
+    width: min(1120px, calc(100vw - 32px));
+    max-width: 1120px;
+  }
+
+  .selectorColumns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    min-height: 420px;
+  }
+
+  .selectorColumns section {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .selectorColumns h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+  }
+
+  @media (max-width: 1080px) {
+    .cardGrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .cardGrid,
+    .detailColumns,
+    .formGrid,
+    .selectorColumns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fullWidth {
+      grid-column: auto;
+    }
+
+    .detailRow {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      padding: 10px 0;
+    }
+
+    .composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .selectorColumns {
+      min-height: 0;
+    }
+
+    .inlineActions {
+      justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .cardGrid {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px;
+    }
+
+    .resourceCard {
+      min-height: 0;
+    }
+  }
+}

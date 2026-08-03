@@ -1,0 +1,9 @@
+{
+  "hero": { "eyebrow": "RUNTIME PROVIDERS · CONTROL PLANE", "title": "Observe runtime hosting facts for Agents and AppStudio.", "description": "Infrastructure projects only released AgentRuntimeProvider, AgentRuntime and Studio runtime summaries; nodes, secrets and provider-private identifiers stay outside the Web contract." },
+  "metrics": { "providers": "Providers", "agents": "Agent Runtimes", "studio": "Studio Runtimes", "alerts": "Unavailable" },
+  "sections": { "capabilities": "Runtime boundaries", "capabilitiesDesc": "Business state remains separate from execution environments", "summary": "Provider summary", "summaryDesc": "Administrator-visible health and capacity facts", "recent": "Runtime Providers", "recentDesc": "Initial Rootless Docker provider and controlled reconciliation" },
+  "capabilities": { "providers": "Runtime Providers", "providersDesc": "Health, capacity and controlled reconciliation", "agents": "Agent Runtime", "agentsDesc": "On-demand Hermes/OpenCode environments", "appstudio": "Studio Runtime", "appstudioDesc": "Preview and release runtime summaries", "tasks": "Task Center", "tasksDesc": "Asynchronous execution, cancellation, retry and maintenance" },
+  "actions": { "refresh": "Refresh Infrastructure", "reconcile": "Reconcile", "repair": "Repair and reconcile", "viewTask": "View repair task" },
+  "summary": { "active": "Active", "degraded": "Degraded", "unavailable": "Unavailable", "disabled": "Disabled" },
+  "empty": "No Runtime Providers", "restricted": "agent.runtime_provider.admin permission is required", "loadFailed": "Failed to load Infrastructure", "toast": { "submitted": "Provider reconciliation task submitted" }
+}

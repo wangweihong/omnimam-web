@@ -323,6 +323,10 @@
       "NODE_SKIPPED": "Node skipped"
     }
   },
+  "loopExpansion": {
+    "nodeKey": "DAG node key",
+    "childKey": "Static expansion child key"
+  },
   "auto": {
     "eda64897c756": "Status",
     "a97c04826558": "Execution mode",

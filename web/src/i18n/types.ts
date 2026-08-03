@@ -12,7 +12,10 @@ export type TranslationNamespace =
   | "model-management"
   | "notification-center"
   | "identity"
-  | "platform-management";
+  | "platform-management"
+  | "agent"
+  | "appstudio"
+  | "infrastructure";
 
 export function isSupportedLocale(value: string | undefined): value is SupportedLocale {
   return value === "zh-CN" || value === "en-US";

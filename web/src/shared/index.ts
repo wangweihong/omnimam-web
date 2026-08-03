@@ -4,6 +4,8 @@ export * from "./api/ai-chat-stream";
 export * from "./api/generated/task-center-client";
 export * as identityApi from "./api/generated/identity-client";
 export * as platformManagementApi from "./api/generated/platform-management-client";
+export * as agentApi from "./api/generated/agent-client";
+export * as appStudioApi from "./api/generated/appstudio-client";
 export * as applicationPlatformApi from "./api/generated/application-platform-client";
 export * from "./api/platform";
 export * from "./api/types";

@@ -77,6 +77,7 @@ export * from "./slider";
 export * from "./status-badge";
 export * from "./status-pill";
 export * from "./submodule-card";
+export * from "./studio-domains";
 export * from "./switch";
 export * from "./tabs";
 export * from "./textarea";

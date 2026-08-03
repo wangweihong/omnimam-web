@@ -323,6 +323,10 @@
       "NODE_SKIPPED": "节点跳过"
     }
   },
+  "loopExpansion": {
+    "nodeKey": "DAG 节点键",
+    "childKey": "静态展开子键"
+  },
   "auto": {
     "eda64897c756": "状态",
     "a97c04826558": "执行模式",

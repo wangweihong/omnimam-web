@@ -69,5 +69,28 @@ export const queryKeys = {
     count: ["notifications", "unread-count"] as const,
     list: (params: unknown) => ["notifications", "list", params] as const,
     infiniteList: (filter: string) => ["notifications", "infinite-list", filter] as const
+  },
+  agents: {
+    root: ["agents"] as const,
+    list: (params: unknown) => ["agents", "list", params] as const,
+    detail: (id: string) => ["agents", id] as const,
+    sessions: (id: string, params: unknown) => ["agents", id, "sessions", params] as const,
+    session: (id: string) => ["agent-sessions", id] as const,
+    invocations: (id: string, params: unknown) => ["agent-sessions", id, "invocations", params] as const,
+    runtime: (id: string) => ["agents", id, "runtime"] as const,
+    providers: (params: unknown) => ["agent-runtime-providers", params] as const,
+    workspaces: (params: unknown) => ["agent-workspaces", params] as const
+  },
+  appStudio: {
+    root: ["appstudio"] as const,
+    applications: (params: unknown) => ["appstudio", "applications", params] as const,
+    application: (id: string) => ["appstudio", "applications", id] as const,
+    workspaces: (id: string, params: unknown) => ["appstudio", "applications", id, "workspaces", params] as const,
+    workspace: (id: string) => ["appstudio", "workspaces", id] as const,
+    builds: (id: string, params: unknown) => ["appstudio", "applications", id, "builds", params] as const,
+    releases: (id: string, params: unknown) => ["appstudio", "applications", id, "releases", params] as const,
+    versions: (id: string, params: unknown) => ["appstudio", "applications", id, "versions", params] as const,
+    snapshots: (id: string, params: unknown) => ["appstudio", "workspaces", id, "snapshots", params] as const,
+    preview: (id: string) => ["appstudio", "workspaces", id, "preview"] as const
   }
 };

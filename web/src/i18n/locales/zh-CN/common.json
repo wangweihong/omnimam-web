@@ -41,6 +41,10 @@
     "canvasOverview": "领域概览",
     "myCanvases": "我的画布",
     "modelManagement": "模型管理",
+    "studio": "生成式应用工作台",
+    "infrastructure": "基础设施",
+    "agents": "Agent",
+    "appstudio": "AppStudio",
     "submenu": "{{name}} 子菜单"
   },
   "navDescriptions": {
@@ -69,6 +73,10 @@
     "canvasOverview": "查看领域摘要与最近画布",
     "myCanvases": "浏览最近创建和参与的全部画布",
     "modelManagement": "管理模型提供商、模型清单、健康状态与默认模型"
+    ,"studio": "管理 Agent Runtime、生成式应用源码、构建与发布"
+    ,"infrastructure": "查看 Agent Runtime Provider 与运行事实"
+    ,"agents": "管理 Agent、Session、Workspace 与 Runtime"
+    ,"appstudio": "管理生成式 Web/BFF 应用、源码、构建与发布"
   },
   "shell": {
     "connecting": "正在连接 OmniMAM API...",

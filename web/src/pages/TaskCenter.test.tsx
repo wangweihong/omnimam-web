@@ -59,6 +59,8 @@ const atomicTask: AtomicTask = {
   resource_version: 3,
   owner_type: "DAG_TASK_GROUP",
   owner_id: "dag-1",
+  node_key: "loop-1:application",
+  child_key: "loop-1:application:07",
   owner: { type: "DAG_TASK_GROUP", id: "dag-1", name: "Asset representation DAG", name_i18n: names.owner, status: "RUNNING", progress: 0.5 },
   retry_of_task_id: "atomic-0",
   retry_of_task: { id: "atomic-0", name: "Original generation task", name_i18n: names.retry, status: "FAILED", progress: 1 },
@@ -421,6 +423,10 @@ describe("Task Center localized resource names", () => {
 
     expect(await screen.findByText(/素材派生 DAG · RUNNING/)).toBeInTheDocument();
     expect(screen.getAllByText(/原始生成任务 · FAILED/)).toHaveLength(2);
+    expect(screen.getByText("DAG 节点键")).toBeInTheDocument();
+    expect(screen.getByText("loop-1:application")).toBeInTheDocument();
+    expect(screen.getByText("静态展开子键")).toBeInTheDocument();
+    expect(screen.getByText("loop-1:application:07")).toBeInTheDocument();
     expect(screen.getByText("Attempt 1")).toBeInTheDocument();
     expect(screen.queryByText(taskAttempt.id)).not.toBeInTheDocument();
   });
