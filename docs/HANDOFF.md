@@ -2,57 +2,61 @@
 
 ## Current Goal And Status
 
-- Goal: 排查 SSOT `v1.14.0` 在当前 Web 仓库是否已经实现，并给出基于 release、源码和目标测试的证据。
-- Status: 审查进行中；已读取 SSOT 工作流规则和 Web 开发规则，已确认工作区存在用户未提交改动，尚未对实现状态下结论。
-- Scope: 仅检查 v1.14.0 版本入口、入口直接引用的规范、受影响 Web 模块源码及直接相关测试，不递归扫描整个仓库。
+- Goal: 修复出现“无法加载当前用户能力 / Bad Gateway / HTTP 502”错误页时无法切换回登录页的问题。
+- Status: 已完成；502 等启动阶段认证能力加载失败时，错误页可清除本地会话并返回登录页。
+- Scope: 仅读取认证相关 SSOT 入口及直接引用规范、Web 认证/错误页面源码和直接相关测试，不递归扫描整个仓库。
 
 ## Work Completed In This Session
 
+- 确认工作区开始时无未提交文件变化。
 - 读取 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md` 和本交接文档。
-- 检查 `git status --short`，确认本次审查必须避开并保留现有用户改动。
-- 已开始定位 `SSOT_VERSION`、`ssot` submodule 状态和 v1.14.0 相关入口文件。
+- 已将本任务目标写入交接记录。
 
 ## Current In-Progress Work
 
-- 核对 `SSOT_VERSION` 声明与 `ssot` submodule commit/tag 是否一致。
-- 从 v1.14.0 入口定位受影响 Domain、S1/S2 规范，再与对应 Web 源码和测试逐项比对。
+- 无。
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified in this session: `docs/HANDOFF.md`。
-- Existing user changes: preserved; exact list is available from the initial `git status --short` check.
+- Modified: `docs/HANDOFF.md`、`web/src/App.tsx`、`web/src/i18n/locales/zh-CN/common.json`、`web/src/i18n/locales/en-US/common.json`。
+- Added: `web/src/App.test.tsx`。
 
 ## Key Decisions
 
-- 结论必须区分“SSOT 已发布”“Web 已实现”“测试已覆盖”，不能仅凭版本号或单个页面判断。
-- 不修改业务代码，除非审查发现需要在本任务内明确修复且用户后续要求实现；本轮目标是证据化排查。
+- 先沿用现有认证和路由实现，仅补齐错误状态下返回登录页所需的最小行为。
+- 不新增接口、字段、错误码、权限码或业务状态；错误页只提供现有登录入口的导航恢复。
+- `SSOT_VERSION` 的 commit `102a4477672f05b223e3bcff19b7df61e9cdc8e8` 与 submodule 当前 commit 一致；其声明标签 `spec-v1.14.2` 当前远端指向 `c83dc135d0d436101894872ff6aaf85986960a80`，版本标签存在不一致风险，本次不据此新增契约行为。
 
 ## API, Schema, Dependency, And Configuration Changes
 
-- 本次未修改 API、Schema、依赖或 Web 配置。
-- 后端需要补齐已发布 SSOT 中相关权限目录，并为本地管理员授予适用的显式权限；此操作不在当前 Web 仓库内。
+- 尚未修改 API、Schema、依赖或配置。
 
 ## Verification Performed And Remaining Checks
 
-- 已完成：读取仓库规定的 SSOT/Web 规则并确认工作区脏状态。
-- Remaining: 完成版本一致性、规范入口、源码和目标测试比对；不运行全仓库测试。
+- 已完成：读取仓库规定的 SSOT/Web 规则并确认初始工作区状态；定位 `AuthenticatedApp.loadMe`、`clearAuthSession`、`navigate("/login")` 和登录页路由。
+- 已完成：`npx vitest run src/App.test.tsx src/pages/LoginPage.test.tsx`，2 个测试文件、10 项通过。
+- 已完成：`npm run typecheck` 通过。
+- 已完成：`npm run build` 通过，Vite 构建和 `check:list-table-contract` 通过；构建仅报告既有大 chunk warning。
+- 已完成：`git diff --check` 通过；已清理本次验证产生的 `web/tsconfig.tsbuildinfo` 缓存变化。
+- 已完成：本地 Vite 开发服务器运行于 `http://127.0.0.1:5173`，首页请求返回 HTTP 200。
 
 ## Findings So Far
 
-- 暂无 v1.14.0 实现结论；上一任务的权限缺失记录已不作为本次审查结论。
+- 已修复：错误页保留“重试”，新增“返回登录页”；点击后清除 session/local storage 中的本地会话并用 replace 导航至 `/login`。
+- 现有 `handleLogout` 复用同一个 `returnToLogin`，保持 API 不可用时退出仍可恢复。
 
 ## Outstanding Tasks
 
-- 完成 v1.14.0 的 SSOT 入口、直接引用规范、目标源码和直接相关测试审查。
-- 记录缺失实现、部分实现、已实现和验证缺口，并在结论前刷新本交接文档。
+- 无。
 
 ## Known Issues And Risks
 
-- 工作区包含多个用户未提交修改；审查结论必须标明哪些证据来自当前工作树，避免误把未提交变更当作基线实现。
+- `SSOT_VERSION` 的 commit 与当前 submodule 一致，但声明的 `spec-v1.14.2` 远端标签指向另一个 commit；本次未修改 SSOT pin，也未据此新增契约行为。
+- 构建仍有既有大 chunk warning，不影响本次功能验证。
 
 ## Exact Recommended Next Step
 
-读取 `SSOT_VERSION`、`git submodule status ssot` 和 v1.14.0 release 入口，确认当前 pin 后再按入口引用逐项核对 Web 实现。
+在部署环境复现一次当前用户能力接口返回 502，点击“返回登录页”，确认浏览器进入 `/login` 并显示登录表单。
 
 Next Prompt:
 

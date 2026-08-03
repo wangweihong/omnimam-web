@@ -132,6 +132,7 @@
     "search": "搜索",
     "copy": "复制",
     "back": "返回",
+    "backToLogin": "返回登录页",
     "submit": "提交",
     "logout": "退出登录"
   },

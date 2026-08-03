@@ -132,6 +132,7 @@
     "search": "Search",
     "copy": "Copy",
     "back": "Back",
+    "backToLogin": "Back to login",
     "submit": "Submit",
     "logout": "Log out"
   },

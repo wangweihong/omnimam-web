@@ -234,9 +234,13 @@ function AuthenticatedApp() {
     } catch {
       // Local credentials must be removed even when the session is already invalid or the API is unavailable.
     } finally {
-      clearAuthSession();
-      navigate("/login", { replace: true });
+      returnToLogin();
     }
+  }
+
+  function returnToLogin() {
+    clearAuthSession();
+    navigate("/login", { replace: true });
   }
 
   useEffect(() => {
@@ -423,9 +427,14 @@ function AuthenticatedApp() {
     return (
       <div className="boot boot-error">
         <ApiErrorView error={error} title={translate("errors.loadUser")} />
-        <button className="button primary" type="button" onClick={() => void loadMe()}>
-          <RefreshCw size={16} /> {translate("actions.retry")}
-        </button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button className="button primary" type="button" onClick={() => void loadMe()}>
+            <RefreshCw size={16} /> {translate("actions.retry")}
+          </button>
+          <button className="button" type="button" onClick={returnToLogin}>
+            <ArrowLeft size={16} /> {translate("actions.backToLogin")}
+          </button>
+        </div>
       </div>
     );
   }
