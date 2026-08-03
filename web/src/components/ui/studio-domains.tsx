@@ -58,6 +58,7 @@ import {
 import {
   archive_studio_application,
   cancel_studio_build,
+  create_studio_application,
   create_studio_source_snapshot,
   get_studio_application,
   get_studio_preview_runtime,
@@ -99,7 +100,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { StatusBadge } from "./status-badge";
 import { SubmoduleCard } from "./submodule-card";
 import { Textarea } from "./textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { WorkItem } from "./work-item";
 import styles from "./studio-domains.module.css";
 
@@ -144,6 +144,7 @@ const agentFormSchema = z.object({
 
 const sessionFormSchema = z.object({ title: z.string().trim() });
 const invocationFormSchema = z.object({ content: z.string().trim().min(1, translate("validation.message", {}, "agent")) });
+const appCreateSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
 const appEditSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
 const previewSchema = z.object({ checks: z.string().trim().min(1, translate("validation.checks", {}, "appstudio")) });
 
@@ -533,11 +534,13 @@ export function AgentSessionPage({ permissions }: { permissions: StudioDomainPer
 
 export function AppStudioOverview({ permissions }: { permissions: StudioDomainPermissions }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<20 | 50 | 100>(20);
   const [keyword, setKeyword] = useState("");
   const [submittedKeyword, setSubmittedKeyword] = useState("");
   const [status, setStatus] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined, statuses: status || undefined, sort_field: "updated_at", sort_order: "desc" as const };
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.applications(listParams),
@@ -556,7 +559,7 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
         title={translate("hero.title", {}, "appstudio")}
         description={translate("hero.description", {}, "appstudio")}
         actions={<DomainActions>
-          {permissions.canManageStudioApplications ? <Tooltip><TooltipTrigger asChild><span><Button type="button" disabled><Plus />{translate("actions.create")}</Button></span></TooltipTrigger><TooltipContent>{translate("templateUnavailable", {}, "appstudio")}</TooltipContent></Tooltip> : null}
+          {permissions.canManageStudioApplications ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create")}</Button> : null}
         </DomainActions>}
         metrics={[
           { label: translate("metrics.projects", {}, "appstudio"), value: formatNumber(applicationQuery.data?.total) },
@@ -588,6 +591,14 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
           </div>
         ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
       </ListPage>
+      <AppCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(created) => {
+          void queryClient.invalidateQueries({ queryKey: ["appstudio", "applications"] });
+          navigate(`/studio/appstudio/${encodeURIComponent(created.id)}`);
+        }}
+      />
     </section>
   );
 }
@@ -836,6 +847,25 @@ function AppEditDialog({ application, open, onOpenChange, onSaved }: { applicati
     }
   }
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.edit", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.save")}</Button></DialogFooter></form></DialogContent></Dialog>;
+}
+
+function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (application: StudioApplication) => void }) {
+  const toast = useToast();
+  const form = useForm<z.infer<typeof appCreateSchema>>({ resolver: zodResolver(appCreateSchema), defaultValues: { name: "", description: "" } });
+
+  async function submit(values: z.infer<typeof appCreateSchema>) {
+    try {
+      const application = unwrapAppStudio(await create_studio_application({ name: values.name, description: values.description || undefined }));
+      form.reset();
+      onOpenChange(false);
+      toast.success(translate("toast.created", {}, "appstudio"));
+      onCreated(application);
+    } catch (error) {
+      toast.error(translate("loadFailed", {}, "appstudio"), error);
+    }
+  }
+
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.create")} {translate("metrics.projects", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function PreviewCheckDialog({ workspace, open, onOpenChange, onSaved }: { workspace: StudioWorkspace; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {

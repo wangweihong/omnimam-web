@@ -1,10 +1,10 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 81cdf96bd5877e179c3d60398858ad9267df6bd4
-tag: spec-v1.14.2
+commit: 2d15f36c8c911373034b04d7861e8add5e54f48a
+tag: spec-v1.15.1
 domains:
   - platform-management
   - identity
-updated_at: 2026-08-03
+updated_at: 2026-08-04
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts

@@ -89,10 +89,6 @@ export interface StudioApplication {
 export interface StudioApplicationCreateRequest {
   name: string;
   description?: string;
-  template_id: string;
-  technology_profile?: string;
-  runtime_profile?: string;
-  idempotency_key: string;
 }
 
 export interface StudioApplicationUpdateRequest {

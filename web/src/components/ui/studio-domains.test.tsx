@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioOverview, InfrastructureOverview, type StudioDomainPermissions } from "./studio-domains";
 
 const agentApi = vi.hoisted(() => ({ listAgents: vi.fn(), listProviders: vi.fn() }));
-const appStudioApi = vi.hoisted(() => ({ listApplications: vi.fn() }));
+const appStudioApi = vi.hoisted(() => ({ listApplications: vi.fn(), createApplication: vi.fn() }));
 
 vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/agent-client")>(),
@@ -23,6 +23,7 @@ vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
 vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/appstudio-client")>(),
   list_studio_applications: appStudioApi.listApplications,
+  create_studio_application: appStudioApi.createApplication,
 }));
 
 const agent = {
@@ -92,6 +93,7 @@ beforeEach(() => {
   agentApi.listAgents.mockReset().mockResolvedValue({ total: 1, items: [agent] });
   agentApi.listProviders.mockReset().mockResolvedValue({ total: 1, items: [{ id: "provider-1", name: "Rootless Docker", description: "", provider_type: "docker", status: "ACTIVE", enabled: true, is_default: true, capacity_summary: {}, resource_version: 1, created_at: "2026-08-02T01:00:00Z", updated_at: "2026-08-03T01:00:00Z" }] });
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
+  appStudioApi.createApplication.mockReset().mockResolvedValue(application);
 });
 
 afterEach(cleanup);
@@ -124,12 +126,20 @@ describe("Studio domain pages", () => {
     expect(screen.getByText("/studio/agents/agent-1")).toBeInTheDocument();
   });
 
-  it("renders AppStudio projects and keeps creation unavailable without a released template selector", async () => {
+  it("creates an AppStudio project with the released name and description contract", async () => {
     render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
 
     expect(screen.getByRole("heading", { level: 1, name: "通过 Coding Agent 生成、验证并发布独立应用。" })).toBeInTheDocument();
     await screen.findByText("AI 图片对比工具");
-    expect(screen.getByRole("button", { name: "创建" })).toBeDisabled();
+    const createButton = screen.getByRole("button", { name: "创建" });
+    expect(createButton).toBeEnabled();
+    fireEvent.click(createButton);
+    const dialog = await screen.findByRole("dialog");
+    const fields = within(dialog).getAllByRole("textbox");
+    fireEvent.change(fields[0], { target: { value: "新应用" } });
+    fireEvent.change(fields[1], { target: { value: "应用描述" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "创建" }));
+    await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({ name: "新应用", description: "应用描述" }));
     expect(appStudioApi.listApplications).toHaveBeenCalledWith(expect.objectContaining({ page_num: 0, page_size: 20 }));
   });
 
