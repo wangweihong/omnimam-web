@@ -1,5 +1,5 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 102a4477672f05b223e3bcff19b7df61e9cdc8e8
+commit: 81cdf96bd5877e179c3d60398858ad9267df6bd4
 tag: spec-v1.14.2
 domains:
   - platform-management

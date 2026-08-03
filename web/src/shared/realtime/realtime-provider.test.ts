@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storeAuthSession } from "../auth/session";
 import { parseUserEvent, RealtimeProvider, useRealtime } from "./realtime-provider";
 
 const realtimeApi = vi.hoisted(() => ({
@@ -38,6 +39,7 @@ const valid = {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   realtimeApi.getSyncState.mockReset();
   realtimeApi.listEvents.mockReset();
   realtimeTransport.fetchEventSource.mockReset();
@@ -130,5 +132,49 @@ describe("RealtimeProvider resync", () => {
     expect(invalidateQueries).toHaveBeenCalledTimes(1);
     expect(invalidateQueries).toHaveBeenCalledWith();
     expect(refetchQueries).not.toHaveBeenCalled();
+  });
+});
+
+describe("RealtimeProvider connection", () => {
+  it("sends the access token and persisted cursor when opening the event stream", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    sessionStorage.setItem("sse:client-instance-id", "client-1");
+    sessionStorage.setItem("sse:last-event-id:user-1:client-1", "42");
+    storeAuthSession({
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+      expiresIn: 300,
+      remember: false,
+    });
+
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(RealtimeProvider, { children, enabled: true, userId: "user-1" }),
+    );
+    renderHook(() => useRealtime(), { wrapper });
+
+    await waitFor(() => expect(realtimeTransport.fetchEventSource).toHaveBeenCalledWith(
+      "/api/v1/events/stream?client_instance_id=client-1",
+      expect.objectContaining({
+        headers: {
+          Authorization: "Bearer access-token",
+          "Last-Event-ID": "42",
+        },
+      }),
+    ));
+  });
+
+  it("does not open the event stream without an access token", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(RealtimeProvider, { children, enabled: true, userId: "user-1" }),
+    );
+    const { result } = renderHook(() => useRealtime(), { wrapper });
+
+    await waitFor(() => expect(result.current.state).toBe("disconnected"));
+    expect(realtimeTransport.fetchEventSource).not.toHaveBeenCalled();
   });
 });

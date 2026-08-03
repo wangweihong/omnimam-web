@@ -10,6 +10,7 @@ import {
   type UserEventListResponse,
   type UserEventType
 } from "../api/generated/sse-client";
+import { getAccessToken } from "../auth/session";
 import { queryKeys } from "../query-keys";
 import { createUUID } from "../uuid";
 
@@ -125,6 +126,11 @@ export function RealtimeProvider({ children, enabled, userId }: RealtimeProvider
       setState("disconnected");
       return undefined;
     }
+    const accessToken = getAccessToken();
+    if (!accessToken) {
+      setState("disconnected");
+      return undefined;
+    }
     const controller = new AbortController();
     let failures = 0;
     const storedCursor = parseCursor(sessionStorage.getItem(cursorKey));
@@ -133,7 +139,9 @@ export function RealtimeProvider({ children, enabled, userId }: RealtimeProvider
     setState("connecting");
     const url = new URL("/api/v1/events/stream", window.location.origin);
     url.searchParams.set("client_instance_id", clientInstanceId);
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${accessToken}`
+    };
     if (storedCursor > 0) headers["Last-Event-ID"] = String(storedCursor);
 
     void fetchEventSource(url.pathname + url.search, {
