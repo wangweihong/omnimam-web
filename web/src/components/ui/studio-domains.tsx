@@ -8,7 +8,6 @@ import {
   ArrowUp,
   Archive,
   Bot,
-  Boxes,
   Braces,
   CirclePlay,
   Code2,
@@ -21,10 +20,8 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
-  ServerCog,
   Square,
   Sparkles,
-  Workflow,
   Wrench,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -83,7 +80,7 @@ import { queryKeys } from "@/shared/query-keys";
 import { Button } from "./button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
-import { DomainActions, DomainPage, DomainSummary, RecentContent, SubmoduleGrid } from "./domain-page";
+import { DomainActions, DomainPage, DomainSummary, RecentContent } from "./domain-page";
 import { DomainHero } from "./domain-hero";
 import { Input } from "./input";
 import { Label } from "./label";
@@ -101,7 +98,6 @@ import {
 } from "./list-system";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { StatusBadge } from "./status-badge";
-import { SubmoduleCard } from "./submodule-card";
 import { Textarea } from "./textarea";
 import { WorkItem } from "./work-item";
 import styles from "./studio-domains.module.css";
@@ -155,16 +151,6 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
     enabled: permissions.canAdminRuntimeProviders,
     queryFn: async () => unwrapAgent(await list_agent_runtime_providers({ page_num: 0, page_size: 100 })),
   });
-  const agentQuery = useQuery({
-    queryKey: queryKeys.agents.list({ infrastructure: true }),
-    enabled: permissions.canReadAgents,
-    queryFn: async () => unwrapAgent(await list_agents({ page_num: 0, page_size: 100 })),
-  });
-  const applicationQuery = useQuery({
-    queryKey: queryKeys.appStudio.applications({ infrastructure: true }),
-    enabled: permissions.canReadStudioApplications,
-    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 100 })),
-  });
   const reconcile = useMutation({
     mutationFn: async ({ provider, repair }: { provider: RuntimeProvider; repair: boolean }) => unwrapAgent(await reconcile_agent_runtime_provider(
       { runtime_provider_id: provider.id },
@@ -179,10 +165,7 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
     onError: (error) => toast.error(translate("loadFailed", {}, "infrastructure"), error),
   });
   const providers = providerQuery.data?.items ?? [];
-  const agents = agentQuery.data?.items ?? [];
-  const activeAgentRuntimes = agents.filter((agent) => agent.current_runtime && agent.current_runtime.state !== "DELETED").length;
   const unavailableProviders = providers.filter((provider) => provider.status === "UNAVAILABLE" || provider.status === "DEGRADED").length;
-  const error = providerQuery.error ?? agentQuery.error ?? applicationQuery.error;
 
   return (
     <DomainPage
@@ -193,17 +176,9 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
         description={translate("hero.description", {}, "infrastructure")}
         metrics={[
           { label: translate("metrics.providers", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(providerQuery.data?.total) : "-" },
-          { label: translate("metrics.agents", {}, "infrastructure"), value: permissions.canReadAgents ? formatNumber(activeAgentRuntimes) : "-" },
-          { label: translate("metrics.studio", {}, "infrastructure"), value: "-" },
           { label: translate("metrics.alerts", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(unavailableProviders) : "-" },
         ]}
       />}
-      submodules={<SubmoduleGrid title={translate("sections.capabilities", {}, "infrastructure")} description={translate("sections.capabilitiesDesc", {}, "infrastructure")}>
-        <SubmoduleCard icon={<ServerCog />} title={translate("capabilities.providers", {}, "infrastructure")} description={translate("capabilities.providersDesc", {}, "infrastructure")} onClick={() => navigate("/studio/infrastructure")} />
-        <SubmoduleCard icon={<Bot />} title={translate("capabilities.agents", {}, "infrastructure")} description={translate("capabilities.agentsDesc", {}, "infrastructure")} onClick={() => navigate("/studio/agents")} />
-        <SubmoduleCard icon={<Boxes />} title={translate("capabilities.appstudio", {}, "infrastructure")} description={translate("capabilities.appstudioDesc", {}, "infrastructure")} onClick={() => navigate("/studio/appstudio")} />
-        <SubmoduleCard icon={<Workflow />} title={translate("capabilities.tasks", {}, "infrastructure")} description={translate("capabilities.tasksDesc", {}, "infrastructure")} onClick={() => navigate("/task-center")} />
-      </SubmoduleGrid>}
       summary={<DomainSummary title={translate("sections.summary", {}, "infrastructure")} description={translate("sections.summaryDesc", {}, "infrastructure")} items={[
         { label: translate("summary.active", {}, "infrastructure"), value: countProviders(providers, "ACTIVE") },
         { label: translate("summary.degraded", {}, "infrastructure"), value: countProviders(providers, "DEGRADED") },
@@ -214,7 +189,7 @@ export function InfrastructureOverview({ permissions }: { permissions: StudioDom
         title={translate("sections.recent", {}, "infrastructure")}
         description={translate("sections.recentDesc", {}, "infrastructure")}
         action={permissions.canAdminRuntimeProviders ? <Button variant="ghost" type="button" onClick={() => void providerQuery.refetch()}><RefreshCw />{translate("actions.refresh", {}, "infrastructure")}</Button> : null}
-        state={!permissions.canAdminRuntimeProviders ? translate("restricted", {}, "infrastructure") : providerQuery.isLoading ? translate("states.loading") : error ? getLocalizedErrorMessage(error) : providers.length ? undefined : translate("empty", {}, "infrastructure")}
+        state={!permissions.canAdminRuntimeProviders ? translate("restricted", {}, "infrastructure") : providerQuery.isLoading ? translate("states.loading") : providerQuery.error ? getLocalizedErrorMessage(providerQuery.error) : providers.length ? undefined : translate("empty", {}, "infrastructure")}
       >
         {providers.map((provider) => <WorkItem
           key={provider.id}

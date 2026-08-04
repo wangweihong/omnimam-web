@@ -163,11 +163,11 @@ const navItems: NavEntry[] = [
     labelKey: "platform-management.nav.platform",
     descriptionKey: "platform-management.nav.platformDesc",
     icon: Settings2,
-    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read", "agent.read", "agent.runtime_provider.admin", "appstudio.application.read"],
+    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read", "agent.runtime_provider.admin"],
     basePath: "/platform",
     children: [
       { type: "item", path: "/platform/overview", labelKey: "platform-management.nav.overview", descriptionKey: "platform-management.pages.overviewDesc", icon: LayoutDashboard, permission: "platform.overview.read" },
-      { type: "item", path: "/platform/infrastructure", labelKey: "nav.infrastructure", descriptionKey: "navDescriptions.infrastructure", icon: Server, permission: ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"] },
+      { type: "item", path: "/platform/infrastructure", labelKey: "nav.infrastructure", descriptionKey: "navDescriptions.infrastructure", icon: Server, permission: "agent.runtime_provider.admin" },
       { type: "item", path: "/platform/auth-config", labelKey: "platform-management.nav.authConfig", descriptionKey: "platform-management.pages.authConfigDesc", icon: ShieldCheck, permission: ["platform.auth_config.read", "platform.auth_config.manage"] },
       { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" }
     ]
@@ -660,7 +660,7 @@ function AuthenticatedApp() {
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
             <Route path="/identity/*" element={<IdentityRoute me={me} permissions={identityPermissions(me)} />} />
             <Route path="/platform/overview" element={<PlatformOverviewPage />} />
-            <Route path="/platform/infrastructure" element={hasNavPermission(me, ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"]) ? <InfrastructureOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/platform/infrastructure" element={hasNavPermission(me, "agent.runtime_provider.admin") ? <InfrastructureOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
             <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
             <Route path="/studio" element={<Navigate to={studioLandingPath(studioPermissions)} replace />} />

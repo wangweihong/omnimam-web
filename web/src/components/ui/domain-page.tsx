@@ -10,7 +10,7 @@ type DomainPageTone = "agents" | "apps" | "appstudio" | "assets" | "canvas" | "m
 interface DomainPageProps extends Omit<React.ComponentPropsWithoutRef<"section">, "children"> {
   hero: React.ReactNode;
   recent: React.ReactNode;
-  submodules: React.ReactNode;
+  submodules?: React.ReactNode;
   summary: React.ReactNode;
   tone: DomainPageTone;
 }
@@ -25,7 +25,7 @@ function DomainPage({ className, hero, recent, submodules, summary, tone, ...pro
     >
       {hero}
       <div className={styles.columns} data-slot="domain-page-columns">
-        {submodules}
+        {submodules ?? null}
         {summary}
       </div>
       {recent}

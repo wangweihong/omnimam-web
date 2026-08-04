@@ -1,5 +1,47 @@
 # Handoff
 
+## Infrastructure API Analysis Checkpoint
+
+- Current goal: 清理 Infrastructure 页面残留的 Agent/AppStudio/Task Center 聚合逻辑，保持页面只呈现 Runtime Provider 能力。
+- Status: 已完成；只做前端等价重构，未新增 Infrastructure API、字段、权限码或业务状态。
+- SSOT: `spec-v1.15.1` / `2d15f36c8c911373034b04d7861e8add5e54f48a`；当前 pin 中 Infrastructure S1/S2 仍为 Draft，`infra.*` 只接受受信服务身份，普通前端不得直接调用。
+- Navigation evidence: `/studio/appstudio`、`/studio/agents` 是独立一级入口；`/platform/infrastructure` 是 Platform 分组下的独立入口；旧 `/studio/infrastructure` 只重定向到新路径。
+- Root cause: `/platform/infrastructure` 仍渲染遗留 `InfrastructureOverview`。该组件按权限请求 Agent Runtime Provider、Agent 列表和 AppStudio 应用列表，并在标题、指标、能力卡片中引用 Agent/AppStudio；其中 AppStudio 查询目前只参与错误聚合，Studio 指标仍固定为 `-`。因此分析沿着组件的数据依赖得到 Agent/AppStudio，不能据此推断导航或产品归属仍属于它们。
+- Current implementation issue: Provider 卡片仍跳转旧 `/studio/infrastructure`（随后重定向回自身），说明该组件仍是旧聚合控制台；页面也没有 `infra` 专属客户端。真正独立的 Infrastructure 页面尚未完成数据层替换。
+- Backend/contract gap: 当前没有已发布的用户态 InfraRuntime/Node/Profile 或受控 AgentRuntime/StudioRuntime 摘要 API；Infrastructure S2 仍是 Task Center service-only 草稿。若要求真实 Infrastructure 数据，需要先由 SSOT/后端发布受控聚合契约，再重新生成 Web client，不能让 Web 直连 `/api/v1/infra/*`。
+- Current in-progress work: 无；等待后续 Infrastructure 用户态 API/契约发布。
+- Files modified: `web/src/App.tsx`、`web/src/components/ui/studio-domains.tsx`、`web/src/components/ui/domain-page.tsx`、`web/src/components/ui/studio-domains.test.tsx`、`web/src/i18n/locales/zh-CN/infrastructure.json`、`web/src/i18n/locales/en-US/infrastructure.json`、`docs/HANDOFF.md`。
+- Files inspected: `web/src/App.tsx`、`web/src/components/ui/studio-domains.tsx`、`web/src/components/ui/domain-page.tsx`、`web/src/components/ui/studio-domains.test.tsx`、`web/src/App.test.tsx`、生成的 Agent/AppStudio clients、Infrastructure/Agent/AppStudio SSOT 入口文件。
+- Verification: `cd web && npm test -- --run src/App.test.tsx src/components/ui/studio-domains.test.tsx` 通过（2 files / 8 tests）；`cd web && npm test -- --run src/components/ui/domain-page.test.tsx` 通过（1 file / 2 tests）；`cd web && npm run typecheck` 和 `git diff --check` 通过。未运行全仓库测试。
+- Known issue/risk: 当前页面保留的 Provider 对账仍调用 Agent Runtime Provider 接口；Infrastructure 用户态 InfraRuntime/Node/Profile API 仍未发布，不能据此宣称已完成真实 Infrastructure 数据接入。
+- Exact next step: 若要接入真实 Infrastructure 数据，先在 SSOT/后端发布用户态受控摘要契约，再生成 Web client 并替换当前 Provider query；不要恢复 Agent/AppStudio 聚合查询。
+
+## Current Session Checkpoint
+
+- Current goal: 修复 Agent 创建请求未携带 `agent_profile_id`、`workspace_type` 和 `workspace_id` 导致 `POST /api/v1/agents` 校验失败的问题；创建入口仅支持 `agent.hermes`。
+- Status: 阻塞；已完成 SSOT pin、根版本、Agent Context/S1/S2 和必读 Web 规则核对，未修改业务组件。
+- Scope: Agent 创建表单、请求组装、直接相关文案和测试；不新增或修改 API 契约、字段、权限码或业务状态。
+- SSOT: `spec-v1.15.1` / `2d15f36c8c911373034b04d7861e8add5e54f48a`；Agent 创建契约来自当前 pin 的 Agent S1/S2，Profile 固定使用 `agent.hermes`。
+- Key decision: Platform Agent 必须使用 `kind=platform`、`workspace_type=agent`，但当前 Web 没有合法的 AgentWorkspace ID 来源；不得生成或伪造 Workspace ID。
+- Last successful action: 已确认当前创建表单提交旧版 `provider` 形态，生成 client 也未包含当前 OpenAPI 的 `agent_profile_id/workspace_type/workspace_id` 字段；重新生成会破坏现有 Agent 页面依赖，已回退该临时变更。
+- Known blocker: S1 的创建流程要求 Platform Agent 由 Agent Service 创建或绑定 AgentWorkspace，当前 S2/后端却要求请求携带 `workspace_type` 和 `workspace_id`；Web 既无合法 ID 来源，也无创建/列表 Workspace 的已发布接口。
+- Verification: 未运行目标测试或类型检查；本次没有保留业务代码变更，仅更新 handoff 记录阻塞。
+- Exact next step: 明确 Platform Agent 的 Workspace ID 来源，或先发布/实现与 S1 一致的后端/API 流程；获得可用来源后再仅提交 `agent_profile_id: "agent.hermes"` 及合法 Workspace 字段，并补直接测试。
+
+## Active Task Checkpoint
+
+- Current goal: 修复平台认证配置数字字段的范围反馈，并在用户输入超过各参数最大值时立即钳制到该参数自己的 SSOT 上限。
+- Status: 已完成；页面行为、错误反馈、文案、直接测试和静态检查均已完成。
+- Scope: `web/src/pages/PlatformManagement.*`、平台管理中英文校验文案及直接测试；不修改 API、Schema、权限码或后端数据。
+- Design decision: 每个字段复用同一份边界定义驱动 Zod、提示、`min/max` 和输入钳制；只强制钳制上限，下限继续通过明确错误提示校验，避免输入未完成时被强制改值。
+- Files modified: `web/src/pages/PlatformManagement.tsx`、`web/src/pages/PlatformManagement.module.css`、`web/src/pages/PlatformManagement.test.tsx`、平台管理中英文 locale、`docs/HANDOFF.md`。
+- Implementation completed: 8 个数字字段共享各自 SSOT 边界；输入超过字段上限时立即回写该字段最大值；范围提示常驻；错误使用明确危险色、字重、`aria-invalid`、`aria-describedby` 和 `role=alert`。
+- Verification: `cd web && npm test -- --run src/pages/PlatformManagement.test.tsx` 通过（1 file / 4 tests）；`npm run typecheck`、目标 Stylelint、目标 `git diff --check` 均通过。
+- Manual check: `http://localhost:5173` 返回 200；独立 in-app 浏览器因无登录态停在登录页，未绕过认证执行真实页面截图检查。
+- Known issue/risk: 当前未发现目标实现问题；若需截图确认，可在已有登录态浏览器打开 `/platform/auth-config`。
+- Exact next step: 审阅并提交本次平台认证配置修改；不要重复实现边界钳制或范围错误反馈。
+- Note: 下方 AppStudio 检查点为工作区中已有的独立进行中工作，本任务不覆盖其源码或结论。
+
 ## Current Goal And Status
 
 - Goal: 参考用户提供的两张界面，为 AppStudio 增加快捷创建主页，并将创建后的详情改为项目级 Coding Agent 对话工作台。

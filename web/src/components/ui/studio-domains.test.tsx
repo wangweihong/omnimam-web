@@ -287,14 +287,14 @@ describe("Studio domain pages", () => {
     expect(screen.getByRole("button", { name: "收起全部项目" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("projects only released runtime-provider, Agent and Studio runtime facts on Infrastructure", async () => {
+  it("loads only runtime provider facts on Infrastructure", async () => {
     const { container } = render(providers(<MemoryRouter><InfrastructureOverview permissions={fullPermissions} /></MemoryRouter>));
 
-    expect(screen.getByRole("heading", { level: 1, name: "统一观察 Agent 与 AppStudio 的运行承载事实。" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Infrastructure Runtime Provider" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("Rootless Docker")).toBeInTheDocument());
-    expect(container.querySelectorAll('[data-slot="submodule-card"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-slot="submodule-card"]')).toHaveLength(0);
     expect(agentApi.listProviders).toHaveBeenCalledWith({ page_num: 0, page_size: 100 });
-    expect(agentApi.listAgents).toHaveBeenCalledWith({ page_num: 0, page_size: 100 });
-    expect(appStudioApi.listApplications).toHaveBeenCalledWith({ page_num: 0, page_size: 100 });
+    expect(agentApi.listAgents).not.toHaveBeenCalled();
+    expect(appStudioApi.listApplications).not.toHaveBeenCalled();
   });
 });

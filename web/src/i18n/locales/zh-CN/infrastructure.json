@@ -1,8 +1,7 @@
 {
-  "hero": { "eyebrow": "RUNTIME PROVIDERS · CONTROL PLANE", "title": "统一观察 Agent 与 AppStudio 的运行承载事实。", "description": "Infrastructure 页面只投影已发布的 AgentRuntimeProvider、AgentRuntime 和 StudioRuntime 摘要；底层节点、Secret 与 Provider 私有标识不进入 Web 合同。" },
-  "metrics": { "providers": "Providers", "agents": "Agent Runtimes", "studio": "Studio Runtimes", "alerts": "Unavailable" },
-  "sections": { "capabilities": "运行边界", "capabilitiesDesc": "业务状态与执行环境保持分离", "summary": "Provider 摘要", "summaryDesc": "管理员可见的健康与容量事实", "recent": "Runtime Provider", "recentDesc": "Rootless Docker 首期 Provider 与受控对账" },
-  "capabilities": { "providers": "Runtime Provider", "providersDesc": "健康、容量和受控对账", "agents": "Agent Runtime", "agentsDesc": "Hermes/OpenCode 按需执行环境", "appstudio": "Studio Runtime", "appstudioDesc": "Preview 与 Release 的运行摘要", "tasks": "Task Center", "tasksDesc": "异步执行、取消、重试和维护任务" },
+  "hero": { "eyebrow": "RUNTIME PROVIDERS · CONTROL PLANE", "title": "Infrastructure Runtime Provider", "description": "Provider 健康、容量和受控对账。" },
+  "metrics": { "providers": "Providers", "alerts": "Unavailable" },
+  "sections": { "summary": "Provider 摘要", "summaryDesc": "管理员可见的健康与容量事实", "recent": "Runtime Provider", "recentDesc": "Rootless Docker 首期 Provider 与受控对账" },
   "actions": { "refresh": "刷新 Infrastructure", "reconcile": "对账", "repair": "修复并对账", "viewTask": "查看修复任务" },
   "summary": { "active": "可用", "degraded": "降级", "unavailable": "不可用", "disabled": "已停用" },
   "empty": "暂无 Runtime Provider", "restricted": "需要 agent.runtime_provider.admin 权限", "loadFailed": "Infrastructure 加载失败", "toast": { "submitted": "Provider 对账任务已提交" }
