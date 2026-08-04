@@ -1,9 +1,10 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 2d15f36c8c911373034b04d7861e8add5e54f48a
-tag: spec-v1.15.1
+commit: 0c93e518f64d11b466e2fef7dae47f20ac3150b0
+tag: spec-v1.15.3
 domains:
   - platform-management
   - identity
+  - infrastructure
 updated_at: 2026-08-04
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
@@ -36,3 +37,5 @@ notes:
   - spec-v1.11.0 adds Identity and Platform Management S1/S2 contracts
   - spec-v1.12.0 adds bounded built-in loop compilation through static Task Center DAG expansion
   - spec-v1.13.0 completes atomic SystemAuthConfig updates and fail-closed cross-domain audit collaboration between Platform Management and Identity
+  - spec-v1.15.2 publishes default role permission materialization and reconciliation rules for Identity and Platform Management
+  - spec-v1.15.3 publishes the standalone Infrastructure status page and status API contracts

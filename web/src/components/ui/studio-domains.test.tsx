@@ -9,7 +9,7 @@ import { i18n } from "@/i18n";
 import type { Agent, AgentInvocation, AgentSession } from "@/shared/api/generated/agent-client";
 import type { StudioApplication, StudioWorkspace } from "@/shared/api/generated/appstudio-client";
 import { TooltipProvider } from "./tooltip";
-import { AgentOverview, AppStudioDetailPage, AppStudioOverview, InfrastructureOverview, type StudioDomainPermissions } from "./studio-domains";
+import { AgentOverview, AppStudioDetailPage, AppStudioOverview, type StudioDomainPermissions } from "./studio-domains";
 
 const agentApi = vi.hoisted(() => ({
   listAgents: vi.fn(),
@@ -287,14 +287,4 @@ describe("Studio domain pages", () => {
     expect(screen.getByRole("button", { name: "收起全部项目" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("loads only runtime provider facts on Infrastructure", async () => {
-    const { container } = render(providers(<MemoryRouter><InfrastructureOverview permissions={fullPermissions} /></MemoryRouter>));
-
-    expect(screen.getByRole("heading", { level: 1, name: "Infrastructure Runtime Provider" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("Rootless Docker")).toBeInTheDocument());
-    expect(container.querySelectorAll('[data-slot="submodule-card"]')).toHaveLength(0);
-    expect(agentApi.listProviders).toHaveBeenCalledWith({ page_num: 0, page_size: 100 });
-    expect(agentApi.listAgents).not.toHaveBeenCalled();
-    expect(appStudioApi.listApplications).not.toHaveBeenCalled();
-  });
 });

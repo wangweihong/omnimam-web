@@ -106,6 +106,9 @@ export async function generateOpenAPIClient({
     if (operation.responseMediaType === "text/plain") {
       return `export async function ${operation.operationId}(${args.join(", ")}): Promise<string> {\n  return apiClient.requestText(${route}, { ...${mergedOptions}, method: ${JSON.stringify(operation.method.toUpperCase())}${body ? `, body: ${body}` : ""} });\n}\n`;
     }
+    if (method === "delete" && body) {
+      return `export async function ${operation.operationId}(${args.join(", ")}): Promise<${responseType}> {\n  return apiClient.request<${responseType}>(${route}, { ...${mergedOptions}, method: "DELETE", body: ${body} });\n}\n`;
+    }
     const bodyArg = body ? `${body}, ` : ["post", "patch", "put"].includes(method) ? "undefined, " : "";
     return `export async function ${operation.operationId}(${args.join(", ")}): Promise<${responseType}> {\n  return apiClient.${method}<${responseType}>(${route}, ${bodyArg}${mergedOptions});\n}\n`;
   }

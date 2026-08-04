@@ -30,6 +30,7 @@ export * from "./form-layout";
 export * from "./hover-card";
 export * from "./icon-button";
 export * from "./input";
+export * from "./infrastructure-overview";
 export * from "./label";
 export * from "./language-menu";
 export * from "./list";

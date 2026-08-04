@@ -1,8 +1,75 @@
 {
-  "hero": { "eyebrow": "RUNTIME PROVIDERS · CONTROL PLANE", "title": "Infrastructure Runtime Providers", "description": "Provider health, capacity and controlled reconciliation." },
-  "metrics": { "providers": "Providers", "alerts": "Unavailable" },
-  "sections": { "summary": "Provider summary", "summaryDesc": "Administrator-visible health and capacity facts", "recent": "Runtime Providers", "recentDesc": "Initial Rootless Docker provider and controlled reconciliation" },
-  "actions": { "refresh": "Refresh Infrastructure", "reconcile": "Reconcile", "repair": "Repair and reconcile", "viewTask": "View repair task" },
-  "summary": { "active": "Active", "degraded": "Degraded", "unavailable": "Unavailable", "disabled": "Disabled" },
-  "empty": "No Runtime Providers", "restricted": "agent.runtime_provider.admin permission is required", "loadFailed": "Failed to load Infrastructure", "toast": { "submitted": "Provider reconciliation task submitted" }
+  "title": "Infrastructure",
+  "tabs": {
+    "label": "Infrastructure resources",
+    "runtimes": "Runtimes",
+    "nodes": "Nodes",
+    "profiles": "Runtime Profiles"
+  },
+  "fields": {
+    "runtime": "Runtime",
+    "node": "Node",
+    "status": "Status",
+    "mode": "Mode",
+    "owner": "Owner",
+    "profile": "Runtime Profile",
+    "provider": "Provider",
+    "updatedAt": "Updated",
+    "cpu": "CPU cores",
+    "memory": "Memory",
+    "gpu": "GPUs",
+    "capabilities": "Capabilities"
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "reconcile": "Reconcile",
+    "delete": "Clean up"
+  },
+  "modes": {
+    "job": "Job",
+    "service": "Service"
+  },
+  "owners": {
+    "agent": "Agent",
+    "appstudio": "AppStudio",
+    "task-center": "Task Center",
+    "asset-library": "Asset Library"
+  },
+  "status": {
+    "accepted": "Accepted",
+    "validating": "Validating",
+    "scheduling": "Scheduling",
+    "preparing": "Preparing",
+    "running": "Running",
+    "succeeded": "Succeeded",
+    "degraded": "Degraded",
+    "stopping": "Stopping",
+    "stopped": "Stopped",
+    "failed": "Failed",
+    "canceled": "Canceled",
+    "expired": "Expired",
+    "deleting": "Cleaning up",
+    "deleted": "Cleaned up",
+    "online": "Online",
+    "draining": "Draining",
+    "offline": "Offline",
+    "disabled": "Disabled",
+    "active": "Active"
+  },
+  "empty": {
+    "runtimes": "No runtimes",
+    "nodes": "No nodes",
+    "profiles": "No runtime profiles"
+  },
+  "confirm": {
+    "deleteTitle": "Clean up runtime",
+    "deleteDescription": "Clean up terminal runtime {{id}}? Required audit data and runtime references will be retained."
+  },
+  "toast": {
+    "reconciled": "Runtime reconciled",
+    "deleted": "Runtime cleaned up"
+  },
+  "errors": {
+    "reconcile": "Runtime reconciliation failed"
+  }
 }

@@ -70,6 +70,12 @@ export const queryKeys = {
     list: (params: unknown) => ["notifications", "list", params] as const,
     infiniteList: (filter: string) => ["notifications", "infinite-list", filter] as const
   },
+  infrastructure: {
+    root: ["infrastructure"] as const,
+    runtimes: (params: unknown) => ["infrastructure", "runtimes", params] as const,
+    nodes: (params: unknown) => ["infrastructure", "nodes", params] as const,
+    profiles: ["infrastructure", "runtime-profiles"] as const
+  },
   agents: {
     root: ["agents"] as const,
     list: (params: unknown) => ["agents", "list", params] as const,

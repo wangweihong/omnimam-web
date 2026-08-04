@@ -45,7 +45,6 @@ import {
   list_agent_sessions,
   list_agents,
   rebuild_agent_runtime,
-  reconcile_agent_runtime_provider,
   start_agent_runtime,
   suspend_agent,
   suspend_agent_runtime,
@@ -53,7 +52,6 @@ import {
   type AgentInvocation,
   type AgentSession,
   type ErrorResponse as AgentErrorResponse,
-  type RuntimeProvider,
 } from "@/shared/api/generated/agent-client";
 import {
   archive_studio_application,
@@ -80,7 +78,7 @@ import { queryKeys } from "@/shared/query-keys";
 import { Button } from "./button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
-import { DomainActions, DomainPage, DomainSummary, RecentContent } from "./domain-page";
+import { DomainActions } from "./domain-page";
 import { DomainHero } from "./domain-hero";
 import { Input } from "./input";
 import { Label } from "./label";
@@ -99,7 +97,6 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { StatusBadge } from "./status-badge";
 import { Textarea } from "./textarea";
-import { WorkItem } from "./work-item";
 import styles from "./studio-domains.module.css";
 
 export interface StudioDomainPermissions {
@@ -141,71 +138,6 @@ const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, trans
 const appCreateSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
 const appEditSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
 const previewSchema = z.object({ checks: z.string().trim().min(1, translate("validation.checks", {}, "appstudio")) });
-
-export function InfrastructureOverview({ permissions }: { permissions: StudioDomainPermissions }) {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const providerQuery = useQuery({
-    queryKey: queryKeys.agents.providers({ overview: true }),
-    enabled: permissions.canAdminRuntimeProviders,
-    queryFn: async () => unwrapAgent(await list_agent_runtime_providers({ page_num: 0, page_size: 100 })),
-  });
-  const reconcile = useMutation({
-    mutationFn: async ({ provider, repair }: { provider: RuntimeProvider; repair: boolean }) => unwrapAgent(await reconcile_agent_runtime_provider(
-      { runtime_provider_id: provider.id },
-      { idempotency_key: createIdempotencyKey(), repair },
-    )),
-    onSuccess: (result) => {
-      toast.success(translate("toast.submitted", {}, "infrastructure"), undefined, permissions.canOperateAtomicTasks ? {
-        action: { label: translate("actions.viewTask", {}, "infrastructure"), onClick: () => navigate(`/task-center/atomic/${encodeURIComponent(result.atomic_task_id)}`) },
-      } : undefined);
-      void queryClient.invalidateQueries({ queryKey: ["agent-runtime-providers"] });
-    },
-    onError: (error) => toast.error(translate("loadFailed", {}, "infrastructure"), error),
-  });
-  const providers = providerQuery.data?.items ?? [];
-  const unavailableProviders = providers.filter((provider) => provider.status === "UNAVAILABLE" || provider.status === "DEGRADED").length;
-
-  return (
-    <DomainPage
-      tone="system"
-      hero={<DomainHero
-        eyebrow={translate("hero.eyebrow", {}, "infrastructure")}
-        title={translate("hero.title", {}, "infrastructure")}
-        description={translate("hero.description", {}, "infrastructure")}
-        metrics={[
-          { label: translate("metrics.providers", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(providerQuery.data?.total) : "-" },
-          { label: translate("metrics.alerts", {}, "infrastructure"), value: permissions.canAdminRuntimeProviders ? formatNumber(unavailableProviders) : "-" },
-        ]}
-      />}
-      summary={<DomainSummary title={translate("sections.summary", {}, "infrastructure")} description={translate("sections.summaryDesc", {}, "infrastructure")} items={[
-        { label: translate("summary.active", {}, "infrastructure"), value: countProviders(providers, "ACTIVE") },
-        { label: translate("summary.degraded", {}, "infrastructure"), value: countProviders(providers, "DEGRADED") },
-        { label: translate("summary.unavailable", {}, "infrastructure"), value: countProviders(providers, "UNAVAILABLE") },
-        { label: translate("summary.disabled", {}, "infrastructure"), value: countProviders(providers, "DISABLED") },
-      ]} />}
-      recent={<RecentContent
-        title={translate("sections.recent", {}, "infrastructure")}
-        description={translate("sections.recentDesc", {}, "infrastructure")}
-        action={permissions.canAdminRuntimeProviders ? <Button variant="ghost" type="button" onClick={() => void providerQuery.refetch()}><RefreshCw />{translate("actions.refresh", {}, "infrastructure")}</Button> : null}
-        state={!permissions.canAdminRuntimeProviders ? translate("restricted", {}, "infrastructure") : providerQuery.isLoading ? translate("states.loading") : providerQuery.error ? getLocalizedErrorMessage(providerQuery.error) : providers.length ? undefined : translate("empty", {}, "infrastructure")}
-      >
-        {providers.map((provider) => <WorkItem
-          key={provider.id}
-          thumbnail={provider.provider_type === "docker" ? "D" : "K"}
-          tone={provider.status === "ACTIVE" ? "green" : provider.status === "DEGRADED" ? "orange" : "neutral"}
-          title={provider.name}
-          meta={`${provider.provider_type} · ${getStatusLabel(provider.status)} · ${formatDateTime(provider.last_health_check_at)}`}
-          trailing={<div className={styles.inlineActions}>
-            <Button size="table" variant="ghost" type="button" disabled={reconcile.isPending} onClick={() => reconcile.mutate({ provider, repair: false })}>{translate("actions.reconcile", {}, "infrastructure")}</Button>
-            <Button size="table" variant="outline" type="button" disabled={reconcile.isPending} onClick={() => reconcile.mutate({ provider, repair: true })}><Wrench />{translate("actions.repair", {}, "infrastructure")}</Button>
-          </div>}
-        />)}
-      </RecentContent>}
-    />
-  );
-}
 
 export function AgentOverview({ permissions }: { permissions: StudioDomainPermissions }) {
   const navigate = useNavigate();
@@ -979,10 +911,6 @@ function confirmDescription(target: ConfirmTarget) {
   if (target.kind === "cancel-invocation") return translate("actions.cancel");
   if (target.kind === "archive-application") return translate("confirm.archive", {}, "appstudio");
   return translate("confirm.cancelBuild", {}, "appstudio");
-}
-
-function countProviders(providers: RuntimeProvider[], status: RuntimeProvider["status"]) {
-  return formatNumber(providers.filter((provider) => provider.status === status).length);
 }
 
 function createIdempotencyKey() {

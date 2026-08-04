@@ -1,8 +1,75 @@
 {
-  "hero": { "eyebrow": "RUNTIME PROVIDERS · CONTROL PLANE", "title": "Infrastructure Runtime Provider", "description": "Provider 健康、容量和受控对账。" },
-  "metrics": { "providers": "Providers", "alerts": "Unavailable" },
-  "sections": { "summary": "Provider 摘要", "summaryDesc": "管理员可见的健康与容量事实", "recent": "Runtime Provider", "recentDesc": "Rootless Docker 首期 Provider 与受控对账" },
-  "actions": { "refresh": "刷新 Infrastructure", "reconcile": "对账", "repair": "修复并对账", "viewTask": "查看修复任务" },
-  "summary": { "active": "可用", "degraded": "降级", "unavailable": "不可用", "disabled": "已停用" },
-  "empty": "暂无 Runtime Provider", "restricted": "需要 agent.runtime_provider.admin 权限", "loadFailed": "Infrastructure 加载失败", "toast": { "submitted": "Provider 对账任务已提交" }
+  "title": "基础设施",
+  "tabs": {
+    "label": "基础设施资源",
+    "runtimes": "Runtime",
+    "nodes": "Node",
+    "profiles": "RuntimeProfile"
+  },
+  "fields": {
+    "runtime": "Runtime",
+    "node": "Node",
+    "status": "状态",
+    "mode": "模式",
+    "owner": "归属",
+    "profile": "RuntimeProfile",
+    "provider": "Provider",
+    "updatedAt": "更新时间",
+    "cpu": "CPU 核数",
+    "memory": "内存",
+    "gpu": "GPU 数量",
+    "capabilities": "能力"
+  },
+  "actions": {
+    "refresh": "刷新",
+    "reconcile": "对账",
+    "delete": "清理"
+  },
+  "modes": {
+    "job": "Job",
+    "service": "Service"
+  },
+  "owners": {
+    "agent": "Agent",
+    "appstudio": "AppStudio",
+    "task-center": "Task Center",
+    "asset-library": "Asset Library"
+  },
+  "status": {
+    "accepted": "已接受",
+    "validating": "校验中",
+    "scheduling": "调度中",
+    "preparing": "准备中",
+    "running": "运行中",
+    "succeeded": "成功",
+    "degraded": "降级",
+    "stopping": "停止中",
+    "stopped": "已停止",
+    "failed": "失败",
+    "canceled": "已取消",
+    "expired": "已过期",
+    "deleting": "清理中",
+    "deleted": "已清理",
+    "online": "在线",
+    "draining": "排空中",
+    "offline": "离线",
+    "disabled": "已停用",
+    "active": "启用"
+  },
+  "empty": {
+    "runtimes": "暂无 Runtime",
+    "nodes": "暂无 Node",
+    "profiles": "暂无 RuntimeProfile"
+  },
+  "confirm": {
+    "deleteTitle": "清理 Runtime",
+    "deleteDescription": "确认清理终态 Runtime {{id}}？该操作会保留必要审计与运行引用。"
+  },
+  "toast": {
+    "reconciled": "Runtime 对账完成",
+    "deleted": "Runtime 已清理"
+  },
+  "errors": {
+    "reconcile": "Runtime 对账失败"
+  }
 }

@@ -74,7 +74,7 @@
     "myCanvases": "Browse recently created and joined canvases",
     "modelManagement": "Manage model providers, model inventory, health and defaults"
     ,"studio": "Manage Agent runtimes, generated application source, builds and releases"
-    ,"infrastructure": "Review Agent Runtime Providers and runtime facts"
+    ,"infrastructure": "Review runtimes, nodes, and runtime profiles"
     ,"agents": "Manage Agents, sessions, workspaces and runtimes"
     ,"appstudio": "Manage generated Web/BFF applications, source, builds and releases"
   },
@@ -338,7 +338,7 @@
       "overviewDesc": "View read-only platform metadata and recent administrative operations.",
       "authConfigDesc": "Maintain system authentication policy.",
       "auditDesc": "Query redacted administrative audit records across domains.",
-      "infrastructureDesc": "Future scope: Runtime Providers, compute nodes, and Edge Nodes.",
+      "infrastructureDesc": "Review runtimes, nodes, and runtime profiles.",
       "servicesDesc": "Future scope: OmniMAM service instances, versions, health, and logs.",
       "storageDesc": "Future scope: Blob Storage Backends and capacity policies.",
       "maintenanceDesc": "Future scope: migrations, backup/restore, upgrades, and diagnostics."

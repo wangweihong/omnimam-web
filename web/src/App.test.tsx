@@ -89,7 +89,7 @@ describe("AuthenticatedApp primary navigation", () => {
     getMe.mockReset().mockResolvedValue({
       user: { id: "user-1", name: "导航测试" },
       roles: [],
-      permissions: ["agent.read", "appstudio.application.read", "agent.runtime_provider.admin", "platform.overview.read"],
+      permissions: ["agent.read", "appstudio.application.read", "infra.runtime.read", "platform.overview.read"],
       feature_flags: {},
     });
     window.sessionStorage.setItem("omnimam-auth-session", JSON.stringify({
