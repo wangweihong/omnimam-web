@@ -2,24 +2,23 @@
 
 ## Current Goal And Status
 
-- Goal: 更新 Web 仓库到 `spec-v1.15.3`，并依据该 release 补全独立 Infrastructure 页面。
-- Status: 已完成并提交；`spec-v1.15.3` 已固定，独立 Infrastructure 页面和聚合逻辑清理已完成，提交为 `f77b9a0`（amend 后 hash 可能变化）。
-- Scope: Infrastructure SSOT pin、`SSOT_VERSION`、直接相关 API client/类型、页面、文案和测试；不恢复 Agent、AppStudio 或 Task Center 聚合逻辑。
+- Goal: 拉取并固定 SSOT `spec-v1.16.0`，同步 `SSOT_VERSION`，并按该 release 对 Web 做最小必要更新。
+- Status: 已完成并提交到当前提交；SSOT submodule 与 `SSOT_VERSION` 已固定到 `spec-v1.16.0` / `7c4ef77766aecf8b092161a879c905085a4bf7da`，受影响的 Agent/AppStudio Web 实现已按新契约更新。
+- Scope: SSOT release pin、版本记录，以及 v1.16.0 明确影响的目标 Web 模块和直接相关测试；不扫描整个 SSOT 或整个仓库。
 
 ## Work Completed In This Session
 
 - 已读取 `skills/ssot-product-workflow/SKILL.md` 和 `web/AGENTS.md`。
-- 已确认远端 annotated tag `spec-v1.15.3` 解引用后指向 `0c93e518f64d11b466e2fef7dae47f20ac3150b0`。
-- 已将 `ssot` submodule 固定到 `spec-v1.15.3` / `0c93e518f64d11b466e2fef7dae47f20ac3150b0`。
-- 已更新 `SSOT_VERSION`，增加 Infrastructure domain 和 v1.15.3 release 记录。
-- 已读取 v1.15.3 的 Infrastructure S1/S2、权限和模块调用边界，确认页面只能使用 Infrastructure 自有 API。
-- 已定位旧页面仍调用 Agent Runtime Provider API，并依赖 `agent.runtime_provider.admin`，这是本轮需要清理的聚合残留。
-- 已新增 Infrastructure client generator，并从 v1.15.3 OpenAPI 生成 `infrastructure-client.ts`。
-- 已新增独立 Infrastructure 页面：Runtime、Node、RuntimeProfile 三个 tab，仅调用 Infrastructure API。
-- Runtime 页面已按独立权限提供对账和终态清理；未提供 create/start/stop/cancel 入口。
-- 已将导航和路由切换到 `infra.*` 权限，移除 Studio landing 回退、`/studio/infrastructure` 别名及旧 Provider 聚合页面。
-- 已更新中英文文案并新增独立页面测试。
-- 已通过目标测试、类型检查、样式检查、国际化检查、列表契约检查和生产构建。
+- 已检查 `git submodule status ssot`、`SSOT_VERSION`、远端配置和工作区状态。
+- 已确认已有未提交文件 `web/tsconfig.tsbuildinfo`，本任务保留不动。
+- 已验证远端 annotated tag `spec-v1.16.0` 解引用到 `7c4ef77766aecf8b092161a879c905085a4bf7da`，并将 `ssot` 切换到该 commit。
+- 已读取 v1.16.0 release 入口、Global/Context Map 相关内容及 Agent/AppStudio Domain Context。
+- 已同步 `SSOT_VERSION` 的 commit、tag、domains 和 release note。
+- 已重新生成 v1.16.0 Agent/AppStudio API client。
+- 已将 Agent 创建改为选择 active Platform `AgentProfile`，Session 发送改为 `send_agent_message`，Runtime 操作改为 start/suspend/recover/stop。
+- 已移除 AppStudio 对公共 Coding Agent 和 Workspace 的反查，Source、Snapshot、Preview 全部按 `studio_application_id` 寻址。
+- 已同步 `App.tsx` 权限映射、query keys、中英文文案和直接测试 fixtures。
+- 已完成目标 TypeScript、Vitest、i18n、diff 格式和 SSOT pin 一致性验证。
 
 ## Current In-Progress Work
 
@@ -27,43 +26,43 @@
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified: `SSOT_VERSION`、`ssot`、`docs/HANDOFF.md`。
-- Added: `web/scripts/generate-infrastructure-client.mjs`、`web/src/shared/api/generated/infrastructure-client.ts`、`web/src/components/ui/infrastructure-overview.tsx`、对应 CSS Module 和测试。
-- Modified: `web/package.json`、`web/src/App.tsx`、`web/src/shared/query-keys.ts`、UI barrel、Infrastructure locale、`studio-domains.tsx` 及其直接测试。
-- Existing unrelated change: `web/tsconfig.tsbuildinfo`，不纳入本次任务。
+- Modified: `ssot`、`SSOT_VERSION`、`docs/HANDOFF.md`、Agent/AppStudio generated clients、`web/src/components/ui/studio-domains.tsx`、其直接测试、`web/src/App.tsx`、`web/src/shared/query-keys.ts`、Agent/AppStudio 中英文 locale。
+- Existing unrelated change: `web/tsconfig.tsbuildinfo`，保留原状且未纳入本任务说明。
 
 ## Key Architectural Or Design Decisions
 
-- Infrastructure 保持独立一级页面，只呈现 Infrastructure 自有事实和操作。
-- 所有 API、字段、权限、错误码和业务状态必须来自已发布的 `spec-v1.15.3`。
-- 页面允许 Runtime 查询、对账、终态清理，以及 Node、RuntimeProfile 查询；不提供 create/start/stop/cancel 入口。
+- SSOT submodule 与 `SSOT_VERSION` 必须同步固定到同一 release commit。
+- 只实现 v1.16.0 已 release S1/S2 明确要求的最小 Web 变更，不新增契约或业务状态。
+- 新契约没有公开 AppStudio Coding Agent 会话入口或 Agent Runtime 查询接口；Web 不再通过公共 Agent 列表反查 Coding Agent，也不伪造替代接口。
+- Workspace 仅保留为后端内部事实，Web 页面、权限映射、查询键和文案中均不再暴露 Workspace。
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- SSOT pin 已更新到 `spec-v1.15.3` / `0c93e518f64d11b466e2fef7dae47f20ac3150b0`。
-- 新增 Infrastructure client 生成脚本并接入 `generate:clients`。
-- 页面只调用 `GET /infra/runtimes`、`POST /infra/runtimes/{runtime_id}/reconcile`、`DELETE /infra/runtimes/{runtime_id}`、`GET /infra/nodes` 和 `GET /infra/runtime-profiles`。
-- 公共 OpenAPI client generator 已支持带 body 的 DELETE 请求。
+- SSOT pin 已更新到 `spec-v1.16.0` / `7c4ef77766aecf8b092161a879c905085a4bf7da`。
+- v1.16.0 删除公共 Workspace API/DTO/权限，AppStudio Source/Revision API 改为 `studio_application_id` 寻址。
 
 ## Verification Performed And Remaining Checks
 
-- Passed: 远端 tag 查询、annotated tag commit 确认、submodule 与 `SSOT_VERSION` 一致性检查。
-- Passed: Infrastructure/Studio 目标测试（2 files / 7 tests）、App 导航测试（1 file / 3 tests）、`npm run typecheck`、目标 CSS stylelint、`npm run check:i18n`、`npm run check:list-table-contract`、`git diff --check` 和 `npm run build`。
-- Build 仅报告已有的大 chunk warning，无构建失败。
+- Passed: `git submodule status ssot`、`git -C ssot describe --tags --exact-match HEAD`、`SSOT_VERSION` commit 一致性检查。
+- Passed: `cd web && npx tsc -b --pretty false`。
+- Passed: `cd web && npx vitest run src/components/ui/studio-domains.test.tsx`（1 file / 4 tests）。
+- Passed: `cd web && npm run check:i18n`（13 namespaces / 2 locales）。
+- Passed: `git diff --check`。
+- 未运行全仓库测试或构建，符合本任务目标模块验证范围。
 
 ## Outstanding Tasks
 
-- 核对暂存区仅包含本任务文件后提交代码。
+- 无。
 
 ## Known Issues And Risks
 
-- `web/tsconfig.tsbuildinfo` 是已有未提交生成文件，不能混入本次改动。
-- 如 v1.15.3 仍缺少页面所需契约，必须记录阻塞，不得在 Web 层补造接口或业务状态。
-- 生产构建存在已有的大 chunk warning，但不影响本次构建通过。
+- `web/tsconfig.tsbuildinfo` 是任务开始前已有修改，不得覆盖或纳入本次变更。
+- v1.16.0 的 `RELEASE.md` 已标记 Agent/AppStudio 为 released，但部分 Context 状态段仍写“未 Release 草稿”；Global Context 明确这些状态文字可能滞后且 release 记录权威。实现仍须逐项核对已发布 S1/S2。
+- 直接测试使用最小 `scrollIntoView` polyfill 兼容 jsdom，重跑后 4/4 通过；未发现剩余阻塞。
 
 ## Exact Recommended Next Step
 
-后续任务开始前先读取本文件和当前提交状态，确认不要重复实现已完成的 Infrastructure 页面。
+后续若继续开发，先读取本文件并核对 `git status`，从新的未完成任务开始；不要重复本次 SSOT pin 或 Agent/AppStudio 契约迁移。
 
 Next Prompt:
 

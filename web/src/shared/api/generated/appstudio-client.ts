@@ -21,55 +21,11 @@ function toFormData(value: object): FormData {
   return form;
 }
 
-export interface ErrorResponse {
-  code: string;
-  value: number;
-  message: string;
-  messages: { "zh-CN": string; "en-US": string; };
-  retryable: boolean;
-  detail?: string;
-  data?: Record<string, unknown>;
-}
-
-export type RevisionConflictError = ErrorResponse & { code?: "ERR_APPSTUDIO_WORKSPACE_REVISION_CONFLICT"; value?: 210403; data?: { workspace_id: string; base_revision: number; current_revision: number; current_revision_summary?: WorkspaceRevision; }; };
-
-export interface ActionReason {
-  reason?: string;
-}
-
-export interface EndpointSummary {
-  url?: string;
-  hostname?: string;
-}
-
-export interface StudioApplicationSummary {
-  id: string;
-  name: string;
-  status: "CREATING" | "READY" | "ERROR" | "ARCHIVED";
-  runtime_profile: string;
-}
-
-export interface StudioWorkspaceSummary {
-  id: string;
-  name: string;
-  status: "initializing" | "ready" | "modifying" | "previewing" | "conflicted" | "locked" | "archived";
-  current_revision: number;
-}
-
-export interface StudioReleaseSummary {
-  id: string;
-  environment: "preview" | "production";
-  status: "pending" | "deploying" | "ready" | "failed" | "superseded";
-  artifact_digest: string;
-  endpoint?: EndpointSummary | null;
-}
-
 export interface StudioApplication {
   id: string;
   name: string;
   description?: string;
   status: "CREATING" | "READY" | "ARCHIVED" | "ERROR";
-  workspace_id: string;
   current_version_id?: string | null;
   created_at: string;
   updated_at: string;
@@ -86,252 +42,223 @@ export interface StudioApplicationUpdateRequest {
   resource_version?: number;
 }
 
-export interface StudioApplicationListResponse {
-  total: number;
-  items: StudioApplication[];
-}
-
-export interface StudioPreviewRuntimeSummary {
-  id: string;
-  workspace_revision: number;
-  status: "starting" | "running" | "refreshing" | "failed" | "stopped" | "expired";
-  endpoint?: EndpointSummary | null;
-}
-
-export interface StudioWorkspace {
-  id: string;
+export interface StudioSourceState {
   studio_application_id: string;
   current_revision: number;
-  status: "CREATING" | "READY" | "ARCHIVED" | "ERROR";
-  created_at: string;
+  status: "INITIALIZING" | "READY" | "ARCHIVED" | "ERROR";
   updated_at: string;
 }
 
-export interface StudioSourceFile {
-  id: string;
+export interface SourceFile {
   path: string;
-  name: string;
-  file_type: "file" | "directory";
-  content_digest?: string | null;
+  content_digest: string;
   size_bytes: number;
-  indexed_revision: number;
-  protected: boolean;
-  updated_at: string;
+  deleted: boolean;
+  protected?: boolean;
 }
 
-export interface StudioSourceFileListResponse {
+export interface SourceFileListResponse {
   total: number;
-  items: StudioSourceFile[];
+  items: SourceFile[];
 }
 
-export interface StudioFileContent {
-  workspace_id: string;
-  revision: number;
+export interface FileContent {
   path: string;
   content: string;
-  content_digest: string;
-  truncated?: boolean;
+  truncated: boolean;
+  source_revision?: number;
 }
 
-export interface StudioSearchResult {
-  path: string;
-  line_no: number;
-  preview: string;
-}
-
-export interface StudioSearchResultListResponse {
-  total: number;
-  items: StudioSearchResult[];
-  workspace_revision: number;
-}
-
-export interface AgentActorSummary {
-  agent_id: string;
-  agent_name: string;
-  agent_session_id?: string | null;
-  agent_invocation_id?: string | null;
-}
-
-export interface StudioChangeSet {
-  id: string;
-  name: string;
-  workspace_id: string;
-  agent_id?: string | null;
-  agent_session_id?: string | null;
-  agent_invocation_id?: string | null;
-  actor?: AgentActorSummary | null;
+export interface ChangeSetRequest {
   base_revision: number;
-  target_revision?: number | null;
-  files_added: number;
-  files_modified: number;
-  files_deleted: number;
-  change_manifest?: ChangeSummaryItem[];
-  summary: string;
-  status: "validating" | "applied" | "rejected" | "conflict" | "failed";
-  failure_code?: string | null;
-  completed_at?: string | null;
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ChangeSummaryItem {
-  operation: "create" | "modify" | "delete";
-  path: string;
-  content_digest?: string | null;
+  idempotency_key: string;
+  operations: ChangeOperation[];
+  summary?: string;
 }
 
 export interface ChangeOperation {
-  operation: "create" | "modify" | "delete";
+  operation: "create" | "update" | "delete" | "move";
   path: string;
-  content?: string;
-  patch?: string;
-  expected_content_digest?: string;
+  content?: string | null;
+  target_path?: string | null;
 }
 
-export interface StudioChangeSetCreateRequest {
-  base_revision: number;
-  changes: ChangeOperation[];
-  summary: string;
-  agent_id?: string;
-  agent_session_id?: string;
-  agent_invocation_id?: string;
-  idempotency_key: string;
-}
-
-export interface StudioChangeSetListResponse {
-  total: number;
-  items: StudioChangeSet[];
-}
-
-export interface WorkspaceRevision {
+export interface ChangeSet {
   id: string;
-  workspace_id: string;
-  revision: number;
-  parent_revision?: number | null;
-  source_revision?: number | null;
-  change_set_id?: string | null;
-  source_tree_digest: string;
-  revision_reason: "initialize" | "change_set" | "restore";
+  studio_application_id: string;
+  base_revision: number;
+  target_revision?: number | null;
+  status: "PENDING" | "APPLIED" | "REJECTED" | "FAILED";
+  idempotency_key?: string;
   created_at: string;
 }
 
-export interface WorkspaceRestoreRequest {
-  base_revision: number;
+export interface SnapshotRequest {
   source_revision: number;
-  reason?: string;
-  idempotency_key: string;
+  idempotency_key?: string;
 }
 
-export interface StudioSourceSnapshotSummary {
+export interface StudioSourceSnapshot {
   id: string;
-  name: string;
-  workspace_revision: number;
-  status: "creating" | "ready" | "failed";
+  studio_application_id: string;
+  source_revision: number;
+  status: "PENDING" | "READY" | "FAILED";
   content_digest: string | null;
+  manifest_digest: string | null;
   created_at: string;
-}
-
-export type StudioSourceSnapshot = StudioSourceSnapshotSummary & { studio_application_id: string; application?: StudioApplicationSummary; workspace_id: string; workspace?: StudioWorkspaceSummary; manifest_digest: string | null; size_bytes: number; created_by: string; error_code?: string | null; completed_at?: string | null; resource_version: number; updated_at: string; };
-
-export interface StudioSourceSnapshotCreateRequest {
-  name?: string;
-  description?: string;
-  workspace_revision: number;
-  idempotency_key: string;
-}
-
-export interface StudioSourceSnapshotListResponse {
-  total: number;
-  items: StudioSourceSnapshot[];
-}
-
-export interface StudioApplicationVersionSummary {
-  id: string;
-  version: string;
-  runtime_profile: string;
-  status: "draft" | "ready" | "archived";
 }
 
 export interface StudioApplicationVersion {
   id: string;
-  name: string;
   studio_application_id: string;
-  application: StudioApplicationSummary;
-  version: string;
   source_snapshot_id: string;
-  source_snapshot: StudioSourceSnapshotSummary;
-  blueprint_revision_id?: string | null;
-  runtime_profile: string;
-  status: "draft" | "ready" | "archived";
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
+  version: string;
+  status: "DRAFT" | "PUBLISHED" | "RETIRED";
+  published_at?: string | null;
 }
 
 export interface StudioApplicationVersionCreateRequest {
-  version: string;
-  name?: string;
-  description?: string;
   source_snapshot_id: string;
-  blueprint_revision_id?: string;
-  runtime_profile?: string;
-}
-
-export interface StudioApplicationVersionListResponse {
-  total: number;
-  items: StudioApplicationVersion[];
-}
-
-export interface TaskGroupSummary {
-  id: string;
-  status: string;
-  progress: number;
-  resource_version: number;
-}
-
-export interface ArtifactSummary {
-  id: string;
-  artifact_type: "studio_application_bundle";
-  processing_status: string;
-  content_digest: string;
-  size_bytes: number;
+  version: string;
+  idempotency_key: string;
 }
 
 export interface StudioBuild {
   id: string;
-  name: string;
   studio_application_id: string;
-  application: StudioApplicationSummary;
-  studio_application_version_id?: string | null;
-  application_version?: StudioApplicationVersionSummary | null;
   source_snapshot_id: string;
-  source_snapshot: StudioSourceSnapshotSummary;
-  task_group_id?: string | null;
-  task_group?: TaskGroupSummary | null;
   atomic_task_id?: string | null;
-  build_profile: string;
-  status: "pending" | "validating" | "building" | "packaging" | "succeeded" | "failed" | "cancelled";
   artifact_id?: string | null;
-  artifact?: ArtifactSummary | null;
   artifact_digest?: string | null;
-  artifact_size_snapshot?: number | null;
-  artifact_created_at_snapshot?: string | null;
-  diagnostics_summary: Record<string, unknown>;
-  error_code?: string | null;
-  started_at?: string | null;
-  completed_at?: string | null;
-  resource_version: number;
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+  diagnostics_summary?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }
 
-export interface StudioBuildCreateRequest {
-  name?: string;
+export interface BuildRequest {
   source_snapshot_id: string;
-  studio_application_version_id?: string;
-  build_profile: string;
   idempotency_key: string;
+  studio_application_version_id?: string | null;
+}
+
+export interface StudioPreviewRuntime {
+  id: string;
+  studio_application_id: string;
+  source_revision: number;
+  status: "PENDING" | "RUNNING" | "STOPPED" | "FAILED" | "EXPIRED";
+  diagnostics_summary?: Record<string, unknown>;
+  endpoint_summary?: EndpointSummary;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PreviewRequest {
+  source_revision?: number;
+  idempotency_key?: string;
+}
+
+export interface RestoreRevisionRequest {
+  source_revision: number;
+  base_revision: number;
+  idempotency_key: string;
+}
+
+export interface SourceSearchResponse {
+  total: number;
+  items: SourceSearchHit[];
+}
+
+export interface SourceSearchHit {
+  path: string;
+  line_number: number;
+  snippet: string;
+  source_revision?: number;
+}
+
+export interface RuntimeLogListResponse {
+  total: number;
+  items: RuntimeLogEntry[];
+}
+
+export interface RuntimeLogEntry {
+  occurred_at: string;
+  level: "INFO" | "WARN" | "ERROR";
+  message: string;
+  source?: string;
+}
+
+export interface RuntimeConfig {
+  id: string;
+  studio_application_version_id: string;
+  environment: "preview" | "production";
+  resource_version: number;
+  public_config?: Record<string, unknown>;
+  secret_references: string[];
+  integration_references: string[];
+  validation_status?: "VALID" | "INVALID" | "UNAVAILABLE";
+}
+
+export interface RuntimeConfigRequest {
+  public_config?: Record<string, unknown>;
+  secret_references?: string[];
+  integration_references?: string[];
+  resource_version?: number;
+}
+
+export interface ReleaseRequest {
+  studio_build_id: string;
+  studio_application_version_id: string;
+  environment: "preview" | "production";
+  runtime_config_id: string;
+  idempotency_key: string;
+}
+
+export interface StudioRelease {
+  id: string;
+  studio_application_id: string;
+  studio_application_version_id: string;
+  studio_build_id: string;
+  runtime_config_id: string;
+  environment: "preview" | "production";
+  artifact_id: string;
+  artifact_digest: string;
+  status: "PENDING" | "DEPLOYING" | "READY" | "FAILED" | "SUPERSEDED";
+  runtime_instance_id?: string | null;
+  rollback_of_release_id?: string | null;
+  created_at: string;
+}
+
+export interface StudioRuntimeInstance {
+  id: string;
+  studio_release_id: string;
+  environment: "preview" | "production";
+  atomic_task_id?: string | null;
+  infra_runtime_id?: string | null;
+  status: "CREATING" | "READY" | "DEGRADED" | "STOPPED" | "FAILED";
+  health_status: "UNKNOWN" | "HEALTHY" | "UNHEALTHY";
+  is_current: boolean;
+  endpoint_summary?: EndpointSummary;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EndpointSummary {
+  display_ref?: string | null;
+  visibility: "INTERNAL" | "USER_ACCESSIBLE" | "PUBLIC";
+  status: "PENDING" | "READY" | "EXPIRED" | "REVOKED";
+  expires_at?: string | null;
+}
+
+export interface ActionRequest {
+  reason?: string;
+  request_id?: string;
+  resource_version?: number;
+}
+
+export interface StudioApplicationListResponse {
+  total: number;
+  items: StudioApplication[];
 }
 
 export interface StudioBuildListResponse {
@@ -339,169 +266,33 @@ export interface StudioBuildListResponse {
   items: StudioBuild[];
 }
 
-export interface StudioPreviewRuntime {
-  id: string;
-  name: string;
-  studio_application_id: string;
-  workspace_id: string;
-  workspace?: StudioWorkspaceSummary;
-  workspace_revision: number;
-  status: "starting" | "running" | "refreshing" | "failed" | "stopped" | "expired";
-  endpoint?: EndpointSummary | null;
-  diagnostics_summary: Record<string, unknown>;
-  last_active_at?: string | null;
-  expires_at?: string | null;
-  error_code?: string | null;
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface NullablePreviewRuntimeResponse {
-  data: StudioPreviewRuntime | null;
-}
-
-export interface PreviewCheckRequest {
-  workspace_revision: number;
-  checks: string;
-  idempotency_key: string;
-}
-
-export interface SecretReferenceSummary {
-  reference: string;
-  status: "valid" | "invalid" | "unavailable";
-}
-
-export interface IntegrationReferenceSummary {
-  reference: string;
-  status: "valid" | "invalid" | "unavailable";
-}
-
-export interface StudioRuntimeConfig {
-  id: string;
-  name: string;
-  studio_application_id: string;
-  studio_application_version_id: string;
-  application_version?: StudioApplicationVersionSummary;
-  environment: "preview" | "production";
-  public_config: Record<string, unknown>;
-  secret_references: SecretReferenceSummary[];
-  integration_references: IntegrationReferenceSummary[];
-  resource_profile: string;
-  validation_status: "pending" | "valid" | "invalid";
-  validation_error_code?: string | null;
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface StudioRuntimeConfigReplaceRequest {
-  public_config: Record<string, unknown>;
-  secret_references: { reference: string; }[];
-  integration_references: { reference: string; }[];
-  resource_profile: string;
-  resource_version?: number;
-}
-
-export interface StudioRuntimeInstanceSummary {
-  id: string;
-  status: "PENDING" | "STARTING" | "READY" | "UNHEALTHY" | "STOPPING" | "STOPPED" | "FAILED";
-  health_status: "unknown" | "checking" | "healthy" | "unhealthy";
-  endpoint?: EndpointSummary | null;
-}
-
-export interface StudioRelease {
-  id: string;
-  name: string;
-  studio_application_id: string;
-  application: StudioApplicationSummary;
-  studio_application_version_id: string;
-  application_version: StudioApplicationVersionSummary;
-  studio_build_id: string;
-  build: StudioBuildSummary;
-  runtime_config_id?: string;
-  artifact_id: string;
-  artifact?: ArtifactSummary | null;
-  artifact_digest: string;
-  environment: "preview" | "production";
-  deployment_provider_id: string;
-  deployment_task_id?: string | null;
-  studio_runtime_instance_id?: string | null;
-  runtime_instance?: StudioRuntimeInstanceSummary | null;
-  rollback_of_release_id?: string | null;
-  rollback_of_release?: StudioReleaseSummary | null;
-  hostname?: string | null;
-  endpoint?: EndpointSummary | null;
-  status: "pending" | "deploying" | "ready" | "failed" | "superseded";
-  error_code?: string | null;
-  released_at?: string | null;
-  completed_at?: string | null;
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface StudioBuildSummary {
-  id: string;
-  status: string;
-  source_snapshot_id: string;
-  artifact_digest: string;
-}
-
-export interface StudioReleaseCreateRequest {
-  name?: string;
-  studio_build_id: string;
-  environment: "preview" | "production";
-  runtime_config_id: string;
-  deployment_provider_id: string;
-  hostname?: string;
-  idempotency_key: string;
-}
-
 export interface StudioReleaseListResponse {
   total: number;
   items: StudioRelease[];
 }
 
-export interface StudioRollbackRequest {
-  runtime_config_id: string;
-  deployment_provider_id: string;
-  reason?: string;
-  idempotency_key: string;
+export interface StudioApplicationVersionListResponse {
+  total: number;
+  items: StudioApplicationVersion[];
 }
 
-export interface StudioRuntimeInstance {
-  id: string;
-  name: string;
-  studio_application_id: string;
-  studio_release_id: string;
-  release: StudioReleaseSummary;
-  artifact_id: string;
-  artifact?: ArtifactSummary | null;
-  artifact_digest: string;
-  deployment_provider_id: string;
-  status: "PENDING" | "STARTING" | "READY" | "UNHEALTHY" | "STOPPING" | "STOPPED" | "FAILED";
-  health_status: "unknown" | "checking" | "healthy" | "unhealthy";
-  endpoint?: EndpointSummary | null;
-  error_code?: string | null;
-  heartbeat_at?: string | null;
-  ready_at?: string | null;
-  stopped_at?: string | null;
-  resource_version: number;
-  created_at: string;
-  updated_at: string;
+export interface StudioRuntimeInstanceListResponse {
+  total: number;
+  items: StudioRuntimeInstance[];
+}
+
+export interface ErrorResponse {
+  code: string;
+  value: number;
+  message: string;
+  retryable?: boolean;
+  data?: Record<string, unknown>;
 }
 
 export interface ListStudioApplicationsParams {
   page_num?: number;
   page_size?: number;
   keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  statuses?: string;
 }
 
 export interface GetStudioApplicationParams {
@@ -516,119 +307,41 @@ export interface ArchiveStudioApplicationParams {
   studio_application_id: string;
 }
 
-export interface GetStudioApplicationWorkspaceParams {
+export interface GetStudioSourceStateParams {
   studio_application_id: string;
 }
 
-export interface GetStudioWorkspaceParams {
-  workspace_id: string;
-  "X-Workspace-Tool-Authorization"?: string;
-}
-
-export interface ListStudioWorkspaceFilesParams {
-  workspace_id: string;
+export interface ListStudioSourceFilesParams {
+  studio_application_id: string;
   page_num?: number;
   page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: "path" | "updated_at" | "size_bytes";
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  path_prefix?: string;
-  "X-Workspace-Tool-Authorization"?: string;
+  source_revision?: number;
+  prefix?: string;
 }
 
-export interface ReadStudioWorkspaceFileParams {
-  workspace_id: string;
+export interface GetStudioFileContentParams {
+  studio_application_id: string;
   path: string;
-  revision?: number;
-  "X-Workspace-Tool-Authorization"?: string;
-}
-
-export interface SearchStudioWorkspaceFilesParams {
-  workspace_id: string;
-  page_num?: number;
-  page_size?: number;
-  keyword: string;
-  search_fields?: string;
-  sort_field?: "path" | "line_no";
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  path_prefix?: string;
-  "X-Workspace-Tool-Authorization"?: string;
-}
-
-export interface ListStudioChangeSetsParams {
-  workspace_id: string;
-  page_num?: number;
-  page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  statuses?: string;
+  source_revision?: number;
 }
 
 export interface ApplyStudioChangeSetParams {
-  workspace_id: string;
-  "X-Workspace-Tool-Authorization"?: string;
-}
-
-export interface RestoreStudioWorkspaceRevisionParams {
-  workspace_id: string;
-}
-
-export interface ListStudioSourceSnapshotsParams {
-  workspace_id: string;
-  page_num?: number;
-  page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
+  studio_application_id: string;
 }
 
 export interface CreateStudioSourceSnapshotParams {
-  workspace_id: string;
+  studio_application_id: string;
 }
 
 export interface GetStudioSourceSnapshotParams {
+  studio_application_id: string;
   source_snapshot_id: string;
-}
-
-export interface ListStudioApplicationVersionsParams {
-  studio_application_id: string;
-  page_num?: number;
-  page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-}
-
-export interface CreateStudioApplicationVersionParams {
-  studio_application_id: string;
 }
 
 export interface ListStudioBuildsParams {
   studio_application_id: string;
   page_num?: number;
   page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  statuses?: string;
 }
 
 export interface CreateStudioBuildParams {
@@ -644,37 +357,31 @@ export interface CancelStudioBuildParams {
 }
 
 export interface GetStudioPreviewRuntimeParams {
-  workspace_id: string;
-  "X-Workspace-Tool-Authorization"?: string;
+  studio_application_id: string;
 }
 
-export interface RunStudioPreviewCheckParams {
-  workspace_id: string;
-  "X-Workspace-Tool-Authorization"?: string;
+export interface RefreshStudioPreviewParams {
+  studio_application_id: string;
 }
 
-export interface GetStudioRuntimeConfigParams {
+export interface StopStudioPreviewRuntimeParams {
+  studio_application_id: string;
+}
+
+export interface GetRuntimeConfigParams {
   studio_application_version_id: string;
-  environment: "preview" | "production";
+  environment: string;
 }
 
-export interface ReplaceStudioRuntimeConfigParams {
+export interface ReplaceRuntimeConfigParams {
   studio_application_version_id: string;
-  environment: "preview" | "production";
+  environment: string;
 }
 
 export interface ListStudioReleasesParams {
   studio_application_id: string;
   page_num?: number;
   page_size?: number;
-  keyword?: string;
-  search_fields?: string;
-  sort_field?: string;
-  sort_order?: "asc" | "desc";
-  created_after?: string;
-  created_before?: string;
-  environments?: string;
-  statuses?: string;
 }
 
 export interface CreateStudioReleaseParams {
@@ -689,130 +396,184 @@ export interface RollbackStudioReleaseParams {
   studio_release_id: string;
 }
 
+export interface SearchStudioSourceParams {
+  studio_application_id: string;
+  query: string;
+  source_revision?: number;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface RestoreStudioSourceRevisionParams {
+  studio_application_id: string;
+}
+
+export interface CreateStudioApplicationVersionParams {
+  studio_application_id: string;
+}
+
+export interface ListStudioApplicationVersionsParams {
+  studio_application_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface ListStudioRuntimeInstancesParams {
+  studio_application_id: string;
+  environment?: "preview" | "production";
+  status?: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface GetStudioBuildLogsParams {
+  studio_build_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
 export interface GetStudioRuntimeInstanceParams {
   studio_runtime_instance_id: string;
 }
 
-export async function list_studio_applications(params: ListStudioApplicationsParams = {}, options: RequestOptions = {}): Promise<StudioApplicationListResponse | ErrorResponse> {
-  return apiClient.get<StudioApplicationListResponse | ErrorResponse>("/studio-applications", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","statuses"]) });
+export interface StopStudioRuntimeInstanceParams {
+  studio_runtime_instance_id: string;
 }
 
-export async function create_studio_application(body: StudioApplicationCreateRequest, options: RequestOptions = {}): Promise<StudioApplication | ErrorResponse> {
-  return apiClient.post<StudioApplication | ErrorResponse>("/studio-applications", body, { ...options });
+export interface GetStudioRuntimeLogsParams {
+  studio_runtime_instance_id: string;
+  page_num?: number;
+  page_size?: number;
 }
 
-export async function get_studio_application(params: GetStudioApplicationParams, options: RequestOptions = {}): Promise<StudioApplication | ErrorResponse> {
-  return apiClient.get<StudioApplication | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id), { ...options });
+export async function list_studio_applications(params: ListStudioApplicationsParams = {}, options: RequestOptions = {}): Promise<StudioApplicationListResponse> {
+  return apiClient.get<StudioApplicationListResponse>("/studio-applications", { ...options, query: pickQuery(params, ["page_num","page_size","keyword"]) });
 }
 
-export async function update_studio_application(params: UpdateStudioApplicationParams, body: StudioApplicationUpdateRequest, options: RequestOptions = {}): Promise<StudioApplication | ErrorResponse> {
-  return apiClient.patch<StudioApplication | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id), body, { ...options });
+export async function create_studio_application(body: StudioApplicationCreateRequest, options: RequestOptions = {}): Promise<StudioApplication> {
+  return apiClient.post<StudioApplication>("/studio-applications", body, { ...options });
 }
 
-export async function archive_studio_application(params: ArchiveStudioApplicationParams, options: RequestOptions = {}): Promise<StudioApplication | ErrorResponse> {
-  return apiClient.post<StudioApplication | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/archive", undefined, { ...options });
+export async function get_studio_application(params: GetStudioApplicationParams, options: RequestOptions = {}): Promise<StudioApplication> {
+  return apiClient.get<StudioApplication>("/studio-applications/" + encodeURIComponent(params.studio_application_id), { ...options });
 }
 
-export async function get_studio_application_workspace(params: GetStudioApplicationWorkspaceParams, options: RequestOptions = {}): Promise<StudioWorkspace | ErrorResponse> {
-  return apiClient.get<StudioWorkspace | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/workspaces", { ...options });
+export async function update_studio_application(params: UpdateStudioApplicationParams, body: StudioApplicationUpdateRequest, options: RequestOptions = {}): Promise<StudioApplication> {
+  return apiClient.patch<StudioApplication>("/studio-applications/" + encodeURIComponent(params.studio_application_id), body, { ...options });
 }
 
-export async function get_studio_workspace(params: GetStudioWorkspaceParams, options: RequestOptions = {}): Promise<StudioWorkspace | ErrorResponse> {
-  return apiClient.get<StudioWorkspace | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id), { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function archive_studio_application(params: ArchiveStudioApplicationParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioApplication> {
+  return apiClient.post<StudioApplication>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/archive", body, { ...options });
 }
 
-export async function list_studio_workspace_files(params: ListStudioWorkspaceFilesParams, options: RequestOptions = {}): Promise<StudioSourceFileListResponse | ErrorResponse> {
-  return apiClient.get<StudioSourceFileListResponse | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/files", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","path_prefix"]), headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function get_studio_source_state(params: GetStudioSourceStateParams, options: RequestOptions = {}): Promise<StudioSourceState> {
+  return apiClient.get<StudioSourceState>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source", { ...options });
 }
 
-export async function read_studio_workspace_file(params: ReadStudioWorkspaceFileParams, options: RequestOptions = {}): Promise<StudioFileContent | ErrorResponse> {
-  return apiClient.get<StudioFileContent | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/file-content", { ...options, query: pickQuery(params, ["path","revision"]), headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function list_studio_source_files(params: ListStudioSourceFilesParams, options: RequestOptions = {}): Promise<SourceFileListResponse> {
+  return apiClient.get<SourceFileListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source/files", { ...options, query: pickQuery(params, ["page_num","page_size","source_revision","prefix"]) });
 }
 
-export async function search_studio_workspace_files(params: SearchStudioWorkspaceFilesParams, options: RequestOptions = {}): Promise<StudioSearchResultListResponse | ErrorResponse> {
-  return apiClient.get<StudioSearchResultListResponse | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/search", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","path_prefix"]), headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function get_studio_file_content(params: GetStudioFileContentParams, options: RequestOptions = {}): Promise<FileContent> {
+  return apiClient.get<FileContent>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source/file-content", { ...options, query: pickQuery(params, ["path","source_revision"]) });
 }
 
-export async function list_studio_change_sets(params: ListStudioChangeSetsParams, options: RequestOptions = {}): Promise<StudioChangeSetListResponse | ErrorResponse> {
-  return apiClient.get<StudioChangeSetListResponse | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/change-sets", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","statuses"]) });
+export async function apply_studio_change_set(params: ApplyStudioChangeSetParams, body: ChangeSetRequest, options: RequestOptions = {}): Promise<ChangeSet> {
+  return apiClient.post<ChangeSet>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source/change-sets", body, { ...options });
 }
 
-export async function apply_studio_change_set(params: ApplyStudioChangeSetParams, body: StudioChangeSetCreateRequest, options: RequestOptions = {}): Promise<StudioChangeSet | RevisionConflictError> {
-  return apiClient.post<StudioChangeSet | RevisionConflictError>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/change-sets", body, { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function create_studio_source_snapshot(params: CreateStudioSourceSnapshotParams, body: SnapshotRequest, options: RequestOptions = {}): Promise<StudioSourceSnapshot> {
+  return apiClient.post<StudioSourceSnapshot>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source-snapshots", body, { ...options });
 }
 
-export async function restore_studio_workspace_revision(params: RestoreStudioWorkspaceRevisionParams, body: WorkspaceRestoreRequest, options: RequestOptions = {}): Promise<WorkspaceRevision | ErrorResponse> {
-  return apiClient.post<WorkspaceRevision | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/restore", body, { ...options });
+export async function get_studio_source_snapshot(params: GetStudioSourceSnapshotParams, options: RequestOptions = {}): Promise<StudioSourceSnapshot> {
+  return apiClient.get<StudioSourceSnapshot>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source-snapshots/" + encodeURIComponent(params.source_snapshot_id), { ...options });
 }
 
-export async function list_studio_source_snapshots(params: ListStudioSourceSnapshotsParams, options: RequestOptions = {}): Promise<StudioSourceSnapshotListResponse | ErrorResponse> {
-  return apiClient.get<StudioSourceSnapshotListResponse | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/source-snapshots", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before"]) });
+export async function list_studio_builds(params: ListStudioBuildsParams, options: RequestOptions = {}): Promise<StudioBuildListResponse> {
+  return apiClient.get<StudioBuildListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/builds", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }
 
-export async function create_studio_source_snapshot(params: CreateStudioSourceSnapshotParams, body: StudioSourceSnapshotCreateRequest, options: RequestOptions = {}): Promise<StudioSourceSnapshot | ErrorResponse> {
-  return apiClient.post<StudioSourceSnapshot | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/source-snapshots", body, { ...options });
+export async function create_studio_build(params: CreateStudioBuildParams, body: BuildRequest, options: RequestOptions = {}): Promise<StudioBuild> {
+  return apiClient.post<StudioBuild>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/builds", body, { ...options });
 }
 
-export async function get_studio_source_snapshot(params: GetStudioSourceSnapshotParams, options: RequestOptions = {}): Promise<StudioSourceSnapshot | ErrorResponse> {
-  return apiClient.get<StudioSourceSnapshot | ErrorResponse>("/studio-source-snapshots/" + encodeURIComponent(params.source_snapshot_id), { ...options });
+export async function get_studio_build(params: GetStudioBuildParams, options: RequestOptions = {}): Promise<StudioBuild> {
+  return apiClient.get<StudioBuild>("/studio-builds/" + encodeURIComponent(params.studio_build_id), { ...options });
 }
 
-export async function list_studio_application_versions(params: ListStudioApplicationVersionsParams, options: RequestOptions = {}): Promise<StudioApplicationVersionListResponse | ErrorResponse> {
-  return apiClient.get<StudioApplicationVersionListResponse | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/versions", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before"]) });
+export async function cancel_studio_build(params: CancelStudioBuildParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioBuild> {
+  return apiClient.post<StudioBuild>("/studio-builds/" + encodeURIComponent(params.studio_build_id) + "/cancel", body, { ...options });
 }
 
-export async function create_studio_application_version(params: CreateStudioApplicationVersionParams, body: StudioApplicationVersionCreateRequest, options: RequestOptions = {}): Promise<StudioApplicationVersion | ErrorResponse> {
-  return apiClient.post<StudioApplicationVersion | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/versions", body, { ...options });
+export async function get_studio_preview_runtime(params: GetStudioPreviewRuntimeParams, options: RequestOptions = {}): Promise<StudioPreviewRuntime> {
+  return apiClient.get<StudioPreviewRuntime>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/preview-runtime", { ...options });
 }
 
-export async function list_studio_builds(params: ListStudioBuildsParams, options: RequestOptions = {}): Promise<StudioBuildListResponse | ErrorResponse> {
-  return apiClient.get<StudioBuildListResponse | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/builds", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","statuses"]) });
+export async function refresh_studio_preview(params: RefreshStudioPreviewParams, body: PreviewRequest, options: RequestOptions = {}): Promise<StudioPreviewRuntime> {
+  return apiClient.post<StudioPreviewRuntime>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/preview-checks", body, { ...options });
 }
 
-export async function create_studio_build(params: CreateStudioBuildParams, body: StudioBuildCreateRequest, options: RequestOptions = {}): Promise<StudioBuild | ErrorResponse> {
-  return apiClient.post<StudioBuild | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/builds", body, { ...options });
+export async function stop_studio_preview_runtime(params: StopStudioPreviewRuntimeParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioPreviewRuntime> {
+  return apiClient.post<StudioPreviewRuntime>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/preview-runtime/stop", body, { ...options });
 }
 
-export async function get_studio_build(params: GetStudioBuildParams, options: RequestOptions = {}): Promise<StudioBuild | ErrorResponse> {
-  return apiClient.get<StudioBuild | ErrorResponse>("/studio-builds/" + encodeURIComponent(params.studio_build_id), { ...options });
+export async function get_runtime_config(params: GetRuntimeConfigParams, options: RequestOptions = {}): Promise<RuntimeConfig> {
+  return apiClient.get<RuntimeConfig>("/studio-application-versions/" + encodeURIComponent(params.studio_application_version_id) + "/runtime-configs/" + encodeURIComponent(params.environment), { ...options });
 }
 
-export async function cancel_studio_build(params: CancelStudioBuildParams, options: RequestOptions = {}): Promise<StudioBuild | ErrorResponse> {
-  return apiClient.post<StudioBuild | ErrorResponse>("/studio-builds/" + encodeURIComponent(params.studio_build_id) + "/cancel", undefined, { ...options });
+export async function replace_runtime_config(params: ReplaceRuntimeConfigParams, body: RuntimeConfigRequest, options: RequestOptions = {}): Promise<RuntimeConfig> {
+  return apiClient.put<RuntimeConfig>("/studio-application-versions/" + encodeURIComponent(params.studio_application_version_id) + "/runtime-configs/" + encodeURIComponent(params.environment), body, { ...options });
 }
 
-export async function get_studio_preview_runtime(params: GetStudioPreviewRuntimeParams, options: RequestOptions = {}): Promise<NullablePreviewRuntimeResponse | ErrorResponse> {
-  return apiClient.get<NullablePreviewRuntimeResponse | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/preview-runtime", { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function list_studio_releases(params: ListStudioReleasesParams, options: RequestOptions = {}): Promise<StudioReleaseListResponse> {
+  return apiClient.get<StudioReleaseListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/releases", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }
 
-export async function run_studio_preview_check(params: RunStudioPreviewCheckParams, body: PreviewCheckRequest, options: RequestOptions = {}): Promise<StudioPreviewRuntime | ErrorResponse> {
-  return apiClient.post<StudioPreviewRuntime | ErrorResponse>("/studio-workspaces/" + encodeURIComponent(params.workspace_id) + "/preview-checks", body, { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Workspace-Tool-Authorization"])) });
+export async function create_studio_release(params: CreateStudioReleaseParams, body: ReleaseRequest, options: RequestOptions = {}): Promise<StudioRelease> {
+  return apiClient.post<StudioRelease>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/releases", body, { ...options });
 }
 
-export async function get_studio_runtime_config(params: GetStudioRuntimeConfigParams, options: RequestOptions = {}): Promise<StudioRuntimeConfig | ErrorResponse> {
-  return apiClient.get<StudioRuntimeConfig | ErrorResponse>("/studio-application-versions/" + encodeURIComponent(params.studio_application_version_id) + "/runtime-configs/" + encodeURIComponent(params.environment), { ...options });
+export async function get_studio_release(params: GetStudioReleaseParams, options: RequestOptions = {}): Promise<StudioRelease> {
+  return apiClient.get<StudioRelease>("/studio-releases/" + encodeURIComponent(params.studio_release_id), { ...options });
 }
 
-export async function replace_studio_runtime_config(params: ReplaceStudioRuntimeConfigParams, body: StudioRuntimeConfigReplaceRequest, options: RequestOptions = {}): Promise<StudioRuntimeConfig | ErrorResponse> {
-  return apiClient.put<StudioRuntimeConfig | ErrorResponse>("/studio-application-versions/" + encodeURIComponent(params.studio_application_version_id) + "/runtime-configs/" + encodeURIComponent(params.environment), body, { ...options });
+export async function rollback_studio_release(params: RollbackStudioReleaseParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioRelease> {
+  return apiClient.post<StudioRelease>("/studio-releases/" + encodeURIComponent(params.studio_release_id) + "/rollback", body, { ...options });
 }
 
-export async function list_studio_releases(params: ListStudioReleasesParams, options: RequestOptions = {}): Promise<StudioReleaseListResponse | ErrorResponse> {
-  return apiClient.get<StudioReleaseListResponse | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/releases", { ...options, query: pickQuery(params, ["page_num","page_size","keyword","search_fields","sort_field","sort_order","created_after","created_before","environments","statuses"]) });
+export async function search_studio_source(params: SearchStudioSourceParams, options: RequestOptions = {}): Promise<SourceSearchResponse> {
+  return apiClient.get<SourceSearchResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source/search", { ...options, query: pickQuery(params, ["query","source_revision","page_num","page_size"]) });
 }
 
-export async function create_studio_release(params: CreateStudioReleaseParams, body: StudioReleaseCreateRequest, options: RequestOptions = {}): Promise<StudioRelease | ErrorResponse> {
-  return apiClient.post<StudioRelease | ErrorResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/releases", body, { ...options });
+export async function restore_studio_source_revision(params: RestoreStudioSourceRevisionParams, body: RestoreRevisionRequest, options: RequestOptions = {}): Promise<ChangeSet> {
+  return apiClient.post<ChangeSet>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/source/restore", body, { ...options });
 }
 
-export async function get_studio_release(params: GetStudioReleaseParams, options: RequestOptions = {}): Promise<StudioRelease | ErrorResponse> {
-  return apiClient.get<StudioRelease | ErrorResponse>("/studio-releases/" + encodeURIComponent(params.studio_release_id), { ...options });
+export async function create_studio_application_version(params: CreateStudioApplicationVersionParams, body: StudioApplicationVersionCreateRequest, options: RequestOptions = {}): Promise<StudioApplicationVersion> {
+  return apiClient.post<StudioApplicationVersion>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/versions", body, { ...options });
 }
 
-export async function rollback_studio_release(params: RollbackStudioReleaseParams, body: StudioRollbackRequest, options: RequestOptions = {}): Promise<StudioRelease | ErrorResponse> {
-  return apiClient.post<StudioRelease | ErrorResponse>("/studio-releases/" + encodeURIComponent(params.studio_release_id) + "/rollback", body, { ...options });
+export async function list_studio_application_versions(params: ListStudioApplicationVersionsParams, options: RequestOptions = {}): Promise<StudioApplicationVersionListResponse> {
+  return apiClient.get<StudioApplicationVersionListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/versions", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }
 
-export async function get_studio_runtime_instance(params: GetStudioRuntimeInstanceParams, options: RequestOptions = {}): Promise<StudioRuntimeInstance | ErrorResponse> {
-  return apiClient.get<StudioRuntimeInstance | ErrorResponse>("/studio-runtime-instances/" + encodeURIComponent(params.studio_runtime_instance_id), { ...options });
+export async function list_studio_runtime_instances(params: ListStudioRuntimeInstancesParams, options: RequestOptions = {}): Promise<StudioRuntimeInstanceListResponse> {
+  return apiClient.get<StudioRuntimeInstanceListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/runtime-instances", { ...options, query: pickQuery(params, ["environment","status","page_num","page_size"]) });
+}
+
+export async function get_studio_build_logs(params: GetStudioBuildLogsParams, options: RequestOptions = {}): Promise<RuntimeLogListResponse> {
+  return apiClient.get<RuntimeLogListResponse>("/studio-builds/" + encodeURIComponent(params.studio_build_id) + "/logs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function get_studio_runtime_instance(params: GetStudioRuntimeInstanceParams, options: RequestOptions = {}): Promise<StudioRuntimeInstance> {
+  return apiClient.get<StudioRuntimeInstance>("/studio-runtime-instances/" + encodeURIComponent(params.studio_runtime_instance_id), { ...options });
+}
+
+export async function stop_studio_runtime_instance(params: StopStudioRuntimeInstanceParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioRuntimeInstance> {
+  return apiClient.post<StudioRuntimeInstance>("/studio-runtime-instances/" + encodeURIComponent(params.studio_runtime_instance_id) + "/stop", body, { ...options });
+}
+
+export async function get_studio_runtime_logs(params: GetStudioRuntimeLogsParams, options: RequestOptions = {}): Promise<RuntimeLogListResponse> {
+  return apiClient.get<RuntimeLogListResponse>("/studio-runtime-instances/" + encodeURIComponent(params.studio_runtime_instance_id) + "/logs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }

@@ -1,10 +1,12 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: 0c93e518f64d11b466e2fef7dae47f20ac3150b0
-tag: spec-v1.15.3
+commit: 7c4ef77766aecf8b092161a879c905085a4bf7da
+tag: spec-v1.16.0
 domains:
   - platform-management
   - identity
   - infrastructure
+  - agent
+  - appstudio
 updated_at: 2026-08-04
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
@@ -39,3 +41,4 @@ notes:
   - spec-v1.13.0 completes atomic SystemAuthConfig updates and fail-closed cross-domain audit collaboration between Platform Management and Identity
   - spec-v1.15.2 publishes default role permission materialization and reconciliation rules for Identity and Platform Management
   - spec-v1.15.3 publishes the standalone Infrastructure status page and status API contracts
+  - spec-v1.16.0 internalizes Agent and AppStudio workspaces and moves public source and revision operations to StudioApplication scope

@@ -376,18 +376,16 @@ function AuthenticatedApp() {
     canManageAgents: hasPermission(me, "agent.manage"),
     canInvokeAgents: hasPermission(me, "agent.invoke"),
     canOperateAgentRuntime: hasPermission(me, "agent.runtime.operate"),
-    canReadAgentWorkspaces: hasPermission(me, "agent.workspace.read"),
-    canAdminRuntimeProviders: hasPermission(me, "agent.runtime_provider.admin"),
+    canReadAgentProfiles: hasPermission(me, "agent.profile.read"),
     canReadStudioApplications: hasPermission(me, "appstudio.application.read"),
     canManageStudioApplications: hasPermission(me, "appstudio.application.manage"),
-    canReadStudioWorkspaces: hasPermission(me, "appstudio.workspace.read"),
-    canWriteStudioWorkspaces: hasPermission(me, "appstudio.workspace.write"),
+    canReadStudioSource: hasPermission(me, "appstudio.source.read"),
+    canWriteStudioSource: hasPermission(me, "appstudio.source.write"),
     canManageSnapshots: hasPermission(me, "appstudio.snapshot.manage"),
     canManageBuilds: hasPermission(me, "appstudio.build.manage"),
     canOperatePreview: hasPermission(me, "appstudio.preview.operate"),
     canManageReleases: hasPermission(me, "appstudio.release.manage"),
-    canOperateAtomicTasks: hasPermission(me, "task.atomic.operate"),
-    canOperateTaskGroups: hasPermission(me, "task.group.operate")
+    canOperateAtomicTasks: hasPermission(me, "task.atomic.operate")
   };
   const infrastructurePermissions: InfrastructurePermissions = {
     canReadRuntimes: hasPermission(me, "infra.runtime.read"),

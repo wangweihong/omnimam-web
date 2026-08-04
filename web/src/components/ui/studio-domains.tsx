@@ -10,7 +10,6 @@ import {
   Bot,
   Braces,
   CirclePlay,
-  Code2,
   ExternalLink,
   LoaderCircle,
   MessageSquare,
@@ -22,7 +21,6 @@ import {
   Send,
   Square,
   Sparkles,
-  Wrench,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -32,24 +30,26 @@ import {
   cancel_agent_invocation,
   close_agent_session,
   create_agent,
-  create_agent_invocation,
   create_agent_session,
   delete_agent,
   disable_agent,
   enable_agent,
   get_agent,
-  get_agent_runtime,
   get_agent_session,
   list_agent_invocations,
-  list_agent_runtime_providers,
+  list_agent_messages,
+  list_agent_profiles,
   list_agent_sessions,
   list_agents,
-  rebuild_agent_runtime,
+  recover_agent_runtime,
+  send_agent_message,
   start_agent_runtime,
-  suspend_agent,
+  stop_agent_runtime,
   suspend_agent_runtime,
   type Agent,
   type AgentInvocation,
+  type AgentMessage,
+  type AgentProfile,
   type AgentSession,
   type ErrorResponse as AgentErrorResponse,
 } from "@/shared/api/generated/agent-client";
@@ -59,19 +59,19 @@ import {
   create_studio_application,
   create_studio_source_snapshot,
   get_studio_application,
-  get_studio_application_workspace,
   get_studio_preview_runtime,
+  get_studio_source_state,
   list_studio_applications,
   list_studio_application_versions,
   list_studio_builds,
   list_studio_releases,
-  run_studio_preview_check,
+  refresh_studio_preview,
   update_studio_application,
   type ErrorResponse as AppStudioErrorResponse,
   type StudioApplication,
   type StudioBuild,
   type StudioRelease,
-  type StudioWorkspace,
+  type StudioSourceState,
 } from "@/shared/api/generated/appstudio-client";
 import { formatDateTime, formatNumber, getLocalizedErrorMessage, getStatusLabel, translate } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
@@ -104,22 +104,20 @@ export interface StudioDomainPermissions {
   canManageAgents: boolean;
   canInvokeAgents: boolean;
   canOperateAgentRuntime: boolean;
-  canReadAgentWorkspaces: boolean;
-  canAdminRuntimeProviders: boolean;
+  canReadAgentProfiles: boolean;
   canReadStudioApplications: boolean;
   canManageStudioApplications: boolean;
-  canReadStudioWorkspaces: boolean;
-  canWriteStudioWorkspaces: boolean;
+  canReadStudioSource: boolean;
+  canWriteStudioSource: boolean;
   canManageSnapshots: boolean;
   canManageBuilds: boolean;
   canOperatePreview: boolean;
   canManageReleases: boolean;
   canOperateAtomicTasks: boolean;
-  canOperateTaskGroups: boolean;
 }
 
 type ConfirmTarget =
-  | { kind: "disable-agent" | "enable-agent" | "suspend-agent" | "delete-agent"; agent: Agent }
+  | { kind: "disable-agent" | "enable-agent" | "delete-agent"; agent: Agent }
   | { kind: "close-session"; session: AgentSession }
   | { kind: "cancel-invocation"; invocation: AgentInvocation }
   | { kind: "archive-application"; application: StudioApplication }
@@ -128,8 +126,7 @@ type ConfirmTarget =
 const agentFormSchema = z.object({
   name: z.string().trim().min(1, translate("validation.name", {}, "agent")),
   description: z.string().trim(),
-  provider: z.enum(["hermes", "opencode"]),
-  system_prompt: z.string(),
+  agent_profile_id: z.string().trim().min(1, translate("validation.profile", {}, "agent")),
 });
 
 const sessionFormSchema = z.object({ title: z.string().trim() });
@@ -137,29 +134,28 @@ const invocationFormSchema = z.object({ content: z.string().trim().min(1, transl
 const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")) });
 const appCreateSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
 const appEditSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
-const previewSchema = z.object({ checks: z.string().trim().min(1, translate("validation.checks", {}, "appstudio")) });
-
 export function AgentOverview({ permissions }: { permissions: StudioDomainPermissions }) {
   const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<20 | 50 | 100>(20);
   const [keyword, setKeyword] = useState("");
   const [submittedKeyword, setSubmittedKeyword] = useState("");
-  const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined, kinds: kind || undefined, statuses: status || undefined, sort_field: "updated_at", sort_order: "desc" as const };
+  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined, statuses: status || undefined };
   const agentQuery = useQuery({
     queryKey: queryKeys.agents.list(listParams),
     enabled: permissions.canReadAgents,
     queryFn: async () => unwrapAgent(await list_agents(listParams)),
   });
-  const providerQuery = useQuery({
-    queryKey: queryKeys.agents.providers({ agentOverview: true }),
-    enabled: permissions.canAdminRuntimeProviders,
-    queryFn: async () => unwrapAgent(await list_agent_runtime_providers({ page_num: 0, page_size: 100 })),
+  const profileQuery = useQuery({
+    queryKey: queryKeys.agents.profiles,
+    enabled: permissions.canReadAgentProfiles,
+    queryFn: async () => unwrapAgent(await list_agent_profiles()),
   });
   const agents = agentQuery.data?.items ?? [];
+  const profiles = profileQuery.data?.items ?? [];
+  const profileNames = new Map(profiles.map((profile) => [profile.id, profile.name]));
   const statusCount = (value: Agent["status"]) => agents.filter((agent) => agent.status === value).length;
 
   return (
@@ -168,12 +164,12 @@ export function AgentOverview({ permissions }: { permissions: StudioDomainPermis
         eyebrow={translate("hero.eyebrow", {}, "agent")}
         title={translate("hero.title", {}, "agent")}
         description={translate("hero.description", {}, "agent")}
-        actions={<DomainActions>{permissions.canManageAgents ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create", {}, "agent")}</Button> : null}</DomainActions>}
+        actions={<DomainActions>{permissions.canManageAgents && permissions.canReadAgentProfiles ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create", {}, "agent")}</Button> : null}</DomainActions>}
         metrics={[
           { label: translate("metrics.agents", {}, "agent"), value: formatNumber(agentQuery.data?.total) },
           { label: translate("metrics.running", {}, "agent"), value: formatNumber(statusCount("RUNNING")) },
           { label: translate("metrics.suspended", {}, "agent"), value: formatNumber(statusCount("SUSPENDED")) },
-          { label: translate("metrics.providers", {}, "agent"), value: permissions.canAdminRuntimeProviders ? formatNumber(providerQuery.data?.total) : "-" },
+          { label: translate("metrics.profiles", {}, "agent"), value: permissions.canReadAgentProfiles ? formatNumber(profileQuery.data?.total) : "-" },
         ]}
       />
       <ListPage
@@ -182,28 +178,27 @@ export function AgentOverview({ permissions }: { permissions: StudioDomainPermis
         toolbar={<ListToolbar
           search={<ListSearch value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={() => { setSubmittedKeyword(keyword.trim()); setPage(0); }} placeholder={translate("actions.search")} aria-label={translate("actions.search")} />}
           filters={<ListFilterBar>
-            <ListSelectFilter label={translate("fields.kind", {}, "agent")} value={kind || "__all"} onValueChange={(value) => { setKind(value === "__all" ? "" : value); setPage(0); }} options={[["__all", translate("states.all")], ["platform", translate("kinds.platform", {}, "agent")], ["coding", translate("kinds.coding", {}, "agent")]]} />
             <ListSelectFilter label={translate("fields.status", {}, "agent")} value={status || "__all"} onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPage(0); }} options={[["__all", translate("states.all")], ["READY", getStatusLabel("READY")], ["RUNNING", getStatusLabel("RUNNING")], ["IDLE", getStatusLabel("IDLE")], ["SUSPENDED", getStatusLabel("SUSPENDED")], ["ERROR", getStatusLabel("ERROR")], ["DISABLED", getStatusLabel("DISABLED")]]} />
           </ListFilterBar>}
           utilityActions={<Button variant="outline" size="icon" type="button" aria-label={translate("actions.refresh", {}, "agent")} title={translate("actions.refresh", {}, "agent")} disabled={agentQuery.isFetching} onClick={() => void agentQuery.refetch()}><RefreshCw className={agentQuery.isFetching ? "animate-spin" : ""} /></Button>}
-          primaryActions={permissions.canManageAgents ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create", {}, "agent")}</Button> : undefined}
+          primaryActions={permissions.canManageAgents && permissions.canReadAgentProfiles ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create", {}, "agent")}</Button> : undefined}
         />}
         pagination={<ListPagination pagination={{ page, pageSize, total: agentQuery.data?.total ?? 0 }} itemCount={agents.length} loading={agentQuery.isFetching} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(0); }} />}
       >
         {agentQuery.isLoading ? <div className={styles.listState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "agent")}</div> : agentQuery.error ? <ListErrorState message={getLocalizedErrorMessage(agentQuery.error)} onRetry={() => void agentQuery.refetch()} /> : agents.length ? (
           <div className={styles.cardGrid}>
             {agents.map((agent) => <button className={styles.resourceCard} type="button" key={agent.id} onClick={() => navigate(`/studio/agents/${encodeURIComponent(agent.id)}`)}>
-              <span className={styles.resourceIcon}>{agent.kind === "coding" ? <Code2 /> : <Bot />}</span>
+              <span className={styles.resourceIcon}><Bot /></span>
               <StatusBadge value={agent.status} />
               <strong>{agent.name}</strong>
-              <p>{agent.description || `${translate(`kinds.${agent.kind}`, {}, "agent")} · ${translate(`providers.${agent.provider}`, {}, "agent")}`}</p>
-              <div className={styles.tagRow}><span>{translate(`kinds.${agent.kind}`, {}, "agent")}</span><span>{translate(`providers.${agent.provider}`, {}, "agent")}</span><span>{agent.workspace.name}</span></div>
+              <p>{agent.description || translate("hero.description", {}, "agent")}</p>
+              <div className={styles.tagRow}><span>{translate(`kinds.${agent.kind}`, {}, "agent")}</span><span>{profileNames.get(agent.agent_profile_id) || agent.agent_profile_id}</span><span>{agent.agent_profile_revision || "-"}</span></div>
               <small>{formatDateTime(agent.last_active_at || agent.updated_at)}</small>
             </button>)}
           </div>
         ) : <ListEmptyState title={translate("empty", {}, "agent")} />}
       </ListPage>
-      <AgentFormDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={(agent) => { setCreateOpen(false); void agentQuery.refetch(); navigate(`/studio/agents/${encodeURIComponent(agent.id)}`); }} />
+      <AgentFormDialog profiles={profiles} open={createOpen} onOpenChange={setCreateOpen} onSaved={(agent) => { setCreateOpen(false); void agentQuery.refetch(); navigate(`/studio/agents/${encodeURIComponent(agent.id)}`); }} />
     </section>
   );
 }
@@ -223,36 +218,30 @@ export function AgentDetailPage({ permissions }: { permissions: StudioDomainPerm
   const sessionQuery = useQuery({
     queryKey: queryKeys.agents.sessions(agentId, { detail: true }),
     enabled: Boolean(agentId) && permissions.canInvokeAgents,
-    queryFn: async () => unwrapAgent(await list_agent_sessions({ agent_id: agentId, page_num: 0, page_size: 100, sort_field: "updated_at", sort_order: "desc" })),
-  });
-  const runtimeQuery = useQuery({
-    queryKey: queryKeys.agents.runtime(agentId),
-    enabled: Boolean(agentId) && permissions.canOperateAgentRuntime,
-    queryFn: async () => unwrapAgent(await get_agent_runtime({ agent_id: agentId })),
+    queryFn: async () => unwrapAgent(await list_agent_sessions({ agent_id: agentId, page_num: 0, page_size: 100 })),
   });
   const runtimeAction = useMutation({
-    mutationFn: async (kind: "start" | "suspend" | "rebuild") => {
-      if (kind === "start") return unwrapAgent(await start_agent_runtime({ agent_id: agentId }, { idempotency_key: createIdempotencyKey() }));
-      if (kind === "rebuild") return unwrapAgent(await rebuild_agent_runtime({ agent_id: agentId }, { idempotency_key: createIdempotencyKey() }));
-      return unwrapAgent(await suspend_agent_runtime({ agent_id: agentId }));
+    mutationFn: async (kind: "start" | "suspend" | "recover" | "stop") => {
+      if (kind === "start") return unwrapAgent(await start_agent_runtime({ agent_id: agentId }, { request_id: createIdempotencyKey() }));
+      if (kind === "recover") return unwrapAgent(await recover_agent_runtime({ agent_id: agentId }, { request_id: createIdempotencyKey() }));
+      if (kind === "stop") return unwrapAgent(await stop_agent_runtime({ agent_id: agentId }, { request_id: createIdempotencyKey() }));
+      return unwrapAgent(await suspend_agent_runtime({ agent_id: agentId }, { request_id: createIdempotencyKey() }));
     },
     onSuccess: (_, kind) => {
-      toast.success(translate(kind === "start" ? "toast.runtimeStarted" : kind === "rebuild" ? "toast.runtimeRebuilt" : "toast.runtimeSuspended", {}, "agent"));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.agents.runtime(agentId) });
+      const toastKey = { start: "toast.runtimeStart", suspend: "toast.runtimeSuspend", recover: "toast.runtimeRecover", stop: "toast.runtimeStop" }[kind];
+      toast.success(translate(toastKey, {}, "agent"));
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.detail(agentId) });
     },
     onError: (error) => toast.error(translate("loadFailed", {}, "agent"), error),
   });
   const agent = agentQuery.data;
-  const runtime = runtimeQuery.data?.data ?? null;
   const sessions = sessionQuery.data?.items ?? [];
 
   async function runConfirm() {
     if (!confirm) return;
     try {
-      if (confirm.kind === "disable-agent") await disable_agent({ agent_id: confirm.agent.id });
+      if (confirm.kind === "disable-agent") await disable_agent({ agent_id: confirm.agent.id }, { request_id: createIdempotencyKey() });
       if (confirm.kind === "enable-agent") await enable_agent({ agent_id: confirm.agent.id });
-      if (confirm.kind === "suspend-agent") await suspend_agent({ agent_id: confirm.agent.id });
       if (confirm.kind === "delete-agent") {
         await delete_agent({ agent_id: confirm.agent.id });
         navigate("/studio/agents");
@@ -272,20 +261,19 @@ export function AgentDetailPage({ permissions }: { permissions: StudioDomainPerm
   return (
     <section className={`${styles.root} ${styles.agents}`}>
       <DomainHero
-        eyebrow={`${translate(`kinds.${agent.kind}`, {}, "agent")} · ${translate(`providers.${agent.provider}`, {}, "agent")}`}
+        eyebrow={translate(`kinds.${agent.kind}`, {}, "agent")}
         title={agent.name}
         description={agent.description || translate("hero.description", {}, "agent")}
         metrics={[
           { label: translate("fields.status", {}, "agent"), value: getStatusLabel(agent.status) },
-          { label: translate("fields.workspaceType", {}, "agent"), value: agent.workspace_type },
-          { label: translate("fields.workspace", {}, "agent"), value: agent.workspace.name },
-          { label: translate("metrics.running", {}, "agent"), value: runtime ? getStatusLabel(runtime.state) : "-" },
+          { label: translate("fields.profile", {}, "agent"), value: agent.agent_profile_id },
+          { label: translate("fields.profileRevision", {}, "agent"), value: agent.agent_profile_revision || "-" },
+          { label: translate("fields.lastActive", {}, "agent"), value: formatDateTime(agent.last_active_at) },
         ]}
         actions={<DomainActions>
           {permissions.canInvokeAgents && !agent.disabled ? <Button type="button" onClick={() => setSessionOpen(true)}><MessageSquare />{translate("actions.newSession", {}, "agent")}</Button> : null}
           {permissions.canManageAgents ? <>
             <Button variant="outline" type="button" onClick={() => setConfirm({ kind: agent.disabled ? "enable-agent" : "disable-agent", agent })}>{translate(agent.disabled ? "actions.enable" : "actions.disable", {}, "agent")}</Button>
-            <Button variant="outline" type="button" onClick={() => setConfirm({ kind: "suspend-agent", agent })}>{translate("actions.suspendRuntime", {}, "agent")}</Button>
           </> : null}
         </DomainActions>}
       />
@@ -293,24 +281,25 @@ export function AgentDetailPage({ permissions }: { permissions: StudioDomainPerm
         <Card>
           <CardHeader><CardTitle>{translate("sections.runtime", {}, "agent")}</CardTitle><CardDescription>{translate("sections.runtimeDesc", {}, "agent")}</CardDescription></CardHeader>
           <CardContent className={styles.detailList}>
-            <Detail label={translate("fields.status", {}, "agent")} value={<StatusBadge value={runtime?.state ?? agent.current_runtime?.state ?? "SUSPENDED"} />} />
-            <Detail label={translate("fields.runtimeProvider", {}, "agent")} value={runtime?.runtime_provider.name ?? agent.preferred_runtime_provider?.name ?? "-"} />
-            <Detail label={translate("fields.provider", {}, "agent")} value={translate(`providers.${agent.provider}`, {}, "agent")} />
+            <Detail label={translate("fields.status", {}, "agent")} value={<StatusBadge value={agent.status} />} />
+            <Detail label={translate("fields.profile", {}, "agent")} value={agent.agent_profile_id} />
+            <Detail label={translate("fields.profileRevision", {}, "agent")} value={agent.agent_profile_revision || "-"} />
             <Detail label={translate("fields.lastActive", {}, "agent")} value={formatDateTime(agent.last_active_at)} />
           </CardContent>
           {permissions.canOperateAgentRuntime ? <div className={styles.cardActions}>
-            {!runtime || runtime.state === "SUSPENDED" || runtime.state === "FAILED" ? <Button size="table" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("start")}><CirclePlay />{translate("actions.startRuntime", {}, "agent")}</Button> : null}
-            {runtime && runtime.state === "RUNNING" ? <Button size="table" variant="outline" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("suspend")}><Square />{translate("actions.suspendRuntime", {}, "agent")}</Button> : null}
-            <Button size="table" variant="outline" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("rebuild")}><RotateCcw />{translate("actions.rebuildRuntime", {}, "agent")}</Button>
+            {["READY", "SUSPENDED"].includes(agent.status) ? <Button size="table" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("start")}><CirclePlay />{translate("actions.startRuntime", {}, "agent")}</Button> : null}
+            {["RUNNING", "IDLE"].includes(agent.status) ? <Button size="table" variant="outline" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("suspend")}><Square />{translate("actions.suspendRuntime", {}, "agent")}</Button> : null}
+            {agent.status === "ERROR" ? <Button size="table" variant="outline" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("recover")}><RotateCcw />{translate("actions.recoverRuntime", {}, "agent")}</Button> : null}
+            {["STARTING", "RUNNING", "IDLE", "SUSPENDED", "ERROR"].includes(agent.status) ? <Button size="table" variant="outline" type="button" disabled={runtimeAction.isPending} onClick={() => runtimeAction.mutate("stop")}><Square />{translate("actions.stopRuntime", {}, "agent")}</Button> : null}
           </div> : null}
         </Card>
         <Card>
-          <CardHeader><CardTitle>{translate("fields.workspace", {}, "agent")}</CardTitle><CardDescription>{agent.workspace.name}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>{translate("fields.profile", {}, "agent")}</CardTitle><CardDescription>{agent.agent_profile_id}</CardDescription></CardHeader>
           <CardContent className={styles.detailList}>
-            <Detail label={translate("fields.workspaceType", {}, "agent")} value={agent.workspace.workspace_type} />
-            <Detail label={translate("fields.status", {}, "agent")} value={<StatusBadge value={agent.workspace.status} />} />
+            <Detail label={translate("fields.kind", {}, "agent")} value={translate(`kinds.${agent.kind}`, {}, "agent")} />
+            <Detail label={translate("fields.profileRevision", {}, "agent")} value={agent.agent_profile_revision || "-"} />
             <Detail label={translate("fields.createdAt", {}, "agent")} value={formatDateTime(agent.created_at)} />
-            <Detail label={translate("fields.systemPrompt", {}, "agent")} value={agent.system_prompt || "-"} />
+            <Detail label={translate("fields.updatedAt", {}, "agent")} value={formatDateTime(agent.updated_at)} />
           </CardContent>
         </Card>
       </div>
@@ -341,7 +330,7 @@ export function AgentDetailPage({ permissions }: { permissions: StudioDomainPerm
 }
 
 export function AgentSessionPage({ permissions }: { permissions: StudioDomainPermissions }) {
-  const { sessionId = "" } = useParams();
+  const { agentId = "", sessionId = "" } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -351,17 +340,28 @@ export function AgentSessionPage({ permissions }: { permissions: StudioDomainPer
     enabled: Boolean(sessionId),
     queryFn: async () => unwrapAgent(await get_agent_session({ session_id: sessionId })),
   });
+  const agentQuery = useQuery({
+    queryKey: queryKeys.agents.detail(agentId),
+    enabled: Boolean(agentId),
+    queryFn: async () => unwrapAgent(await get_agent({ agent_id: agentId })),
+  });
+  const messageQuery = useQuery({
+    queryKey: queryKeys.agents.messages(sessionId, { page_num: 0, page_size: 100 }),
+    enabled: Boolean(sessionId),
+    queryFn: async () => unwrapAgent(await list_agent_messages({ session_id: sessionId, page_num: 0, page_size: 100 })),
+  });
   const invocationQuery = useQuery({
     queryKey: queryKeys.agents.invocations(sessionId, { page_num: 0, page_size: 100 }),
     enabled: Boolean(sessionId),
-    queryFn: async () => unwrapAgent(await list_agent_invocations({ session_id: sessionId, page_num: 0, page_size: 100, sort_field: "created_at", sort_order: "desc" })),
+    queryFn: async () => unwrapAgent(await list_agent_invocations({ session_id: sessionId, page_num: 0, page_size: 100 })),
   });
   const form = useForm<z.infer<typeof invocationFormSchema>>({ resolver: zodResolver(invocationFormSchema), defaultValues: { content: "" } });
-  const sendInvocation = useMutation({
-    mutationFn: async (values: z.infer<typeof invocationFormSchema>) => unwrapAgent(await create_agent_invocation({ session_id: sessionId }, { content: values.content, idempotency_key: createIdempotencyKey() })),
+  const sendMessage = useMutation({
+    mutationFn: async (values: z.infer<typeof invocationFormSchema>) => unwrapAgent(await send_agent_message({ session_id: sessionId }, { content: values.content, idempotency_key: createIdempotencyKey() })),
     onSuccess: () => {
       form.reset();
       toast.success(translate("toast.messageSent", {}, "agent"));
+      void messageQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.invocations(sessionId, { page_num: 0, page_size: 100 }) });
       void invocationQuery.refetch();
       void sessionQuery.refetch();
@@ -369,13 +369,15 @@ export function AgentSessionPage({ permissions }: { permissions: StudioDomainPer
     onError: (error) => toast.error(translate("loadFailed", {}, "agent"), error),
   });
   const session = sessionQuery.data;
+  const agent = agentQuery.data;
+  const messages = messageQuery.data?.items ?? [];
   const invocations = invocationQuery.data?.items ?? [];
 
   async function runConfirm() {
     if (!confirm) return;
     try {
-      if (confirm.kind === "close-session") await close_agent_session({ session_id: confirm.session.id });
-      if (confirm.kind === "cancel-invocation") await cancel_agent_invocation({ invocation_id: confirm.invocation.id });
+      if (confirm.kind === "close-session") await close_agent_session({ session_id: confirm.session.id }, { request_id: createIdempotencyKey() });
+      if (confirm.kind === "cancel-invocation") await cancel_agent_invocation({ invocation_id: confirm.invocation.id }, { request_id: createIdempotencyKey() });
       setConfirm(null);
       toast.success(translate("toast.actionDone", {}, "agent"));
       void sessionQuery.refetch();
@@ -391,30 +393,37 @@ export function AgentSessionPage({ permissions }: { permissions: StudioDomainPer
   return (
     <section className={`${styles.root} ${styles.agents}`}>
       <DomainHero
-        eyebrow={`${session.agent.name} · ${getStatusLabel(session.status)}`}
-        title={session.title || session.name}
-        description={session.summary || translate("sections.sessionsDesc", {}, "agent")}
+        eyebrow={`${agent?.name || translate("hero.title", {}, "agent")} · ${getStatusLabel(session.status)}`}
+        title={session.title || session.id}
+        description={translate("sections.sessionsDesc", {}, "agent")}
         metrics={[
           { label: translate("fields.status", {}, "agent"), value: getStatusLabel(session.status) },
+          { label: translate("metrics.messages", {}, "agent"), value: formatNumber(messageQuery.data?.total) },
           { label: translate("metrics.running", {}, "agent"), value: formatNumber(invocationQuery.data?.total) },
-          { label: translate("fields.lastActive", {}, "agent"), value: formatDateTime(session.last_message_at) },
-          { label: translate("fields.workspace", {}, "agent"), value: session.agent.name },
+          { label: translate("fields.lastActive", {}, "agent"), value: formatDateTime(session.updated_at) },
         ]}
         actions={<DomainActions>
-          <Button variant="outline" type="button" onClick={() => navigate(`/studio/agents/${encodeURIComponent(session.agent_id)}`)}><Bot />{session.agent.name}</Button>
+          <Button variant="outline" type="button" onClick={() => navigate(`/studio/agents/${encodeURIComponent(session.agent_id)}`)}><Bot />{agent?.name || session.agent_id}</Button>
           {permissions.canInvokeAgents && session.status !== "CLOSED" ? <Button variant="outline" type="button" onClick={() => setConfirm({ kind: "close-session", session })}>{translate("actions.closeSession", {}, "agent")}</Button> : null}
         </DomainActions>}
       />
       {permissions.canInvokeAgents && session.status !== "CLOSED" ? <Card>
         <CardHeader><CardTitle>{translate("fields.message", {}, "agent")}</CardTitle></CardHeader>
         <CardContent>
-          <form className={styles.composer} onSubmit={form.handleSubmit((values) => sendInvocation.mutate(values))}>
+          <form className={styles.composer} onSubmit={form.handleSubmit((values) => sendMessage.mutate(values))}>
             <Textarea aria-invalid={Boolean(form.formState.errors.content)} {...form.register("content")} />
             {form.formState.errors.content ? <span className={styles.fieldError}>{form.formState.errors.content.message}</span> : null}
-            <Button type="submit" disabled={sendInvocation.isPending}>{sendInvocation.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}{translate("actions.send", {}, "agent")}</Button>
+            <Button type="submit" disabled={sendMessage.isPending}>{sendMessage.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}{translate("actions.send", {}, "agent")}</Button>
           </form>
         </CardContent>
       </Card> : null}
+      <Card>
+        <CardHeader><CardTitle>{translate("sections.messages", {}, "agent")}</CardTitle></CardHeader>
+        <CardContent className={styles.conversationFeed}>
+          {messages.map((message) => <AgentMessageRow key={message.id} message={message} />)}
+          {!messages.length && !messageQuery.isLoading ? <ListEmptyState title={translate("states.noData")} /> : null}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader><CardTitle>Invocation</CardTitle><CardDescription>{translate("sections.sessionsDesc", {}, "agent")}</CardDescription></CardHeader>
         <CardContent className={styles.tableContent}>
@@ -443,12 +452,11 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const [pageSize, setPageSize] = useState<20 | 50 | 100>(20);
   const [keyword, setKeyword] = useState("");
   const [submittedKeyword, setSubmittedKeyword] = useState("");
-  const [status, setStatus] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [suggestionOffset, setSuggestionOffset] = useState(0);
   const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "" } });
-  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined, statuses: status || undefined, sort_field: "updated_at", sort_order: "desc" as const };
+  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined };
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.applications(listParams),
     enabled: permissions.canReadStudioApplications,
@@ -519,7 +527,6 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
         aria-label={translate("sections.recent", {}, "appstudio")}
         toolbar={<ListToolbar
           search={<ListSearch value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={() => { setSubmittedKeyword(keyword.trim()); setPage(0); }} placeholder={translate("actions.search")} aria-label={translate("actions.search")} />}
-          filters={<ListFilterBar><ListSelectFilter label={translate("fields.status", {}, "appstudio")} value={status || "__all"} onValueChange={(value) => { setStatus(value === "__all" ? "" : value); setPage(0); }} options={[["__all", translate("states.all")], ["CREATING", getStatusLabel("CREATING")], ["READY", getStatusLabel("READY")], ["ERROR", getStatusLabel("ERROR")], ["ARCHIVED", getStatusLabel("ARCHIVED")]]} /></ListFilterBar>}
           utilityActions={<Button variant="outline" size="icon" type="button" aria-label={translate("actions.refresh", {}, "appstudio")} title={translate("actions.refresh", {}, "appstudio")} disabled={applicationQuery.isFetching} onClick={() => void applicationQuery.refetch()}><RefreshCw className={applicationQuery.isFetching ? "animate-spin" : ""} /></Button>}
           primaryActions={permissions.canManageStudioApplications ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create")}</Button> : null}
         />}
@@ -569,63 +576,22 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const projectListQuery = useQuery({
     queryKey: queryKeys.appStudio.applications({ projectRail: true }),
     enabled: permissions.canReadStudioApplications,
-    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 20, sort_field: "updated_at", sort_order: "desc" })),
+    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 20 })),
   });
-  const workspaceQuery = useQuery({
-    queryKey: queryKeys.appStudio.workspaces(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioWorkspaces,
-    queryFn: async () => unwrapAppStudio(await get_studio_application_workspace({ studio_application_id: studioApplicationId })),
-  });
-  const codingAgentQuery = useQuery({
-    queryKey: queryKeys.agents.list({ appStudioWorkspace: applicationQuery.data?.workspace_id }),
-    enabled: Boolean(applicationQuery.data?.workspace_id) && permissions.canReadAgents,
-    queryFn: async () => unwrapAgent(await list_agents({ page_num: 0, page_size: 100, kinds: "coding", sort_field: "updated_at", sort_order: "desc" })),
-  });
-  const codingAgent = codingAgentQuery.data?.items.find((agent) => agent.workspace_type === "studio" && agent.workspace_id === applicationQuery.data?.workspace_id);
-  const sessionQuery = useQuery({
-    queryKey: queryKeys.agents.sessions(codingAgent?.id ?? "", { appStudio: studioApplicationId }),
-    enabled: Boolean(codingAgent?.id) && permissions.canInvokeAgents,
-    queryFn: async () => unwrapAgent(await list_agent_sessions({ agent_id: codingAgent?.id ?? "", page_num: 0, page_size: 20, sort_field: "updated_at", sort_order: "desc" })),
-  });
-  const session = sessionQuery.data?.items[0];
-  const invocationQuery = useQuery({
-    queryKey: queryKeys.agents.invocations(session?.id ?? "", { appStudio: studioApplicationId }),
-    enabled: Boolean(session?.id) && permissions.canInvokeAgents,
-    queryFn: async () => unwrapAgent(await list_agent_invocations({ session_id: session?.id ?? "", page_num: 0, page_size: 100, sort_field: "created_at", sort_order: "asc" })),
-  });
-  const instructionForm = useForm<z.infer<typeof invocationFormSchema>>({ resolver: zodResolver(invocationFormSchema), defaultValues: { content: "" } });
-  const sendInstruction = useMutation({
-    mutationFn: async (values: z.infer<typeof invocationFormSchema>) => {
-      if (!codingAgent) throw new Error(translate("conversation.agentPreparing", {}, "appstudio"));
-      const activeSession = session ?? unwrapAgent(await create_agent_session(
-        { agent_id: codingAgent.id },
-        { title: applicationQuery.data?.name, idempotency_key: createIdempotencyKey() },
-      ));
-      const invocation = unwrapAgent(await create_agent_invocation(
-        { session_id: activeSession.id },
-        { content: values.content, idempotency_key: createIdempotencyKey() },
-      ));
-      return { session: activeSession, invocation };
-    },
-    onSuccess: ({ session: activeSession }) => {
-      instructionForm.reset();
-      toast.success(translate("toast.messageSent", {}, "agent"));
-      void queryClient.invalidateQueries({ queryKey: ["agents", codingAgent?.id, "sessions"] });
-      void queryClient.invalidateQueries({ queryKey: ["agent-sessions", activeSession.id, "invocations"] });
-      void sessionQuery.refetch();
-      if (session?.id === activeSession.id) void invocationQuery.refetch();
-    },
-    onError: (error) => toast.error(translate("loadFailed", {}, "agent"), error),
+  const sourceStateQuery = useQuery({
+    queryKey: queryKeys.appStudio.source(studioApplicationId),
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioSource,
+    queryFn: async () => unwrapAppStudio(await get_studio_source_state({ studio_application_id: studioApplicationId })),
   });
   const buildQuery = useQuery({
     queryKey: queryKeys.appStudio.builds(studioApplicationId, { detail: true }),
     enabled: Boolean(studioApplicationId) && permissions.canManageBuilds,
-    queryFn: async () => unwrapAppStudio(await list_studio_builds({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100, sort_field: "created_at", sort_order: "desc" })),
+    queryFn: async () => unwrapAppStudio(await list_studio_builds({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const releaseQuery = useQuery({
     queryKey: queryKeys.appStudio.releases(studioApplicationId, { detail: true }),
     enabled: Boolean(studioApplicationId) && permissions.canManageReleases,
-    queryFn: async () => unwrapAppStudio(await list_studio_releases({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100, sort_field: "created_at", sort_order: "desc" })),
+    queryFn: async () => unwrapAppStudio(await list_studio_releases({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const versionQuery = useQuery({
     queryKey: queryKeys.appStudio.versions(studioApplicationId, { detail: true }),
@@ -633,25 +599,26 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryFn: async () => unwrapAppStudio(await list_studio_application_versions({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const application = applicationQuery.data;
-  const workspace = workspaceQuery.data;
+  const sourceState = sourceStateQuery.data;
   const previewQuery = useQuery({
-    queryKey: queryKeys.appStudio.preview(workspace?.id ?? ""),
-    enabled: Boolean(workspace?.id) && permissions.canOperatePreview,
-    queryFn: async () => unwrapAppStudio(await get_studio_preview_runtime({ workspace_id: workspace?.id ?? "" })),
+    queryKey: queryKeys.appStudio.preview(studioApplicationId),
+    enabled: Boolean(studioApplicationId) && permissions.canOperatePreview,
+    queryFn: async () => unwrapAppStudio(await get_studio_preview_runtime({ studio_application_id: studioApplicationId })),
   });
   const builds = buildQuery.data?.items ?? [];
   const releases = releaseQuery.data?.items ?? [];
-  const invocations = invocationQuery.data?.items ?? [];
-  const conversationMessages = invocations.flatMap((invocation) => invocation.messages).sort((left, right) => left.created_at.localeCompare(right.created_at) || left.sequence_no - right.sequence_no);
-  const preview = previewQuery.data?.data ?? null;
+  const preview = previewQuery.data ?? null;
   const snapshot = useMutation({
     mutationFn: async () => {
-      if (!workspace) throw new Error(translate("states.unavailable"));
-      return unwrapAppStudio(await create_studio_source_snapshot({ workspace_id: workspace.id }, { workspace_revision: workspace.current_revision, idempotency_key: createIdempotencyKey() }));
+      if (!sourceState) throw new Error(translate("states.unavailable"));
+      return unwrapAppStudio(await create_studio_source_snapshot(
+        { studio_application_id: studioApplicationId },
+        { source_revision: sourceState.current_revision, idempotency_key: createIdempotencyKey() },
+      ));
     },
     onSuccess: () => {
       toast.success(translate("toast.snapshotCreated", {}, "appstudio"));
-      void queryClient.invalidateQueries({ queryKey: ["appstudio", "workspaces", workspace?.id, "snapshots"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appStudio.snapshots(studioApplicationId, { detail: true }) });
     },
     onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
   });
@@ -660,13 +627,13 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     if (!confirm) return;
     try {
       if (confirm.kind === "archive-application") {
-        await archive_studio_application({ studio_application_id: confirm.application.id });
+        await archive_studio_application({ studio_application_id: confirm.application.id }, { request_id: createIdempotencyKey() });
         toast.success(translate("toast.archived", {}, "appstudio"));
         navigate("/studio/appstudio");
         return;
       }
       if (confirm.kind === "cancel-build") {
-        await cancel_studio_build({ studio_build_id: confirm.build.id });
+        await cancel_studio_build({ studio_build_id: confirm.build.id }, { request_id: createIdempotencyKey() });
         toast.success(translate("toast.buildCancelled", {}, "appstudio"));
         void buildQuery.refetch();
       }
@@ -694,31 +661,25 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
             <div><h1>{application.name}</h1><StatusBadge value={application.status} /></div>
             {permissions.canManageStudioApplications ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.edit", {}, "appstudio")} title={translate("actions.edit", {}, "appstudio")} onClick={() => setEditOpen(true)}><Pencil /></Button> : null}
           </header>
-          <div className={styles.conversationFeed} aria-label={translate("conversation.messages", {}, "appstudio")}>
-            {application.description ? <div className={styles.userMessage}><p>{application.description}</p></div> : null}
-            {invocationQuery.isLoading ? <div className={styles.conversationState}><LoaderCircle className="animate-spin" />{translate("conversation.loading", {}, "appstudio")}</div> : null}
-            {invocationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(invocationQuery.error)} onRetry={() => void invocationQuery.refetch()} /> : null}
-            {conversationMessages.map((message) => message.role === "user" ? <div className={styles.userMessage} key={message.id}><p>{message.content}</p><small>{formatDateTime(message.created_at)}</small></div> : message.role === "assistant" ? <div className={styles.assistantMessage} key={message.id}><span><Sparkles />{translate("conversation.agent", {}, "appstudio")}</span><p>{message.content}</p><small>{formatDateTime(message.created_at)}</small></div> : <div className={styles.activityMessage} key={message.id}><Wrench /><span>{message.content}</span></div>)}
-            {!conversationMessages.length && !invocationQuery.isLoading ? <div className={styles.assistantMessage}><span><Sparkles />{translate("conversation.agent", {}, "appstudio")}</span><p>{codingAgent ? translate("conversation.ready", {}, "appstudio") : translate("conversation.agentPreparing", {}, "appstudio")}</p></div> : null}
-            {invocations.some((invocation) => ["QUEUED", "WAITING_RUNTIME", "RESTORING_CONTEXT", "RUNNING"].includes(invocation.status)) ? <div className={styles.activityMessage}><LoaderCircle className="animate-spin" /><span>{translate("conversation.working", {}, "appstudio")}</span></div> : null}
+          <div className={styles.conversationFeed} aria-label={translate("conversation.projectSummary", {}, "appstudio")}>
+            <div className={styles.assistantMessage}>
+              <span><Braces />{translate("conversation.projectSummary", {}, "appstudio")}</span>
+              <p>{application.description || translate("sections.summaryDesc", {}, "appstudio")}</p>
+              <small>{formatDateTime(application.updated_at)}</small>
+            </div>
           </div>
-          {permissions.canInvokeAgents ? <form className={styles.conversationComposer} onSubmit={instructionForm.handleSubmit((values) => sendInstruction.mutate(values))}>
-            <Textarea rows={3} placeholder={codingAgent ? translate("conversation.placeholder", {}, "appstudio") : translate("conversation.agentPreparing", {}, "appstudio")} aria-invalid={Boolean(instructionForm.formState.errors.content)} disabled={!codingAgent || sendInstruction.isPending} {...instructionForm.register("content")} />
-            <Button size="icon-lg" type="submit" aria-label={translate("conversation.send", {}, "appstudio")} title={translate("conversation.send", {}, "appstudio")} disabled={!codingAgent || sendInstruction.isPending}>{sendInstruction.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}</Button>
-            {instructionForm.formState.errors.content ? <span className={styles.fieldError}>{instructionForm.formState.errors.content.message}</span> : null}
-          </form> : null}
         </div>
       </div>
       <details className={styles.projectDetails}>
         <summary>{translate("conversation.projectDetails", {}, "appstudio")}</summary>
         <div className={styles.projectDetailsContent}>
           <div className={styles.inlineActions}>
-            {permissions.canOperatePreview && workspace ? <Button variant="outline" type="button" onClick={() => setPreviewOpen(true)}><CirclePlay />{translate("actions.previewCheck", {}, "appstudio")}</Button> : null}
-            {permissions.canManageSnapshots && workspace ? <Button variant="outline" type="button" disabled={snapshot.isPending} onClick={() => snapshot.mutate()}>{snapshot.isPending ? <LoaderCircle className="animate-spin" /> : <PackageCheck />}{translate("actions.createSnapshot", {}, "appstudio")}</Button> : null}
+            {permissions.canOperatePreview && sourceState ? <Button variant="outline" type="button" onClick={() => setPreviewOpen(true)}><CirclePlay />{translate("actions.previewCheck", {}, "appstudio")}</Button> : null}
+            {permissions.canManageSnapshots && sourceState ? <Button variant="outline" type="button" disabled={snapshot.isPending} onClick={() => snapshot.mutate()}>{snapshot.isPending ? <LoaderCircle className="animate-spin" /> : <PackageCheck />}{translate("actions.createSnapshot", {}, "appstudio")}</Button> : null}
           </div>
           <div className={styles.detailColumns}>
-            <Card><CardHeader><CardTitle>{translate("sections.workspace", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.revision", {}, "appstudio")} value={workspace?.current_revision ?? "-"} /><Detail label={translate("fields.status", {}, "appstudio")} value={workspace ? <StatusBadge value={workspace.status} /> : "-"} /><Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(workspace?.updated_at ?? application.updated_at)} /></CardContent></Card>
-            <Card><CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "stopped"} />} /><Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.workspace_revision ?? "-"} /><Detail label={translate("actions.openEndpoint", {}, "appstudio")} value={preview?.endpoint?.url ? <Button asChild size="table" variant="link"><a href={preview.endpoint.url} target="_blank" rel="noreferrer"><ExternalLink />{preview.endpoint.url}</a></Button> : "-"} /></CardContent></Card>
+            <Card><CardHeader><CardTitle>{translate("sections.source", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.revision", {}, "appstudio")} value={sourceState?.current_revision ?? "-"} /><Detail label={translate("fields.status", {}, "appstudio")} value={sourceState ? <StatusBadge value={sourceState.status} /> : "-"} /><Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(sourceState?.updated_at ?? application.updated_at)} /></CardContent></Card>
+            <Card><CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "STOPPED"} />} /><Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.source_revision ?? "-"} /><Detail label={translate("fields.endpoint", {}, "appstudio")} value={preview?.endpoint_summary?.display_ref || "-"} /></CardContent></Card>
           </div>
           <Card><CardHeader><CardTitle>{translate("sections.builds", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.builds", {}, "appstudio")} rows={builds} columns={studioBuildColumns(permissions, setConfirm)} getRowId={(build) => build.id} loading={buildQuery.isLoading} errorState={buildQuery.error ? <ListErrorState message={getLocalizedErrorMessage(buildQuery.error)} onRetry={() => void buildQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
           <Card><CardHeader><CardTitle>{translate("sections.releases", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.releases", {}, "appstudio")} rows={releases} columns={studioReleaseColumns()} getRowId={(release) => release.id} loading={releaseQuery.isLoading} errorState={releaseQuery.error ? <ListErrorState message={getLocalizedErrorMessage(releaseQuery.error)} onRetry={() => void releaseQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
@@ -727,17 +688,18 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         </div>
       </details>
       <AppEditDialog application={application} open={editOpen} onOpenChange={setEditOpen} onSaved={() => { setEditOpen(false); void applicationQuery.refetch(); }} />
-      {workspace ? <PreviewCheckDialog workspace={workspace} open={previewOpen} onOpenChange={setPreviewOpen} onSaved={() => { setPreviewOpen(false); void previewQuery.refetch(); }} /> : null}
+      {sourceState ? <PreviewCheckDialog applicationId={application.id} sourceState={sourceState} open={previewOpen} onOpenChange={setPreviewOpen} onSaved={() => { setPreviewOpen(false); void previewQuery.refetch(); }} /> : null}
       {confirm ? <ConfirmDialog title={confirmTitle(confirm)} description={confirmDescription(confirm)} tone={confirm.kind === "archive-application" ? "danger" : "default"} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
     </section>
   );
 }
 
-function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: (agent: Agent) => void }) {
+function AgentFormDialog({ profiles, open, onOpenChange, onSaved }: { profiles: AgentProfile[]; open: boolean; onOpenChange: (open: boolean) => void; onSaved: (agent: Agent) => void }) {
   const toast = useToast();
+  const availableProfiles = profiles.filter((profile) => profile.status === "ACTIVE" && profile.supported_agent_kinds.includes("platform"));
   const form = useForm<z.infer<typeof agentFormSchema>>({
     resolver: zodResolver(agentFormSchema),
-    defaultValues: { name: "", description: "", provider: "hermes", system_prompt: "" },
+    defaultValues: { name: "", description: "", agent_profile_id: "" },
   });
 
   async function submit(values: z.infer<typeof agentFormSchema>) {
@@ -745,9 +707,7 @@ function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpe
       const agent = unwrapAgent(await create_agent({
         name: values.name,
         description: values.description || undefined,
-        kind: "platform",
-        provider: values.provider,
-        system_prompt: values.system_prompt || undefined,
+        agent_profile_id: values.agent_profile_id,
       }));
       form.reset();
       toast.success(translate("toast.created", {}, "agent"));
@@ -764,11 +724,10 @@ function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpe
         <form className={styles.form} onSubmit={form.handleSubmit(submit)}>
           <div className={styles.formGrid}>
             <FormField label={translate("fields.name", {}, "agent")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField>
-            <FormField label={translate("fields.provider", {}, "agent")} required>
-              <Controller control={form.control} name="provider" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hermes">Hermes</SelectItem><SelectItem value="opencode">OpenCode</SelectItem></SelectContent></Select>} />
+            <FormField label={translate("fields.profile", {}, "agent")} required error={form.formState.errors.agent_profile_id?.message}>
+              <Controller control={form.control} name="agent_profile_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectProfile", {}, "agent")} /></SelectTrigger><SelectContent>{availableProfiles.map((profile) => <SelectItem key={profile.id} value={profile.id}>{profile.name}</SelectItem>)}</SelectContent></Select>} />
             </FormField>
             <div className={styles.fullWidth}><FormField label={translate("fields.description", {}, "agent")}><Textarea {...form.register("description")} /></FormField></div>
-            <div className={styles.fullWidth}><FormField label={translate("fields.systemPrompt", {}, "agent")}><Textarea {...form.register("system_prompt")} /></FormField></div>
           </div>
           <DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create", {}, "agent")}</Button></DialogFooter>
         </form>
@@ -782,7 +741,7 @@ function SessionFormDialog({ agent, open, onOpenChange, onSaved }: { agent: Agen
   const form = useForm<z.infer<typeof sessionFormSchema>>({ resolver: zodResolver(sessionFormSchema), defaultValues: { title: "" } });
   async function submit(values: z.infer<typeof sessionFormSchema>) {
     try {
-      const session = unwrapAgent(await create_agent_session({ agent_id: agent.id }, { title: values.title || undefined, idempotency_key: createIdempotencyKey() }));
+      const session = unwrapAgent(await create_agent_session({ agent_id: agent.id }, { title: values.title || undefined }));
       form.reset();
       toast.success(translate("toast.sessionCreated", {}, "agent"));
       onSaved(session);
@@ -827,19 +786,25 @@ function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.create")} {translate("metrics.projects", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
-function PreviewCheckDialog({ workspace, open, onOpenChange, onSaved }: { workspace: StudioWorkspace; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
+function PreviewCheckDialog({ applicationId, sourceState, open, onOpenChange, onSaved }: { applicationId: string; sourceState: StudioSourceState; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const toast = useToast();
-  const form = useForm<z.infer<typeof previewSchema>>({ resolver: zodResolver(previewSchema), defaultValues: { checks: "" } });
-  async function submit(values: z.infer<typeof previewSchema>) {
+  const [submitting, setSubmitting] = useState(false);
+  async function submit() {
+    setSubmitting(true);
     try {
-      unwrapAppStudio(await run_studio_preview_check({ workspace_id: workspace.id }, { workspace_revision: workspace.current_revision, checks: values.checks, idempotency_key: createIdempotencyKey() }));
+      unwrapAppStudio(await refresh_studio_preview(
+        { studio_application_id: applicationId },
+        { source_revision: sourceState.current_revision, idempotency_key: createIdempotencyKey() },
+      ));
       toast.success(translate("toast.previewRequested", {}, "appstudio"));
       onSaved();
     } catch (error) {
       toast.error(translate("loadFailed", {}, "appstudio"), error);
+    } finally {
+      setSubmitting(false);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.previewCheck", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.checks", {}, "appstudio")} required error={form.formState.errors.checks?.message}><Input {...form.register("checks")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.submit")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.previewCheck", {}, "appstudio")}</DialogTitle></DialogHeader><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="button" disabled={submitting} onClick={() => void submit()}>{submitting ? <LoaderCircle className="animate-spin" /> : <CirclePlay />}{translate("actions.submit")}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function FormField({ label, required, error, children }: { label: ReactNode; required?: boolean; error?: ReactNode; children: ReactNode }) {
@@ -850,51 +815,59 @@ function Detail({ label, value }: { label: ReactNode; value: ReactNode }) {
   return <div className={styles.detailRow}><span>{label}</span><strong>{value}</strong></div>;
 }
 
+function AgentMessageRow({ message }: { message: AgentMessage }) {
+  const isUser = message.role === "USER";
+  return <div className={isUser ? styles.userMessage : styles.assistantMessage}>
+    {!isUser ? <span><Bot />{message.role}</span> : null}
+    <p>{message.content}</p>
+    <small>{formatDateTime(message.created_at)}</small>
+  </div>;
+}
+
 function agentSessionColumns(): DataTableColumn<AgentSession>[] {
   return [
-    { id: "title", header: translate("fields.sessionTitle", {}, "agent"), width: "minmax(240px, 1.8fr)", render: (session) => <span className={styles.identityCell}><strong>{session.title || session.name}</strong><small>{formatDateTime(session.last_message_at || session.updated_at)}</small></span> },
+    { id: "title", header: translate("fields.sessionTitle", {}, "agent"), width: "minmax(240px, 1.8fr)", render: (session) => <span className={styles.identityCell}><strong>{session.title || session.id}</strong><small>{formatDateTime(session.updated_at)}</small></span> },
     { id: "status", header: translate("fields.status", {}, "agent"), width: "140px", render: (session) => <StatusBadge value={session.status} /> },
-    { id: "runtime", header: translate("sections.runtime", {}, "agent"), width: "minmax(160px, 1fr)", render: (session) => session.current_runtime ? <StatusBadge value={session.current_runtime.state} /> : "-" },
-    { id: "updated", header: translate("fields.lastActive", {}, "agent"), width: "180px", render: (session) => formatDateTime(session.last_invocation_at || session.updated_at) },
+    { id: "runtime", header: translate("fields.runtimeSession", {}, "agent"), width: "minmax(160px, 1fr)", render: (session) => session.runtime_session_ref || "-" },
+    { id: "updated", header: translate("fields.lastActive", {}, "agent"), width: "180px", render: (session) => formatDateTime(session.updated_at) },
   ];
 }
 
 function agentInvocationColumns(permissions: StudioDomainPermissions, onConfirm: (target: ConfirmTarget) => void): DataTableColumn<AgentInvocation>[] {
   return [
-    { id: "name", header: "Invocation", width: "minmax(240px, 1.6fr)", render: (invocation) => <span className={styles.identityCell}><strong>{invocation.name}</strong><small>{invocation.output_summary || invocation.error_message || `#${invocation.sequence_no}`}</small></span> },
+    { id: "name", header: "Invocation", width: "minmax(240px, 1.6fr)", render: (invocation) => <span className={styles.identityCell}><strong>{invocation.type}</strong><small>{invocation.failure_code || invocation.id}</small></span> },
     { id: "status", header: translate("fields.status", {}, "agent"), width: "140px", render: (invocation) => <StatusBadge value={invocation.status} /> },
-    { id: "task", header: translate("fields.atomicTask", {}, "agent"), width: "minmax(170px, 1fr)", render: (invocation) => permissions.canOperateAtomicTasks ? <Button asChild size="table" variant="link"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "agent")}</Link></Button> : "-" },
-    { id: "updated", header: translate("fields.lastActive", {}, "agent"), width: "180px", render: (invocation) => formatDateTime(invocation.completed_at || invocation.updated_at) },
-    { id: "action", header: translate("list.actions"), width: "130px", align: "end", render: (invocation) => permissions.canInvokeAgents && ["QUEUED", "WAITING_RUNTIME", "RESTORING_CONTEXT", "RUNNING"].includes(invocation.status) ? <Button size="table" variant="danger" type="button" onClick={() => onConfirm({ kind: "cancel-invocation", invocation })}>{translate("actions.cancel")}</Button> : "-" },
+    { id: "task", header: translate("fields.atomicTask", {}, "agent"), width: "minmax(170px, 1fr)", render: (invocation) => invocation.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="table" variant="link"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "agent")}</Link></Button> : "-" },
+    { id: "updated", header: translate("fields.lastActive", {}, "agent"), width: "180px", render: (invocation) => formatDateTime(invocation.updated_at) },
+    { id: "action", header: translate("list.actions"), width: "130px", align: "end", render: (invocation) => permissions.canInvokeAgents && ["QUEUED", "STARTING", "RUNNING", "WAITING_FOR_TOOL", "WAITING_FOR_USER"].includes(invocation.status) ? <Button size="table" variant="danger" type="button" onClick={() => onConfirm({ kind: "cancel-invocation", invocation })}>{translate("actions.cancel")}</Button> : "-" },
   ];
 }
 
 function studioBuildColumns(permissions: StudioDomainPermissions, onConfirm: (target: ConfirmTarget) => void): DataTableColumn<StudioBuild>[] {
   return [
-    { id: "name", header: translate("fields.build", {}, "appstudio"), width: "minmax(220px, 1.5fr)", render: (build) => <span className={styles.identityCell}><strong>{build.name}</strong><small>{build.build_profile}</small></span> },
+    { id: "name", header: translate("fields.build", {}, "appstudio"), width: "minmax(220px, 1.5fr)", render: (build) => <span className={styles.identityCell}><strong>{build.id}</strong><small>{build.source_snapshot_id}</small></span> },
     { id: "status", header: translate("fields.status", {}, "appstudio"), width: "140px", render: (build) => <StatusBadge value={build.status} /> },
-    { id: "snapshot", header: "Source Snapshot", width: "minmax(170px, 1fr)", render: (build) => build.source_snapshot.name },
-    { id: "task", header: "Task Center", width: "minmax(170px, 1fr)", render: (build) => build.task_group_id && permissions.canOperateTaskGroups ? <Button asChild size="table" variant="link"><Link to={`/task-center/groups/${encodeURIComponent(build.task_group_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : build.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="table" variant="link"><Link to={`/task-center/atomic/${encodeURIComponent(build.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : "-" },
+    { id: "snapshot", header: "Source Snapshot", width: "minmax(170px, 1fr)", render: (build) => build.source_snapshot_id },
+    { id: "task", header: "Task Center", width: "minmax(170px, 1fr)", render: (build) => build.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="table" variant="link"><Link to={`/task-center/atomic/${encodeURIComponent(build.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : "-" },
     { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "180px", render: (build) => formatDateTime(build.created_at) },
-    { id: "action", header: translate("list.actions"), width: "130px", align: "end", render: (build) => ["pending", "validating", "building", "packaging"].includes(build.status) ? <Button size="table" variant="danger" type="button" onClick={() => onConfirm({ kind: "cancel-build", build })}>{translate("actions.cancelBuild", {}, "appstudio")}</Button> : "-" },
+    { id: "action", header: translate("list.actions"), width: "130px", align: "end", render: (build) => ["PENDING", "RUNNING"].includes(build.status) ? <Button size="table" variant="danger" type="button" onClick={() => onConfirm({ kind: "cancel-build", build })}>{translate("actions.cancelBuild", {}, "appstudio")}</Button> : "-" },
   ];
 }
 
 function studioReleaseColumns(): DataTableColumn<StudioRelease>[] {
   return [
-    { id: "name", header: translate("fields.release", {}, "appstudio"), width: "minmax(220px, 1.5fr)", render: (release) => <span className={styles.identityCell}><strong>{release.name}</strong><small>{release.application_version.version}</small></span> },
+    { id: "name", header: translate("fields.release", {}, "appstudio"), width: "minmax(220px, 1.5fr)", render: (release) => <span className={styles.identityCell}><strong>{release.id}</strong><small>{release.studio_application_version_id}</small></span> },
     { id: "environment", header: translate("fields.environment", {}, "appstudio"), width: "130px", render: (release) => release.environment },
     { id: "status", header: translate("fields.status", {}, "appstudio"), width: "140px", render: (release) => <StatusBadge value={release.status} /> },
-    { id: "artifact", header: translate("fields.artifact", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.artifact?.content_digest || release.artifact_digest },
-    { id: "endpoint", header: translate("actions.openEndpoint", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.endpoint?.url ? <Button asChild size="table" variant="link"><a href={release.endpoint.url} target="_blank" rel="noreferrer"><ExternalLink />{release.hostname || release.endpoint.url}</a></Button> : "-" },
-    { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "180px", render: (release) => formatDateTime(release.released_at || release.created_at) },
+    { id: "artifact", header: translate("fields.artifact", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.artifact_digest },
+    { id: "endpoint", header: translate("fields.runtimeInstance", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.runtime_instance_id || "-" },
+    { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "180px", render: (release) => formatDateTime(release.created_at) },
   ];
 }
 
 function confirmTitle(target: ConfirmTarget) {
   if (target.kind === "disable-agent") return translate("actions.disable", {}, "agent");
   if (target.kind === "enable-agent") return translate("actions.enable", {}, "agent");
-  if (target.kind === "suspend-agent") return translate("actions.suspendRuntime", {}, "agent");
   if (target.kind === "delete-agent") return translate("actions.delete", {}, "agent");
   if (target.kind === "close-session") return translate("actions.closeSession", {}, "agent");
   if (target.kind === "cancel-invocation") return translate("actions.cancel");
@@ -905,7 +878,6 @@ function confirmTitle(target: ConfirmTarget) {
 function confirmDescription(target: ConfirmTarget) {
   if (target.kind === "disable-agent") return translate("confirm.disable", {}, "agent");
   if (target.kind === "enable-agent") return translate("confirm.enable", {}, "agent");
-  if (target.kind === "suspend-agent") return translate("confirm.suspend", {}, "agent");
   if (target.kind === "delete-agent") return translate("confirm.delete", {}, "agent");
   if (target.kind === "close-session") return translate("confirm.closeSession", {}, "agent");
   if (target.kind === "cancel-invocation") return translate("actions.cancel");
