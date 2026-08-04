@@ -6,12 +6,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
-import type { Agent } from "@/shared/api/generated/agent-client";
+import type { Agent, AgentInvocation, AgentSession } from "@/shared/api/generated/agent-client";
 import type { StudioApplication, StudioWorkspace } from "@/shared/api/generated/appstudio-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, InfrastructureOverview, type StudioDomainPermissions } from "./studio-domains";
 
-const agentApi = vi.hoisted(() => ({ listAgents: vi.fn(), listProviders: vi.fn(), createAgent: vi.fn() }));
+const agentApi = vi.hoisted(() => ({
+  listAgents: vi.fn(),
+  listProviders: vi.fn(),
+  listSessions: vi.fn(),
+  listInvocations: vi.fn(),
+  createAgent: vi.fn(),
+  createSession: vi.fn(),
+  createInvocation: vi.fn(),
+}));
 const appStudioApi = vi.hoisted(() => ({
   listApplications: vi.fn(),
   createApplication: vi.fn(),
@@ -23,7 +31,11 @@ vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/agent-client")>(),
   list_agents: agentApi.listAgents,
   list_agent_runtime_providers: agentApi.listProviders,
+  list_agent_sessions: agentApi.listSessions,
+  list_agent_invocations: agentApi.listInvocations,
   create_agent: agentApi.createAgent,
+  create_agent_session: agentApi.createSession,
+  create_agent_invocation: agentApi.createInvocation,
 }));
 
 vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
@@ -65,6 +77,15 @@ const createdAgent = {
   workspace: { id: "agent-workspace-2", workspace_type: "agent", name: "独立 Agent", status: "ready" },
 } satisfies Agent;
 
+const studioAgent = {
+  ...agent,
+  id: "studio-agent-2",
+  name: "新应用 Coding Agent",
+  description: "AppStudio project agent",
+  workspace_id: "workspace-2",
+  workspace: { id: "workspace-2", workspace_type: "studio", name: "新应用", status: "ready", current_revision: 0 },
+} satisfies Agent;
+
 const application = {
   id: "studio-app-1",
   name: "AI 图片对比工具",
@@ -80,7 +101,7 @@ const createdApplication = {
   ...application,
   id: "studio-app-2",
   name: "新应用",
-  description: "应用描述",
+  description: "新应用。应用描述",
   workspace_id: "workspace-2",
 } satisfies StudioApplication;
 
@@ -92,6 +113,47 @@ const createdWorkspace = {
   created_at: "2026-08-04T01:00:00Z",
   updated_at: "2026-08-04T01:00:00Z",
 } satisfies StudioWorkspace;
+
+const studioSession = {
+  id: "session-2",
+  name: "新应用",
+  agent_id: studioAgent.id,
+  agent: { id: studioAgent.id, name: studioAgent.name, kind: "coding", provider: "opencode", status: "RUNNING" },
+  owner_user_id: "user-1",
+  title: "新应用",
+  status: "IDLE",
+  context_version: 1,
+  summary: "",
+  resource_version: 1,
+  created_at: "2026-08-04T01:00:00Z",
+  updated_at: "2026-08-04T01:00:00Z",
+} satisfies AgentSession;
+
+const studioInvocation = {
+  id: "invocation-2",
+  name: "实现应用",
+  agent_id: studioAgent.id,
+  agent: studioSession.agent,
+  session_id: studioSession.id,
+  owner_user_id: "user-1",
+  atomic_task_id: "task-2",
+  sequence_no: 1,
+  status: "SUCCEEDED",
+  output_summary: "首页已经完成",
+  messages: [{
+    id: "message-2",
+    session_id: studioSession.id,
+    invocation_id: "invocation-2",
+    role: "assistant",
+    message_type: "text",
+    content: "首页已经完成，可以继续告诉我需要调整的内容。",
+    sequence_no: 1,
+    created_at: "2026-08-04T01:05:00Z",
+  }],
+  resource_version: 1,
+  created_at: "2026-08-04T01:04:00Z",
+  updated_at: "2026-08-04T01:05:00Z",
+} satisfies AgentInvocation;
 
 const fullPermissions: StudioDomainPermissions = {
   canReadAgents: true,
@@ -119,9 +181,13 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  agentApi.listAgents.mockReset().mockResolvedValue({ total: 1, items: [agent] });
+  agentApi.listAgents.mockReset().mockResolvedValue({ total: 2, items: [agent, studioAgent] });
   agentApi.listProviders.mockReset().mockResolvedValue({ total: 1, items: [{ id: "provider-1", name: "Rootless Docker", description: "", provider_type: "docker", status: "ACTIVE", enabled: true, is_default: true, capacity_summary: {}, resource_version: 1, created_at: "2026-08-02T01:00:00Z", updated_at: "2026-08-03T01:00:00Z" }] });
+  agentApi.listSessions.mockReset().mockResolvedValue({ total: 1, items: [studioSession] });
+  agentApi.listInvocations.mockReset().mockResolvedValue({ total: 1, items: [studioInvocation] });
   agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
+  agentApi.createSession.mockReset().mockResolvedValue(studioSession);
+  agentApi.createInvocation.mockReset().mockResolvedValue(studioInvocation);
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
   appStudioApi.createApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
@@ -182,29 +248,43 @@ describe("Studio domain pages", () => {
     expect(screen.getByText("/studio/agents/agent-2")).toBeInTheDocument();
   });
 
-  it("creates an AppStudio project with the released name and description contract", async () => {
+  it("quick-creates an AppStudio project and opens its Coding Agent workspace", async () => {
     const detailPermissions = { ...fullPermissions, canManageSnapshots: false, canManageBuilds: false, canOperatePreview: false, canManageReleases: false };
     render(providers(<MemoryRouter initialEntries={["/studio/appstudio"]}><Routes>
       <Route path="/studio/appstudio" element={<AppStudioOverview permissions={fullPermissions} />} />
       <Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={detailPermissions} />} />
     </Routes></MemoryRouter>));
 
-    expect(screen.getByRole("heading", { level: 1, name: "通过 Coding Agent 生成、验证并发布独立应用。" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "一句话，创建你的应用" })).toBeInTheDocument();
     await screen.findByText("AI 图片对比工具");
-    const createButton = screen.getByRole("button", { name: "创建" });
-    expect(createButton).toBeEnabled();
-    fireEvent.click(createButton);
-    const dialog = await screen.findByRole("dialog");
-    const fields = within(dialog).getAllByRole("textbox");
-    fireEvent.change(fields[0], { target: { value: "新应用" } });
-    fireEvent.change(fields[1], { target: { value: "应用描述" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "创建" }));
-    await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({ name: "新应用", description: "应用描述" }));
+    fireEvent.change(screen.getByPlaceholderText(/描述你想创建的应用/), { target: { value: "新应用。应用描述" } });
+    fireEvent.click(screen.getByRole("button", { name: "创建项目" }));
+    await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({ name: "新应用", description: "新应用。应用描述" }));
     expect(agentApi.createAgent).not.toHaveBeenCalled();
     expect(await screen.findByRole("heading", { level: 1, name: "新应用" })).toBeInTheDocument();
+    expect(screen.getByText("新应用。应用描述")).toBeInTheDocument();
+    expect(await screen.findByText("首页已经完成，可以继续告诉我需要调整的内容。")).toBeInTheDocument();
     expect(appStudioApi.getApplication).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(appStudioApi.getApplicationWorkspace).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
-    expect(screen.getAllByText("workspace-2").length).toBeGreaterThan(0);
+    expect(agentApi.listAgents).toHaveBeenCalledWith({ page_num: 0, page_size: 100, kinds: "coding", sort_field: "updated_at", sort_order: "desc" });
+    expect(agentApi.listSessions).toHaveBeenCalledWith({ agent_id: studioAgent.id, page_num: 0, page_size: 20, sort_field: "updated_at", sort_order: "desc" });
+
+    fireEvent.change(screen.getByPlaceholderText("继续描述修改需求..."), { target: { value: "增加深色模式" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送需求" }));
+    await waitFor(() => expect(agentApi.createInvocation).toHaveBeenCalledWith(
+      { session_id: studioSession.id },
+      expect.objectContaining({ content: "增加深色模式", idempotency_key: expect.any(String) }),
+    ));
+  });
+
+  it("fills a quick-create suggestion and expands the full project list", async () => {
+    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+
+    fireEvent.click(screen.getByRole("button", { name: "开发一个 AI 图片对比工具" }));
+    expect(screen.getByPlaceholderText(/描述你想创建的应用/)).toHaveValue("开发一个 AI 图片对比工具");
+    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+    expect(await screen.findByRole("button", { name: "创建" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "收起全部项目" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("projects only released runtime-provider, Agent and Studio runtime facts on Infrastructure", async () => {

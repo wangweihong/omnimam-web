@@ -14,6 +14,327 @@
     --domain-hero-gradient: var(--domain-hero-gradient-appstudio);
   }
 
+  .quickCreateHero {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-6);
+    padding: 48px var(--space-6) var(--space-8);
+  }
+
+  .quickCreateHeading {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    max-width: 720px;
+    text-align: center;
+  }
+
+  .quickCreateHeading span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+  }
+
+  .quickCreateHeading svg {
+    width: 16px;
+    height: 16px;
+    color: var(--status-success);
+  }
+
+  .quickCreateHeading h1 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--font-size-3xl);
+    line-height: var(--line-height-tight);
+  }
+
+  .quickCreateForm {
+    position: relative;
+    display: grid;
+    width: min(100%, 760px);
+    gap: var(--space-2);
+  }
+
+  .quickCreateInput {
+    min-height: 144px;
+    resize: none;
+    padding: var(--space-5) 64px 56px var(--space-5);
+    background: var(--surface-card);
+    border-color: var(--border-default);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sm);
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-relaxed);
+  }
+
+  .quickCreateSubmit {
+    position: absolute;
+    right: var(--space-4);
+    bottom: var(--space-4);
+  }
+
+  .quickCreateError {
+    color: var(--status-error);
+    font-size: var(--font-size-xs);
+  }
+
+  .suggestionBar {
+    display: flex;
+    width: min(100%, 920px);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  .suggestionActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  .recentSection {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .sectionHeading {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .sectionHeading h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+  }
+
+  .recentGrid {
+    padding: 0;
+  }
+
+  .appWorkspace {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    height: clamp(560px, calc(100dvh - 134px), 760px);
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface-app);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+  }
+
+  .projectRail {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--surface-panel);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .projectRailLabel {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .projectRailList {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .projectRailItem,
+  .projectRailItemActive {
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+
+  .projectRailItem:hover,
+  .projectRailItem:focus-visible,
+  .projectRailItemActive {
+    color: var(--text-primary);
+    background: var(--surface-selected);
+    outline: none;
+  }
+
+  .conversationWorkspace {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .conversationHeader {
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .conversationHeader div {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .conversationHeader h1 {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-lg);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversationFeed {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: var(--space-5);
+    overflow-y: auto;
+    padding: var(--space-8);
+  }
+
+  .userMessage,
+  .assistantMessage {
+    display: grid;
+    gap: var(--space-2);
+    max-width: min(760px, 82%);
+  }
+
+  .userMessage {
+    align-self: flex-end;
+    justify-items: end;
+  }
+
+  .userMessage p {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    background: var(--surface-selected);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+  }
+
+  .assistantMessage {
+    align-self: flex-start;
+  }
+
+  .assistantMessage span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+  }
+
+  .assistantMessage p {
+    margin: 0;
+    color: var(--text-primary);
+    line-height: var(--line-height-relaxed);
+    white-space: pre-wrap;
+  }
+
+  .assistantMessage small,
+  .userMessage small {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .activityMessage {
+    display: flex;
+    width: fit-content;
+    max-width: min(560px, 80%);
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    color: var(--text-secondary);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+    font-size: var(--font-size-sm);
+  }
+
+  .activityMessage svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .conversationState {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+  }
+
+  .conversationComposer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: end;
+    margin: 0 var(--space-4) var(--space-4);
+    padding: var(--space-2);
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .conversationComposer textarea {
+    min-height: 64px;
+    resize: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .conversationComposer span {
+    grid-column: 1 / -1;
+  }
+
+  .projectDetails {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+  }
+
+  .projectDetails summary {
+    padding: var(--space-4);
+    color: var(--text-primary);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .projectDetailsContent {
+    display: grid;
+    gap: var(--space-4);
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
   .cardList {
     min-width: 0;
   }
@@ -286,6 +607,47 @@
     .inlineActions {
       justify-content: flex-start;
     }
+
+    .quickCreateHero {
+      padding: var(--space-8) 0 var(--space-6);
+    }
+
+    .suggestionBar {
+      align-items: stretch;
+    }
+
+    .appWorkspace {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+      min-height: 0;
+    }
+
+    .projectRail {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      border-right: 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .projectRailLabel {
+      display: none;
+    }
+
+    .projectRailList {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+    }
+
+    .projectRailItem,
+    .projectRailItemActive {
+      max-width: 180px;
+      flex: 0 0 auto;
+    }
+
+    .conversationFeed {
+      padding: var(--space-5);
+    }
   }
 
   @media (max-width: 520px) {
@@ -296,6 +658,48 @@
 
     .resourceCard {
       min-height: 0;
+    }
+
+    .quickCreateHeading h1 {
+      font-size: var(--font-size-2xl);
+    }
+
+    .quickCreateInput {
+      min-height: 128px;
+      padding: var(--space-4) 56px 52px var(--space-4);
+      font-size: var(--font-size-base);
+    }
+
+    .suggestionActions {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+    }
+
+    .suggestionActions button {
+      flex: 0 0 auto;
+    }
+
+    .sectionHeading {
+      align-items: flex-start;
+    }
+
+    .conversationWorkspace {
+      min-height: 600px;
+    }
+
+    .conversationFeed {
+      padding: var(--space-4);
+    }
+
+    .userMessage,
+    .assistantMessage,
+    .activityMessage {
+      max-width: 92%;
+    }
+
+    .conversationComposer {
+      margin: 0 var(--space-2) var(--space-2);
     }
   }
 }
