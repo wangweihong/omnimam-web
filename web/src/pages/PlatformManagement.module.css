@@ -142,9 +142,19 @@
     grid-column: 1 / -1;
   }
 
-  .field small {
-    color: var(--muted);
-    font-size: 11px;
+  .fieldHint,
+  .fieldError {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .fieldHint {
+    color: var(--color-muted-strong);
+  }
+
+  .fieldError {
+    color: var(--color-destructive);
+    font-weight: 600;
   }
 
   .policySection {

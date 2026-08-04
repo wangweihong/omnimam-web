@@ -79,6 +79,8 @@
     "versionConflictDesc": "你的编辑已保留，服务器最新资源版本为 {{version}}。请检查后明确重试保存。"
   },
   "validation": {
+    "integerRange": "请输入 {{min}} 到 {{max}} 之间的整数",
+    "rangeHint": "允许范围：{{min}} - {{max}}",
     "passwordMax": "最长密码长度不能小于最短密码长度",
     "refreshLifetime": "Refresh Token 生命周期必须大于 Access Token 生命周期"
   },

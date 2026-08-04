@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
 import { ClipboardCopy, RefreshCw, ShieldCheck } from "lucide-react";
 import {
@@ -27,11 +27,29 @@ export interface PlatformPermissions {
   canReadAudit: boolean;
 }
 
+type NumberLimits = Readonly<{ min: number; max: number }>;
+
+const authConfigNumberLimits = {
+  passwordMinLength: { min: 8, max: 64 },
+  passwordMaxLength: { min: 64, max: 256 },
+  maxFailedAttempts: { min: 3, max: 20 },
+  failureWindowSeconds: { min: 60, max: 86400 },
+  lockoutDurationSeconds: { min: 60, max: 86400 },
+  onlinePresenceWindowSeconds: { min: 30, max: 3600 },
+  accessTokenLifetime: { min: 300, max: 86400 },
+  refreshTokenLifetime: { min: 3600, max: 31536000 },
+} as const satisfies Record<string, NumberLimits>;
+
+function integerInRange(limits: NumberLimits) {
+  const rangeError = () => i18nText("validation.integerRange", limits, "platform-management");
+  return z.number({ error: rangeError }).int({ error: rangeError }).min(limits.min, { error: rangeError }).max(limits.max, { error: rangeError });
+}
+
 const authConfigSchema = z.object({
   registration_mode: z.enum(["OPEN", "ADMIN_APPROVAL"]),
   password_policy: z.object({
-    min_length: z.number().int().min(8).max(64),
-    max_length: z.number().int().min(64).max(256),
+    min_length: integerInRange(authConfigNumberLimits.passwordMinLength),
+    max_length: integerInRange(authConfigNumberLimits.passwordMaxLength),
     require_uppercase: z.boolean(),
     require_lowercase: z.boolean(),
     require_digit: z.boolean(),
@@ -39,13 +57,13 @@ const authConfigSchema = z.object({
     disallow_username: z.boolean(),
   }),
   login_failure_policy: z.object({
-    max_failed_attempts: z.number().int().min(3).max(20),
-    failure_window_seconds: z.number().int().min(60).max(86400),
-    lockout_duration_seconds: z.number().int().min(60).max(86400),
+    max_failed_attempts: integerInRange(authConfigNumberLimits.maxFailedAttempts),
+    failure_window_seconds: integerInRange(authConfigNumberLimits.failureWindowSeconds),
+    lockout_duration_seconds: integerInRange(authConfigNumberLimits.lockoutDurationSeconds),
   }),
-  online_presence_window_seconds: z.number().int().min(30).max(3600),
-  access_token_lifetime: z.number().int().min(300).max(86400),
-  refresh_token_lifetime: z.number().int().min(3600).max(31536000),
+  online_presence_window_seconds: integerInRange(authConfigNumberLimits.onlinePresenceWindowSeconds),
+  access_token_lifetime: integerInRange(authConfigNumberLimits.accessTokenLifetime),
+  refresh_token_lifetime: integerInRange(authConfigNumberLimits.refreshTokenLifetime),
   resource_version: z.number().int().min(0),
 }).superRefine((value, context) => {
   if (value.password_policy.max_length < value.password_policy.min_length) {
@@ -145,30 +163,30 @@ export function PlatformAuthConfigPage({ canManage }: { canManage: boolean }) {
       <Card>
         <CardHeader><CardTitle>{i18nText("pages.authConfigTitle", {}, "platform-management")}</CardTitle><CardDescription>{i18nText("pages.authConfigDesc", {}, "platform-management")}</CardDescription></CardHeader>
         <CardContent>
-          <form className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+          <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
             {saveError ? <div className={versionConflict ? styles.conflictNotice : styles.inlineError} role="alert"><strong>{i18nText(versionConflict ? "states.versionConflict" : "states.saveFailed", {}, "platform-management")}</strong><span>{versionConflict ? i18nText("states.versionConflictDesc", { version: form.watch("resource_version") }, "platform-management") : getLocalizedErrorMessage(saveError)}</span></div> : null}
             <div className={styles.fieldGrid}>
               <div className={styles.field}><Label>{i18nText("fields.registrationMode", {}, "platform-management")}</Label><Select value={form.watch("registration_mode")} disabled={!canManage} onValueChange={(value) => form.setValue("registration_mode", value as AuthConfigFormValues["registration_mode"], { shouldDirty: true })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="OPEN">{i18nText("status.OPEN", {}, "platform-management")}</SelectItem><SelectItem value="ADMIN_APPROVAL">{i18nText("status.ADMIN_APPROVAL", {}, "platform-management")}</SelectItem></SelectContent></Select></div>
               <ReadOnlyField label={i18nText("fields.allowRegistration", {}, "platform-management")} value={i18nText(config.allow_registration ? "status.YES" : "status.NO", {}, "platform-management")} />
-              <NumberField label="fields.presenceWindow" error={form.formState.errors.online_presence_window_seconds?.message} disabled={!canManage} inputProps={form.register("online_presence_window_seconds", { valueAsNumber: true })} />
-              <NumberField label="fields.accessLifetime" error={form.formState.errors.access_token_lifetime?.message} disabled={!canManage} inputProps={form.register("access_token_lifetime", { valueAsNumber: true })} />
-              <NumberField label="fields.refreshLifetime" error={form.formState.errors.refresh_token_lifetime?.message} disabled={!canManage} inputProps={form.register("refresh_token_lifetime", { valueAsNumber: true })} />
+              <NumberField label="fields.presenceWindow" limits={authConfigNumberLimits.onlinePresenceWindowSeconds} error={form.formState.errors.online_presence_window_seconds?.message} disabled={!canManage} inputProps={form.register("online_presence_window_seconds", { valueAsNumber: true })} />
+              <NumberField label="fields.accessLifetime" limits={authConfigNumberLimits.accessTokenLifetime} error={form.formState.errors.access_token_lifetime?.message} disabled={!canManage} inputProps={form.register("access_token_lifetime", { valueAsNumber: true })} />
+              <NumberField label="fields.refreshLifetime" limits={authConfigNumberLimits.refreshTokenLifetime} error={form.formState.errors.refresh_token_lifetime?.message} disabled={!canManage} inputProps={form.register("refresh_token_lifetime", { valueAsNumber: true })} />
               <ReadOnlyField label={i18nText("fields.resourceVersion", {}, "platform-management")} value={String(form.watch("resource_version"))} />
             </div>
             <section className={styles.policySection}>
               <h2>{i18nText("fields.passwordPolicy", {}, "platform-management")}</h2>
               <div className={styles.fieldGrid}>
-                <NumberField label="fields.passwordMinLength" error={passwordErrors?.min_length?.message} disabled={!canManage} inputProps={form.register("password_policy.min_length", { valueAsNumber: true })} />
-                <NumberField label="fields.passwordMaxLength" error={passwordErrors?.max_length?.message} disabled={!canManage} inputProps={form.register("password_policy.max_length", { valueAsNumber: true })} />
+                <NumberField label="fields.passwordMinLength" limits={authConfigNumberLimits.passwordMinLength} error={passwordErrors?.min_length?.message} disabled={!canManage} inputProps={form.register("password_policy.min_length", { valueAsNumber: true })} />
+                <NumberField label="fields.passwordMaxLength" limits={authConfigNumberLimits.passwordMaxLength} error={passwordErrors?.max_length?.message} disabled={!canManage} inputProps={form.register("password_policy.max_length", { valueAsNumber: true })} />
               </div>
               <div className={styles.booleanGrid}>{(["require_uppercase", "require_lowercase", "require_digit", "require_special_character", "disallow_username"] as const).map((field) => <Controller key={field} control={form.control} name={`password_policy.${field}`} render={({ field: controlled }) => <label className={styles.booleanField}><Checkbox disabled={!canManage} checked={controlled.value} onCheckedChange={(checked) => controlled.onChange(checked === true)} /><span>{i18nText(`fields.${field}`, {}, "platform-management")}</span></label>} />)}</div>
             </section>
             <section className={styles.policySection}>
               <h2>{i18nText("fields.failurePolicy", {}, "platform-management")}</h2>
               <div className={styles.fieldGrid}>
-                <NumberField label="fields.maxFailedAttempts" error={failureErrors?.max_failed_attempts?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.max_failed_attempts", { valueAsNumber: true })} />
-                <NumberField label="fields.failureWindow" error={failureErrors?.failure_window_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.failure_window_seconds", { valueAsNumber: true })} />
-                <NumberField label="fields.lockoutDuration" error={failureErrors?.lockout_duration_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.lockout_duration_seconds", { valueAsNumber: true })} />
+                <NumberField label="fields.maxFailedAttempts" limits={authConfigNumberLimits.maxFailedAttempts} error={failureErrors?.max_failed_attempts?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.max_failed_attempts", { valueAsNumber: true })} />
+                <NumberField label="fields.failureWindow" limits={authConfigNumberLimits.failureWindowSeconds} error={failureErrors?.failure_window_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.failure_window_seconds", { valueAsNumber: true })} />
+                <NumberField label="fields.lockoutDuration" limits={authConfigNumberLimits.lockoutDurationSeconds} error={failureErrors?.lockout_duration_seconds?.message} disabled={!canManage} inputProps={form.register("login_failure_policy.lockout_duration_seconds", { valueAsNumber: true })} />
               </div>
             </section>
             <div className={styles.panel}><div className={styles.panelHeader}><div><h2>{i18nText("fields.hashPolicy", {}, "platform-management")}</h2><p>ARGON2ID_V1</p></div><ShieldCheck size={20} aria-hidden="true" /></div><div className={styles.metaGrid}><Meta label={i18nText("fields.algorithm", {}, "platform-management")} value={config.password_hash_policy.algorithm} /><Meta label={i18nText("fields.memory", {}, "platform-management")} value={`${config.password_hash_policy.memory_kib} KiB`} /><Meta label={i18nText("fields.iterations", {}, "platform-management")} value={String(config.password_hash_policy.iterations)} /><Meta label={i18nText("fields.parallelism", {}, "platform-management")} value={String(config.password_hash_policy.parallelism)} /></div></div>
@@ -205,8 +223,20 @@ export function PlatformAuditLogsPage() {
 function PageFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) { return <section className={styles.root}><section className={styles.hero}><div className={styles.heroCopy}><p className={styles.heroKicker}>PLATFORM MANAGEMENT</p><h1>{i18nText(`pages.${title}`, {}, "platform-management")}</h1><p>{i18nText(`pages.${description}`, {}, "platform-management")}</p></div></section>{children}</section>; }
 function Meta({ label, value }: { label: string; value: string }) { return <div className={styles.metaItem}><span>{label}</span><strong>{value}</strong></div>; }
 function ReadOnlyField({ label, value }: { label: string; value: string }) { return <div className={styles.field}><Label>{label}</Label><Input value={value} readOnly /></div>; }
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) { return <div className={styles.field}><Label>{label}</Label>{children}{error ? <small>{error}</small> : null}</div>; }
-function NumberField({ label, error, disabled, inputProps }: { label: string; error?: string; disabled: boolean; inputProps: React.InputHTMLAttributes<HTMLInputElement> }) { return <Field label={i18nText(label, {}, "platform-management")} error={error}><Input type="number" disabled={disabled} {...inputProps} /></Field>; }
+function Field({ label, labelFor, hint, hintId, error, errorId, children }: { label: string; labelFor?: string; hint?: string; hintId?: string; error?: string; errorId?: string; children: React.ReactNode }) { return <div className={styles.field}><Label htmlFor={labelFor}>{label}</Label>{children}{hint ? <small id={hintId} className={styles.fieldHint}>{hint}</small> : null}{error ? <small id={errorId} className={styles.fieldError} role="alert">{error}</small> : null}</div>; }
+function NumberField({ label, limits, error, disabled, inputProps }: { label: string; limits: NumberLimits; error?: string; disabled: boolean; inputProps: UseFormRegisterReturn }) {
+  const fieldId = `platform-auth-${inputProps.name.replace(/\./g, "-")}`;
+  const hintId = `${fieldId}-hint`;
+  const errorId = `${fieldId}-error`;
+  const { onChange, ...registeredInputProps } = inputProps;
+  function clampToMaximum(event: React.ChangeEvent<HTMLInputElement>) {
+    if (event.currentTarget.value !== "" && event.currentTarget.valueAsNumber > limits.max) {
+      event.currentTarget.value = String(limits.max);
+    }
+    void onChange(event);
+  }
+  return <Field label={i18nText(label, {}, "platform-management")} labelFor={fieldId} hint={i18nText("validation.rangeHint", limits, "platform-management")} hintId={hintId} error={error} errorId={errorId}><Input {...registeredInputProps} id={fieldId} type="number" min={limits.min} max={limits.max} step={1} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`} onChange={clampToMaximum} /></Field>;
+}
 function toAuthConfigFormValues(config: SystemAuthConfig): AuthConfigFormValues { return { registration_mode: config.registration_mode, password_policy: { ...config.password_policy }, login_failure_policy: { ...config.login_failure_policy }, online_presence_window_seconds: config.online_presence_window_seconds, access_token_lifetime: config.access_token_lifetime, refresh_token_lifetime: config.refresh_token_lifetime, resource_version: config.resource_version }; }
 function isAuthConfigVersionConflict(error: unknown) { return error instanceof ApiError && error.code === "ERR_PLATFORM_AUTH_CONFIG_VERSION_CONFLICT"; }
 function formatUptime(seconds: number) { const days = Math.floor(seconds / 86400); const hours = Math.floor((seconds % 86400) / 3600); const minutes = Math.floor((seconds % 3600) / 60); return days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`; }

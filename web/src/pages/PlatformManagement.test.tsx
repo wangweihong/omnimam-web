@@ -75,6 +75,46 @@ describe("PlatformAuthConfigPage", () => {
     }));
   });
 
+  it("clamps each edited numeric field to its own maximum", async () => {
+    const { container } = render(<ToastProvider><PlatformAuthConfigPage canManage /></ToastProvider>);
+
+    await waitFor(() => expect(container.querySelector('input[name="online_presence_window_seconds"]')).toHaveValue(300));
+    const cases = [
+      ["password_policy.min_length", "65", 64],
+      ["password_policy.max_length", "257", 256],
+      ["login_failure_policy.max_failed_attempts", "21", 20],
+      ["login_failure_policy.failure_window_seconds", "86401", 86400],
+      ["login_failure_policy.lockout_duration_seconds", "86401", 86400],
+      ["online_presence_window_seconds", "30000", 3600],
+      ["access_token_lifetime", "90000", 86400],
+      ["refresh_token_lifetime", "31536001", 31536000],
+    ] as const;
+
+    cases.forEach(([name, entered, maximum]) => {
+      const input = container.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+      fireEvent.change(input, { target: { value: entered } });
+      expect(input).toHaveValue(maximum);
+      expect(input).toHaveAttribute("max", String(maximum));
+    });
+  });
+
+  it("shows the exact allowed range with a visible accessible error", async () => {
+    const { container } = render(<ToastProvider><PlatformAuthConfigPage canManage /></ToastProvider>);
+
+    await waitFor(() => expect(container.querySelector('input[name="online_presence_window_seconds"]')).toHaveValue(300));
+    const input = container.querySelector('input[name="online_presence_window_seconds"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "29" } });
+    fireEvent.click(container.querySelector('button[type="submit"]')!);
+
+    const error = await waitFor(() => {
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      return input.parentElement?.querySelector('[role="alert"]');
+    });
+    expect(error).toHaveTextContent(/30.*3600/);
+    expect(input.parentElement).toHaveTextContent(/30.*3600/);
+    expect(input).toHaveAttribute("aria-describedby", expect.stringContaining("online_presence_window_seconds-error"));
+  });
+
   it("preserves edits and retries a version conflict with the latest resource version", async () => {
     const latestConfig = { ...initialConfig, password_policy: { ...initialConfig.password_policy, min_length: 20 }, resource_version: 8 };
     api.get_platform_auth_config.mockResolvedValueOnce(initialConfig).mockResolvedValueOnce(latestConfig);

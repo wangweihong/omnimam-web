@@ -79,6 +79,8 @@
     "versionConflictDesc": "Your edits are preserved and the latest server resource version is {{version}}. Review them, then explicitly retry the save."
   },
   "validation": {
+    "integerRange": "Enter an integer from {{min}} to {{max}}",
+    "rangeHint": "Allowed range: {{min}} - {{max}}",
     "passwordMax": "Maximum password length cannot be less than the minimum",
     "refreshLifetime": "Refresh Token lifetime must be greater than Access Token lifetime"
   },
