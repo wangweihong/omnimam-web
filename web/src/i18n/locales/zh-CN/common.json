@@ -43,7 +43,7 @@
     "modelManagement": "模型管理",
     "studio": "生成式应用工作台",
     "infrastructure": "基础设施",
-    "agents": "Agent",
+    "agents": "智能体",
     "appstudio": "AppStudio",
     "submenu": "{{name}} 子菜单"
   },
@@ -75,7 +75,7 @@
     "modelManagement": "管理模型提供商、模型清单、健康状态与默认模型"
     ,"studio": "管理 Agent Runtime、生成式应用源码、构建与发布"
     ,"infrastructure": "查看 Agent Runtime Provider 与运行事实"
-    ,"agents": "管理 Agent、Session、Workspace 与 Runtime"
+    ,"agents": "管理智能体、Session、Workspace 与 Runtime"
     ,"appstudio": "管理生成式 Web/BFF 应用、源码、构建与发布"
   },
   "shell": {

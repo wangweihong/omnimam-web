@@ -11,7 +11,6 @@ import {
   CirclePlay,
   Code2,
   ExternalLink,
-  FolderCode,
   LoaderCircle,
   MessageSquare,
   PackageCheck,
@@ -132,14 +131,8 @@ type ConfirmTarget =
 const agentFormSchema = z.object({
   name: z.string().trim().min(1, translate("validation.name", {}, "agent")),
   description: z.string().trim(),
-  kind: z.enum(["platform", "coding"]),
   provider: z.enum(["hermes", "opencode"]),
-  studio_workspace_id: z.string(),
   system_prompt: z.string(),
-}).superRefine((value, context) => {
-  if (value.kind === "coding" && !value.studio_workspace_id) {
-    context.addIssue({ code: "custom", path: ["studio_workspace_id"], message: translate("validation.workspace", {}, "agent") });
-  }
 });
 
 const sessionFormSchema = z.object({ title: z.string().trim() });
@@ -734,26 +727,21 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
 
 function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: (agent: Agent) => void }) {
   const toast = useToast();
-  const [workspaceSelectorOpen, setWorkspaceSelectorOpen] = useState(false);
-  const [selectedWorkspace, setSelectedWorkspace] = useState<StudioWorkspace | null>(null);
   const form = useForm<z.infer<typeof agentFormSchema>>({
     resolver: zodResolver(agentFormSchema),
-    defaultValues: { name: "", description: "", kind: "platform", provider: "hermes", studio_workspace_id: "", system_prompt: "" },
+    defaultValues: { name: "", description: "", provider: "hermes", system_prompt: "" },
   });
-  const kind = form.watch("kind");
 
   async function submit(values: z.infer<typeof agentFormSchema>) {
     try {
       const agent = unwrapAgent(await create_agent({
         name: values.name,
         description: values.description || undefined,
-        kind: values.kind,
+        kind: "platform",
         provider: values.provider,
-        studio_workspace_id: values.kind === "coding" ? values.studio_workspace_id : undefined,
         system_prompt: values.system_prompt || undefined,
       }));
       form.reset();
-      setSelectedWorkspace(null);
       toast.success(translate("toast.created", {}, "agent"));
       onSaved(agent);
     } catch (error) {
@@ -768,15 +756,9 @@ function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpe
         <form className={styles.form} onSubmit={form.handleSubmit(submit)}>
           <div className={styles.formGrid}>
             <FormField label={translate("fields.name", {}, "agent")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField>
-            <FormField label={translate("fields.kind", {}, "agent")} required>
-              <Controller control={form.control} name="kind" render={({ field }) => <Select value={field.value} onValueChange={(value) => { field.onChange(value); if (value === "platform") { form.setValue("studio_workspace_id", ""); setSelectedWorkspace(null); } }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="platform">{translate("kinds.platform", {}, "agent")}</SelectItem><SelectItem value="coding">{translate("kinds.coding", {}, "agent")}</SelectItem></SelectContent></Select>} />
-            </FormField>
             <FormField label={translate("fields.provider", {}, "agent")} required>
               <Controller control={form.control} name="provider" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hermes">Hermes</SelectItem><SelectItem value="opencode">OpenCode</SelectItem></SelectContent></Select>} />
             </FormField>
-            {kind === "coding" ? <FormField label={translate("fields.workspace", {}, "agent")} required error={form.formState.errors.studio_workspace_id?.message}>
-              <Button className={styles.resourcePickerButton} type="button" variant="outline" onClick={() => setWorkspaceSelectorOpen(true)}><FolderCode />{selectedWorkspace?.id || translate("actions.select")}</Button>
-            </FormField> : null}
             <div className={styles.fullWidth}><FormField label={translate("fields.description", {}, "agent")}><Textarea {...form.register("description")} /></FormField></div>
             <div className={styles.fullWidth}><FormField label={translate("fields.systemPrompt", {}, "agent")}><Textarea {...form.register("system_prompt")} /></FormField></div>
           </div>
@@ -784,34 +766,7 @@ function AgentFormDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpe
         </form>
       </DialogContent>
     </Dialog>
-    <StudioWorkspaceSelectorDialog open={workspaceSelectorOpen} onOpenChange={setWorkspaceSelectorOpen} onSelect={(workspace) => { setSelectedWorkspace(workspace); form.setValue("studio_workspace_id", workspace.id, { shouldValidate: true }); setWorkspaceSelectorOpen(false); }} />
   </>;
-}
-
-function StudioWorkspaceSelectorDialog({ open, onOpenChange, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; onSelect: (workspace: StudioWorkspace) => void }) {
-  const [application, setApplication] = useState<StudioApplication | null>(null);
-  const applicationQuery = useQuery({
-    queryKey: queryKeys.appStudio.applications({ selector: true }),
-    enabled: open,
-    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 100, statuses: "READY" })),
-  });
-  const workspaceQuery = useQuery({
-    queryKey: queryKeys.appStudio.workspaces(application?.id ?? "", { selector: true }),
-    enabled: open && Boolean(application),
-    queryFn: async () => unwrapAppStudio(await get_studio_application_workspace({ studio_application_id: application?.id ?? "" })),
-  });
-  const applications = applicationQuery.data?.items ?? [];
-  const workspaces = workspaceQuery.data ? [workspaceQuery.data] : [];
-  return <Dialog open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) setApplication(null); }}>
-    <DialogContent className={styles.selectorDialog}>
-      <DialogHeader><DialogTitle>{translate("fields.workspace", {}, "agent")}</DialogTitle></DialogHeader>
-      <div className={styles.selectorColumns}>
-        <section><h3>{translate("metrics.projects", {}, "appstudio")}</h3><DataTable aria-label={translate("metrics.projects", {}, "appstudio")} rows={applications} columns={selectorApplicationColumns()} getRowId={(item) => item.id} loading={applicationQuery.isLoading} errorState={applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} /> : undefined} emptyState={<ListEmptyState title={translate("empty", {}, "appstudio")} />} onRowClick={setApplication} minWidth={520} /></section>
-        <section><h3>{translate("fields.workspace", {}, "agent")}</h3>{application ? <DataTable aria-label={translate("fields.workspace", {}, "agent")} rows={workspaces} columns={selectorWorkspaceColumns()} getRowId={(item) => item.id} loading={workspaceQuery.isLoading} errorState={workspaceQuery.error ? <ListErrorState message={getLocalizedErrorMessage(workspaceQuery.error)} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} onRowClick={onSelect} minWidth={520} /> : <div className={styles.selectorPrompt}>{translate("actions.select")} {translate("metrics.projects", {}, "appstudio")}</div>}</section>
-      </div>
-      <DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button></DialogFooter>
-    </DialogContent>
-  </Dialog>;
 }
 
 function SessionFormDialog({ agent, open, onOpenChange, onSaved }: { agent: Agent; open: boolean; onOpenChange: (open: boolean) => void; onSaved: (session: AgentSession) => void }) {
@@ -925,22 +880,6 @@ function studioReleaseColumns(): DataTableColumn<StudioRelease>[] {
     { id: "artifact", header: translate("fields.artifact", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.artifact?.content_digest || release.artifact_digest },
     { id: "endpoint", header: translate("actions.openEndpoint", {}, "appstudio"), width: "minmax(180px, 1fr)", render: (release) => release.endpoint?.url ? <Button asChild size="table" variant="link"><a href={release.endpoint.url} target="_blank" rel="noreferrer"><ExternalLink />{release.hostname || release.endpoint.url}</a></Button> : "-" },
     { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "180px", render: (release) => formatDateTime(release.released_at || release.created_at) },
-  ];
-}
-
-function selectorApplicationColumns(): DataTableColumn<StudioApplication>[] {
-  return [
-    { id: "name", header: translate("fields.name", {}, "appstudio"), width: "minmax(220px, 1.5fr)", render: (item) => <strong>{item.name}</strong> },
-    { id: "status", header: translate("fields.status", {}, "appstudio"), width: "120px", render: (item) => <StatusBadge value={item.status} /> },
-    { id: "updated", header: translate("fields.updatedAt", {}, "appstudio"), width: "170px", render: (item) => formatDateTime(item.updated_at) },
-  ];
-}
-
-function selectorWorkspaceColumns(): DataTableColumn<StudioWorkspace>[] {
-  return [
-    { id: "name", header: translate("fields.workspace", {}, "agent"), width: "minmax(220px, 1.5fr)", render: (item) => <strong>{item.id}</strong> },
-    { id: "revision", header: translate("fields.revision", {}, "appstudio"), width: "100px", render: (item) => item.current_revision },
-    { id: "status", header: translate("fields.status", {}, "appstudio"), width: "130px", render: (item) => <StatusBadge value={item.status} /> },
   ];
 }
 

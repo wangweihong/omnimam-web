@@ -1,7 +1,7 @@
 {
   "nav": {
     "platform": "Platform Management",
-    "platformDesc": "Overview, auth config, and audit",
+    "platformDesc": "Overview, infrastructure, auth config, and audit",
     "overview": "System Overview",
     "authConfig": "Auth Configuration",
     "audit": "Audit Logs"

@@ -11,7 +11,7 @@ import type { StudioApplication, StudioWorkspace } from "@/shared/api/generated/
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, InfrastructureOverview, type StudioDomainPermissions } from "./studio-domains";
 
-const agentApi = vi.hoisted(() => ({ listAgents: vi.fn(), listProviders: vi.fn() }));
+const agentApi = vi.hoisted(() => ({ listAgents: vi.fn(), listProviders: vi.fn(), createAgent: vi.fn() }));
 const appStudioApi = vi.hoisted(() => ({
   listApplications: vi.fn(),
   createApplication: vi.fn(),
@@ -23,6 +23,7 @@ vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/agent-client")>(),
   list_agents: agentApi.listAgents,
   list_agent_runtime_providers: agentApi.listProviders,
+  create_agent: agentApi.createAgent,
 }));
 
 vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
@@ -50,6 +51,18 @@ const agent = {
   resource_version: 1,
   created_at: "2026-08-02T01:00:00Z",
   updated_at: "2026-08-03T01:00:00Z",
+} satisfies Agent;
+
+const createdAgent = {
+  ...agent,
+  id: "agent-2",
+  name: "独立 Agent",
+  description: "独立工作区",
+  kind: "platform",
+  provider: "hermes",
+  workspace_type: "agent",
+  workspace_id: "agent-workspace-2",
+  workspace: { id: "agent-workspace-2", workspace_type: "agent", name: "独立 Agent", status: "ready" },
 } satisfies Agent;
 
 const application = {
@@ -108,6 +121,7 @@ beforeAll(async () => {
 beforeEach(() => {
   agentApi.listAgents.mockReset().mockResolvedValue({ total: 1, items: [agent] });
   agentApi.listProviders.mockReset().mockResolvedValue({ total: 1, items: [{ id: "provider-1", name: "Rootless Docker", description: "", provider_type: "docker", status: "ACTIVE", enabled: true, is_default: true, capacity_summary: {}, resource_version: 1, created_at: "2026-08-02T01:00:00Z", updated_at: "2026-08-03T01:00:00Z" }] });
+  agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
   appStudioApi.createApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
@@ -144,6 +158,30 @@ describe("Studio domain pages", () => {
     expect(screen.getByText("/studio/agents/agent-1")).toBeInTheDocument();
   });
 
+  it("creates an Agent-owned workspace from the Agent page without workspace selection", async () => {
+    render(providers(<MemoryRouter initialEntries={["/studio/agents"]}><Routes><Route path="/studio/agents" element={<AgentOverview permissions={fullPermissions} />} /><Route path="*" element={<RouteProbe />} /></Routes></MemoryRouter>));
+
+    await screen.findByText("Omni Coding Agent");
+    fireEvent.click(screen.getAllByRole("button", { name: "创建 Agent" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("Workspace")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("Coding Agent")).not.toBeInTheDocument();
+
+    const fields = within(dialog).getAllByRole("textbox");
+    fireEvent.change(fields[0], { target: { value: "独立 Agent" } });
+    fireEvent.change(fields[1], { target: { value: "独立工作区" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "创建 Agent" }));
+
+    await waitFor(() => expect(agentApi.createAgent).toHaveBeenCalledWith({
+      name: "独立 Agent",
+      description: "独立工作区",
+      kind: "platform",
+      provider: "hermes",
+      system_prompt: undefined,
+    }));
+    expect(screen.getByText("/studio/agents/agent-2")).toBeInTheDocument();
+  });
+
   it("creates an AppStudio project with the released name and description contract", async () => {
     const detailPermissions = { ...fullPermissions, canManageSnapshots: false, canManageBuilds: false, canOperatePreview: false, canManageReleases: false };
     render(providers(<MemoryRouter initialEntries={["/studio/appstudio"]}><Routes>
@@ -162,6 +200,7 @@ describe("Studio domain pages", () => {
     fireEvent.change(fields[1], { target: { value: "应用描述" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "创建" }));
     await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({ name: "新应用", description: "应用描述" }));
+    expect(agentApi.createAgent).not.toHaveBeenCalled();
     expect(await screen.findByRole("heading", { level: 1, name: "新应用" })).toBeInTheDocument();
     expect(appStudioApi.getApplication).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(appStudioApi.getApplicationWorkspace).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });

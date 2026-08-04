@@ -122,20 +122,8 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", descriptionKey: "navDescriptions.atomicTasks", icon: Atom, permission: "task.atomic.operate" }
     ]
   },
-  {
-    type: "group",
-    id: "studio",
-    labelKey: "nav.studio",
-    descriptionKey: "navDescriptions.studio",
-    icon: Server,
-    permission: ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"],
-    basePath: "/studio",
-    children: [
-      { type: "item", path: "/studio/infrastructure", labelKey: "nav.infrastructure", descriptionKey: "navDescriptions.infrastructure", icon: Server, permission: ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"] },
-      { type: "item", path: "/studio/agents", labelKey: "nav.agents", descriptionKey: "navDescriptions.agents", icon: Bot, permission: "agent.read" },
-      { type: "item", path: "/studio/appstudio", labelKey: "nav.appstudio", descriptionKey: "navDescriptions.appstudio", icon: FileCode2, permission: "appstudio.application.read" }
-    ]
-  },
+  { type: "item", path: "/studio/appstudio", labelKey: "nav.appstudio", descriptionKey: "navDescriptions.appstudio", icon: FileCode2, permission: "appstudio.application.read" },
+  { type: "item", path: "/studio/agents", labelKey: "nav.agents", descriptionKey: "navDescriptions.agents", icon: Bot, permission: "agent.read" },
   {
     type: "group",
     id: "canvases",
@@ -175,10 +163,11 @@ const navItems: NavEntry[] = [
     labelKey: "platform-management.nav.platform",
     descriptionKey: "platform-management.nav.platformDesc",
     icon: Settings2,
-    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read"],
+    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read", "agent.read", "agent.runtime_provider.admin", "appstudio.application.read"],
     basePath: "/platform",
     children: [
       { type: "item", path: "/platform/overview", labelKey: "platform-management.nav.overview", descriptionKey: "platform-management.pages.overviewDesc", icon: LayoutDashboard, permission: "platform.overview.read" },
+      { type: "item", path: "/platform/infrastructure", labelKey: "nav.infrastructure", descriptionKey: "navDescriptions.infrastructure", icon: Server, permission: ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"] },
       { type: "item", path: "/platform/auth-config", labelKey: "platform-management.nav.authConfig", descriptionKey: "platform-management.pages.authConfigDesc", icon: ShieldCheck, permission: ["platform.auth_config.read", "platform.auth_config.manage"] },
       { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" }
     ]
@@ -671,10 +660,11 @@ function AuthenticatedApp() {
             <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
             <Route path="/identity/*" element={<IdentityRoute me={me} permissions={identityPermissions(me)} />} />
             <Route path="/platform/overview" element={<PlatformOverviewPage />} />
+            <Route path="/platform/infrastructure" element={hasNavPermission(me, ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"]) ? <InfrastructureOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
             <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
             <Route path="/studio" element={<Navigate to={studioLandingPath(studioPermissions)} replace />} />
-            <Route path="/studio/infrastructure" element={hasNavPermission(me, ["agent.read", "agent.runtime_provider.admin", "appstudio.application.read"]) ? <InfrastructureOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/studio/infrastructure" element={<Navigate to="/platform/infrastructure" replace />} />
             <Route path="/studio/agents" element={studioPermissions.canReadAgents ? <AgentOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/agents/:agentId" element={studioPermissions.canReadAgents ? <AgentDetailPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/agents/:agentId/sessions/:sessionId" element={studioPermissions.canInvokeAgents ? <AgentSessionPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
@@ -816,9 +806,10 @@ function taskCenterLandingPath(me: MeResponse | null, search: string) {
 }
 
 function studioLandingPath(permissions: StudioDomainPermissions) {
-  if (permissions.canAdminRuntimeProviders || permissions.canReadAgents || permissions.canReadStudioApplications) return "/studio/infrastructure";
   if (permissions.canReadAgents) return "/studio/agents";
-  return "/studio/appstudio";
+  if (permissions.canReadStudioApplications) return "/studio/appstudio";
+  if (permissions.canAdminRuntimeProviders) return "/platform/infrastructure";
+  return "/dashboard";
 }
 
 function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
@@ -906,11 +897,10 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
       layoutMode: "management"
     };
   }
-  if (pathname === "/studio/infrastructure") return { title: path("nav.studio", "nav.infrastructure"), layoutMode: "management" };
-  if (pathname.startsWith("/studio/agents/")) return { title: path("nav.studio", "nav.agents", "shell.details"), layoutMode: "management" };
-  if (pathname === "/studio/agents") return { title: path("nav.studio", "nav.agents"), layoutMode: "management" };
-  if (pathname.startsWith("/studio/appstudio/")) return { title: path("nav.studio", "nav.appstudio", "shell.details"), layoutMode: "management" };
-  if (pathname === "/studio/appstudio" || pathname === "/studio") return { title: path("nav.studio", "nav.appstudio"), layoutMode: "management" };
+  if (pathname.startsWith("/studio/agents/")) return { title: path("nav.agents", "shell.details"), layoutMode: "management" };
+  if (pathname === "/studio/agents") return { title: translate("nav.agents"), layoutMode: "management" };
+  if (pathname.startsWith("/studio/appstudio/")) return { title: path("nav.appstudio", "shell.details"), layoutMode: "management" };
+  if (pathname === "/studio/appstudio" || pathname === "/studio") return { title: translate("nav.appstudio"), layoutMode: "management" };
   const taskCenterMatch = pathname.match(/^\/task-center\/(atomic|groups|dags|schedules)(?:\/|$)/);
   if (taskCenterMatch) {
     const labelKey = ({ atomic: "nav.atomicTasks", groups: "nav.taskGroups", dags: "nav.dagGroups", schedules: "nav.schedules" } as const)[taskCenterMatch[1] as "atomic" | "groups" | "dags" | "schedules"];
@@ -942,6 +932,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
     return { title: path("identity.nav.identity", `identity.nav.${segments[1] || "users"}`), layoutMode: "management" };
   }
   if (pathname === "/platform/overview") return { title: path("platform-management.nav.platform", "platform-management.nav.overview"), layoutMode: "management" };
+  if (pathname === "/platform/infrastructure" || pathname === "/studio/infrastructure") return { title: path("platform-management.nav.platform", "nav.infrastructure"), layoutMode: "management" };
   if (pathname === "/platform/auth-config") return { title: path("platform-management.nav.platform", "platform-management.nav.authConfig"), layoutMode: "management" };
   if (pathname === "/platform/audit-logs") return { title: path("platform-management.nav.platform", "platform-management.nav.audit"), layoutMode: "management" };
   if (pathname.startsWith("/platform/")) {

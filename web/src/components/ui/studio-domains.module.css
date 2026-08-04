@@ -117,8 +117,7 @@
   }
 
   .listState,
-  .pageState,
-  .selectorPrompt {
+  .pageState {
     display: flex;
     min-height: 240px;
     align-items: center;
@@ -257,35 +256,6 @@
     font-size: 11px;
   }
 
-  .resourcePickerButton {
-    width: 100%;
-    justify-content: flex-start;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .selectorDialog {
-    width: min(1120px, calc(100vw - 32px));
-    max-width: 1120px;
-  }
-
-  .selectorColumns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    min-height: 420px;
-  }
-
-  .selectorColumns section {
-    min-width: 0;
-    overflow: auto;
-  }
-
-  .selectorColumns h3 {
-    margin: 0 0 8px;
-    font-size: 14px;
-  }
-
   @media (max-width: 1080px) {
     .cardGrid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -295,8 +265,7 @@
   @media (max-width: 760px) {
     .cardGrid,
     .detailColumns,
-    .formGrid,
-    .selectorColumns {
+    .formGrid {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -312,10 +281,6 @@
 
     .composer {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .selectorColumns {
-      min-height: 0;
     }
 
     .inlineActions {

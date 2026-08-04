@@ -1,7 +1,7 @@
 {
   "nav": {
     "platform": "平台管理",
-    "platformDesc": "系统概览、认证配置与审计",
+    "platformDesc": "系统概览、基础设施、认证配置与审计",
     "overview": "系统概览",
     "authConfig": "认证配置",
     "audit": "审计日志"
