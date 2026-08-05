@@ -725,7 +725,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
           </div>
         </div>
       </div>
-      <details className={styles.projectDetails}>
+      <details className={styles.projectDetails} open>
         <summary>{translate("conversation.projectDetails", {}, "appstudio")}</summary>
         <div className={styles.projectDetailsContent}>
           <div className={styles.inlineActions}>

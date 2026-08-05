@@ -121,4 +121,59 @@ describe("AuthenticatedApp primary navigation", () => {
     expect(within(navigation).getByText("领域导航")).toBeInTheDocument();
     expect(within(navigation).getByRole("link", { name: /基础设施/ })).toHaveAttribute("href", "/platform/infrastructure");
   });
+
+  it("uses released User Model permissions for navigation and write actions", async () => {
+    getMe.mockResolvedValue({
+      user: { id: "user-1", name: "模型测试" },
+      roles: [],
+      permissions: ["MODEL_CONFIG_READ", "MODEL_CONFIG_WRITE"],
+      feature_flags: {},
+    });
+
+    renderApp("/providers");
+
+    const navigation = await screen.findByRole("navigation", { name: "主导航" });
+    expect(within(navigation).getByRole("link", { name: /模型管理/ })).toHaveAttribute("href", "/providers");
+    expect(await screen.findByRole("button", { name: "添加提供商" })).toBeInTheDocument();
+  });
+
+  it.each([
+    "/platform/overview",
+    "/platform/auth-config",
+    "/platform/audit-logs",
+  ])("redirects an unauthorized platform route %s to the dashboard", async (path) => {
+    getMe.mockResolvedValue({
+      user: { id: "user-1", name: "普通用户" },
+      roles: [],
+      permissions: [],
+      feature_flags: {},
+    });
+
+    renderApp(path);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "从素材出发，组织你的全部创作能力。" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/identity/service-accounts", "身份与访问 / 服务账号"],
+    ["/identity/registration-applications", "身份与访问 / 注册申请"],
+  ])("localizes the identity workspace title for %s", async (path, expected) => {
+    getMe.mockResolvedValue({
+      user: { id: "user-1", name: "身份管理员" },
+      roles: ["ADMIN"],
+      permissions: ["identity.service_account.read", "identity.registration.review"],
+      feature_flags: {},
+    });
+
+    renderApp(path);
+
+    await waitFor(() => expect(document.querySelector(".workspace-title")).toHaveTextContent(expected));
+  });
+
+  it("does not render a placeholder global create action", async () => {
+    renderApp();
+
+    await screen.findByRole("navigation", { name: "主导航" });
+    expect(screen.queryByRole("button", { name: /^新建$/ })).not.toBeInTheDocument();
+  });
 });

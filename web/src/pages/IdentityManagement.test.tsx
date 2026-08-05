@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   create_role: vi.fn(),
   create_service_account: vi.fn(),
   list_current_sessions: vi.fn(),
+  list_permission_definitions: vi.fn(),
   list_registration_applications: vi.fn(),
   list_roles: vi.fn(),
   list_service_accounts: vi.fn(),
@@ -37,7 +38,7 @@ vi.mock("../shared/auth/opaque", () => ({
 import { ToastProvider } from "../components/ToastViewport";
 import { TooltipProvider } from "../components/ui";
 import { i18nReady, setLanguagePreference } from "../i18n";
-import type { RegistrationApplication, Role, ServiceAccount, Session, User } from "../shared/api/generated/identity-client";
+import type { PermissionDefinition, RegistrationApplication, Role, ServiceAccount, Session, User } from "../shared/api/generated/identity-client";
 import { IdentityManagement, type IdentityPermissions } from "./IdentityManagement";
 
 const permissions: IdentityPermissions = {
@@ -103,6 +104,16 @@ const serviceAccount: ServiceAccount = {
   updated_at: "2026-08-03T00:00:00Z",
 };
 
+const permissionDefinition: PermissionDefinition = {
+  id: "permission-1",
+  code: "workflow.run.create",
+  domain: "workflow",
+  resource: "run",
+  action: "create",
+  risk_level: "NORMAL",
+  status: "ACTIVE",
+};
+
 function renderView(path: string) {
   return render(
     <ToastProvider>
@@ -127,6 +138,7 @@ describe("IdentityManagement OPAQUE contract behavior", () => {
     api.list_roles.mockResolvedValue({ total: 0, items: [] });
     api.list_service_accounts.mockResolvedValue({ total: 1, items: [serviceAccount] });
     api.list_current_sessions.mockResolvedValue({ total: 0, items: [] });
+    api.list_permission_definitions.mockResolvedValue({ total: 1, items: [permissionDefinition] });
     opaque.startRegistration.mockResolvedValue({ state: { value: "registration-state" }, registrationRequest: "registration-request" });
     opaque.finishRegistration.mockResolvedValue({ registrationRecord: "registration-record" });
   });
@@ -235,5 +247,19 @@ describe("IdentityManagement OPAQUE contract behavior", () => {
 
     expect(await screen.findByText("Current session")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Revoke session" })).toBeDisabled();
+  });
+
+  it("submits the permission catalog keyword", async () => {
+    renderView("/identity/permissions");
+
+    const search = await screen.findByRole("searchbox", { name: "Search list" });
+    fireEvent.change(search, { target: { value: "workflow.run" } });
+    fireEvent.submit(search.closest("form")!);
+
+    await waitFor(() => expect(api.list_permission_definitions).toHaveBeenLastCalledWith({
+      page_num: 0,
+      page_size: 20,
+      keyword: "workflow.run",
+    }));
   });
 });

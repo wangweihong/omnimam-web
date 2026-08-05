@@ -106,8 +106,6 @@
     "aboutVisualAlt": "OmniMAM 品牌设计理念",
     "help": "帮助",
     "helpOpened": "已触发：help",
-    "globalCreate": "新建",
-    "globalCreateOpened": "已打开全局新建菜单",
     "userMenu": "打开用户菜单",
     "userRoleFallback": "用户",
     "enterFullscreen": "进入全屏工作区",

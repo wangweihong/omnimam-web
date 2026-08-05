@@ -106,8 +106,6 @@
     "aboutVisualAlt": "OmniMAM brand design concept",
     "help": "Help",
     "helpOpened": "Triggered: help",
-    "globalCreate": "Create",
-    "globalCreateOpened": "Global create menu opened",
     "userMenu": "Open user menu",
     "userRoleFallback": "User",
     "enterFullscreen": "Enter fullscreen workspace",

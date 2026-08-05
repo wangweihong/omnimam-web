@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getSystemLLMConfig,
   listProviders,
   listUserModelProviderTypes,
   logoutCurrentSession,
@@ -68,6 +69,27 @@ describe("User Model API", () => {
       "/api/v1/user-model/providers",
       expect.objectContaining({ method: "GET" })
     );
+  });
+
+  it("treats missing per-usage defaults as an empty configuration", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({
+      code: "ERR_DEFAULT_MODEL_MISSING",
+      message: "Current user has not configured a default model for the requested usage."
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getSystemLLMConfig()).resolves.toEqual({ configs: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("preserves unexpected errors while loading default configurations", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({
+      code: "USER_MODEL_UNAVAILABLE",
+      message: "User Model unavailable"
+    }, 503)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getSystemLLMConfig()).rejects.toMatchObject({ status: 503, code: "USER_MODEL_UNAVAILABLE" });
   });
 
   it("updates only writable model fields and maps labels to feature_labels", async () => {

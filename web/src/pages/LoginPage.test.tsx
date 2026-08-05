@@ -137,6 +137,17 @@ describe("LoginPage registration password policy", () => {
     expect(screen.getByText(expected)).toBeInTheDocument();
   });
 
+  it.each([
+    ["zh-CN", "注册", "提交个人账号注册信息，系统将按当前注册策略处理。"],
+    ["en-US", "Register", "Submit your personal account details. The current registration policy determines the next step."]
+  ])("does not assume an approval policy in the %s registration description", async (locale, tabLabel, expected) => {
+    await setLanguagePreference(locale as "zh-CN" | "en-US");
+    renderLoginPage();
+    fireEvent.click(screen.getByRole("tab", { name: tabLabel }));
+
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
   it("prevents a short registration password from being submitted", async () => {
     renderLoginPage();
     fireEvent.click(screen.getByRole("tab", { name: "注册" }));

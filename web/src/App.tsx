@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, ClipboardCheck, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow } from "lucide-react";
+import { Activity, Archive, ArrowLeft, Atom, Bell, Bot, BotMessageSquare, Boxes, CalendarClock, CheckCircle2, CircleHelp, ClipboardCheck, FileCode2, FileSearch, FolderTree, GitBranch, Images, Info, KeyRound, Layers3, LayoutDashboard, ListChecks, LogOut, Maximize2, Menu, Minimize2, MonitorSmartphone, PackageOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Server, Settings2, ShieldCheck, Trash2, Upload, UserRound, UsersRound, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { clearAuthSession, featureEnabled, getMe, hasPermission, isSystemAdmin, isUnauthorized, logoutCurrentSession, readAuthSession, type MeResponse } from "@omnimam/shared";
 import { RealtimeProvider, RealtimeStatusBanner } from "./shared/realtime/realtime-provider";
@@ -61,8 +61,6 @@ interface NavGroup {
 }
 
 type NavEntry = NavLeaf | NavGroup;
-
-const shellPrimaryButtonClass = "h-[42px] gap-[7px] rounded-[14px] bg-[var(--shell-primary-background)] px-4 font-bold text-[var(--shell-primary-foreground)] shadow-none transition-[transform,background-color,box-shadow] duration-[180ms] hover:-translate-y-0.5 hover:bg-[var(--shell-primary-hover-background)] hover:text-[var(--shell-primary-foreground)] hover:shadow-[var(--shadow-shell-primary)] max-[1180px]:size-[42px] max-[1180px]:px-0 max-[920px]:hidden";
 
 interface RouteWorkspaceMeta {
   title: string;
@@ -137,7 +135,7 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/canvases", labelKey: "nav.myCanvases", descriptionKey: "navDescriptions.myCanvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" }
     ]
   },
-  { type: "item", path: "/providers", labelKey: "nav.userModel", descriptionKey: "navDescriptions.userModel", icon: Bot, permission: "provider.manage" }
+  { type: "item", path: "/providers", labelKey: "nav.userModel", descriptionKey: "navDescriptions.userModel", icon: Bot, permission: "MODEL_CONFIG_READ" }
   ,{
     type: "group",
     id: "identity",
@@ -614,10 +612,6 @@ function AuthenticatedApp() {
                 <CircleHelp aria-hidden="true" />
               </IconButton>
               {canReadNotifications ? <NotificationCenterBell canManage={canManageNotifications} /> : null}
-              <Button className={shellPrimaryButtonClass} type="button" onClick={() => toast.info(translate("shell.globalCreateOpened"))}>
-                <Plus aria-hidden="true" />
-                <span className="shell-primary-label">{translate("shell.globalCreate")}</span>
-              </Button>
             </div>
           </header>
         ) : workspaceFullscreen ? (
@@ -664,12 +658,12 @@ function AuthenticatedApp() {
             <Route path="/applications/engines" element={<ApplicationEngines canManageEngines={hasPermission(me, "aiapp.engine_instance.manage")} />} />
             <Route path="/applications/engines/:engineId" element={<ApplicationEngineDetail canManageBindings={hasPermission(me, "aiapp.engine_binding.manage")} canReadCapabilities={hasPermission(me, "aiapp.provider_capability.read")} />} />
             <Route path="/settings" element={<Navigate to="/providers" replace />} />
-            <Route path="/providers" element={<Providers canWrite={hasPermission(me, "provider.manage")} />} />
+            <Route path="/providers" element={hasPermission(me, "MODEL_CONFIG_READ") ? <Providers canWrite={hasPermission(me, "MODEL_CONFIG_WRITE")} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/identity/*" element={<IdentityRoute me={me} permissions={identityPermissions(me)} />} />
-            <Route path="/platform/overview" element={<PlatformOverviewPage />} />
+            <Route path="/platform/overview" element={hasPermission(me, "platform.overview.read") ? <PlatformOverviewPage /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/infrastructure" element={hasNavPermission(me, ["infra.runtime.read", "infra.node.read", "infra.profile.read"]) ? <InfrastructureOverview permissions={infrastructurePermissions} /> : <Navigate to="/dashboard" replace />} />
-            <Route path="/platform/auth-config" element={<PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} />} />
-            <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
+            <Route path="/platform/auth-config" element={hasNavPermission(me, ["platform.auth_config.read", "platform.auth_config.manage"]) ? <PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/platform/audit-logs" element={hasPermission(me, "platform.audit.read") ? <PlatformAuditLogsPage /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio" element={<Navigate to={studioLandingPath(studioPermissions)} replace />} />
             <Route path="/studio/agents" element={studioPermissions.canReadAgents ? <AgentOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/agents/:agentId" element={studioPermissions.canReadAgents ? <AgentDetailPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
@@ -934,7 +928,13 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/identity/")) {
     const segments = pathname.split("/").filter(Boolean);
-    return { title: path("identity.nav.identity", `identity.nav.${segments[1] || "users"}`), layoutMode: "management" };
+    const identityRouteKeys: Record<string, string> = {
+      "service-accounts": "serviceAccounts",
+      "registration-applications": "registrationApplications"
+    };
+    const view = segments[1] || "users";
+    const identityPath = (...keys: string[]) => keys.map((key) => translate(key, undefined, "identity")).join(" / ");
+    return { title: identityPath("nav.identity", `nav.${identityRouteKeys[view] || view}`), layoutMode: "management" };
   }
   if (pathname === "/platform/overview") return { title: path("platform-management.nav.platform", "platform-management.nav.overview"), layoutMode: "management" };
   if (pathname === "/platform/infrastructure") return { title: path("platform-management.nav.platform", "nav.infrastructure"), layoutMode: "management" };

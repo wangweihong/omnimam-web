@@ -278,6 +278,7 @@ describe("Studio domain pages", () => {
     render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${application.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
 
     expect(await screen.findByRole("heading", { level: 1, name: application.name })).toBeInTheDocument();
+    expect(screen.getByText("项目详情与发布").closest("details")).toHaveAttribute("open");
     expect(screen.getByRole("button", { name: "创建 Version" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "创建 Build" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "配置运行环境" })).toBeEnabled();

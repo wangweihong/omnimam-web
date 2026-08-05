@@ -12,7 +12,7 @@
     "loginTitle": "登录 OmniMAM",
     "loginDesc": "使用平台账号进入你的创作工作台。",
     "registerTitle": "创建个人账号",
-    "registerDesc": "提交个人账号注册申请，管理员审批通过后方可访问平台。",
+    "registerDesc": "提交个人账号注册信息，系统将按当前注册策略处理。",
     "loginTab": "登录",
     "registerTab": "注册",
     "identity": "用户名或邮箱",

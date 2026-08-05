@@ -1,4 +1,4 @@
-import { apiClient } from "./client";
+import { ApiError, apiClient } from "./client";
 import { translate } from "../../i18n";
 import { get_current_permissions, get_current_user, logout_current_session, type PermissionProjection, type User as IdentityUser } from "./generated/identity-client";
 import {
@@ -265,10 +265,14 @@ export function getSystemLLMConfig() {
   const usages = ["assistant.default", "quick", "translation"];
   return Promise.allSettled(usages.map((usage) => getDefaultModel({ usage })))
     .then((results) => {
+      const unexpectedError = results.find((result): result is PromiseRejectedResult => (
+        result.status === "rejected"
+        && !(result.reason instanceof ApiError && result.reason.code === "ERR_DEFAULT_MODEL_MISSING")
+      ));
+      if (unexpectedError) throw unexpectedError.reason;
       const configs = results
         .filter((result): result is PromiseFulfilledResult<DefaultModelConfig> => result.status === "fulfilled")
         .map((result) => toLegacySystemLLMConfig(result.value));
-      if (!configs.length) throw new Error("No default model config from User Model");
       return { configs };
     });
 }
