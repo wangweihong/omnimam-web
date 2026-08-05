@@ -114,6 +114,15 @@ describe("AuthenticatedApp primary navigation", () => {
     expect(within(navigation).queryByRole("link", { name: /基础设施/ })).not.toBeInTheDocument();
   });
 
+  it("shows latest and all-project entries in the AppStudio domain navigation", async () => {
+    renderApp("/studio/appstudio");
+
+    const navigation = await screen.findByRole("navigation", { name: "主导航" });
+    expect(within(navigation).getByRole("link", { name: /应用项目/ })).toHaveAttribute("href", "/studio/appstudio");
+    expect(within(navigation).getByRole("link", { name: /全部项目/ })).toHaveAttribute("href", "/studio/appstudio/projects");
+    await waitFor(() => expect(document.querySelector(".workspace-title")).toHaveTextContent("AppStudio / 应用项目"));
+  });
+
   it("shows Infrastructure inside Platform Management", async () => {
     renderApp("/platform/overview");
 

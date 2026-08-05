@@ -481,22 +481,18 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState<20 | 50 | 100>(20);
-  const [keyword, setKeyword] = useState("");
-  const [submittedKeyword, setSubmittedKeyword] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const [suggestionOffset, setSuggestionOffset] = useState(0);
   const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "" } });
-  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined };
+  const listParams = { page_num: 0, page_size: 20 };
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.applications(listParams),
     enabled: permissions.canReadStudioApplications,
     queryFn: async () => unwrapAppStudio(await list_studio_applications(listParams)),
   });
   const applications = applicationQuery.data?.items ?? [];
-  const recentApplications = applications.slice(0, 3);
+  const recentApplications = [...applications]
+    .sort((left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at))
+    .slice(0, 3);
   const suggestionKeys = ["imageTool", "contentDashboard", "reviewWorkspace", "eventWebsite", "dataViewer", "portfolio"];
   const visibleSuggestionKeys = Array.from({ length: 4 }, (_, index) => suggestionKeys[(suggestionOffset + index) % suggestionKeys.length]);
   const quickCreate = useMutation({
@@ -546,18 +542,39 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
       <div className={styles.recentSection}>
         <div className={styles.sectionHeading}>
           <h2>{translate("sections.recent", {}, "appstudio")}</h2>
-          <Button variant="ghost" size="sm" type="button" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>{translate(showAll ? "quickCreate.showRecent" : "quickCreate.showAll", {}, "appstudio")}<ArrowRight /></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/studio/appstudio/projects">{translate("quickCreate.showAll", {}, "appstudio")}<ArrowRight /></Link></Button>
         </div>
-        {!showAll ? applicationQuery.isLoading ? <div className={styles.listState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "appstudio")}</div> : applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} onRetry={() => void applicationQuery.refetch()} /> : recentApplications.length ? (
+        {applicationQuery.isLoading ? <div className={styles.listState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "appstudio")}</div> : applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} onRetry={() => void applicationQuery.refetch()} /> : recentApplications.length ? (
           <div className={`${styles.cardGrid} ${styles.recentGrid}`}>
             {recentApplications.map((application) => <ApplicationProjectCard key={application.id} application={application} onOpen={() => navigate(`/studio/appstudio/${encodeURIComponent(application.id)}`)} />)}
           </div>
-        ) : <ListEmptyState title={translate("empty", {}, "appstudio")} /> : null}
+        ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
       </div>
+    </section>
+  );
+}
 
-      {showAll ? <ListPage
+export function AppStudioProjectsPage({ permissions }: { permissions: StudioDomainPermissions }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<20 | 50 | 100>(20);
+  const [keyword, setKeyword] = useState("");
+  const [submittedKeyword, setSubmittedKeyword] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const listParams = { page_num: page, page_size: pageSize, keyword: submittedKeyword || undefined };
+  const applicationQuery = useQuery({
+    queryKey: queryKeys.appStudio.applications(listParams),
+    enabled: permissions.canReadStudioApplications,
+    queryFn: async () => unwrapAppStudio(await list_studio_applications(listParams)),
+  });
+  const applications = applicationQuery.data?.items ?? [];
+
+  return (
+    <section className={`${styles.root} ${styles.appstudio}`}>
+      <ListPage
         className={styles.cardList}
-        aria-label={translate("sections.recent", {}, "appstudio")}
+        aria-label={translate("sections.all", {}, "appstudio")}
         toolbar={<ListToolbar
           search={<ListSearch value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={() => { setSubmittedKeyword(keyword.trim()); setPage(0); }} placeholder={translate("actions.search")} aria-label={translate("actions.search")} />}
           utilityActions={<Button variant="outline" size="icon" type="button" aria-label={translate("actions.refresh", {}, "appstudio")} title={translate("actions.refresh", {}, "appstudio")} disabled={applicationQuery.isFetching} onClick={() => void applicationQuery.refetch()}><RefreshCw className={applicationQuery.isFetching ? "animate-spin" : ""} /></Button>}
@@ -570,7 +587,7 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
             {applications.map((application) => <ApplicationProjectCard key={application.id} application={application} onOpen={() => navigate(`/studio/appstudio/${encodeURIComponent(application.id)}`)} />)}
           </div>
         ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
-      </ListPage> : null}
+      </ListPage>
       <AppCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}

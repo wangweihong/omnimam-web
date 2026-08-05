@@ -16,6 +16,8 @@
 
   .quickCreateHero {
     display: grid;
+    width: 100%;
+    min-width: 0;
     justify-items: center;
     gap: var(--space-6);
     padding: 48px var(--space-6) var(--space-8);
@@ -23,6 +25,8 @@
 
   .quickCreateHeading {
     display: grid;
+    width: 100%;
+    min-width: 0;
     justify-items: center;
     gap: var(--space-3);
     max-width: 720px;
@@ -55,6 +59,7 @@
     position: relative;
     display: grid;
     width: min(100%, 760px);
+    min-width: 0;
     gap: var(--space-2);
   }
 
@@ -84,6 +89,7 @@
   .suggestionBar {
     display: flex;
     width: min(100%, 920px);
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
@@ -92,6 +98,8 @@
 
   .suggestionActions {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--space-2);
@@ -99,6 +107,7 @@
 
   .recentSection {
     display: grid;
+    min-width: 0;
     gap: var(--space-3);
   }
 
@@ -671,6 +680,7 @@
     }
 
     .suggestionActions {
+      width: 100%;
       flex-wrap: nowrap;
       justify-content: flex-start;
       overflow-x: auto;

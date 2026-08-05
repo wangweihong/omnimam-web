@@ -9,7 +9,7 @@ import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
 import type { StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
 import { TooltipProvider } from "./tooltip";
-import { AgentOverview, AppStudioDetailPage, AppStudioOverview, type StudioDomainPermissions } from "./studio-domains";
+import { AgentOverview, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, type StudioDomainPermissions } from "./studio-domains";
 
 const agentApi = vi.hoisted(() => ({
   listAgents: vi.fn(),
@@ -250,20 +250,30 @@ describe("Studio domain pages", () => {
     expect(agentApi.listAgents).not.toHaveBeenCalled();
   });
 
-  it("fills a quick-create suggestion and expands the full project list", async () => {
+  it("fills a quick-create suggestion and links to the full project list", async () => {
     render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
 
     fireEvent.click(screen.getByRole("button", { name: "开发一个 AI 图片对比工具" }));
     expect(screen.getByPlaceholderText(/描述你想创建的应用/)).toHaveValue("开发一个 AI 图片对比工具");
-    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
-    expect(await screen.findByRole("button", { name: "创建" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "收起全部项目" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("heading", { level: 2, name: "最新项目" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "查看全部" })).toHaveAttribute("href", "/studio/appstudio/projects");
+  });
+
+  it("orders the latest AppStudio projects by update time", async () => {
+    const olderApplication = { ...application, id: "studio-app-old", name: "较早项目", updated_at: "2026-08-01T01:00:00Z" };
+    const latestApplication = { ...application, id: "studio-app-latest", name: "最近更新项目", updated_at: "2026-08-05T01:00:00Z" };
+    appStudioApi.listApplications.mockResolvedValue({ total: 2, items: [olderApplication, latestApplication] });
+    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+
+    const latestCard = await screen.findByRole("button", { name: /最近更新项目/ });
+    const olderCard = screen.getByRole("button", { name: /较早项目/ });
+    expect(latestCard.compareDocumentPosition(olderCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(appStudioApi.listApplications).toHaveBeenCalledWith({ page_num: 0, page_size: 20 });
   });
 
   it("submits the AppStudio keyword and uses the localized create-project title", async () => {
-    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+    render(providers(<MemoryRouter><AppStudioProjectsPage permissions={fullPermissions} /></MemoryRouter>));
 
-    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
     const search = await screen.findByRole("searchbox", { name: "搜索" });
     fireEvent.change(search, { target: { value: "unique" } });
     fireEvent.submit(search.closest("form")!);

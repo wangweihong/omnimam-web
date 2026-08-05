@@ -11,7 +11,7 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { AgentDetailPage, AgentOverview, AgentSessionPage, AppStudioDetailPage, AppStudioOverview, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorBoundary, IconButton, InfrastructureOverview, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type InfrastructurePermissions, type SidebarDomain, type StudioDomainPermissions } from "./components/ui";
+import { AgentDetailPage, AgentOverview, AgentSessionPage, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorBoundary, IconButton, InfrastructureOverview, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type InfrastructurePermissions, type SidebarDomain, type StudioDomainPermissions } from "./components/ui";
 import { useToast } from "./components/ToastViewport";
 import { Dashboard, type DashboardModule } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
@@ -120,7 +120,19 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/task-center/atomic", labelKey: "nav.atomicTasks", descriptionKey: "navDescriptions.atomicTasks", icon: Atom, permission: "task.atomic.operate" }
     ]
   },
-  { type: "item", path: "/studio/appstudio", labelKey: "nav.appstudio", descriptionKey: "navDescriptions.appstudio", icon: FileCode2, permission: "appstudio.application.read" },
+  {
+    type: "group",
+    id: "appstudio",
+    labelKey: "nav.appstudio",
+    descriptionKey: "navDescriptions.appstudio",
+    icon: FileCode2,
+    permission: "appstudio.application.read",
+    basePath: "/studio/appstudio",
+    children: [
+      { type: "item", path: "/studio/appstudio", labelKey: "nav.appstudioOverview", descriptionKey: "navDescriptions.appstudioOverview", icon: LayoutDashboard, permission: "appstudio.application.read" },
+      { type: "item", path: "/studio/appstudio/projects", labelKey: "nav.appstudioProjects", descriptionKey: "navDescriptions.appstudioProjects", icon: Boxes, permission: "appstudio.application.read" }
+    ]
+  },
   { type: "item", path: "/studio/agents", labelKey: "nav.agents", descriptionKey: "navDescriptions.agents", icon: Bot, permission: "agent.read" },
   {
     type: "group",
@@ -669,6 +681,7 @@ function AuthenticatedApp() {
             <Route path="/studio/agents/:agentId" element={studioPermissions.canReadAgents ? <AgentDetailPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/agents/:agentId/sessions/:sessionId" element={studioPermissions.canInvokeAgents ? <AgentSessionPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/appstudio" element={studioPermissions.canReadStudioApplications ? <AppStudioOverview permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/studio/appstudio/projects" element={studioPermissions.canReadStudioApplications ? <AppStudioProjectsPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio/appstudio/:studioApplicationId" element={studioPermissions.canReadStudioApplications ? <AppStudioDetailPage permissions={studioPermissions} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/task-center" element={new URLSearchParams(location.search).has("view") ? (
               <Navigate to={taskCenterLandingPath(me, location.search)} replace />
@@ -898,8 +911,9 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname.startsWith("/studio/agents/")) return { title: path("nav.agents", "shell.details"), layoutMode: "management" };
   if (pathname === "/studio/agents") return { title: translate("nav.agents"), layoutMode: "management" };
-  if (pathname.startsWith("/studio/appstudio/")) return { title: path("nav.appstudio", "shell.details"), layoutMode: "management" };
-  if (pathname === "/studio/appstudio" || pathname === "/studio") return { title: translate("nav.appstudio"), layoutMode: "management" };
+  if (pathname === "/studio/appstudio/projects") return { title: path("nav.appstudio", "nav.appstudioProjects"), layoutMode: "management" };
+  if (pathname.startsWith("/studio/appstudio/")) return { title: path("nav.appstudio", "nav.appstudioProjects", "shell.details"), layoutMode: "management" };
+  if (pathname === "/studio/appstudio" || pathname === "/studio") return { title: path("nav.appstudio", "nav.appstudioOverview"), layoutMode: "management" };
   const taskCenterMatch = pathname.match(/^\/task-center\/(atomic|groups|dags|schedules)(?:\/|$)/);
   if (taskCenterMatch) {
     const labelKey = ({ atomic: "nav.atomicTasks", groups: "nav.taskGroups", dags: "nav.dagGroups", schedules: "nav.schedules" } as const)[taskCenterMatch[1] as "atomic" | "groups" | "dags" | "schedules"];

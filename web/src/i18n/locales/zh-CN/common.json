@@ -45,6 +45,8 @@
     "infrastructure": "基础设施",
     "agents": "智能体",
     "appstudio": "AppStudio",
+    "appstudioOverview": "应用项目",
+    "appstudioProjects": "全部项目",
     "submenu": "{{name}} 子菜单"
   },
   "navDescriptions": {
@@ -77,6 +79,8 @@
     ,"infrastructure": "查看 Runtime、Node 与 RuntimeProfile"
     ,"agents": "管理智能体、Session 与 Runtime"
     ,"appstudio": "管理生成式 Web/BFF 应用、源码、构建与发布"
+    ,"appstudioOverview": "快捷创建并查看最新项目"
+    ,"appstudioProjects": "浏览、搜索和管理全部 AppStudio 项目"
   },
   "shell": {
     "connecting": "正在连接 OmniMAM API...",

@@ -45,6 +45,8 @@
     "infrastructure": "Infrastructure",
     "agents": "Agents",
     "appstudio": "AppStudio",
+    "appstudioOverview": "Application projects",
+    "appstudioProjects": "All projects",
     "submenu": "{{name}} submenu"
   },
   "navDescriptions": {
@@ -77,6 +79,8 @@
     ,"infrastructure": "Review runtimes, nodes, and runtime profiles"
     ,"agents": "Manage Agents, sessions and runtimes"
     ,"appstudio": "Manage generated Web/BFF applications, source, builds and releases"
+    ,"appstudioOverview": "Quick-create and review the latest projects"
+    ,"appstudioProjects": "Browse, search and manage every AppStudio project"
   },
   "shell": {
     "connecting": "Connecting to the OmniMAM API...",
