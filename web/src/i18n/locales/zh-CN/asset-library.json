@@ -108,7 +108,7 @@
   },
   "sourceTypes": { "upload": "上传", "canvas_output": "画布输出", "application_output": "应用输出" },
   "versionSourceTypes": { "upload": "上传", "artifact": "任务制品", "asset_edit": "素材编辑", "asset_conversion": "素材转换", "external_import": "外部导入" },
-  "producerTypes": { "application_run": "应用运行", "canvas_run": "画布运行", "atomic_task": "原子任务" },
+  "producerTypes": { "application_run": "应用运行", "canvas_run": "画布运行", "atomic_task": "原子任务", "studio_build": "Studio 构建" },
   "representationTypes": { "original": "原始内容", "canonical": "标准内容", "thumbnail": "缩略图", "preview": "预览", "playback": "播放文件", "package": "资源包", "manifest": "清单" },
   "storageBackendTypes": { "local": "本地存储", "s3": "亚马逊 S3", "minio": "MinIO", "oss": "阿里云 OSS", "cos": "腾讯云 COS", "azure_blob": "Azure Blob 存储", "unknown": "未知" },
   "storage": {

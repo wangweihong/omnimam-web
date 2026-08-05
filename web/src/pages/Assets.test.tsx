@@ -41,6 +41,22 @@ const artifact: Artifact = {
   updated_at: "2026-07-28T10:40:18Z"
 };
 
+const studioBuildArtifact: Artifact = {
+  ...artifact,
+  id: "artifact-build-1",
+  producer_type: "studio_build",
+  producer_id: "build-1",
+  producer_idempotency_key: "build-1:package:0",
+  producer: {
+    type: "studio_build",
+    id: "build-1",
+    name: "Production bundle",
+    status: "SUCCEEDED"
+  },
+  application_run_id: null,
+  output_key: "package"
+};
+
 const permissions: AssetPermissions = {
   canCreate: false,
   canUpload: false,
@@ -97,6 +113,14 @@ describe("ArtifactsPage", () => {
     expect(api.getArtifact).not.toHaveBeenCalled();
     expect(screen.getByRole("combobox", { name: "Processing" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Registration" })).toBeInTheDocument();
+  });
+
+  it("shows the localized Studio build producer summary", async () => {
+    api.listArtifacts.mockResolvedValue({ total: 1, items: [studioBuildArtifact] });
+    renderArtifactsPage("/assets/artifacts");
+
+    expect(await screen.findByText("Production bundle")).toBeInTheDocument();
+    expect(screen.getByText("Studio build · Succeeded")).toBeInTheDocument();
   });
 });
 

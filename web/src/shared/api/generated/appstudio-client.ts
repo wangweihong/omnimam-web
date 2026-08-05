@@ -125,6 +125,8 @@ export interface StudioApplicationVersionCreateRequest {
 
 export interface StudioBuild {
   id: string;
+  owner_user_id: string;
+  name: string;
   studio_application_id: string;
   source_snapshot_id: string;
   atomic_task_id?: string | null;
@@ -134,6 +136,31 @@ export interface StudioBuild {
   diagnostics_summary?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+}
+
+export interface StudioBuildBatchSummaryRequest {
+  items: StudioBuildBatchSummaryRequestItem[];
+}
+
+export interface StudioBuildBatchSummaryRequestItem {
+  id: string;
+}
+
+export interface StudioBuildProducerProjection {
+  id: string;
+  owner_user_id: string;
+  name: string;
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+}
+
+export interface StudioBuildBatchSummaryItem {
+  id: string;
+  studio_build: StudioBuildProducerProjection | null;
+}
+
+export interface StudioBuildBatchSummaryResponse {
+  total: number;
+  items: StudioBuildBatchSummaryItem[];
 }
 
 export interface BuildRequest {
@@ -496,6 +523,10 @@ export async function list_studio_builds(params: ListStudioBuildsParams, options
 
 export async function create_studio_build(params: CreateStudioBuildParams, body: BuildRequest, options: RequestOptions = {}): Promise<StudioBuild> {
   return apiClient.post<StudioBuild>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/builds", body, { ...options });
+}
+
+export async function batch_get_studio_build_summaries(body: StudioBuildBatchSummaryRequest, options: RequestOptions = {}): Promise<StudioBuildBatchSummaryResponse> {
+  return apiClient.post<StudioBuildBatchSummaryResponse>("/studio-builds/batch-summaries", body, { ...options });
 }
 
 export async function get_studio_build(params: GetStudioBuildParams, options: RequestOptions = {}): Promise<StudioBuild> {

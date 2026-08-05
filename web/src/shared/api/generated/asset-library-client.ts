@@ -150,8 +150,11 @@ export interface ArtifactRegistrationResponse {
   asset_version: AssetVersion;
 }
 
+export const ArtifactProducerTypeValues = ["application_run","canvas_run","atomic_task","studio_build"] as const;
+export type ArtifactProducerType = typeof ArtifactProducerTypeValues[number];
+
 export interface CreateArtifactRequest {
-  producer_type: "application_run" | "canvas_run" | "atomic_task";
+  producer_type: ArtifactProducerType;
   producer_id: string;
   producer_idempotency_key: string;
   atomic_task_id?: string | null;
@@ -181,7 +184,7 @@ export interface CompleteArtifactRequest {
 export interface Artifact {
   id: string;
   owner_user_id: string;
-  producer_type: "application_run" | "canvas_run" | "atomic_task";
+  producer_type: ArtifactProducerType;
   producer_id: string;
   producer?: RelatedResourceSummary | null;
   producer_idempotency_key: string;
@@ -290,7 +293,7 @@ export interface UserAssetSummary {
 }
 
 export interface RelatedResourceSummary {
-  type: "application_run" | "canvas_run" | "atomic_task";
+  type: ArtifactProducerType;
   id: string;
   name: string;
   status: string;
@@ -853,7 +856,7 @@ export interface ListArtifactsParams {
   created_before?: string;
   processing_status?: "created" | "transferring" | "processing" | "ready" | "failed" | "deleted";
   registration_status?: "pending" | "registered" | "failed";
-  producer_type?: "application_run" | "canvas_run" | "atomic_task";
+  producer_type?: ArtifactProducerType;
 }
 
 export interface GetArtifactParams {

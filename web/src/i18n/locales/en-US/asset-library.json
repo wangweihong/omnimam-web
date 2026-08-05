@@ -108,7 +108,7 @@
   },
   "sourceTypes": { "upload": "Upload", "canvas_output": "Canvas output", "application_output": "Application output" },
   "versionSourceTypes": { "upload": "Upload", "artifact": "Task artifact", "asset_edit": "Asset edit", "asset_conversion": "Asset conversion", "external_import": "External import" },
-  "producerTypes": { "application_run": "Application run", "canvas_run": "Canvas run", "atomic_task": "Atomic task" },
+  "producerTypes": { "application_run": "Application run", "canvas_run": "Canvas run", "atomic_task": "Atomic task", "studio_build": "Studio build" },
   "representationTypes": { "original": "Original", "canonical": "Canonical", "thumbnail": "Thumbnail", "preview": "Preview", "playback": "Playback", "package": "Package", "manifest": "Manifest" },
   "storageBackendTypes": { "local": "Local storage", "s3": "Amazon S3", "minio": "MinIO", "oss": "Alibaba Cloud OSS", "cos": "Tencent Cloud COS", "azure_blob": "Azure Blob Storage", "unknown": "Unknown" },
   "storage": {

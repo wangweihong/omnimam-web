@@ -115,6 +115,8 @@ const version = {
 
 const build = {
   id: "build-1",
+  owner_user_id: "user-1",
+  name: "Production bundle",
   studio_application_id: application.id,
   source_snapshot_id: version.source_snapshot_id,
   artifact_id: "artifact-1",
@@ -293,6 +295,14 @@ describe("Studio domain pages", () => {
     expect(await screen.findByRole("button", { name: "创建 Build" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "配置运行环境" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "创建 Release" })).toBeEnabled();
+    expect(screen.getByText(build.name)).toBeInTheDocument();
+    expect(screen.queryByText(build.id)).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "打开访问入口" })).toHaveAttribute("href", "https://app.example.test");
+
+    fireEvent.click(screen.getByRole("button", { name: "创建 Release" }));
+    const releaseDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(releaseDialog).getAllByRole("combobox")[0]);
+    expect(await screen.findByRole("option", { name: build.name })).toBeInTheDocument();
+    expect(screen.queryByText(build.artifact_digest!)).not.toBeInTheDocument();
   });
 });

@@ -33,8 +33,20 @@ export interface CreateRuntimeRequest {
   source_ref?: string;
   mounts?: RuntimeMountInput[];
   configuration_bindings?: RuntimeConfigBindingInput[];
+  endpoint_request?: RuntimeEndpointRequest | null;
+  output_declarations?: RuntimeOutputDeclaration[];
   resource_requirement?: ResourceRequirement;
   timeout_policy?: TimeoutPolicy;
+}
+
+export interface RuntimeEndpointRequest {
+  endpoint_name: string;
+}
+
+export interface RuntimeOutputDeclaration {
+  output_key: string;
+  relative_path: string;
+  media_type: string;
 }
 
 export interface RuntimeMountInput {
@@ -87,10 +99,26 @@ export interface InfraRuntime {
 export interface RuntimeEndpoint {
   id: string;
   runtime_id: string;
+  endpoint_name?: string;
   visibility: "INTERNAL" | "USER_ACCESSIBLE" | "PUBLIC";
   status: "PENDING" | "READY" | "EXPIRED" | "REVOKED";
   display_ref?: string | null;
   expires_at?: string | null;
+}
+
+export interface ResolveEndpointRequest {
+  owner_reference: string;
+  purpose: "AGENT_RUNTIME_ADAPTER";
+  audit_correlation_id: string;
+}
+
+export interface ResolvedEndpoint {
+  endpoint_ref: string;
+  runtime_id: string;
+  protocol: "http" | "https";
+  base_url: string;
+  resolved_at: string;
+  valid_until: string;
 }
 
 export interface InfraNode {
@@ -118,6 +146,16 @@ export interface RuntimeOutput {
   artifact_id?: string | null;
   status: "PENDING" | "COLLECTED" | "FAILED";
   media_type?: string | null;
+  size_bytes?: number | null;
+  content_digest?: string | null;
+  content_ref?: string | null;
+  collected_at?: string | null;
+}
+
+export interface AttachArtifactRequest {
+  artifact_id: string;
+  size_bytes: number;
+  content_digest: string;
 }
 
 export interface RuntimeLogListResponse {
@@ -201,6 +239,10 @@ export interface GetInfraRuntimeEndpointParams {
   runtime_id: string;
 }
 
+export interface ResolveInfraRuntimeEndpointParams {
+  endpoint_id: string;
+}
+
 export interface GetInfraRuntimeLogsParams {
   runtime_id: string;
   page_num?: number;
@@ -225,6 +267,14 @@ export interface ListInfraRuntimeOutputsParams {
   runtime_id: string;
   page_num?: number;
   page_size?: number;
+}
+
+export interface ReadInfraRuntimeOutputContentParams {
+  output_id: string;
+}
+
+export interface AttachInfraRuntimeOutputArtifactParams {
+  output_id: string;
 }
 
 export async function list_infra_runtimes(params: ListInfraRuntimesParams = {}, options: RequestOptions = {}): Promise<RuntimeListResponse> {
@@ -263,6 +313,10 @@ export async function get_infra_runtime_endpoint(params: GetInfraRuntimeEndpoint
   return apiClient.get<RuntimeEndpoint>("/infra/runtimes/" + encodeURIComponent(params.runtime_id) + "/endpoint", { ...options });
 }
 
+export async function resolve_infra_runtime_endpoint(params: ResolveInfraRuntimeEndpointParams, body: ResolveEndpointRequest, options: RequestOptions = {}): Promise<ResolvedEndpoint | ErrorResponse> {
+  return apiClient.post<ResolvedEndpoint | ErrorResponse>("/infra/endpoints/" + encodeURIComponent(params.endpoint_id) + "/resolve", body, { ...options });
+}
+
 export async function get_infra_runtime_logs(params: GetInfraRuntimeLogsParams, options: RequestOptions = {}): Promise<RuntimeLogListResponse> {
   return apiClient.get<RuntimeLogListResponse>("/infra/runtimes/" + encodeURIComponent(params.runtime_id) + "/logs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
 }
@@ -285,4 +339,12 @@ export async function get_infra_runtime_profile(params: GetInfraRuntimeProfilePa
 
 export async function list_infra_runtime_outputs(params: ListInfraRuntimeOutputsParams, options: RequestOptions = {}): Promise<RuntimeOutputListResponse> {
   return apiClient.get<RuntimeOutputListResponse>("/infra/runtimes/" + encodeURIComponent(params.runtime_id) + "/outputs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function read_infra_runtime_output_content(params: ReadInfraRuntimeOutputContentParams, options: RequestOptions = {}): Promise<Blob> {
+  return apiClient.requestBlob("/infra/runtime-outputs/" + encodeURIComponent(params.output_id) + "/content", { ...{ ...options }, method: "GET" });
+}
+
+export async function attach_infra_runtime_output_artifact(params: AttachInfraRuntimeOutputArtifactParams, body: AttachArtifactRequest, options: RequestOptions = {}): Promise<RuntimeOutput | ErrorResponse> {
+  return apiClient.post<RuntimeOutput | ErrorResponse>("/infra/runtime-outputs/" + encodeURIComponent(params.output_id) + "/attach-artifact", body, { ...options });
 }

@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: bb3a0e8ff182c740f8d08e46613a6876a8e2aa86
-tag: spec-v1.17.0
+commit: 5990e6054ec8b79a342ef6e979b6522b855378aa
+tag: spec-v1.17.2
 domains:
   - platform-management
   - identity
@@ -43,3 +43,5 @@ notes:
   - spec-v1.15.3 publishes the standalone Infrastructure status page and status API contracts
   - spec-v1.16.0 internalizes Agent and AppStudio workspaces and moves public source and revision operations to StudioApplication scope
   - spec-v1.17.0 publishes user model gateway integration and renames the model-management domain to user-model
+  - spec-v1.17.1 publishes Agent and StudioBuild Artifact producer contracts
+  - spec-v1.17.2 publishes Hermes endpoint resolution and RuntimeOutput content delivery contracts
