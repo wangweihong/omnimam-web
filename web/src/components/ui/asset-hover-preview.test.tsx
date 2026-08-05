@@ -14,13 +14,13 @@ import {
 
 const api = vi.hoisted(() => ({
   listRepresentations: vi.fn(),
-  getAccessUrl: vi.fn(),
+  readContent: vi.fn(),
 }));
 
 vi.mock("../../shared/api/generated/asset-library-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../shared/api/generated/asset-library-client")>(),
   list_asset_representations: api.listRepresentations,
-  get_asset_representation_access_url: api.getAccessUrl,
+  read_asset_representation_content: api.readContent,
 }));
 
 function asset(overrides: Partial<UserAsset> = {}): UserAsset {
@@ -107,7 +107,7 @@ describe("asset hover preview helpers", () => {
 describe("AssetHoverPreview", () => {
   beforeEach(() => {
     api.listRepresentations.mockReset();
-    api.getAccessUrl.mockReset();
+    api.readContent.mockReset();
   });
 
   afterEach(() => {
@@ -117,20 +117,31 @@ describe("AssetHoverPreview", () => {
 
   it("keeps the thumbnail visible until a static preview resolves", async () => {
     let resolveList!: (value: { total: number; items: AssetRepresentation[] }) => void;
+    const blob = new Blob(["preview"], { type: "image/png" });
     api.listRepresentations.mockReturnValue(new Promise((resolve) => { resolveList = resolve; }));
-    api.getAccessUrl.mockResolvedValue({ representation_id: "preview", access_url: "/preview.png", expires_at: "2026-07-22T00:01:00Z" });
+    api.readContent.mockResolvedValue(blob);
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:hover-preview");
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const view = render(<AssetHoverPreview asset={asset()} open allowControlledPreview thumbnailUrl="/thumb.png" onAspectRatioChange={vi.fn()} />);
 
     expect(view.container.querySelector("img")).toHaveAttribute("src", "/thumb.png");
     resolveList({ total: 1, items: [representation("preview", "preview", { mime_type: "image/png" })] });
-    await waitFor(() => expect(view.container.querySelector("img")).toHaveAttribute("src", "/preview.png"));
+    await waitFor(() => expect(view.container.querySelector("img")).toHaveAttribute("src", "blob:hover-preview"));
+    expect(api.readContent).toHaveBeenCalledWith(
+      { representation_id: "preview", disposition: "inline" },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+
+    view.unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:hover-preview");
   });
 
   it("does not request controlled content without both preview permissions", () => {
     render(<AssetHoverPreview asset={asset()} open allowControlledPreview={false} onAspectRatioChange={vi.fn()} />);
     expect(screen.getByRole("img", { name: /preview unavailable|预览不可用/i })).toBeInTheDocument();
     expect(api.listRepresentations).not.toHaveBeenCalled();
-    expect(api.getAccessUrl).not.toHaveBeenCalled();
+    expect(api.readContent).not.toHaveBeenCalled();
   });
 
   it("shows a type poster when no visual representation exists", async () => {
@@ -138,7 +149,7 @@ describe("AssetHoverPreview", () => {
     const view = render(<AssetHoverPreview asset={asset({ media_type: "text", format: "txt" })} open allowControlledPreview onAspectRatioChange={vi.fn()} />);
     await waitFor(() => expect(api.listRepresentations).toHaveBeenCalled());
     expect(view.container.querySelector(".asset-hover-placeholder")).toBeInTheDocument();
-    expect(api.getAccessUrl).not.toHaveBeenCalled();
+    expect(api.readContent).not.toHaveBeenCalled();
   });
 
   it("aborts an in-flight representation request when the card closes", async () => {

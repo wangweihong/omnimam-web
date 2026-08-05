@@ -39,6 +39,7 @@ import { AssetEditorWorkspace } from "./asset-editor-workspace";
 import { getAssetMarkdownSource } from "./asset-markdown";
 import { AssetMediaViewer } from "./asset-media-viewer";
 import { selectAssetRepresentation, useAssetMediaUrl } from "./asset-browser";
+import { useAssetRepresentationContentUrl } from "./asset-representation-content";
 import { AssetStructureView } from "./asset-structure-view";
 import { useAssetWorkspaceStore } from "./asset-workspace-state";
 import { Button } from "./button";
@@ -109,12 +110,7 @@ export function AssetViewer({
   const downloadRepresentation = markdownSource?.kind === "representation"
     ? markdownSource.representation
     : representation;
-  const access = useQuery({
-    queryKey: ["asset-representations", representation?.id, "access", "inline"],
-    queryFn: async ({ signal }) => unwrap(await get_asset_representation_access_url({ representation_id: representation?.id || "", disposition: "inline" }, { signal })),
-    enabled: !markdownSource && Boolean(representation?.id && canReadContent),
-    staleTime: 5 * 60_000,
-  });
+  const access = useAssetRepresentationContentUrl(representation?.id, !markdownSource && canReadContent);
   const relations = useQuery({
     queryKey: ["assets", assetId, "relations"],
     queryFn: ({ signal }) => list_asset_relations({ asset_id: assetId, page_num: 0, page_size: 100 }, { signal }).then(unwrap),
@@ -288,7 +284,7 @@ export function AssetViewer({
                       />
                     </Suspense>
                   ) : editorOpen ? (
-                    <AssetEditorWorkspace detail={detail} url={access.data?.access_url} onClose={() => setEditorOpen(false)} />
+                    <AssetEditorWorkspace detail={detail} url={access.data} onClose={() => setEditorOpen(false)} />
                   ) : access.isLoading && representation ? (
                     <ViewerMediaState loading title={i18nText("workspace.loadingPreview", {}, "asset-library")} />
                   ) : access.error ? (
@@ -299,12 +295,12 @@ export function AssetViewer({
                   ) : (
                     <AssetMediaViewer
                       detail={detail}
-                      url={access.data?.access_url}
+                      url={access.data}
                       mimeType={representation?.mime_type}
                       onEnterEdit={asset.media_type === "image" || asset.media_type === "video" ? () => setEditorOpen(true) : undefined}
                     />
                   )}
-                  {!markdownSource && !editorOpen && isEditorMediaType(asset.media_type) && (!["image", "video"].includes(asset.media_type) || !access.data?.access_url) ? (
+                  {!markdownSource && !editorOpen && isEditorMediaType(asset.media_type) && (!["image", "video"].includes(asset.media_type) || !access.data) ? (
                     <Button className={`asset-viewer-enter-editor ${asset.media_type === "video" ? "asset-viewer-enter-editor-video" : ""}`} variant="outline" size="sm" type="button" onClick={() => setEditorOpen(true)}>
                       <FilePenLine />{i18nText("workspace.enterEditorMode", {}, "asset-library")}
                     </Button>

@@ -3,12 +3,13 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, ChevronDown, ChevronUp, File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
-import { get_asset_representation_access_url, list_asset_representations } from "../../shared/api/generated/asset-library-client";
+import { list_asset_representations } from "../../shared/api/generated/asset-library-client";
 import { formatDateTime, getActiveLocale, getAssetMediaTypeLabel, getAssetSourceTypeLabel, getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "./checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "./context-menu";
 import { AssetHoverPreview, useHoverCapableDevice, useHoverPreviewDimensions } from "./asset-hover-preview";
+import { useAssetRepresentationContentUrl } from "./asset-representation-content";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 import { calculateAssetColumnCount, getAssetListRowHeight, type AssetSortField, type AssetSortOrder, type AssetViewMode } from "./asset-workspace-state";
 import cardStyles from "./asset-card.module.css";
@@ -549,7 +550,7 @@ function AssetMedia({ asset, url }: { asset: UserAsset; url?: string }) {
 }
 
 export function useAssetMediaUrl(asset: UserAsset, type: "thumbnail" | "preview" | "playback", enabled: boolean) {
-  return useQuery({
+  const representations = useQuery({
     queryKey: ["asset-media-url", asset.current_version_id, type],
     enabled: enabled && Boolean(asset.current_version_id),
     staleTime: 5 * 60_000,
@@ -557,11 +558,10 @@ export function useAssetMediaUrl(asset: UserAsset, type: "thumbnail" | "preview"
       const representations = unwrap(await list_asset_representations({ asset_version_id: asset.current_version_id || "" }, { signal }));
       const candidates = type === "preview" ? ["preview", "thumbnail", "original"] : type === "playback" ? ["playback", "preview"] : ["thumbnail"];
       const representation = candidates.map((candidate) => representations.items.find((item) => item.representation_type === candidate && item.status === "ready")).find(Boolean);
-      if (!representation) return null;
-      const access = unwrap(await get_asset_representation_access_url({ representation_id: representation.id, disposition: "inline" }, { signal }));
-      return access.access_url;
+      return representation?.id;
     }
   });
+  return useAssetRepresentationContentUrl(representations.data, enabled && representations.isSuccess);
 }
 
 function unwrap<T>(value: T | BusinessError): T {

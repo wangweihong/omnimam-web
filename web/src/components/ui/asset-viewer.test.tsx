@@ -43,6 +43,15 @@ vi.mock("./asset-browser", () => ({
   useAssetMediaUrl: () => ({ data: undefined }),
 }));
 
+vi.mock("./asset-representation-content", () => ({
+  useAssetRepresentationContentUrl: (representationId?: string) => ({
+    data: representationId ? "blob:asset-preview" : undefined,
+    error: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock("./asset-media-viewer", () => ({
   AssetMediaViewer: ({ detail, url, onEnterEdit }: { detail: AssetDetail; url?: string; onEnterEdit?: () => void }) => (
     <div>

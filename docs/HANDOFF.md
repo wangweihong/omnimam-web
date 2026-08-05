@@ -2,85 +2,92 @@
 
 ## Current Goal And Status
 
-- Goal: move the AppStudio domain navigation entry for application projects under the "全部项目" entry, and make "应用项目" show the latest projects.
-- Status: complete. Implementation, target automated checks, and desktop/narrow-screen browser verification have passed.
+- Goal: fix protected asset media rendering for uploaded video detail preview, list thumbnails, and image thumbnail hover preview on `http://127.0.0.1:9990`.
+- Status: implemented, tested, built, and deployed as `frontend:codex-media-auth`. Deployed list media is verified; exact pointer-hover visual verification remains a manual spot-check because the in-app browser pointer backend did not produce `:hover` events.
 
 ## Work Completed In This Session
 
-- Read `skills/ssot-product-workflow/SKILL.md` and the relevant navigation/list rules in `web/AGENTS.md`.
-- Confirmed SSOT commit `bb3a0e8ff182c740f8d08e46613a6876a8e2aa86` and tag `spec-v1.17.0` match `SSOT_VERSION`.
-- Located `appstudio` as the owning domain through `ssot/GLOBAL_CONTEXT.md` and `ssot/CONTEXT_MAP.md`.
-- Confirmed S1 section `19.1 AppStudio 首页` requires recent application views and a quick-create entry.
-- Confirmed the existing page mixes the latest three projects and the paginated full list behind an in-page toggle.
-- Converted AppStudio into a domain navigation group with "应用项目" and "全部项目" entries.
-- Kept quick creation on `/studio/appstudio`, renamed the visible section to "最新项目", and ordered its three cards by `updated_at`.
-- Moved the searchable, paginated full project list and create dialog to `/studio/appstudio/projects`.
-- Updated Chinese/English navigation labels, page titles, and direct tests.
-- Browser-verified the desktop application-project page: both domain entries, breadcrumb, quick creation, latest-project heading, latest three projects ordered by `updated_at`, and the "查看全部" link render correctly.
-- Browser-verified the desktop all-projects page controls and complete project list.
-- Found a 390px viewport overflow caused by the no-wrap suggestion row contributing its intrinsic width to the AppStudio grid, then constrained the quick-create and recent-project containers to the available width.
-- Browser-rechecked both routes at 390x844: document and AppStudio root widths stay within the viewport, project cards collapse to one column, and the mobile navigation drawer exposes and highlights the two AppStudio entries correctly.
-- Browser-exercised the all-projects search submission, refresh action, and create-project dialog without creating data.
+- Read the mandatory SSOT workflow, Web implementation rules, released Asset preview/content contract, and browser-control instructions.
+- Confirmed the SSOT pin is valid: commit `bb3a0e8ff182c740f8d08e46613a6876a8e2aa86`, tag `spec-v1.17.0`.
+- Reproduced and isolated the failure for:
+  - Asset ID: `bd649b55-b5ed-42b6-8bc5-ed46d5896d49`
+  - AssetVersion ID: `3c2a422a-8bb5-497a-b4f1-6c97155e6c60`
+  - Original Representation ID: `cc18276c-e4c3-4304-bdf6-bbf4a222d2a3`
+  - Thumbnail Representation ID: `6b96a295-a4c8-4a4f-a103-c91dcaf5b6de`
+- Verified both Representations are `ready`.
+- Verified original metadata: MP4, `video/mp4`, 960x544, 10.04 seconds, 5,171,542 bytes.
+- Verified thumbnail metadata: PNG, 320x181, 84,925 bytes.
+- Confirmed the API access URL points to the protected `/api/v1/asset-representations/{id}/content?disposition=inline` endpoint.
+- Confirmed API-client access succeeds with Authorization, while the native `<video>` request is `401` without Authorization and remains at `readyState=0`; unauthenticated direct content access also returns `401`.
+- Identified the same protected-URL issue in thumbnail rendering through `useAssetMediaUrl`.
+- Identified a supporting API client bug: `requestBlob` and `requestText` do not add the Bearer token handled by `request`.
+- Updated `ApiClient.requestBlob` and `ApiClient.requestText` to attach the stored Bearer token unless the caller already supplied Authorization.
+- Added `useAssetRepresentationContentUrl`, which loads protected representation content through `read_asset_representation_content`, creates a Blob object URL, and revokes it when data changes or the consumer unmounts.
+- Updated asset list thumbnails, the full detail preview, and the existing asset viewer/editor media source to use authenticated Blob object URLs.
+- Kept attachment downloads on the existing access-URL flow; backend authorization and released contracts are unchanged.
+- Added focused coverage for Blob/text Authorization, object URL cleanup, and protected thumbnail loading.
+- Updated `AssetHoverPreview` to load protected representation content through `read_asset_representation_content` instead of assigning an access URL to native media requests.
+- Static image hover previews now use a revocable Blob object URL; GIF and video frame extraction consume the authenticated Blob directly while retaining frame caching and cancellation.
+- Updated hover preview tests to cover Blob loading, thumbnail-to-preview switching, and object URL cleanup.
 
 ## Current In-Progress Work
 
-- None.
-- Last successful action: reran the target tests, Web typecheck, i18n check, and target-file `git diff --check` after browser verification and the responsive CSS fix.
+- No implementation work is in progress.
+- Manual spot-check: hover the first image card on `/assets/library` and confirm the floating preview renders the image without a broken-image state.
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified in this task: `docs/HANDOFF.md`.
-- Modified in this task: `web/src/App.tsx`.
-- Modified in this task: `web/src/App.test.tsx`.
-- Modified in this task: `web/src/components/ui/studio-domains.tsx`.
-- Modified in this task: `web/src/components/ui/studio-domains.module.css`.
-- Modified in this task: `web/src/components/ui/studio-domains.test.tsx`.
-- Modified in this task: `web/src/i18n/locales/zh-CN/common.json`.
-- Modified in this task: `web/src/i18n/locales/en-US/common.json`.
-- Modified in this task: `web/src/i18n/locales/zh-CN/appstudio.json`.
-- Modified in this task: `web/src/i18n/locales/en-US/appstudio.json`.
-- Existing unrelated dirty/generated files left untouched: `web/tsconfig.tsbuildinfo`.
-- Existing unrelated untracked file left untouched: `docs/real-user-test-appstudio-agent-2026-08-05.md`.
-- Added, renamed, or removed in this task: none.
+- Modified: `docs/HANDOFF.md`.
+- Modified: `web/src/shared/api/client.ts`.
+- Added: `web/src/shared/api/client.test.ts`.
+- Added: `web/src/components/ui/asset-representation-content.ts`.
+- Added: `web/src/components/ui/asset-representation-content.test.tsx`.
+- Modified: `web/src/components/ui/asset-browser.tsx`.
+- Modified: `web/src/pages/Assets.tsx`.
+- Modified: `web/src/components/ui/asset-viewer.tsx`.
+- Modified: `web/src/components/ui/asset-viewer.test.tsx`.
+- Modified: `web/src/components/ui/asset-hover-preview.tsx`.
+- Modified: `web/src/components/ui/asset-hover-preview.test.tsx`.
+- Existing unrelated/generated files left untouched: `web/tsconfig.tsbuildinfo`, `docs/real-user-test-appstudio-agent-2026-08-05.md`.
 
 ## Key Architectural Or Design Decisions
 
-- Product meaning will follow the released AppStudio S1/S2; navigation structure and interaction will follow `web/AGENTS.md`.
-- The implementation will be limited to the existing AppStudio navigation and project-list surface, without adding API fields, states, or shared infrastructure.
-- `/studio/appstudio` will retain quick creation and show the three most recently updated projects, ordered client-side by the released `updated_at` field from the current visible result set.
-- `/studio/appstudio/projects` will own the existing search, pagination, refresh, create, and complete project grid.
+- Product behavior and representation contracts will follow the pinned released Asset S1/S2.
+- The fix will remain limited to the asset detail preview/thumbnail path and will not introduce private API fields, states, or fallback contracts.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- API/schema/dependencies/configuration: none.
-- Routes: added Web page route `/studio/appstudio/projects`; existing released API routes are unchanged.
+- No released API/schema/dependency/configuration changes.
+- Web API transport behavior now attaches the existing access token to Blob/text requests consistently with JSON requests.
 
 ## Verification Performed And Remaining Checks
 
-- Passed: SSOT pin/version check.
-- Passed: `npm test -- src/components/ui/studio-domains.test.tsx src/App.test.tsx`, 18/18.
+- Passed: upload blob availability, persisted size/SHA256, AssetVersion readiness, and both Representation generation checks.
+- Passed: representation metadata and browser/network root-cause diagnosis.
+- Passed: `npm test -- src/shared/api/client.test.ts src/components/ui/asset-representation-content.test.tsx src/components/ui/asset-browser.test.ts src/components/ui/asset-viewer.test.tsx src/components/ui/asset-media-viewer.test.tsx src/pages/Assets.test.tsx`, 27/27.
+- Passed: `npm test -- src/components/ui/asset-hover-preview.test.tsx src/components/ui/asset-representation-content.test.tsx src/components/ui/asset-browser.component.test.tsx`, 26/26.
 - Passed: `npm run typecheck`.
-- Passed: `npm run check:i18n`.
-- Passed: target-file `git diff --check`.
-- Passed: desktop browser verification of navigation, breadcrumbs, latest-project ordering, quick creation, search/refresh/create controls, and the full project list.
-- Passed: 390x844 browser verification of both pages, root/document overflow metrics, one-column project cards, and the mobile navigation drawer.
-- Passed: the direct AppStudio test verifies a submitted keyword is sent as the released `keyword` query parameter.
-- Not exercised in the live browser: pagination controls, because the current dataset has 8 items and the page size is 20.
+- Passed: target `git diff --check`.
+- Passed in Docker production build: Web lint, style governance/audit, production build, and list/table contract check.
+- Deployed: rebuilt `frontend:codex-media-auth` and recreated only `omnimam-frontend`; container is running from image `sha256:b83149ac11248b04f84c47611be027d126cc6f42b55a13d4a3207deb6eecce79`.
+- Browser verified after reload: `/assets/library` loads as admin, the image thumbnail is a complete `blob:` image with natural size 320x180, video thumbnails render, and no browser console errors were captured.
+- Verification limitation: in-app browser pointer movement did not produce CSS/DOM `:hover`, so the floating panel itself could not be visually captured after deployment. Component tests cover hover opening and authenticated Blob preview switching.
 
 ## Outstanding Tasks
 
-- None for this task.
+- Manual browser spot-check of the deployed image floating preview.
 
 ## Known Issues And Risks
 
-- The released list API has no explicit sort parameter; the overview will order the fetched visible result set by `updated_at` without changing the API contract.
-- In the live browser, submitting `DeepSeek` did not reduce the returned cards even though the direct component test confirms the Web client sends `keyword: "DeepSeek"`; investigate the deployed/local API keyword behavior separately if needed.
-- Existing unrelated dirty/generated files must remain untouched.
-- Separate existing deployment risk: a fresh database may lack a writable local StorageBackend until server/bootstrap configuration is improved.
+- A fresh database may lack a writable local StorageBackend; the current deployment already has one configured.
+- Native `<img>`, `<video>`, and `<audio>` requests cannot attach the API client's Bearer token; protected representation URLs must not be assigned directly to those elements.
+- Do not weaken backend authorization or append bearer tokens to URLs.
+- Exact deployed floating-panel geometry/visual appearance was not observed because automated pointer movement did not trigger hover; no related test, type, build, or console failure remains.
+- Existing unrelated working-tree changes must not be reverted.
 
 ## Exact Recommended Next Step
 
-Review the completed diff and commit the AppStudio navigation/list split when ready; treat live API keyword filtering as a separate follow-up if product testing requires it.
+Hover the first image card on `/assets/library` and confirm the floating preview renders a complete image without a broken-image state; if it does, no further code change is required.
 
 Next Prompt:
 

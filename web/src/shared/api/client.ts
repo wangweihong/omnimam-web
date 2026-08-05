@@ -85,6 +85,8 @@ export class ApiClient {
   async requestBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
     const url = this.buildURL(path, options.query);
     const headers = new Headers(options.headers);
+    const accessToken = getAccessToken();
+    if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
     const { body, query, ...requestOptions } = options;
     void query;
     const init: RequestInit = { ...requestOptions, headers };
@@ -106,6 +108,8 @@ export class ApiClient {
   async requestText(path: string, options: RequestOptions = {}): Promise<string> {
     const url = this.buildURL(path, options.query);
     const headers = new Headers(options.headers);
+    const accessToken = getAccessToken();
+    if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
     const { body, query, ...requestOptions } = options;
     void query;
     const init: RequestInit = { ...requestOptions, headers };

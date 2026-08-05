@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import type { AssetRepresentation, BusinessError, UserAsset } from "../../shared/api/generated/asset-library-client";
 import {
-  get_asset_representation_access_url,
   list_asset_representations,
+  read_asset_representation_content,
 } from "../../shared/api/generated/asset-library-client";
 import { getLocalizedErrorMessage, translate as i18nText } from "@/i18n";
 
@@ -141,31 +141,41 @@ export function AssetHoverPreview({
 
     const controller = new AbortController();
     let current = true;
+    let objectUrl: string | undefined;
     void (async () => {
       const response = unwrap(await list_asset_representations(
         { asset_version_id: asset.current_version_id || "" },
         { signal: controller.signal },
       ));
+      if (!current || controller.signal.aborted) return;
       const selection = selectHoverRepresentation(asset, response.items);
       if (!selection.representation || selection.kind === "placeholder") return;
 
-      const access = unwrap(await get_asset_representation_access_url(
-        { representation_id: selection.representation.id, disposition: "inline" },
-        { signal: controller.signal },
-      ));
-      if (!current || controller.signal.aborted) return;
-
-      if (selection.kind === "image") {
-        setState({ frames: [], imageUrl: access.access_url });
+      const cacheKey = `${selection.representation.id}:${selection.representation.resource_version}`;
+      const cached = selection.kind === "image" ? undefined : getCachedFrames(cacheKey);
+      if (cached) {
+        setActiveFrame(0);
+        setState({ frames: cached.frames });
+        onAspectRatioChange(cached.aspectRatio);
         return;
       }
 
-      const cacheKey = `${selection.representation.id}:${selection.representation.resource_version}`;
-      const cached = getCachedFrames(cacheKey);
-      const result = cached || (selection.kind === "gif"
-        ? await extractGifFrames(access.access_url, controller.signal)
-        : await extractVideoFrames(access.access_url, controller.signal));
-      if (!cached) setCachedFrames(cacheKey, result);
+      const blob = await read_asset_representation_content(
+        { representation_id: selection.representation.id, disposition: "inline" },
+        { signal: controller.signal },
+      );
+      if (!current || controller.signal.aborted) return;
+
+      if (selection.kind === "image") {
+        objectUrl = URL.createObjectURL(blob);
+        setState({ frames: [], imageUrl: objectUrl });
+        return;
+      }
+
+      const result = selection.kind === "gif"
+        ? await extractGifFrames(blob, controller.signal)
+        : await extractVideoFrames(blob, controller.signal);
+      setCachedFrames(cacheKey, result);
       if (!current || controller.signal.aborted) return;
       setActiveFrame(0);
       setState({ frames: result.frames });
@@ -177,6 +187,7 @@ export function AssetHoverPreview({
     return () => {
       current = false;
       controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [allowControlledPreview, asset, onAspectRatioChange, open]);
 
@@ -215,8 +226,7 @@ export function useHoverPreviewDimensions(aspectRatio: number, open: boolean) {
   return useMemo(() => fitHoverPreviewSize(aspectRatio, viewport.width, viewport.height), [aspectRatio, viewport]);
 }
 
-export async function extractVideoFrames(url: string, signal: AbortSignal, frameCount = ASSET_HOVER_FRAME_COUNT): Promise<AssetPreviewFrames> {
-  const blob = await fetchRepresentationBlob(url, signal);
+export async function extractVideoFrames(blob: Blob, signal: AbortSignal, frameCount = ASSET_HOVER_FRAME_COUNT): Promise<AssetPreviewFrames> {
   const objectUrl = URL.createObjectURL(blob);
   const video = document.createElement("video");
   video.muted = true;
@@ -265,8 +275,7 @@ export async function extractVideoFrames(url: string, signal: AbortSignal, frame
   }
 }
 
-export async function extractGifFrames(url: string, signal: AbortSignal, frameCount = ASSET_HOVER_FRAME_COUNT): Promise<AssetPreviewFrames> {
-  const blob = await fetchRepresentationBlob(url, signal);
+export async function extractGifFrames(blob: Blob, signal: AbortSignal, frameCount = ASSET_HOVER_FRAME_COUNT): Promise<AssetPreviewFrames> {
   throwIfAborted(signal);
   const parsed = parseGIF(await blob.arrayBuffer());
   const decoded = decompressFrames(parsed, true);
@@ -315,12 +324,6 @@ function isImageRepresentation(item: AssetRepresentation) {
 function assetAspectRatio(asset: UserAsset) {
   if (asset.width && asset.height) return asset.width / asset.height;
   return asset.media_type === "video" ? 16 / 9 : 1;
-}
-
-async function fetchRepresentationBlob(url: string, signal: AbortSignal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("asset preview content unavailable");
-  return response.blob();
 }
 
 function waitForVideoEvent(video: HTMLVideoElement, event: "loadedmetadata" | "seeked", signal: AbortSignal) {
