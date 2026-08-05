@@ -43,6 +43,7 @@
     "time": "Time",
     "operator": "Operator",
     "module": "Module",
+    "keyword": "Keyword",
     "action": "Action",
     "resource": "Resource",
     "result": "Result",

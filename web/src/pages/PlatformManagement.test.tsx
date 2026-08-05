@@ -2,18 +2,23 @@ import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../shared/api/client";
 import { ToastProvider } from "../components/ToastViewport";
-import { PlatformAuthConfigPage } from "./PlatformManagement";
+import { TooltipProvider } from "../components/ui/tooltip";
+import { PlatformAuditLogsPage, PlatformAuthConfigPage } from "./PlatformManagement";
 import type { SystemAuthConfig } from "../shared/api/generated/platform-management-client";
 
 const api = vi.hoisted(() => ({
   get_platform_auth_config: vi.fn(),
   replace_platform_auth_config: vi.fn(),
+  list_platform_audit_logs: vi.fn(),
+  get_platform_audit_log: vi.fn(),
 }));
 
 vi.mock("../shared/api/generated/platform-management-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("../shared/api/generated/platform-management-client")>(),
   get_platform_auth_config: api.get_platform_auth_config,
   replace_platform_auth_config: api.replace_platform_auth_config,
+  list_platform_audit_logs: api.list_platform_audit_logs,
+  get_platform_audit_log: api.get_platform_audit_log,
 }));
 
 const initialConfig: SystemAuthConfig = {
@@ -138,5 +143,30 @@ describe("PlatformAuthConfigPage", () => {
       password_policy: { min_length: 13 },
       resource_version: 8,
     });
+  });
+});
+
+describe("PlatformAuditLogsPage", () => {
+  beforeEach(() => {
+    api.list_platform_audit_logs.mockReset();
+    api.get_platform_audit_log.mockReset();
+    api.list_platform_audit_logs.mockResolvedValue({ total: 0, items: [] });
+  });
+
+  it("submits the search text through the SSOT keyword query", async () => {
+    const { getByRole } = render(<ToastProvider><TooltipProvider><PlatformAuditLogsPage /></TooltipProvider></ToastProvider>);
+
+    await waitFor(() => expect(api.list_platform_audit_logs).toHaveBeenCalledTimes(1));
+    api.list_platform_audit_logs.mockClear();
+    const search = getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "request-42" } });
+    fireEvent.submit(search.closest("form")!);
+
+    await waitFor(() => expect(api.list_platform_audit_logs).toHaveBeenCalledWith({
+      page_num: 0,
+      page_size: 20,
+      keyword: "request-42",
+      result: undefined,
+    }));
   });
 });
