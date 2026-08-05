@@ -1,6 +1,8 @@
 {
   "connection": { "healthy": "连接正常", "failed": "连接失败" },
-  "fields": { "authType": "认证类型", "featureLabels": "特征标签", "verifiedCapabilities": "已验证能力" },
+  "fields": { "authType": "认证类型", "featureLabels": "特征标签", "health": "健康状态", "status": "状态", "verifiedCapabilities": "已验证能力" },
+  "actions": { "hideKey": "隐藏 API 密钥", "showKey": "显示 API 密钥" },
+  "states": { "noModels": "该提供商暂无模型。" },
   "validation": { "required": "此项为必填项", "url": "请输入有效的 URL" },
   "defaults": {
     "assistant": { "title": "默认助手模型", "description": "创建新助手时使用的模型，如果助手未设置模型，则使用此模型。" },

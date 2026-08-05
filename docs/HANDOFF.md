@@ -2,85 +2,98 @@
 
 ## Current Goal And Status
 
-- Goal: 分析 `docs/real-user-test-2026-08-05.md` 的 `BUG-001` 至 `BUG-014`，直接修复确认属于 Web 前端的问题，并只验证目标模块。
-- Status: 本轮前端分析、最小修复、目标测试、Web 包类型检查和文档更新均已完成。后端/运行环境责任项保留待后续处理与复测。
-- Scope: 仅读取任务指定的报告、直接引用的 release SSOT、目标 Web 源码及其直接相关测试；未扫描历史版本、归档、生成产物或无关模块。
+- Goal: 参考任务中心的共享列表、CSS Module 和 shadcn 交互模式，迁移用户模型（`Providers`）页面；保持 release SSOT 中的 User Model API、权限、错误码和业务状态不变。
+- Current cleanup: 已完成迁移后无引用的 Provider CSS Module 引用和 Provider 专用废弃 token 清理。
+- Status: Providers 主体 UI 迁移的目标测试已通过，浏览器视觉验证因 in-app browser 未登录而阻塞；真实用户复测中 RBUG-001/RBUG-002/RBUG-004 已通过，当前后端工作转入 RBUG-005 Artifact/Asset Library 身份注册调查。
+- Scope: 只读取 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md` 相关章节、当前 pin/version、目标 `Providers` 源码与直接测试，以及作为实现参照的 `TaskCenter` 页面和共享列表组件。不扫描历史、归档、生成产物或无关模块。
 
 ## Work Completed In This Session
 
-- 已读取并遵循 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md`、根 `AGENTS.md` 和 OmniMAM design system skill。
+- 已读取并遵循 `skills/ssot-product-workflow/SKILL.md`、`web/AGENTS.md`、OmniMAM design system skill 和 browser verification skill。
 - 已确认 `ssot` commit `bb3a0e8ff182c740f8d08e46613a6876a8e2aa86`、tag `spec-v1.17.0` 与 `SSOT_VERSION` 一致。
-- `BUG-001/002`: `/providers` 改用 `MODEL_CONFIG_READ` / `MODEL_CONFIG_WRITE`；默认模型缺失仅在 `ApiError.code === "ERR_DEFAULT_MODEL_MISSING"` 时映射为空配置，其他错误继续抛出。
-- `BUG-003`: 删除只显示成功 toast、没有实际菜单或创建能力的全局“新建”按钮及废弃中英文文案。
-- `BUG-005`: 补充权限目录 keyword 请求测试；结合已有审计日志请求测试，确认前端会提交搜索参数，未修改后端过滤问题。
-- `BUG-006`: 为 `service-accounts`、`registration-applications` 增加 camelCase i18n key 映射，并让 Identity 工作区标题显式使用 `identity` namespace。
-- `BUG-009/011`: 确认 AppStudio 生命周期区已实现 Source、Preview、Version、Build、RuntimeConfig、Release 和 Runtime；将该 `<details>` 默认展开，未伪造后端数据或成功状态。
-- `BUG-013`: 将注册说明改为由当前注册策略决定后续流程，不再固定承诺管理员审批。
-- `BUG-014`: 为平台概览、认证配置和审计日志路由补充与侧栏一致的权限守卫，无权限时重定向 Dashboard。
-- 已在 `docs/real-user-test-2026-08-05.md` 增加逐项归因与处理结果，保留原始真实用户测试现场状态。
-- 已在提交前移除测试报告中的管理员口令明文，仅保留“管理员测试账号”的验证描述。
-- `BUG-004/005/007/008/010/012` 当前证据分别指向 runtime/后端过滤/审计上下文/部署元数据/Agent 任务链路/应用模板数据，不扩大为前端改动。
+- 已定位用户模型入口 `web/src/pages/Providers.tsx`、局部样式 `Providers.module.css`，以及参照实现 `TaskCenter.tsx` / `TaskCenter.module.css`。
+- 已确认这是保持行为等价的前端迁移，不新增或改变接口、字段、错误码、权限码和业务状态。
+- 已将供应商和模型管理迁移到共享 `ListPage`、`ListToolbar`、`ListSearch`、`DataTable`、`ListPagination`。
+- 已将页面内导航迁移到 shadcn line tabs，并将可见原生表单控件和手写新增/编辑/备注弹窗迁移到仓库 shadcn 组件。
+- 已将页面样式收敛到重写后的 `Providers.module.css`，移除旧卡片侧栏、右键菜单和手写弹窗样式。
+- 已新增 `Providers.test.tsx`，覆盖共享供应商/模型表格、供应商行切换、Enter 提交搜索、写权限和新增提供商 Dialog。
+- 已确认 `Providers.module.css` 现存选择器均有引用；清理了 6 个无引用的旧操作控件/备注弹窗 token，并移除 `Providers.tsx` 中已不存在的 `modelHealthIcon` 类名引用。
+- 进入本任务前已有未提交修复：`web/src/shared/api/platform.ts` 将 release SSOT 定义的默认模型缺失数值码 `120600` 和符号码 `ERR_DEFAULT_MODEL_MISSING` 映射为空配置；直接测试已覆盖该行为。
+- 已在真实页面验证 RBUG-001/RBUG-002：Provider 类型可加载 `DeepSeek Official API`，真实 Provider、模型同步/检测和 `assistant.default` 保存通过。
+- 已在真实页面验证 RBUG-004：空 Revision `0` 快照不再成功，页面显示 `source revision is empty`；数据库没有新增空 `READY` 快照。结果已更新到 `docs/real-user-test-appstudio-agent-2026-08-05.md`。
 
 ## Current In-Progress Work
 
-- None for the current frontend task.
-- Last successful action: `npm run typecheck`、受测试类型修正影响的 17 项定向测试和 `git diff --check` 全部通过；已清理由 typecheck 产生的 `tsconfig.tsbuildinfo` 元数据改动。
-- Exact next step: 后端按 `BUG-004/005/007/008/010/012` 的责任项排查并修复，随后按报告原步骤进行浏览器复测。
+- CSS 引用清理及定向验证已完成。
+- Providers 迁移等待 in-app browser 完成登录后进行桌面和窄屏验证；缺陷修复主线已转入服务端 RBUG-005 调查。
+- Last successful action: dev server 已在 `http://localhost:5173` 启动，in-app browser 访问 `/providers` 后重定向到 `/login?next=%2Fproviders`。
+- Exact next step: 用户在已打开的 in-app browser 登录后，验证 `/providers` 的列表、选择、Dialog 和响应式布局。
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Added: `docs/real-user-test-2026-08-05.md`。
-- Modified: `docs/HANDOFF.md`。
-- Modified: `web/src/App.tsx`, `web/src/App.test.tsx`。
-- Modified: `web/src/shared/api/platform.ts`, `web/src/shared/api/platform.test.ts`。
-- Modified: `web/src/components/ui/studio-domains.tsx`, `web/src/components/ui/studio-domains.test.tsx`。
-- Modified: `web/src/pages/IdentityManagement.test.tsx`, `web/src/pages/LoginPage.test.tsx`。
-- Modified: `web/src/i18n/locales/zh-CN/common.json`, `web/src/i18n/locales/en-US/common.json`。
-- Modified: `web/src/i18n/locales/zh-CN/identity.json`, `web/src/i18n/locales/en-US/identity.json`。
+- Modified before this task: `web/src/shared/api/platform.ts`。
+- Modified before this task: `web/src/shared/api/platform.test.ts`。
+- Modified in this task: `docs/HANDOFF.md`。
+- Modified in this task: `web/src/pages/Providers.tsx`。
+- Modified in this task: `web/src/pages/Providers.module.css`。
+- Modified in this cleanup: `web/src/styles/tokens.css`。
+- Added in this task: `web/src/pages/Providers.test.tsx`。
+- Modified in this task: `web/src/i18n/locales/zh-CN/user-model.json`。
+- Modified in this task: `web/src/i18n/locales/en-US/user-model.json`。
+- Generated/dirty before this task: `web/tsconfig.tsbuildinfo`。
+- Added before this task: `docs/real-user-test-appstudio-agent-2026-08-05.md`。
+- Modified in the retest continuation: `docs/real-user-test-appstudio-agent-2026-08-05.md`、`docs/HANDOFF.md`。
 - Renamed/removed: none.
 
 ## Key Architectural Or Design Decisions
 
-- 不新增业务接口、字段、错误码、权限码或状态；只消费 release SSOT 已定义的 User Model 权限和缺省错误语义。
-- 未配置默认模型是合法初始状态，只吞掉明确的 `ERR_DEFAULT_MODEL_MISSING`，不能把网络错误或其他业务错误隐藏为空配置。
-- 原始真实用户测试结果保持为现场证据；代码级修复和目标单元测试不改写为完整浏览器闭环通过。
-- 对 AppStudio 只修复已有控件的可发现性，不模拟后端尚未生成的源码、构建、发布或 Runtime 数据。
+- 本次只做 UI 结构和组件迁移；保留 User Model 的请求与响应处理、权限判断、健康状态、默认模型条件和错误行为。
+- 复用现有 `src/components/ui` 组件和任务中心列表骨架，不新建重复基础组件。
+- 页面级样式继续归 `Providers.module.css` 所有，迁移过程中只减少 Legacy 依赖，不向 Legacy CSS 增加规则。
+- 供应商、模型和默认模型的现有业务操作保持可达；不因视觉迁移删减功能。
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- API/Schema: 无新增或变更。
-- Dependencies: 无变更。
-- Configuration: 无变更。
-- Web 适配变化: User Model 聚合适配器将 `ERR_DEFAULT_MODEL_MISSING` 转为空 `configs`；其他错误行为保持不变。
+- API/Schema: 本任务不计划变更。
+- Dependencies: 本任务不计划变更。
+- Configuration: 本任务不计划变更。
+- Existing adapter change: 默认模型缺失数值码 `120600` 和符号码 `ERR_DEFAULT_MODEL_MISSING` 映射为空 `configs`；其他错误继续抛出。
 
 ## Verification Performed And Remaining Checks
 
-- Passed: 目标测试批次共 41 项，覆盖 App 路由与权限、User Model API、Identity、注册文案和 AppStudio 生命周期区。
-- Passed: Identity namespace 最终修复后单独重跑 `src/App.test.tsx`，10/10 通过。
-- Passed: `npm run typecheck`。
-- Passed: 测试类型兼容调整后重跑 `src/App.test.tsx src/pages/IdentityManagement.test.tsx`，17/17 通过。
-- Passed: `git diff --check`。
-- Remaining: 无当前前端实现检查；完整浏览器闭环需在部署本次 Web 修改且后端责任项具备复测条件后执行。
-- Not performed: 未重新执行 62 项真实浏览器闭环；后端/运行环境问题仍需对应服务修复后复测。
+- Passed before this task: `npm test -- src/shared/api/platform.test.ts`，8/8。
+- Passed before this task: 新前端真实页面复测 ProviderType 加载、DeepSeek Provider 创建/检测、模型同步/检测和 `assistant.default` 保存。
+- Passed: RBUG-004 live retest; empty revision shows an error rather than success, and the database snapshot count remains unchanged.
+- Passed: `npx tsc -b --pretty`。
+- Passed: `npx stylelint src/pages/Providers.module.css`。
+- Passed: 目标文件 `git diff --check`。
+- Passed: `npm test -- src/pages/Providers.test.tsx`，4/4。
+- Passed: `npm test -- src/shared/api/platform.test.ts -t "User Model API"`，7/7（1 个非目标测试 skipped）。
+- Passed: `npm test -- src/App.test.tsx -t "uses released User Model permissions"`，1/1（9 个非目标测试 skipped）。
+- Passed: 最终目标文件 `git diff --check`。
+- Passed after CSS cleanup: `npx stylelint src/pages/Providers.module.css src/styles/tokens.css`。
+- Passed after CSS cleanup: `npm run check:semantic-tokens`。
+- Passed after CSS cleanup: `npm test -- src/pages/Providers.test.tsx`，4/4。
+- Passed after CSS cleanup: `npm test -- tests/style-ownership.test.ts -t "Providers"`，1/1（13 个非目标测试 skipped）。
+- Passed after CSS cleanup: CSS Module 定义/引用差集为空，废弃 token 与 `modelHealthIcon` 引用搜索为空，`npx tsc -b --pretty` 和 `git diff --check` 通过。
+- Remaining: 登录后的浏览器桌面/窄屏验证。
 
 ## Outstanding Tasks
 
-- 后端修复 `BUG-004/005/007/008/010/012` 后，从报告中的相同页面和输入复测。
-- 在有 Provider 与默认模型配置的环境复测 `BUG-001/002` 的真实 DeepSeek 调用。
-- 复测 AppStudio Source、Build、Preview、Release、Runtime 完整链路，确认默认展开之外的后端能力。
-- 明确运行环境注册策略；若为审批模式，验证服务端不会在审批前签发有效会话。
-- 用无平台权限普通用户浏览器复测 `BUG-014` 的三个直达 URL 均重定向 Dashboard。
+- 运行浏览器桌面/窄屏视觉与交互验证。
+- 登录 in-app browser 后完成桌面和窄屏验证并刷新 handoff。
+- 配合服务端继续 RBUG-005 Build Artifact/Asset Library 身份注册修复及后续页面复测。
 
 ## Known Issues And Risks
 
-- 本轮只做目标模块自动化验证；浏览器中的运行数据、权限缓存或服务端版本若未更新，不能据此宣称现场问题全部消失。
-- AppStudio 生命周期入口现在默认可见，但真实源码、Build、Preview、Release、Runtime 仍依赖后端数据和任务能力。
-- 审计主体 `ANONYMOUS`、平台元数据 `unknown`、搜索不生效、Agent Invocation 不可用及模板来源校验失败均未由前端掩盖。
-- `BUG-013` 只修复策略不匹配的固定文案；审批模式下的授权安全仍必须由后端策略验证。
+- 当前工作树包含进入本任务前的 User Model API 修复、测试报告和生成缓存；不得覆盖或回退。
+- `Providers.tsx` 当前体积较大，迁移必须避免把等价 UI 调整扩大为业务重构。
+- 本地运行数据包含真实 Provider 配置；浏览器验证不得暴露或写入 API key。
+- in-app browser 当前没有登录态，访问 `/providers` 会重定向到 `/login?next=%2Fproviders`；不得伪造或复用凭据绕过登录。
 
 ## Exact Recommended Next Step
 
-按 `BUG-004/005/007/008/010/012` 的后端责任项逐一修复服务，再使用 `docs/real-user-test-2026-08-05.md` 的原步骤复测；部署本次 Web 修改后补做 `BUG-001/002/006/009/011/013/014` 的浏览器闭环，不重复已通过的前端目标测试。
+在已打开的 in-app browser 完成登录，然后验证 `/providers` 桌面和窄屏布局及核心交互；不要提交或显示 API key。
 
 Next Prompt:
 

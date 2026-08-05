@@ -1,6 +1,8 @@
 {
   "connection": { "healthy": "Connection healthy", "failed": "Connection failed" },
-  "fields": { "authType": "Authentication type", "featureLabels": "Feature labels", "verifiedCapabilities": "Verified capabilities" },
+  "fields": { "authType": "Authentication type", "featureLabels": "Feature labels", "health": "Health", "status": "Status", "verifiedCapabilities": "Verified capabilities" },
+  "actions": { "hideKey": "Hide API key", "showKey": "Show API key" },
+  "states": { "noModels": "This provider has no models." },
   "validation": { "required": "This field is required", "url": "Enter a valid URL" },
   "defaults": {
     "assistant": { "title": "Default assistant model", "description": "Used for new assistants and whenever an assistant has no model configured." },

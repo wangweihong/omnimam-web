@@ -328,13 +328,7 @@
   --radius-notification-pill: 999px;
   --radius-notification-unread-indicator: 0 var(--radius-xs) var(--radius-xs) 0;
 
-  /* User Model capability and action roles. */
-  --provider-control-border-hover: #c7cdd7;
-  --provider-danger-control-border: rgba(180, 35, 24, 0.18);
-  --provider-danger-control-border-hover: rgba(180, 35, 24, 0.36);
-  --provider-danger-control-background: #fff7f6;
-  --provider-danger-control-background-hover: #fee4e2;
-  --provider-remark-dialog-radius: 16px;
+  /* User Model capability roles. */
   --provider-model-vision-border: #b8c4d9;
   --provider-model-vision-background: #f4f7fb;
   --provider-model-vision-foreground: #35516f;

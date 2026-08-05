@@ -28,7 +28,6 @@ import {
   CircleHelp,
   Eye,
   EyeOff,
-  Filter,
   Globe2,
   Languages,
   ListFilter,
@@ -37,12 +36,9 @@ import {
   Plus,
   RefreshCw,
   Save,
-  SlidersHorizontal,
   Sparkles,
-  StickyNote,
   Trash2,
   Wrench,
-  X,
   Zap
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -53,13 +49,36 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
-import { EmptyState } from "../components/ui/empty-state";
-import { Card } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "../components/ui/dialog";
+import { IconButton } from "../components/ui/icon-button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { ListSearchField, ListToolbar } from "../components/ui/list";
-import { Panel } from "../components/ui/panel";
+import {
+  DataTable,
+  ListEmptyState,
+  ListPage,
+  ListPagination,
+  ListSearch,
+  ListToolbar,
+  type DataTableColumn,
+  type PaginationState,
+  type RowAction
+} from "../components/ui/list-system";
+import { Panel, PanelHeader, PanelMeta, PanelTitle } from "../components/ui/panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Textarea } from "../components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 
 import { translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -118,12 +137,6 @@ interface AddModelDraft {
   group_name: string;
 }
 
-type ProviderContextMenuState = {
-  provider: Provider;
-  x: number;
-  y: number;
-};
-
 type ProviderRemarkState = {
   provider: Provider;
   value: string;
@@ -162,6 +175,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const [configs, setConfigs] = useState<SystemLLMConfig[]>([]);
   const [selectedProvider, setSelectedProvider] = useState("");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [providerPage, setProviderPage] = useState(0);
+  const [providerPageSize, setProviderPageSize] = useState<PaginationState["pageSize"]>(20);
+  const [modelPage, setModelPage] = useState(0);
+  const [modelPageSize, setModelPageSize] = useState<PaginationState["pageSize"]>(20);
   const [showKey, setShowKey] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [draft, setDraft] = useState<ProviderDraft>({
@@ -182,14 +200,20 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const [modelDraft, setModelDraft] = useState<ModelDraft | null>(null);
   const [deleteModelTarget, setDeleteModelTarget] = useState<ProviderModel | null>(null);
   const [busy, setBusy] = useState("");
+  const [loading, setLoading] = useState(false);
   const [pageError, setPageError] = useState<unknown>(null);
-  const [contextMenu, setContextMenu] = useState<ProviderContextMenuState | null>(null);
   const [remarkState, setRemarkState] = useState<ProviderRemarkState | null>(null);
   const [providerEditState, setProviderEditState] = useState<ProviderEditState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Provider | null>(null);
 
   const selected = useMemo(() => providers.find((provider) => provider.id === selectedProvider), [providers, selectedProvider]);
   const providerModels = models[selectedProvider] || [];
+  const modelPageCount = Math.max(1, Math.ceil(providerModels.length / modelPageSize));
+  const currentModelPage = Math.min(modelPage, modelPageCount - 1);
+  const visibleProviderModels = providerModels.slice(
+    currentModelPage * modelPageSize,
+    currentModelPage * modelPageSize + modelPageSize
+  );
   const providerByID = useMemo(() => Object.fromEntries(providers.map((provider) => [provider.id, provider])), [providers]);
   const canTestProvider = Boolean(selected && draft.base_url.trim() && apiKey.trim());
   const availableModels = useMemo(
@@ -204,6 +228,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
   async function load() {
     setPageError(null);
+    setLoading(true);
     try {
       const [providerResp, configResp, providerTypeResp] = await Promise.all([
         listProviders(),
@@ -220,7 +245,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       // );
       //setModels(Object.fromEntries(entries));
     } catch (err) {
-      setPageError(err);``
+      setPageError(err);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -235,6 +262,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
   useEffect(() => {
     if (!selectedProvider) return;
+    setModelPage(0);
     let cancelled = false;
     listProviderModels(selectedProvider)
       .then((resp) => {
@@ -260,10 +288,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   }, [selected]);
 
   const filteredProviders = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
+    const keyword = appliedSearch.trim().toLowerCase();
     if (!keyword) return providers;
     return providers.filter((provider) => `${provider.name} ${provider.type} ${provider.base_url}`.toLowerCase().includes(keyword));
-  }, [providers, search]);
+  }, [appliedSearch, providers]);
+  const providerPageCount = Math.max(1, Math.ceil(filteredProviders.length / providerPageSize));
+  const currentProviderPage = Math.min(providerPage, providerPageCount - 1);
+  const visibleProviders = filteredProviders.slice(
+    currentProviderPage * providerPageSize,
+    currentProviderPage * providerPageSize + providerPageSize
+  );
 
   function providerNameExists(name: string, exceptID = "") {
     const normalized = name.trim().toLowerCase();
@@ -523,21 +557,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     }
   }
 
-  function openProviderContextMenu(event: React.MouseEvent, provider: Provider) {
-    event.preventDefault();
-    const menuWidth = 180;
-    const menuHeight = 150;
-    const x = Math.min(event.clientX, window.innerWidth - menuWidth - 12);
-    const y = Math.min(event.clientY, window.innerHeight - menuHeight - 12);
-    setSelectedProvider(provider.id);
-    setContextMenu({ provider, x: Math.max(12, x), y: Math.max(12, y) });
-  }
-
   async function deleteProviderAction(provider: Provider) {
     setBusy("delete-provider");
     try {
       await deleteProvider(provider.id);
-      setContextMenu(null);
       setDeleteTarget(null);
       setRemarkState((current) => (current?.provider.id === provider.id ? null : current));
       if (selectedProvider === provider.id) {
@@ -553,7 +576,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   }
 
   function openRemarkDialog(provider: Provider) {
-    setContextMenu(null);
     setRemarkState({
       provider,
       value: String((provider.config as Record<string, unknown>)?.remark || "")
@@ -561,7 +583,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   }
 
   function openEditProvider(provider: Provider) {
-    setContextMenu(null);
     setSection("services");
     setSelectedProvider(provider.id);
     setProviderEditState({
@@ -573,7 +594,6 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   }
 
   function openDeleteProviderDialog(provider: Provider) {
-    setContextMenu(null);
     setDeleteTarget(provider);
   }
 
@@ -606,240 +626,318 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     }
   }
 
-  const headerActions = useMemo(() => (
-    <button className="button" type="button" onClick={() => void load()}>
-      <RefreshCw size={16} />{i18nText("auto.825f7d8a17e7", {}, "user-model")}</button>
-  ), []);
+  const providerColumns: DataTableColumn<Provider>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.d959a4255cef", {}, "user-model"),
+      width: "minmax(220px, 1.6fr)",
+      render: (provider) => (
+        <strong className={cn(styles.providerName, selectedProvider === provider.id && styles.providerNameSelected)}>
+          {provider.name}
+        </strong>
+      )
+    },
+    {
+      id: "type",
+      header: i18nText("auto.3164bb6eb05f", {}, "user-model"),
+      width: "minmax(180px, 1fr)",
+      render: (provider) => providerTypes.find((item) => item.id === provider.type)?.display_name || provider.type
+    },
+    {
+      id: "endpoint",
+      header: i18nText("auto.965c2669173e", {}, "user-model"),
+      width: "minmax(260px, 1.8fr)",
+      render: (provider) => <span className={styles.endpointCell}>{provider.base_url || "-"}</span>
+    },
+    {
+      id: "status",
+      header: i18nText("fields.status", {}, "user-model"),
+      width: "minmax(120px, .7fr)",
+      render: (provider) => <StatusBadge value={provider.enabled ? "enabled" : "disabled"} />
+    }
+  ];
+
+  function providerRowActions(provider: Provider): RowAction<Provider>[] {
+    if (!canWrite) return [];
+    return [
+      { id: "edit", label: i18nText("auto.92bf3d8dead0", {}, "user-model"), onSelect: openEditProvider },
+      { id: "remark", label: i18nText("auto.3ab3119a5841", {}, "user-model"), onSelect: openRemarkDialog },
+      { id: "delete", label: i18nText("auto.65ccbdec5cdf", {}, "user-model"), variant: "danger", disabled: busy === "delete-provider", onSelect: openDeleteProviderDialog }
+    ];
+  }
+
+  const modelColumns: DataTableColumn<ProviderModel>[] = [
+    {
+      id: "name",
+      header: i18nText("auto.103deedee6bf", {}, "user-model"),
+      width: "minmax(220px, 1.5fr)",
+      render: (model) => <strong>{model.name || model.model}</strong>
+    },
+    {
+      id: "model",
+      header: i18nText("auto.1b8652cf497a", {}, "user-model"),
+      width: "minmax(210px, 1.35fr)",
+      render: (model) => <span className={styles.modelIdentifier}>{model.model}</span>
+    },
+    {
+      id: "group",
+      header: i18nText("auto.7fe38732a8a4", {}, "user-model"),
+      width: "minmax(150px, .9fr)",
+      render: (model) => model.group_name || i18nText("auto.edc6f39b341c", {}, "user-model")
+    },
+    {
+      id: "capabilities",
+      header: i18nText("fields.featureLabels", {}, "user-model"),
+      width: "minmax(180px, 1fr)",
+      render: (model) => <ModelTypeIcons types={[...new Set([...(model.model_types || []), ...(model.capabilities || [])])]} />
+    },
+    {
+      id: "health",
+      header: i18nText("fields.health", {}, "user-model"),
+      width: "minmax(120px, .75fr)",
+      render: (model) => <span className={styles.healthCell}><ModelHealthIcon model={model} />{modelHealthLabel(model)}</span>
+    }
+  ];
+
+  function modelRowActions(model: ProviderModel): RowAction<ProviderModel>[] {
+    if (!canWrite) return [];
+    return [
+      {
+        id: "check",
+        label: i18nText("auto.fdbb1cb69126", {}, "user-model"),
+        disabled: busy === `check-model-${model.id}`,
+        onSelect: (item) => void checkModelHealth(item)
+      },
+      { id: "edit", label: i18nText("auto.52c58a221c90", {}, "user-model"), onSelect: openModelEditor },
+      {
+        id: "delete",
+        label: i18nText("auto.d3ae4fca1475", {}, "user-model"),
+        variant: "danger",
+        disabled: busy === "delete-model",
+        onSelect: setDeleteModelTarget
+      }
+    ];
+  }
 
   return (
-    <section className={styles.root} onClick={() => setContextMenu(null)}>
-      <PageHeader
-        title={i18nText("auto.a0995fc3200c", {}, "user-model")}
-        actions={headerActions}
-      />
+    <section className={styles.root}>
+      <PageHeader title={i18nText("auto.a0995fc3200c", {}, "user-model")} />
       <ApiErrorView error={pageError} />
-      <div className={styles.layout}>
-        <Panel as="aside" className={styles.navigation}>
-          <button className={cn(styles.navigationButton, section === "services" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("services")}>
-            <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "user-model")}</button>
-          <button className={cn(styles.navigationButton, section === "defaults" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("defaults")}>
-            <Box size={18} />{i18nText("auto.595971a4b12c", {}, "user-model")}</button>
-        </Panel>
+      <Tabs value={section} onValueChange={(value) => setSection(value as "services" | "defaults")}>
+        <TabsList variant="line" aria-label={i18nText("auto.a0995fc3200c", {}, "user-model")}>
+          <TabsTrigger value="services"><Bot />{i18nText("auto.d025764e41c6", {}, "user-model")}</TabsTrigger>
+          <TabsTrigger value="defaults"><Box />{i18nText("auto.595971a4b12c", {}, "user-model")}</TabsTrigger>
+        </TabsList>
 
-        {section === "services" ? (
-          <>
-            <Panel className={styles.listPanel}>
-              <ListToolbar className={styles.providerToolbar} controlsClassName={styles.toolbarControls}>
-                <ListSearchField
-                  className={styles.providerSearch}
-                  inputClassName={cn("h-9 rounded-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0", styles.providerSearchInput)}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={i18nText("auto.f233a3964993", {}, "user-model")}
-                />
-                <Filter size={16} />
-              </ListToolbar>
-              <div className={styles.providerList}>
-                {/* 每个云提供商渲染成一个button */}
-                {filteredProviders.map((provider) => (
-                  <Card
-                    className={cn(
-                      "gap-0 overflow-hidden rounded-lg border bg-card py-0 text-base ring-0",
-                      selectedProvider === provider.id ? "border-primary" : "border-border",
-                      styles.providerCard
-                    )}
-                    key={provider.id}
+        <TabsContent value="services" className={styles.tabContent}>
+          <ListPage
+            aria-label={i18nText("auto.d025764e41c6", {}, "user-model")}
+            toolbar={(
+              <ListToolbar
+                search={(
+                  <ListSearch
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    onSearch={() => {
+                      setAppliedSearch(search);
+                      setProviderPage(0);
+                    }}
+                    placeholder={i18nText("auto.f233a3964993", {}, "user-model")}
+                    aria-label={i18nText("auto.f233a3964993", {}, "user-model")}
+                  />
+                )}
+                utilityActions={(
+                  <IconButton
+                    size="table"
+                    label={i18nText("auto.825f7d8a17e7", {}, "user-model")}
+                    disabled={loading}
+                    onClick={() => void load()}
                   >
-                    <button
-                      className={styles.providerCardButton}
-                      onClick={() => setSelectedProvider(provider.id)}
-                      onContextMenu={(event) => openProviderContextMenu(event, provider)}
-                      type="button"
-                    >
-                      <span>
-                        <strong>{provider.name}</strong>
-                      </span>
-                      {provider.enabled ? <StatusBadge className="shrink-0" value="enabled" label="ON" /> : null}
-                    </button>
-                  </Card>
-                ))}
-              </div>
-              {canWrite ? (
-                <button
-                  className={cn("button primary", styles.addButton)}
-                  type="button"
-                  onClick={() => {
-                    setAddProviderError(null);
-                    setAddProviderOpen(true);
-                  }}
-                >
-                  <Plus size={16} />{i18nText("auto.a76024c1657a", {}, "user-model")}</button>
-              ) : null}
-              {contextMenu ? (
-                <div className={styles.contextMenu} style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
-                  <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} />{i18nText("auto.92bf3d8dead0", {}, "user-model")}</button>
-                  <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} />{i18nText("auto.3ab3119a5841", {}, "user-model")}</button>
-                  <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "user-model")}</button>
-                </div>
-              ) : null}
-            </Panel>
+                    <RefreshCw className={loading ? "animate-spin" : ""} />
+                  </IconButton>
+                )}
+                primaryActions={canWrite ? (
+                  <Button type="button" onClick={() => { setAddProviderError(null); setAddProviderOpen(true); }}>
+                    <Plus />{i18nText("auto.a76024c1657a", {}, "user-model")}
+                  </Button>
+                ) : undefined}
+              />
+            )}
+            pagination={(
+              <ListPagination
+                pagination={{ page: currentProviderPage, pageSize: providerPageSize, total: filteredProviders.length }}
+                itemCount={visibleProviders.length}
+                onPageChange={setProviderPage}
+                onPageSizeChange={(pageSize) => { setProviderPageSize(pageSize); setProviderPage(0); }}
+              />
+            )}
+          >
+            <DataTable
+              aria-label={i18nText("auto.d025764e41c6", {}, "user-model")}
+              rows={visibleProviders}
+              columns={providerColumns}
+              getRowId={(provider) => provider.id}
+              getRowLabel={(provider) => provider.name}
+              rowActions={canWrite ? providerRowActions : undefined}
+              onRowClick={(provider) => setSelectedProvider(provider.id)}
+              loading={loading && providers.length === 0}
+              busy={loading}
+              emptyState={<ListEmptyState title={i18nText("auto.1124eb5f4c93", {}, "user-model")} />}
+              minWidth={900}
+            />
+          </ListPage>
 
-            <Panel className={styles.detailPanel}>
-              {selected ? (
-                <>
-                  <div className={styles.detailHead}>
-                    <div>
-                      <h2>{selected.name}</h2>
-                    </div>
-                    <button
-                      className={cn(styles.toggle, draft.enabled && styles.toggleOn)}
-                      type="button"
-                      disabled={!canWrite}
-                      onClick={() => setDraft((current) => ({ ...current, enabled: !current.enabled }))}
-                    >
-                      {draft.enabled ? "ON" : ""}
-                    </button>
+          {selected ? (
+            <div className={styles.detailWorkspace}>
+              <Panel className={styles.providerSettings}>
+                <PanelHeader>
+                  <div>
+                    <PanelTitle>{selected.name}</PanelTitle>
+                    <PanelMeta>{providerTypes.find((item) => item.id === selected.type)?.display_name || selected.type}</PanelMeta>
                   </div>
-
-                  <div className="settings-form legacy-native-controls">
-                    <label>
-                      <span>{i18nText("auto.98d0c31562f4", {}, "user-model")}</span>
-                      <div className={styles.inlineInput}>
-                        <input
-                          type={showKey ? "text" : "password"}
-                          value={apiKey}
-                          disabled={!canWrite}
-                          placeholder="API key"
-                          onChange={(event) => setApiKey(event.target.value)}
-                        />
-                        <button className="icon-button button" type="button" onClick={() => setShowKey((value) => !value)}>
-                          {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                        <button className="button" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>{i18nText("auto.f533ae6595de", {}, "user-model")}</button>
-                      </div>
-                      <small>{i18nText("auto.92d078f94117", {}, "user-model")}</small>
-                    </label>
-                    <label>
-                      <span>{i18nText("auto.965c2669173e", {}, "user-model")}</span>
-                      <input
-                        value={draft.base_url}
+                  <Switch
+                    checked={draft.enabled}
+                    disabled={!canWrite}
+                    aria-label={i18nText("fields.status", {}, "user-model")}
+                    onCheckedChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
+                  />
+                </PanelHeader>
+                <div className={styles.providerForm}>
+                  <div className={styles.field}>
+                    <Label htmlFor="user-model-api-key">{i18nText("auto.98d0c31562f4", {}, "user-model")}</Label>
+                    <div className={styles.inlineInput}>
+                      <Input
+                        id="user-model-api-key"
+                        type={showKey ? "text" : "password"}
+                        value={apiKey}
                         disabled={!canWrite}
-                        placeholder="https://api.example.com"
-                        onChange={(event) => setDraft((current) => ({ ...current, base_url: event.target.value }))}
+                        placeholder="API key"
+                        onChange={(event) => setApiKey(event.target.value)}
                       />
-                      <small>{i18nText("auto.af83ecb772ce", {}, "user-model")}{previewChatEndpoint(draft.base_url)}</small>
-                    </label>
-                    <div className="form-actions">
-                      <button className="button primary" type="button" disabled={!canWrite || busy === "save-provider"} onClick={() => void saveProvider()}>
-                        <Save size={16} />{i18nText("auto.467e7fc7e687", {}, "user-model")}</button>
+                      <IconButton
+                        label={showKey ? i18nText("actions.hideKey", {}, "user-model") : i18nText("actions.showKey", {}, "user-model")}
+                        onClick={() => setShowKey((value) => !value)}
+                      >
+                        {showKey ? <EyeOff /> : <Eye />}
+                      </IconButton>
                     </div>
+                    <small>{i18nText("auto.92d078f94117", {}, "user-model")}</small>
                   </div>
+                  <div className={styles.field}>
+                    <Label htmlFor="user-model-api-url">{i18nText("auto.965c2669173e", {}, "user-model")}</Label>
+                    <Input
+                      id="user-model-api-url"
+                      value={draft.base_url}
+                      disabled={!canWrite}
+                      placeholder="https://api.example.com"
+                      onChange={(event) => setDraft((current) => ({ ...current, base_url: event.target.value }))}
+                    />
+                    <small>{i18nText("auto.af83ecb772ce", {}, "user-model")}{previewChatEndpoint(draft.base_url)}</small>
+                  </div>
+                  <div className={styles.providerActions}>
+                    <Button variant="outline" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>
+                      <RefreshCw />{i18nText("auto.f533ae6595de", {}, "user-model")}
+                    </Button>
+                    <Button type="button" disabled={!canWrite || busy === "save-provider"} onClick={() => void saveProvider()}>
+                      <Save />{i18nText("auto.467e7fc7e687", {}, "user-model")}
+                    </Button>
+                  </div>
+                </div>
+              </Panel>
 
-                  <div className={styles.modelHead}>
-                    <h2>{i18nText("auto.2c9e007deb50", {}, "user-model")}<span className="tag">{providerModels.length}</span></h2>
-                    <div className={styles.modelHeadActions}>
-                      <button className="button" type="button" disabled={!canWrite || busy === "sync-models"} onClick={() => void syncModels()}>
-                        <RefreshCw size={16} />{i18nText("auto.6364367e8486", {}, "user-model")}</button>
-                      {canWrite ? (
-                        <button
-                          className="button primary"
-                          type="button"
-                          disabled={busy === "add-model"}
-                          onClick={() => {
-                            setAddModelError(null);
-                            setAddModelDraft({ model: "", name: "", group_name: "" });
-                            setAddModelOpen(true);
-                          }}
-                        >
-                          <Plus size={16} />{i18nText("auto.3c70361b71f4", {}, "user-model")}</button>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className={styles.modelList}>
-                    {providerModels.map((model) => (
-                      <Card className={cn("flex-row gap-2.5 overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5 text-base ring-0", styles.modelCard)} key={model.id}>
-                        <span>
-                          <strong>
-                            <ModelHealthIcon model={model} />
-                            {model.name || model.model}
-                          </strong>
-                          <small>{model.model} · {model.group_name || i18nText("auto.edc6f39b341c", {}, "user-model")}</small>
-                          <span className={styles.capabilityList}>
-                            <ModelTypeIcons types={model.model_types || []} />
-                            <ModelTypeIcons types={model.capabilities || []} />
-                          </span>
-                        </span>
-                        <span className={styles.modelRowActions}>
-                          <button
-                            className="icon-button button"
-                            type="button"
-                            disabled={!canWrite || busy === `check-model-${model.id}`}
-                            onClick={() => void checkModelHealth(model)}
-                            title={i18nText("auto.fdbb1cb69126", {}, "user-model")}
-                          >
-                            <RefreshCw size={16} />
-                          </button>
-                          <button className="icon-button button" type="button" disabled={!canWrite} onClick={() => openModelEditor(model)} title={i18nText("auto.52c58a221c90", {}, "user-model")}>
-                            <Pencil size={16} />
-                          </button>
-                          <button
-                            className={cn("icon-button button", styles.modelDeleteButton)}
-                            type="button"
-                            disabled={!canWrite || busy === "delete-model"}
-                            onClick={() => setDeleteModelTarget(model)}
-                            title={i18nText("auto.d3ae4fca1475", {}, "user-model")}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </span>
-                      </Card>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <EmptyState>{i18nText("auto.1124eb5f4c93", {}, "user-model")}</EmptyState>
-              )}
-            </Panel>
-          </>
-        ) : (
-          <Panel className={styles.defaultPanel}>
-            <div className={styles.defaultModelList}>
-              {defaultPurposes.map((item) => {
-                const Icon = item.icon;
-                const current = configs.find((config) => config.purpose === item.purpose);
-                return (
-                  <Card className={cn("grid gap-3.5 rounded-lg border border-border bg-card p-4.5 text-base ring-0", styles.defaultModelCard)} key={item.purpose}>
+              <ListPage
+                className={styles.modelListPage}
+                aria-label={i18nText("auto.2c9e007deb50", {}, "user-model")}
+                toolbar={(
+                  <ListToolbar
+                    utilityActions={(
+                      <IconButton
+                        size="table"
+                        label={i18nText("auto.6364367e8486", {}, "user-model")}
+                        disabled={!canWrite || busy === "sync-models"}
+                        onClick={() => void syncModels()}
+                      >
+                        <RefreshCw className={busy === "sync-models" ? "animate-spin" : ""} />
+                      </IconButton>
+                    )}
+                    primaryActions={canWrite ? (
+                      <Button
+                        type="button"
+                        disabled={busy === "add-model"}
+                        onClick={() => {
+                          setAddModelError(null);
+                          setAddModelDraft({ model: "", name: "", group_name: "" });
+                          setAddModelOpen(true);
+                        }}
+                      >
+                        <Plus />{i18nText("auto.3c70361b71f4", {}, "user-model")}
+                      </Button>
+                    ) : undefined}
+                  />
+                )}
+                pagination={(
+                  <ListPagination
+                    pagination={{ page: currentModelPage, pageSize: modelPageSize, total: providerModels.length }}
+                    itemCount={visibleProviderModels.length}
+                    onPageChange={setModelPage}
+                    onPageSizeChange={(pageSize) => { setModelPageSize(pageSize); setModelPage(0); }}
+                  />
+                )}
+              >
+                <DataTable
+                  aria-label={i18nText("auto.2c9e007deb50", {}, "user-model")}
+                  rows={visibleProviderModels}
+                  columns={modelColumns}
+                  getRowId={(model) => model.id}
+                  getRowLabel={(model) => model.name || model.model}
+                  rowActions={canWrite ? modelRowActions : undefined}
+                  emptyState={<ListEmptyState title={i18nText("states.noModels", {}, "user-model")} />}
+                  minWidth={940}
+                />
+              </ListPage>
+            </div>
+          ) : <ListEmptyState className={styles.providerSelectionEmpty} title={i18nText("auto.1124eb5f4c93", {}, "user-model")} />}
+        </TabsContent>
+
+        <TabsContent value="defaults" className={styles.tabContent}>
+          <div className={styles.defaultModelList}>
+            {defaultPurposes.map((item) => {
+              const Icon = item.icon;
+              const current = configs.find((config) => config.purpose === item.purpose);
+              return (
+                <Card className={styles.defaultModelCard} key={item.purpose}>
+                  <CardHeader>
                     <div className={styles.defaultModelTitle}>
-                      <Icon size={18} />
+                      <Icon />
                       <div>
-                        <strong>{i18nText(item.titleKey, {}, "user-model")}</strong>
-                        <small>{i18nText(item.descriptionKey, {}, "user-model")}</small>
+                        <CardTitle>{i18nText(item.titleKey, {}, "user-model")}</CardTitle>
+                        <CardDescription>{i18nText(item.descriptionKey, {}, "user-model")}</CardDescription>
                       </div>
                     </div>
-                    <div className={styles.defaultModelControl}>
-                      <select
-                        value={current?.model_id || ""}
-                        disabled={!canWrite || busy === item.purpose}
-                        onChange={(event) => void selectDefaultModel(item.purpose, event.target.value)}
-                      >
-                        <option value="">{i18nText("auto.66153c6e4449", {}, "user-model")}</option>
+                  </CardHeader>
+                  <CardContent>
+                    <Select
+                      value={current?.model_id || "none"}
+                      disabled={!canWrite || busy === item.purpose}
+                      onValueChange={(modelID) => modelID !== "none" && void selectDefaultModel(item.purpose, modelID)}
+                    >
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{i18nText("auto.66153c6e4449", {}, "user-model")}</SelectItem>
                         {availableModels.map((model) => (
-                          <option key={model.id} value={model.id}>
+                          <SelectItem key={model.id} value={model.id}>
                             {(model.name || model.model)} | {providerByID[model.provider_id]?.name || model.provider_id}
-                          </option>
+                          </SelectItem>
                         ))}
-                      </select>
-                      <button className="icon-button button" type="button" title={i18nText("auto.23a3a837fb2a", {}, "user-model")}>
-                        <SlidersHorizontal size={16} />
-                      </button>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          </Panel>
-        )}
-      </div>
+                      </SelectContent>
+                    </Select>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </TabsContent>
+      </Tabs>
       {addProviderOpen ? (
         <AddProviderModal
           busy={busy === "add-provider"}
@@ -901,19 +999,22 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         />
       ) : null}
       {remarkState ? (
-        <div className={styles.remarkBackdrop}>
-          <div className={styles.remarkDialog} onClick={(event) => event.stopPropagation()}>
-            <h3>{i18nText("auto.150815ae2406", {}, "user-model")}{remarkState.provider.name}</h3>
-            <textarea
-              className={styles.remarkTextarea}
+        <Dialog open onOpenChange={(open) => !open && busy !== "save-provider" && setRemarkState(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{i18nText("auto.150815ae2406", {}, "user-model")}{remarkState.provider.name}</DialogTitle>
+            </DialogHeader>
+            <Textarea
               placeholder={i18nText("auto.2c755f06d7b4", {}, "user-model")}
               value={remarkState.value}
+              disabled={!canWrite || busy === "save-provider"}
               onChange={(event) => setRemarkState((current) => (current ? { ...current, value: event.target.value } : current))}
             />
-            <div className={styles.remarkActions}>
-              <button className="button" type="button" onClick={() => setRemarkState(null)}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
-              <button
-                className="button primary"
+            <DialogFooter>
+              <Button variant="outline" type="button" disabled={busy === "save-provider"} onClick={() => setRemarkState(null)}>
+                {i18nText("auto.87e6464dbb35", {}, "user-model")}
+              </Button>
+              <Button
                 type="button"
                 disabled={!canWrite || busy === "save-provider"}
                 onClick={async () => {
@@ -935,10 +1036,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   }
                 }}
               >
-                <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "user-model")}</button>
-            </div>
-          </div>
-        </div>
+                <Save />{i18nText("auto.6caca6f92ed7", {}, "user-model")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {deleteTarget ? (
         <ConfirmDialog
@@ -989,10 +1091,16 @@ function ModelTypeIcons({ types }: { types: string[] }) {
       {types.map((type) => {
         const option = modelTypeOptions.find((item) => item.key === type);
         const Icon = option?.icon || Sparkles;
+        const label = option ? i18nText(option.labelKey, {}, "user-model") : type;
         return (
-          <span className={styles.modelTypeIcon} data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "user-model") : type} key={type}>
-            <Icon size={14} />
-          </span>
+          <Tooltip key={type}>
+            <TooltipTrigger asChild>
+              <span className={styles.modelTypeIcon} data-model-type={type} tabIndex={0} aria-label={label}>
+                <Icon size={14} />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
         );
       })}
     </span>
@@ -1002,13 +1110,26 @@ function ModelTypeIcons({ types }: { types: string[] }) {
 function ModelHealthIcon({ model }: { model: ProviderModel }) {
   const status = model.health_status || "unknown";
   const reason = model.health_reason || (status === "healthy" ? i18nText("auto.9181db657143", {}, "user-model") : i18nText("auto.9bc4dcc4d724", {}, "user-model"));
+  let icon: React.ReactNode;
   if (status === "healthy") {
-    return <span title={reason}><CircleCheck className={cn(styles.modelHealthIcon, styles.healthHealthy)} size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "user-model")} /></span>;
+    icon = <CircleCheck className={styles.healthHealthy} size={15} aria-hidden="true" />;
+  } else if (status === "unhealthy") {
+    icon = <CircleAlert className={styles.healthUnhealthy} size={15} aria-hidden="true" />;
+  } else {
+    icon = <CircleHelp className={styles.healthUnknown} size={15} aria-hidden="true" />;
   }
-  if (status === "unhealthy") {
-    return <span title={reason}><CircleAlert className={cn(styles.modelHealthIcon, styles.healthUnhealthy)} size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "user-model")} /></span>;
-  }
-  return <span title={reason}><CircleHelp className={cn(styles.modelHealthIcon, styles.healthUnknown)} size={15} aria-label={i18nText("auto.af55d33df726", {}, "user-model")} /></span>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild><span className={styles.healthIcon} tabIndex={0} aria-label={reason}>{icon}</span></TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function modelHealthLabel(model: ProviderModel) {
+  if (model.health_status === "healthy") return i18nText("auto.7f23b05f665d", {}, "user-model");
+  if (model.health_status === "unhealthy") return i18nText("auto.6f64769eab8a", {}, "user-model");
+  return i18nText("auto.af55d33df726", {}, "user-model");
 }
 
 function AddProviderModal({
@@ -1051,23 +1172,21 @@ function AddProviderModal({
   }
 
   return (
-    <div className="asset-modal-backdrop" role="presentation">
-      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={form.handleSubmit(onSubmit)}>
-        <div className="dialog-head">
-          <div>
-            <h3>{i18nText("auto.210c6fa959d0", {}, "user-model")}</h3>
-            <small>{i18nText("auto.f3e775c5852c", {}, "user-model")}</small>
-          </div>
-          <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className={styles.providerAddAvatar}>P</div>
-        <div className="settings-form">
-          <div>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className={styles.providerAddDialog}>
+        <form className={styles.dialogForm} onSubmit={form.handleSubmit(onSubmit)}>
+          <DialogHeader>
+            <DialogTitle>{i18nText("auto.210c6fa959d0", {}, "user-model")}</DialogTitle>
+            <DialogDescription>{i18nText("auto.f3e775c5852c", {}, "user-model")}</DialogDescription>
+          </DialogHeader>
+          <div className={styles.providerAddAvatar}>P</div>
+          <div className={styles.formFields}>
+            <div className={styles.field}>
             <Label htmlFor="user-model-provider-name">{i18nText("auto.45566d126805", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Input id="user-model-provider-name" placeholder={i18nText("auto.bdc9a19f411a", {}, "user-model")} aria-invalid={Boolean(form.formState.errors.name)} {...form.register("name")} />
             {form.formState.errors.name ? <small className="field-error">{form.formState.errors.name.message}</small> : null}
           </div>
-          <div>
+          <div className={styles.field}>
             <Label>{i18nText("auto.6bd20b2c2f6c", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Select value={form.watch("provider_type")} onValueChange={selectProviderType}>
               <SelectTrigger className="w-full" aria-invalid={Boolean(form.formState.errors.provider_type)}><SelectValue /></SelectTrigger>
@@ -1075,12 +1194,12 @@ function AddProviderModal({
             </Select>
             {form.formState.errors.provider_type ? <small className="field-error">{form.formState.errors.provider_type.message}</small> : null}
           </div>
-          <div>
+          <div className={styles.field}>
             <Label htmlFor="user-model-provider-url">{i18nText("auto.965c2669173e", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Input id="user-model-provider-url" placeholder="https://api.example.com" aria-invalid={Boolean(form.formState.errors.api_base_url)} {...form.register("api_base_url")} />
             {form.formState.errors.api_base_url ? <small className="field-error">{form.formState.errors.api_base_url.message}</small> : null}
           </div>
-          <div>
+          <div className={styles.field}>
             <Label>{i18nText("fields.authType", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Select value={form.watch("auth_type")} onValueChange={(value) => form.setValue("auth_type", value, { shouldValidate: true })}>
               <SelectTrigger className="w-full" aria-invalid={Boolean(form.formState.errors.auth_type)}><SelectValue /></SelectTrigger>
@@ -1088,19 +1207,21 @@ function AddProviderModal({
             </Select>
             {form.formState.errors.auth_type ? <small className="field-error">{form.formState.errors.auth_type.message}</small> : null}
           </div>
-          <div>
+          <div className={styles.field}>
             <Label htmlFor="user-model-provider-key">{i18nText("auto.98d0c31562f4", {}, "user-model")}</Label>
             <Input id="user-model-provider-key" type="password" {...form.register("api_key_ref")} />
           </div>
-        </div>
-        <ApiErrorView error={error} />
-        <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
-          <button className="button primary" type="submit" disabled={busy || providerTypes.length === 0}>
-            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "user-model")}</button>
-        </div>
-      </form>
-    </div>
+          </div>
+          <ApiErrorView error={error} />
+          <DialogFooter>
+            <Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</Button>
+            <Button type="submit" disabled={busy || providerTypes.length === 0}>
+              <Plus />{i18nText("auto.afb22b6b1679", {}, "user-model")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1122,43 +1243,38 @@ function ProviderEditModal({
   onSave: () => void;
 }) {
   return (
-    <div className="asset-modal-backdrop" role="presentation">
-      <div className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <div className="dialog-head">
-          <div>
-            <h3>{i18nText("auto.acfbb7a7bfd4", {}, "user-model")}</h3>
-            <small>{state.provider.id}</small>
-          </div>
-          <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className="settings-form legacy-native-controls">
-          <label>
-            <span>{i18nText("auto.d959a4255cef", {}, "user-model")}</span>
-            <input
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className={styles.providerAddDialog}>
+        <DialogHeader>
+          <DialogTitle>{i18nText("auto.acfbb7a7bfd4", {}, "user-model")}</DialogTitle>
+        </DialogHeader>
+        <div className={styles.formFields}>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-provider-edit-name">{i18nText("auto.d959a4255cef", {}, "user-model")}</Label>
+            <Input
+              id="user-model-provider-edit-name"
               value={state.name}
               disabled={!canWrite || busy}
               onChange={(event) => onChange({ ...state, name: event.target.value, error: null })}
             />
-          </label>
-          <label>
-            <span>{i18nText("auto.3164bb6eb05f", {}, "user-model")}</span>
-            <select
-              value={state.type}
-              disabled={!canWrite || busy}
-              onChange={(event) => onChange({ ...state, type: event.target.value, error: null })}
-            >
-              {providerTypes.map((type) => <option key={type.id} value={type.id}>{type.display_name}</option>)}
-            </select>
-          </label>
+          </div>
+          <div className={styles.field}>
+            <Label>{i18nText("auto.3164bb6eb05f", {}, "user-model")}</Label>
+            <Select value={state.type} disabled={!canWrite || busy} onValueChange={(type) => onChange({ ...state, type, error: null })}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>{providerTypes.map((type) => <SelectItem key={type.id} value={type.id}>{type.display_name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
         </div>
         <ApiErrorView error={state.error} />
-        <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
-          <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "user-model")}</button>
-        </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</Button>
+          <Button type="button" disabled={!canWrite || busy} onClick={onSave}>
+            <Save />{i18nText("auto.6caca6f92ed7", {}, "user-model")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1182,53 +1298,56 @@ function AddModelModal({
   onChange: (draft: AddModelDraft) => void;
 }) {
   return (
-    <div className="asset-modal-backdrop" role="presentation">
-      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
-        <div className="dialog-head">
-          <div>
-            <h3>{i18nText("auto.3c70361b71f4", {}, "user-model")}</h3>
-            <small>{providerName}</small>
-          </div>
-          <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className="settings-form legacy-native-controls">
-          <label>
-            <span>{i18nText("auto.1b8652cf497a", {}, "user-model")}</span>
-            <input
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className={styles.providerAddDialog}>
+        <form className={styles.dialogForm} onSubmit={onSubmit}>
+          <DialogHeader>
+            <DialogTitle>{i18nText("auto.3c70361b71f4", {}, "user-model")}</DialogTitle>
+            <DialogDescription>{providerName}</DialogDescription>
+          </DialogHeader>
+          <div className={styles.formFields}>
+            <div className={styles.field}>
+            <Label htmlFor="user-model-add-model-id">{i18nText("auto.1b8652cf497a", {}, "user-model")}</Label>
+            <Input
+              id="user-model-add-model-id"
               value={draft.model}
               disabled={!canWrite || busy}
               required
               placeholder="deepseek-chat"
               onChange={(event) => onChange({ ...draft, model: event.target.value })}
             />
-          </label>
-          <label>
-            <span>{i18nText("auto.103deedee6bf", {}, "user-model")}</span>
-            <input
+          </div>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-add-model-name">{i18nText("auto.103deedee6bf", {}, "user-model")}</Label>
+            <Input
+              id="user-model-add-model-name"
               value={draft.name}
               disabled={!canWrite || busy}
               placeholder={i18nText("auto.a49fa0ce9d0f", {}, "user-model")}
               onChange={(event) => onChange({ ...draft, name: event.target.value })}
             />
-          </label>
-          <label>
-            <span>{i18nText("auto.7fe38732a8a4", {}, "user-model")}</span>
-            <input
+          </div>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-add-model-group">{i18nText("auto.7fe38732a8a4", {}, "user-model")}</Label>
+            <Input
+              id="user-model-add-model-group"
               value={draft.group_name}
               disabled={!canWrite || busy}
               placeholder={i18nText("auto.a49fa0ce9d0f", {}, "user-model")}
               onChange={(event) => onChange({ ...draft, group_name: event.target.value })}
             />
-          </label>
-        </div>
-        <ApiErrorView error={error} />
-        <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
-          <button className="button primary" type="submit" disabled={!canWrite || busy}>
-            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "user-model")}</button>
-        </div>
-      </form>
-    </div>
+          </div>
+          </div>
+          <ApiErrorView error={error} />
+          <DialogFooter>
+            <Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</Button>
+            <Button type="submit" disabled={!canWrite || busy}>
+              <Plus />{i18nText("auto.afb22b6b1679", {}, "user-model")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1258,70 +1377,65 @@ function ModelEditModal({
   }
 
   return (
-    <div className="asset-modal-backdrop" role="presentation">
-      <div className="settings-dialog wide" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <div className="dialog-head">
-          <div>
-            <h3>{i18nText("auto.52c58a221c90", {}, "user-model")}</h3>
-            <small>{model.model}</small>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent variant="panel">
+        <DialogHeader>
+          <DialogTitle>{i18nText("auto.52c58a221c90", {}, "user-model")}</DialogTitle>
+          <DialogDescription>{model.model}</DialogDescription>
+        </DialogHeader>
+        <div className={styles.modelEditGrid}>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-edit-model-id">{i18nText("auto.1b8652cf497a", {}, "user-model")}</Label>
+            <Input id="user-model-edit-model-id" value={model.model} disabled />
           </div>
-          <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className="settings-form legacy-native-controls two-column">
-          <label>
-            <span>{i18nText("auto.1b8652cf497a", {}, "user-model")}</span>
-            <input value={model.model} disabled />
-          </label>
-          <label>
-            <span>{i18nText("auto.103deedee6bf", {}, "user-model")}</span>
-            <input value={draft.name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
-          </label>
-          <label>
-            <span>{i18nText("auto.7fe38732a8a4", {}, "user-model")}</span>
-            <input value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
-          </label>
-          <div className={cn("span-two", styles.typePicker)}>
-            <span>{i18nText("fields.featureLabels", {}, "user-model")}</span>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-edit-model-name">{i18nText("auto.103deedee6bf", {}, "user-model")}</Label>
+            <Input id="user-model-edit-model-name" value={draft.name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
+          </div>
+          <div className={styles.field}>
+            <Label htmlFor="user-model-edit-model-group">{i18nText("auto.7fe38732a8a4", {}, "user-model")}</Label>
+            <Input id="user-model-edit-model-group" value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
+          </div>
+          <div className={cn(styles.field, styles.fieldFull, styles.typePicker)}>
+            <Label>{i18nText("fields.featureLabels", {}, "user-model")}</Label>
             <div>
               {modelTypeOptions.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button
+                  <Button
                     className={draft.model_types.includes(item.key) ? styles.typeSelected : undefined}
                     data-model-type={item.key}
+                    data-selected={draft.model_types.includes(item.key)}
                     disabled={!canWrite}
                     key={item.key}
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => toggleModelType(item.key)}
                   >
                     <Icon size={15} /> {i18nText(item.labelKey, {}, "user-model")}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </div>
-          <div className={cn("span-two", styles.typePicker)}>
-            <span>{i18nText("fields.verifiedCapabilities", {}, "user-model")}</span>
+          <div className={cn(styles.field, styles.fieldFull, styles.typePicker)}>
+            <Label>{i18nText("fields.verifiedCapabilities", {}, "user-model")}</Label>
             <ModelTypeIcons types={model.capabilities || []} />
           </div>
-          <label>
-            <span>{i18nText("auto.6d8c2dfb5ad0", {}, "user-model")}</span>
-            <button
-              className={cn(styles.toggle, styles.modelStreamToggle, draft.supports_stream && styles.toggleOn)}
-              disabled
-              type="button"
-            >
-              {draft.supports_stream ? "ON" : ""}
-            </button>
-          </label>
+          <div className={styles.switchField}>
+            <Label htmlFor="user-model-stream-support">{i18nText("auto.6d8c2dfb5ad0", {}, "user-model")}</Label>
+            <Switch id="user-model-stream-support" checked={draft.supports_stream} disabled />
+          </div>
         </div>
-        <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
-          <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} />{i18nText("auto.3eb8a650c3f1", {}, "user-model")}</button>
-        </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</Button>
+          <Button type="button" disabled={!canWrite || busy} onClick={onSave}>
+            <Save />{i18nText("auto.3eb8a650c3f1", {}, "user-model")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -71,16 +71,19 @@ describe("User Model API", () => {
     );
   });
 
-  it("treats missing per-usage defaults as an empty configuration", async () => {
+  it.each([120600, "ERR_DEFAULT_MODEL_MISSING"])(
+    "treats missing per-usage defaults (%s) as an empty configuration",
+    async (code) => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({
-      code: "ERR_DEFAULT_MODEL_MISSING",
+      code,
       message: "Current user has not configured a default model for the requested usage."
     })));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getSystemLLMConfig()).resolves.toEqual({ configs: [] });
     expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
+    }
+  );
 
   it("preserves unexpected errors while loading default configurations", async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({

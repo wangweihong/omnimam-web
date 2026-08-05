@@ -4,360 +4,100 @@
     font-family: var(--font-ui);
   }
 
-  .layout {
+  .tabContent {
     display: grid;
-    grid-template-columns: 190px minmax(260px, 320px) minmax(0, 1fr);
+    gap: var(--space-4);
+    min-width: 0;
+    padding-top: var(--space-2);
+  }
+
+  .detailWorkspace {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
     gap: var(--space-4);
     align-items: start;
   }
 
-  .navigation {
+  .providerSettings {
+    min-width: 0;
+  }
+
+  .providerForm,
+  .formFields,
+  .dialogForm {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .providerForm {
+    padding: var(--space-4);
+  }
+
+  .field {
     display: grid;
     gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .navigationButton {
-    min-height: 42px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-primary);
-    text-align: left;
-  }
-
-  .navigationButtonSelected {
-    border-color: var(--border-default);
-    background: var(--surface-hover);
-  }
-
-  .listPanel,
-  .detailPanel,
-  .defaultPanel {
-    min-height: 560px;
-  }
-
-  .listPanel {
-    height: min(640px, calc(100vh - 180px));
-    min-height: 560px;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .providerToolbar {
-    min-height: 38px;
-    margin-bottom: 14px;
-    padding: 0 10px;
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background: var(--surface-card);
-  }
-
-  .toolbarControls {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-  }
-
-  .providerSearch {
-    flex: 1 1 auto;
     min-width: 0;
-    max-width: none;
   }
 
-  .providerSearchInput {
-    height: 36px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+  .field small {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
   }
 
-  .providerList {
-    min-height: 0;
-    flex: 1 1 auto;
-    display: grid;
-    align-content: start;
-    grid-auto-rows: max-content;
-    gap: var(--space-2);
-    overflow-y: auto;
-    padding-right: var(--space-0-5);
-    scrollbar-width: thin;
-  }
-
-  .providerCard {
-    min-height: 56px;
-  }
-
-  .providerCardButton {
-    width: 100%;
-    min-height: 54px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    overflow: hidden;
-    padding: 10px 12px;
-    border: 0;
-    background: transparent;
-    color: var(--text-primary);
-    text-align: left;
-  }
-
-  .providerCardButton > span {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .addButton {
-    width: 100%;
-    justify-content: center;
-    margin-top: 14px;
-  }
-
-  .contextMenu {
-    position: fixed;
-    z-index: var(--z-index-modal);
-    width: 180px;
-    padding: 6px;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    background: var(--surface-panel);
-    box-shadow: var(--shadow-panel);
-  }
-
-  .contextMenu button {
-    width: 100%;
-    height: 38px;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 0 14px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-primary);
-    text-align: left;
-    cursor: pointer;
-    font-size: var(--font-size-md);
-  }
-
-  /* stylelint-disable-next-line selector-max-specificity -- Existing selector baseline. */
-  .contextMenu button:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
-
-  .contextMenu button:disabled {
-    color: var(--text-disabled);
-    cursor: not-allowed;
-  }
-
-  .detailHead,
-  .modelHead,
-  .defaultModelControl,
   .inlineInput {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .detailHead {
-    margin-bottom: 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border-default);
-  }
-
-  .detailHead h2,
-  .modelHead h2 {
-    margin: 0;
-  }
-
-  .inlineInput input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .modelHeadActions {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-2);
     align-items: center;
+  }
+
+  .providerActions {
+    display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-
-  .toggle {
-    min-width: 54px;
-    height: 28px;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-full);
-    background: var(--surface-hover);
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-  }
-
-  .toggleOn {
-    border-color: var(--status-success);
-    background: var(--status-badge-good-background);
-    color: var(--status-success);
-  }
-
-  .toggle:disabled {
-    color: var(--text-disabled);
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  .modelStreamToggle {
-    width: 42px;
-    min-width: 42px;
-    height: 22px;
-    padding: 0;
-    font-size: 10px;
-    font-weight: var(--font-weight-bold);
-  }
-
-  .modelList {
-    display: grid;
     gap: var(--space-2);
-    margin-top: var(--space-3);
   }
 
-  .modelCard {
-    min-height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    overflow: hidden;
-    color: var(--text-primary);
-    text-align: left;
-  }
-
-  .modelCard > span:first-child {
+  .modelListPage {
     min-width: 0;
-    overflow: hidden;
   }
 
-  .modelCard small {
+  .providerName {
+    color: var(--text-primary);
+  }
+
+  .providerNameSelected {
+    color: var(--text-accent);
+  }
+
+  .endpointCell,
+  .modelIdentifier {
     display: block;
-    margin-top: var(--space-1);
     overflow: hidden;
+    color: var(--text-muted);
+    font-family: var(--font-code);
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-muted);
   }
 
-  .modelRowActions,
+  .healthCell,
+  .healthIcon,
   .modelTypeIcons {
-    display: flex;
-    gap: 6px;
+    display: inline-flex;
     align-items: center;
   }
 
-  .modelDeleteButton {
-    border-color: var(--provider-danger-control-border);
-    background: var(--provider-danger-control-background);
-    color: var(--status-error);
+  .healthCell {
+    gap: var(--space-1);
   }
 
-  .modelDeleteButton:hover {
-    border-color: var(--provider-danger-control-border-hover);
-    background: var(--provider-danger-control-background-hover);
+  .healthIcon {
+    border-radius: var(--radius-sm);
+    outline: none;
   }
 
-  .modelTypeIcon {
-    position: relative;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background: var(--surface-card);
-    color: var(--text-primary);
-  }
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="vision"],
-  .typePicker button[data-model-type="vision"].typeSelected {
-    border-color: var(--provider-model-vision-border);
-    background: var(--provider-model-vision-background);
-    color: var(--provider-model-vision-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="web"],
-  .typePicker button[data-model-type="web"].typeSelected {
-    border-color: var(--provider-model-web-border);
-    background: var(--provider-model-web-background);
-    color: var(--provider-model-web-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="reasoning"],
-  .typePicker button[data-model-type="reasoning"].typeSelected {
-    border-color: var(--provider-model-reasoning-border);
-    background: var(--provider-model-reasoning-background);
-    color: var(--provider-model-reasoning-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="tool"],
-  .typePicker button[data-model-type="tool"].typeSelected {
-    border-color: var(--provider-model-tool-border);
-    background: var(--provider-model-tool-background);
-    color: var(--provider-model-tool-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="rerank"],
-  .typePicker button[data-model-type="rerank"].typeSelected {
-    border-color: var(--provider-model-rerank-border);
-    background: var(--provider-model-rerank-background);
-    color: var(--provider-model-rerank-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  /* stylelint-disable selector-max-specificity -- Existing selector baseline. */
-  .modelTypeIcon[data-model-type="embedding"],
-  .typePicker button[data-model-type="embedding"].typeSelected {
-    border-color: var(--provider-model-embedding-border);
-    background: var(--provider-model-embedding-background);
-    color: var(--provider-model-embedding-foreground);
-  }
-  /* stylelint-enable selector-max-specificity */
-
-  .modelTypeIcon:hover::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    z-index: var(--z-index-toast);
-    bottom: calc(100% + var(--space-2));
-    left: 50%;
-    min-width: max-content;
-    padding: 6px var(--space-2);
-    transform: translateX(-50%);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background: var(--text-primary);
-    color: var(--color-neutral-0);
-    font-size: var(--font-size-sm);
-    white-space: nowrap;
-    box-shadow: var(--shadow-panel);
-  }
-
-  .modelHealthIcon {
-    margin-right: 6px;
-    vertical-align: -2px;
+  .healthIcon:focus-visible {
+    box-shadow: 0 0 0 2px var(--button-focus-ring);
   }
 
   .healthHealthy {
@@ -377,25 +117,77 @@
     font-size: var(--font-size-sm);
   }
 
-  .capabilityList {
-    display: flex;
+  .modelTypeIcons {
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: var(--space-2);
+    gap: var(--space-1);
   }
 
-  .defaultPanel {
-    grid-column: span 2;
+  .modelTypeIcon {
+    width: 24px;
+    height: 24px;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    outline: none;
+  }
+
+  .modelTypeIcon:focus-visible {
+    box-shadow: 0 0 0 2px var(--button-focus-ring);
+  }
+
+  .modelTypeIcon[data-model-type="vision"],
+  .typePicker [data-model-type="vision"][data-selected="true"] {
+    border-color: var(--provider-model-vision-border);
+    background: var(--provider-model-vision-background);
+    color: var(--provider-model-vision-foreground);
+  }
+
+  .modelTypeIcon[data-model-type="web"],
+  .typePicker [data-model-type="web"][data-selected="true"] {
+    border-color: var(--provider-model-web-border);
+    background: var(--provider-model-web-background);
+    color: var(--provider-model-web-foreground);
+  }
+
+  .modelTypeIcon[data-model-type="reasoning"],
+  .typePicker [data-model-type="reasoning"][data-selected="true"] {
+    border-color: var(--provider-model-reasoning-border);
+    background: var(--provider-model-reasoning-background);
+    color: var(--provider-model-reasoning-foreground);
+  }
+
+  .modelTypeIcon[data-model-type="tool"],
+  .typePicker [data-model-type="tool"][data-selected="true"] {
+    border-color: var(--provider-model-tool-border);
+    background: var(--provider-model-tool-background);
+    color: var(--provider-model-tool-foreground);
+  }
+
+  .modelTypeIcon[data-model-type="rerank"],
+  .typePicker [data-model-type="rerank"][data-selected="true"] {
+    border-color: var(--provider-model-rerank-border);
+    background: var(--provider-model-rerank-background);
+    color: var(--provider-model-rerank-foreground);
+  }
+
+  .modelTypeIcon[data-model-type="embedding"],
+  .typePicker [data-model-type="embedding"][data-selected="true"] {
+    border-color: var(--provider-model-embedding-border);
+    background: var(--provider-model-embedding-background);
+    color: var(--provider-model-embedding-foreground);
   }
 
   .defaultModelList {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-4);
   }
 
   .defaultModelCard {
-    display: grid;
-    gap: 14px;
+    min-width: 0;
   }
 
   .defaultModelTitle {
@@ -404,24 +196,18 @@
     align-items: flex-start;
   }
 
-  .defaultModelTitle small {
-    display: block;
-    margin-top: 6px;
-    color: var(--text-muted);
-  }
-
-  .defaultModelControl select {
-    flex: 1;
-    min-width: 0;
+  .defaultModelTitle svg {
+    flex: 0 0 auto;
+    margin-top: var(--space-0-5);
   }
 
   .providerAddDialog {
-    width: min(460px, calc(100vw - 24px));
+    width: min(520px, calc(100vw - 32px));
   }
 
   .providerAddAvatar {
-    width: 58px;
-    height: 58px;
+    width: 56px;
+    height: 56px;
     display: grid;
     place-items: center;
     justify-self: center;
@@ -430,13 +216,17 @@
     background: var(--surface-hover);
     color: var(--text-primary);
     font-size: var(--font-size-3xl);
-    font-weight: 800;
+    font-weight: var(--font-weight-bold);
   }
 
-  .typePicker {
+  .modelEditGrid {
     display: grid;
-    gap: var(--space-2);
-    font-weight: var(--font-weight-bold);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .fieldFull {
+    grid-column: 1 / -1;
   }
 
   .typePicker > div {
@@ -445,89 +235,40 @@
     gap: var(--space-2);
   }
 
-  .typePicker button {
-    min-height: 34px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 10px;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background: var(--surface-card);
-    color: var(--text-primary);
-  }
-
-  /* stylelint-disable-next-line selector-max-specificity -- Existing selector baseline. */
-  .typePicker button:hover:not(:disabled) {
-    border-color: var(--provider-control-border-hover);
-    background: var(--surface-hover);
-  }
-
   .typeSelected {
     box-shadow: inset 0 0 0 1px currentColor;
   }
 
-  .typeSelected svg {
-    stroke-width: 2.4;
+  .switchField {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
-  .remarkBackdrop {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-index-modal);
-    display: grid;
-    place-items: center;
-    background: color-mix(in oklab, var(--color-neutral-1000) 32%, transparent);
-  }
-
-  .remarkDialog {
-    width: 420px;
-    max-width: 90vw;
-    padding: var(--space-5);
-    border-radius: var(--provider-remark-dialog-radius);
-    background: var(--surface-panel);
-    box-shadow: var(--shadow-panel);
-  }
-
-  .remarkDialog h3 {
-    margin: 0 0 14px;
-  }
-
-  .remarkTextarea {
-    width: 100%;
-    min-height: 120px;
-    padding: 10px;
+  .providerSelectionEmpty {
+    min-height: 160px;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
-    background: var(--surface-card);
-    color: var(--text-primary);
-    font-size: var(--font-size-md);
-    resize: vertical;
-    outline: none;
   }
 
-  .remarkTextarea:focus {
-    border-color: var(--border-selected);
+  @media (max-width: 1120px) {
+    .detailWorkspace,
+    .defaultModelList {
+      grid-template-columns: 1fr;
+    }
   }
 
-  .remarkActions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: 14px;
-  }
-
-  @media (max-width: 920px) {
-    .layout {
+  @media (max-width: 720px) {
+    .modelEditGrid {
       grid-template-columns: 1fr;
     }
 
-    .defaultPanel {
+    .fieldFull {
       grid-column: auto;
     }
 
-    .inlineInput,
-    .defaultModelControl {
+    .providerActions {
       align-items: stretch;
       flex-direction: column;
     }

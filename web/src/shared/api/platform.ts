@@ -267,7 +267,10 @@ export function getSystemLLMConfig() {
     .then((results) => {
       const unexpectedError = results.find((result): result is PromiseRejectedResult => (
         result.status === "rejected"
-        && !(result.reason instanceof ApiError && result.reason.code === "ERR_DEFAULT_MODEL_MISSING")
+        && !(
+          result.reason instanceof ApiError
+          && (result.reason.code === 120600 || result.reason.code === "ERR_DEFAULT_MODEL_MISSING")
+        )
       ));
       if (unexpectedError) throw unexpectedError.reason;
       const configs = results
