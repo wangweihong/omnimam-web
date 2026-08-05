@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import { listModelOptions, type ProviderModel } from "./generated/model-management-client";
+import { listModelOptions, type ProviderModel } from "./generated/user-model-client";
 
 export interface ErrorResponse {
   code: string;
@@ -211,7 +211,7 @@ function toAIModel(model: ProviderModel): AIModel {
     provider_model_id: model.id,
     name: model.display_name || model.model,
     provider: model.provider_name || model.provider_id,
-    capabilities: model.capabilities || [],
+    capabilities: model.capability_definition_ids || [],
     enabled: model.enabled,
     health_status: model.health_status,
     health_reason: model.unhealthy_reason
@@ -219,16 +219,10 @@ function toAIModel(model: ProviderModel): AIModel {
 }
 
 export async function listAiChatModels(params: { page_size?: number; q?: string; capability?: string } = {}): Promise<AIModelListResponse> {
-  try {
-    const resp = await listModelOptions({
-      capability: params.capability
-    });
-    return { total: resp.total, items: (resp.items || []).map(toAIModel) };
-  } catch {
-    return apiClient.get<AIModelListResponse>("/ai-chat/models", {
-      query: { page_size: params.page_size, q: params.q, capability: params.capability }
-    });
-  }
+  const resp = await listModelOptions({
+    capability_definition_id: params.capability
+  });
+  return { total: resp.total, items: (resp.items || []).map(toAIModel) };
 }
 
 export function listAiChatAssistants(params: { q?: string } = {}) {

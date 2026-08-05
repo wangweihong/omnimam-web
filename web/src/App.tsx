@@ -137,7 +137,7 @@ const navItems: NavEntry[] = [
       { type: "item", path: "/canvases", labelKey: "nav.myCanvases", descriptionKey: "navDescriptions.myCanvases", icon: PanelsTopLeft, permission: "workflow.canvas.read" }
     ]
   },
-  { type: "item", path: "/providers", labelKey: "nav.modelManagement", descriptionKey: "navDescriptions.modelManagement", icon: Bot, permission: "provider.manage" }
+  { type: "item", path: "/providers", labelKey: "nav.userModel", descriptionKey: "navDescriptions.userModel", icon: Bot, permission: "provider.manage" }
   ,{
     type: "group",
     id: "identity",
@@ -928,7 +928,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname === "/providers") {
     return {
-      title: translate("nav.modelManagement"),
+      title: translate("nav.userModel"),
       layoutMode: "management"
     };
   }

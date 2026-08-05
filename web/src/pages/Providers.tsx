@@ -7,6 +7,7 @@ import {
   checkProviderModelHealth,
   listProviderModels,
   listProviders,
+  listUserModelProviderTypes,
   putSystemLLMConfig,
   syncProviderModels,
   testProvider,
@@ -14,8 +15,10 @@ import {
   updateProviderModel,
   type Provider,
   type ProviderModel,
-  type SystemLLMConfig
+  type SystemLLMConfig,
+  type UserModelProviderType
 } from "@omnimam/shared";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Bot,
   Box,
@@ -43,6 +46,8 @@ import {
   Zap
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { ApiErrorView } from "../components/ApiErrorView";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
@@ -50,8 +55,11 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/ToastViewport";
 import { EmptyState } from "../components/ui/empty-state";
 import { Card } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { ListSearchField, ListToolbar } from "../components/ui/list";
 import { Panel } from "../components/ui/panel";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
 import { translate as i18nText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -85,19 +93,6 @@ const modelTypeOptions = [
   { key: "tool", labelKey: "modelTypes.tool", icon: Wrench },
   { key: "rerank", labelKey: "modelTypes.rerank", icon: ListFilter },
   { key: "embedding", labelKey: "modelTypes.embedding", icon: Box }
-];
-
-const providerTypeOptions = ["deepseek", "openai-compatible"];
-
-const providerAddOptions = [
-  { key: "openai", label: "OpenAI", type: "openai-compatible" },
-  { key: "openai-response", label: "OpenAI-Response", type: "openai-compatible" },
-  { key: "gemini", label: "Gemini", type: "openai-compatible" },
-  { key: "anthropic", label: "Anthropic", type: "openai-compatible" },
-  { key: "azure-openai", label: "Azure OpenAI", type: "openai-compatible" },
-  { key: "new-api", label: "New API", type: "openai-compatible" },
-  { key: "cherryin", label: "CherryIN", type: "openai-compatible" },
-  { key: "ollama", label: "Ollama", type: "openai-compatible" }
 ];
 
 interface ProviderDraft {
@@ -141,6 +136,14 @@ type ProviderEditState = {
   error: unknown;
 };
 
+type AddProviderValues = {
+  name: string;
+  provider_type: string;
+  api_base_url: string;
+  auth_type: string;
+  api_key_ref?: string;
+};
+
 function modelDraftFrom(model: ProviderModel): ModelDraft {
   return {
     name: model.name || model.model,
@@ -154,6 +157,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const toast = useToast();
   const [section, setSection] = useState<"services" | "defaults">("services");
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [providerTypes, setProviderTypes] = useState<UserModelProviderType[]>([]);
   const [models, setModels] = useState<Record<string, ProviderModel[]>>({});
   const [configs, setConfigs] = useState<SystemLLMConfig[]>([]);
   const [selectedProvider, setSelectedProvider] = useState("");
@@ -189,20 +193,27 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const providerByID = useMemo(() => Object.fromEntries(providers.map((provider) => [provider.id, provider])), [providers]);
   const canTestProvider = Boolean(selected && draft.base_url.trim() && apiKey.trim());
   const availableModels = useMemo(
-    () => Object.values(models).flat().filter((model) => providerByID[model.provider_id]?.enabled),
+    () => Object.values(models).flat().filter((model) => (
+      providerByID[model.provider_id]?.enabled
+      && model.enabled
+      && model.health_status === "healthy"
+      && model.executable === true
+    )),
     [models, providerByID]
   );
 
   async function load() {
     setPageError(null);
     try {
-      const [providerResp, configResp] = await Promise.all([
+      const [providerResp, configResp, providerTypeResp] = await Promise.all([
         listProviders(),
-        getSystemLLMConfig()
+        getSystemLLMConfig(),
+        listUserModelProviderTypes()
       ]);
       const nextProviders = providerResp.providers || [];
       setProviders(nextProviders);
       setConfigs(configResp.configs || []);
+      setProviderTypes(providerTypeResp.items || []);
       setSelectedProvider((current) => current || nextProviders[0]?.id || "");
       // const entries = await Promise.all(
       //   nextProviders.map(async (provider) => [provider.id, (await listProviderModels(provider.id)).models || []] as const)
@@ -266,51 +277,44 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (duplicates.some((item) => item.name.trim().toLowerCase() === normalizedName)) {
       return i18nText("auto.bafabca16117", {
         value0: name.trim()
-      }, "model-management");
+      }, "user-model");
     }
     if (duplicates.some((item) => item.model.trim().toLowerCase() === normalizedModel)) {
       return i18nText("auto.a1a9c9a6d452", {
         value0: model.trim()
-      }, "model-management");
+      }, "user-model");
     }
     return "";
   }
 
-  async function addProvider(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const providerKind = String(form.get("provider_kind") || providerAddOptions[0].key);
-    const option = providerAddOptions.find((item) => item.key === providerKind) || providerAddOptions[0];
-    const name = String(form.get("name") || "").trim() || option.label;
+  async function addProvider(values: AddProviderValues) {
+    const name = values.name.trim();
     setAddProviderError(null);
     if (providerNameExists(name)) {
       const err = new Error(i18nText("auto.ca871d609ede", {
         value0: name
-      }, "model-management"));
+      }, "user-model"));
       setAddProviderError(err);
-      toast.error(i18nText("auto.c49856ce1947", {}, "model-management"), err);
+      toast.error(i18nText("auto.c49856ce1947", {}, "user-model"), err);
       return;
     }
     setBusy("add-provider");
     try {
       await createProvider({
         name,
-        type: option.type,
+        type: values.provider_type,
         enabled: false,
-        base_url: form.get("base_url"),
-        auth_type: "api_key",
-        credential_ref: form.get("credential_ref"),
-        config: { provider_kind: providerKind }
+        base_url: values.api_base_url,
+        auth_type: values.auth_type,
+        credential_ref: values.api_key_ref
       });
-      formElement.reset();
       setAddProviderOpen(false);
       setAddProviderError(null);
-      toast.success(i18nText("auto.7aefc32f73f1", {}, "model-management"), name);
+      toast.success(i18nText("auto.7aefc32f73f1", {}, "user-model"), name);
       await load();
     } catch (err) {
       setAddProviderError(err);
-      toast.error(i18nText("auto.c49856ce1947", {}, "model-management"), err);
+      toast.error(i18nText("auto.c49856ce1947", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -320,9 +324,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (!selected) return;
     const nextName = draft.name.trim();
     if (providerNameExists(nextName, selected.id)) {
-      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), new Error(i18nText("auto.ca871d609ede", {
+      toast.error(i18nText("auto.350a1413caed", {}, "user-model"), new Error(i18nText("auto.ca871d609ede", {
         value0: nextName
-      }, "model-management")));
+      }, "user-model")));
       return;
     }
     setBusy("save-provider");
@@ -332,10 +336,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         input.credential_ref = apiKey.trim();
       }
       await updateProvider(selected.id, input);
-      toast.success(i18nText("auto.331f0e50df83", {}, "model-management"), nextName);
+      toast.success(i18nText("auto.331f0e50df83", {}, "user-model"), nextName);
       await load();
     } catch (err) {
-      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
+      toast.error(i18nText("auto.350a1413caed", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -344,7 +348,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   async function testCurrentProvider() {
     if (!selected) return;
     if (!canTestProvider) {
-      toast.error(i18nText("auto.e32bad79c1e9", {}, "model-management"), new Error(i18nText("auto.c2b2fd471471", {}, "model-management")));
+      toast.error(i18nText("auto.e32bad79c1e9", {}, "user-model"), new Error(i18nText("auto.c2b2fd471471", {}, "user-model")));
       return;
     }
     setBusy("test-provider");
@@ -356,10 +360,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       const resp = await testProvider(selected.id, input);
       const detail = Number.isFinite(resp.latency_ms) ? i18nText("auto.3c14bf249158", {
         value0: resp.latency_ms
-      }, "model-management") : undefined;
-      toast.success(i18nText("auto.77fee1bcbc03", {}, "model-management"), detail);
+      }, "user-model") : undefined;
+      toast.success(i18nText("auto.77fee1bcbc03", {}, "user-model"), detail);
     } catch (err) {
-      toast.error(i18nText("auto.842bdb0726f5", {}, "model-management"), err);
+      toast.error(i18nText("auto.842bdb0726f5", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -375,10 +379,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         value0: resp.created,
         value1: resp.updated,
         value2: resp.skipped
-      }, "model-management");
-      toast.success(i18nText("auto.dea1cf8e4c8c", {}, "model-management"), detail);
+      }, "user-model");
+      toast.success(i18nText("auto.dea1cf8e4c8c", {}, "user-model"), detail);
     } catch (err) {
-      toast.error(i18nText("auto.40a6250cb420", {}, "model-management"), err);
+      toast.error(i18nText("auto.40a6250cb420", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -392,16 +396,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     const groupName = addModelDraft.group_name.trim() || model;
     setAddModelError(null);
     if (!model) {
-      const err = new Error(i18nText("auto.defcda9e167c", {}, "model-management"));
+      const err = new Error(i18nText("auto.defcda9e167c", {}, "user-model"));
       setAddModelError(err);
-      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "user-model"), err);
       return;
     }
     const duplicateMessage = findModelDuplicateMessage(selectedProvider, name, model);
     if (duplicateMessage) {
       const err = new Error(duplicateMessage);
       setAddModelError(err);
-      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "user-model"), err);
       return;
     }
     setBusy("add-model");
@@ -414,11 +418,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       setAddModelOpen(false);
       setAddModelDraft({ model: "", name: "", group_name: "" });
       setAddModelError(null);
-      toast.success(i18nText("auto.0d277841ed7a", {}, "model-management"), name);
+      toast.success(i18nText("auto.0d277841ed7a", {}, "user-model"), name);
       await reloadProviderModels(selectedProvider);
     } catch (err) {
       setAddModelError(err);
-      toast.error(i18nText("auto.0e54bc16d7d5", {}, "model-management"), err);
+      toast.error(i18nText("auto.0e54bc16d7d5", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -429,10 +433,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     try {
       await deleteProviderModel(model.provider_id, model.id);
       setDeleteModelTarget(null);
-      toast.success(i18nText("auto.75c9a215ae52", {}, "model-management"), model.name || model.model);
+      toast.success(i18nText("auto.75c9a215ae52", {}, "user-model"), model.name || model.model);
       await reloadProviderModels(model.provider_id);
     } catch (err) {
-      toast.error(i18nText("auto.84a2d340ebb5", {}, "model-management"), err);
+      toast.error(i18nText("auto.84a2d340ebb5", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -448,12 +452,12 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         [model.provider_id]: (current[model.provider_id] || []).map((item) => item.id === nextModel.id ? nextModel : item)
       }));
       if (nextModel.health_status === "healthy") {
-        toast.success(i18nText("auto.1bd5abb17ed8", {}, "model-management"), nextModel.name || nextModel.model);
+        toast.success(i18nText("auto.1bd5abb17ed8", {}, "user-model"), nextModel.name || nextModel.model);
       } else {
-        toast.error(i18nText("auto.4ea9fd7574e8", {}, "model-management"), new Error(nextModel.health_reason || i18nText("auto.a3fed4f64eac", {}, "model-management")));
+        toast.error(i18nText("auto.4ea9fd7574e8", {}, "user-model"), new Error(nextModel.health_reason || i18nText("auto.a3fed4f64eac", {}, "user-model")));
       }
     } catch (err) {
-      toast.error(i18nText("auto.d66e969f5192", {}, "model-management"), err);
+      toast.error(i18nText("auto.d66e969f5192", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -473,7 +477,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       editingModel.id
     );
     if (duplicateMessage) {
-      toast.error(i18nText("auto.185a62187497", {}, "model-management"), new Error(duplicateMessage));
+      toast.error(i18nText("auto.185a62187497", {}, "user-model"), new Error(duplicateMessage));
       return;
     }
     setBusy("save-model");
@@ -481,18 +485,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       await updateProviderModel(editingModel.provider_id, editingModel.id, {
         name: modelDraft.name,
         group_name: modelDraft.group_name,
-        model_types: modelDraft.model_types,
-        endpoint_type: "",
-        capabilities: [],
-        default_params: { ...(editingModel.default_params || {}), supports_stream: modelDraft.supports_stream },
-        pricing: {}
+        feature_labels: modelDraft.model_types,
+        disabled_capability_definition_ids: editingModel.disabled_capability_definition_ids || [],
+        enabled: editingModel.enabled
       });
       setEditingModel(null);
       setModelDraft(null);
-      toast.success(i18nText("auto.738042d20a4f", {}, "model-management"), modelDraft.name);
+      toast.success(i18nText("auto.738042d20a4f", {}, "user-model"), modelDraft.name);
       await reloadProviderModels(editingModel.provider_id);
     } catch (err) {
-      toast.error(i18nText("auto.185a62187497", {}, "model-management"), err);
+      toast.error(i18nText("auto.185a62187497", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -513,9 +515,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       });
       const resp = await putSystemLLMConfig(next);
       setConfigs(resp.configs || next);
-      toast.success(i18nText("auto.b874239a3819", {}, "model-management"), model.name || model.model);
+      toast.success(i18nText("auto.b874239a3819", {}, "user-model"), model.name || model.model);
     } catch (err) {
-      toast.error(i18nText("auto.6c39a6543d9c", {}, "model-management"), err);
+      toast.error(i18nText("auto.6c39a6543d9c", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -541,10 +543,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       if (selectedProvider === provider.id) {
         setSelectedProvider("");
       }
-      toast.success(i18nText("auto.3df939e3a6dd", {}, "model-management"), provider.name);
+      toast.success(i18nText("auto.3df939e3a6dd", {}, "user-model"), provider.name);
       await load();
     } catch (err) {
-      toast.error(i18nText("auto.0fbaf71cf244", {}, "model-management"), err);
+      toast.error(i18nText("auto.0fbaf71cf244", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -581,9 +583,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     if (providerNameExists(nextName, providerEditState.provider.id)) {
       const err = new Error(i18nText("auto.ca871d609ede", {
         value0: nextName
-      }, "model-management"));
+      }, "user-model"));
       setProviderEditState((current) => current ? { ...current, error: err } : current);
-      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
+      toast.error(i18nText("auto.350a1413caed", {}, "user-model"), err);
       return;
     }
     setBusy("edit-provider");
@@ -594,11 +596,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         type: providerEditState.type
       });
       setProviderEditState(null);
-      toast.success(i18nText("auto.331f0e50df83", {}, "model-management"), nextName);
+      toast.success(i18nText("auto.331f0e50df83", {}, "user-model"), nextName);
       await load();
     } catch (err) {
       setProviderEditState((current) => current ? { ...current, error: err } : current);
-      toast.error(i18nText("auto.350a1413caed", {}, "model-management"), err);
+      toast.error(i18nText("auto.350a1413caed", {}, "user-model"), err);
     } finally {
       setBusy("");
     }
@@ -606,22 +608,22 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
   const headerActions = useMemo(() => (
     <button className="button" type="button" onClick={() => void load()}>
-      <RefreshCw size={16} />{i18nText("auto.825f7d8a17e7", {}, "model-management")}</button>
+      <RefreshCw size={16} />{i18nText("auto.825f7d8a17e7", {}, "user-model")}</button>
   ), []);
 
   return (
     <section className={styles.root} onClick={() => setContextMenu(null)}>
       <PageHeader
-        title={i18nText("auto.a0995fc3200c", {}, "model-management")}
+        title={i18nText("auto.a0995fc3200c", {}, "user-model")}
         actions={headerActions}
       />
       <ApiErrorView error={pageError} />
       <div className={styles.layout}>
         <Panel as="aside" className={styles.navigation}>
           <button className={cn(styles.navigationButton, section === "services" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("services")}>
-            <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "model-management")}</button>
+            <Bot size={18} />{i18nText("auto.d025764e41c6", {}, "user-model")}</button>
           <button className={cn(styles.navigationButton, section === "defaults" && styles.navigationButtonSelected)} type="button" onClick={() => setSection("defaults")}>
-            <Box size={18} />{i18nText("auto.595971a4b12c", {}, "model-management")}</button>
+            <Box size={18} />{i18nText("auto.595971a4b12c", {}, "user-model")}</button>
         </Panel>
 
         {section === "services" ? (
@@ -633,7 +635,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   inputClassName={cn("h-9 rounded-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0", styles.providerSearchInput)}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder={i18nText("auto.f233a3964993", {}, "model-management")}
+                  placeholder={i18nText("auto.f233a3964993", {}, "user-model")}
                 />
                 <Filter size={16} />
               </ListToolbar>
@@ -671,13 +673,13 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     setAddProviderOpen(true);
                   }}
                 >
-                  <Plus size={16} />{i18nText("auto.a76024c1657a", {}, "model-management")}</button>
+                  <Plus size={16} />{i18nText("auto.a76024c1657a", {}, "user-model")}</button>
               ) : null}
               {contextMenu ? (
                 <div className={styles.contextMenu} style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
-                  <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} />{i18nText("auto.92bf3d8dead0", {}, "model-management")}</button>
-                  <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} />{i18nText("auto.3ab3119a5841", {}, "model-management")}</button>
-                  <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "model-management")}</button>
+                  <button type="button" onClick={() => openEditProvider(contextMenu.provider)}><Pencil size={16} />{i18nText("auto.92bf3d8dead0", {}, "user-model")}</button>
+                  <button type="button" onClick={() => openRemarkDialog(contextMenu.provider)}><StickyNote size={16} />{i18nText("auto.3ab3119a5841", {}, "user-model")}</button>
+                  <button type="button" onClick={() => openDeleteProviderDialog(contextMenu.provider)} disabled={!canWrite || busy === "delete-provider"}><Trash2 size={16} />{i18nText("auto.65ccbdec5cdf", {}, "user-model")}</button>
                 </div>
               ) : null}
             </Panel>
@@ -701,7 +703,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
                   <div className="settings-form legacy-native-controls">
                     <label>
-                      <span>{i18nText("auto.98d0c31562f4", {}, "model-management")}</span>
+                      <span>{i18nText("auto.98d0c31562f4", {}, "user-model")}</span>
                       <div className={styles.inlineInput}>
                         <input
                           type={showKey ? "text" : "password"}
@@ -713,31 +715,31 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                         <button className="icon-button button" type="button" onClick={() => setShowKey((value) => !value)}>
                           {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
-                        <button className="button" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>{i18nText("auto.f533ae6595de", {}, "model-management")}</button>
+                        <button className="button" type="button" disabled={!canTestProvider || busy === "test-provider"} onClick={() => void testCurrentProvider()}>{i18nText("auto.f533ae6595de", {}, "user-model")}</button>
                       </div>
-                      <small>{i18nText("auto.92d078f94117", {}, "model-management")}</small>
+                      <small>{i18nText("auto.92d078f94117", {}, "user-model")}</small>
                     </label>
                     <label>
-                      <span>{i18nText("auto.965c2669173e", {}, "model-management")}</span>
+                      <span>{i18nText("auto.965c2669173e", {}, "user-model")}</span>
                       <input
                         value={draft.base_url}
                         disabled={!canWrite}
                         placeholder="https://api.example.com"
                         onChange={(event) => setDraft((current) => ({ ...current, base_url: event.target.value }))}
                       />
-                      <small>{i18nText("auto.af83ecb772ce", {}, "model-management")}{previewChatEndpoint(draft.base_url)}</small>
+                      <small>{i18nText("auto.af83ecb772ce", {}, "user-model")}{previewChatEndpoint(draft.base_url)}</small>
                     </label>
                     <div className="form-actions">
                       <button className="button primary" type="button" disabled={!canWrite || busy === "save-provider"} onClick={() => void saveProvider()}>
-                        <Save size={16} />{i18nText("auto.467e7fc7e687", {}, "model-management")}</button>
+                        <Save size={16} />{i18nText("auto.467e7fc7e687", {}, "user-model")}</button>
                     </div>
                   </div>
 
                   <div className={styles.modelHead}>
-                    <h2>{i18nText("auto.2c9e007deb50", {}, "model-management")}<span className="tag">{providerModels.length}</span></h2>
+                    <h2>{i18nText("auto.2c9e007deb50", {}, "user-model")}<span className="tag">{providerModels.length}</span></h2>
                     <div className={styles.modelHeadActions}>
                       <button className="button" type="button" disabled={!canWrite || busy === "sync-models"} onClick={() => void syncModels()}>
-                        <RefreshCw size={16} />{i18nText("auto.6364367e8486", {}, "model-management")}</button>
+                        <RefreshCw size={16} />{i18nText("auto.6364367e8486", {}, "user-model")}</button>
                       {canWrite ? (
                         <button
                           className="button primary"
@@ -749,7 +751,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             setAddModelOpen(true);
                           }}
                         >
-                          <Plus size={16} />{i18nText("auto.3c70361b71f4", {}, "model-management")}</button>
+                          <Plus size={16} />{i18nText("auto.3c70361b71f4", {}, "user-model")}</button>
                       ) : null}
                     </div>
                   </div>
@@ -761,9 +763,10 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             <ModelHealthIcon model={model} />
                             {model.name || model.model}
                           </strong>
-                          <small>{model.model} · {model.group_name || i18nText("auto.edc6f39b341c", {}, "model-management")}</small>
+                          <small>{model.model} · {model.group_name || i18nText("auto.edc6f39b341c", {}, "user-model")}</small>
                           <span className={styles.capabilityList}>
                             <ModelTypeIcons types={model.model_types || []} />
+                            <ModelTypeIcons types={model.capabilities || []} />
                           </span>
                         </span>
                         <span className={styles.modelRowActions}>
@@ -772,11 +775,11 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             type="button"
                             disabled={!canWrite || busy === `check-model-${model.id}`}
                             onClick={() => void checkModelHealth(model)}
-                            title={i18nText("auto.fdbb1cb69126", {}, "model-management")}
+                            title={i18nText("auto.fdbb1cb69126", {}, "user-model")}
                           >
                             <RefreshCw size={16} />
                           </button>
-                          <button className="icon-button button" type="button" disabled={!canWrite} onClick={() => openModelEditor(model)} title={i18nText("auto.52c58a221c90", {}, "model-management")}>
+                          <button className="icon-button button" type="button" disabled={!canWrite} onClick={() => openModelEditor(model)} title={i18nText("auto.52c58a221c90", {}, "user-model")}>
                             <Pencil size={16} />
                           </button>
                           <button
@@ -784,7 +787,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                             type="button"
                             disabled={!canWrite || busy === "delete-model"}
                             onClick={() => setDeleteModelTarget(model)}
-                            title={i18nText("auto.d3ae4fca1475", {}, "model-management")}
+                            title={i18nText("auto.d3ae4fca1475", {}, "user-model")}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -794,7 +797,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                   </div>
                 </>
               ) : (
-                <EmptyState>{i18nText("auto.1124eb5f4c93", {}, "model-management")}</EmptyState>
+                <EmptyState>{i18nText("auto.1124eb5f4c93", {}, "user-model")}</EmptyState>
               )}
             </Panel>
           </>
@@ -809,8 +812,8 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     <div className={styles.defaultModelTitle}>
                       <Icon size={18} />
                       <div>
-                        <strong>{i18nText(item.titleKey, {}, "model-management")}</strong>
-                        <small>{i18nText(item.descriptionKey, {}, "model-management")}</small>
+                        <strong>{i18nText(item.titleKey, {}, "user-model")}</strong>
+                        <small>{i18nText(item.descriptionKey, {}, "user-model")}</small>
                       </div>
                     </div>
                     <div className={styles.defaultModelControl}>
@@ -819,14 +822,14 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                         disabled={!canWrite || busy === item.purpose}
                         onChange={(event) => void selectDefaultModel(item.purpose, event.target.value)}
                       >
-                        <option value="">{i18nText("auto.66153c6e4449", {}, "model-management")}</option>
+                        <option value="">{i18nText("auto.66153c6e4449", {}, "user-model")}</option>
                         {availableModels.map((model) => (
                           <option key={model.id} value={model.id}>
                             {(model.name || model.model)} | {providerByID[model.provider_id]?.name || model.provider_id}
                           </option>
                         ))}
                       </select>
-                      <button className="icon-button button" type="button" title={i18nText("auto.23a3a837fb2a", {}, "model-management")}>
+                      <button className="icon-button button" type="button" title={i18nText("auto.23a3a837fb2a", {}, "user-model")}>
                         <SlidersHorizontal size={16} />
                       </button>
                     </div>
@@ -841,6 +844,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         <AddProviderModal
           busy={busy === "add-provider"}
           error={addProviderError}
+          providerTypes={providerTypes}
           onClose={() => {
             if (busy !== "add-provider") {
               setAddProviderOpen(false);
@@ -855,6 +859,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
           canWrite={canWrite}
           busy={busy === "edit-provider"}
           state={providerEditState}
+          providerTypes={providerTypes}
           onClose={() => {
             if (busy !== "edit-provider") {
               setProviderEditState(null);
@@ -898,15 +903,15 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
       {remarkState ? (
         <div className={styles.remarkBackdrop}>
           <div className={styles.remarkDialog} onClick={(event) => event.stopPropagation()}>
-            <h3>{i18nText("auto.150815ae2406", {}, "model-management")}{remarkState.provider.name}</h3>
+            <h3>{i18nText("auto.150815ae2406", {}, "user-model")}{remarkState.provider.name}</h3>
             <textarea
               className={styles.remarkTextarea}
-              placeholder={i18nText("auto.2c755f06d7b4", {}, "model-management")}
+              placeholder={i18nText("auto.2c755f06d7b4", {}, "user-model")}
               value={remarkState.value}
               onChange={(event) => setRemarkState((current) => (current ? { ...current, value: event.target.value } : current))}
             />
             <div className={styles.remarkActions}>
-              <button className="button" type="button" onClick={() => setRemarkState(null)}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
+              <button className="button" type="button" onClick={() => setRemarkState(null)}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
               <button
                 className="button primary"
                 type="button"
@@ -921,16 +926,16 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                       config: { ...(target.config || {}), remark: remarkState.value }
                     });
                     setRemarkState(null);
-                    toast.success(i18nText("auto.dc59ec4d1c1a", {}, "model-management"), target.name);
+                    toast.success(i18nText("auto.dc59ec4d1c1a", {}, "user-model"), target.name);
                     await load();
                   } catch (err) {
-                    toast.error(i18nText("auto.1a213874b733", {}, "model-management"), err);
+                    toast.error(i18nText("auto.1a213874b733", {}, "user-model"), err);
                   } finally {
                     setBusy("");
                   }
                 }}
               >
-                <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "model-management")}</button>
+                <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "user-model")}</button>
             </div>
           </div>
         </div>
@@ -939,9 +944,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         <ConfirmDialog
           title={i18nText("auto.a496e14cfd58", {
             value0: deleteTarget.name
-          }, "model-management")}
-          description={i18nText("auto.f2b143e39d50", {}, "model-management")}
-          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "model-management")}
+          }, "user-model")}
+          description={i18nText("auto.f2b143e39d50", {}, "user-model")}
+          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "user-model")}
           busy={busy === "delete-provider"}
           closeOnBackdrop={false}
           tone="danger"
@@ -957,9 +962,9 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
         <ConfirmDialog
           title={i18nText("auto.9762cd0912d0", {
             value0: deleteModelTarget.name || deleteModelTarget.model
-          }, "model-management")}
-          description={i18nText("auto.dd1e2ce5fd72", {}, "model-management")}
-          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "model-management")}
+          }, "user-model")}
+          description={i18nText("auto.dd1e2ce5fd72", {}, "user-model")}
+          confirmLabel={i18nText("auto.16c0e8916ffd", {}, "user-model")}
           busy={busy === "delete-model"}
           closeOnBackdrop={false}
           tone="danger"
@@ -977,7 +982,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
 function ModelTypeIcons({ types }: { types: string[] }) {
   if (types.length === 0) {
-    return <span className={styles.modelTypeMuted}>{i18nText("auto.fddbc2248d7d", {}, "model-management")}</span>;
+    return <span className={styles.modelTypeMuted}>{i18nText("auto.fddbc2248d7d", {}, "user-model")}</span>;
   }
   return (
     <span className={styles.modelTypeIcons}>
@@ -985,7 +990,7 @@ function ModelTypeIcons({ types }: { types: string[] }) {
         const option = modelTypeOptions.find((item) => item.key === type);
         const Icon = option?.icon || Sparkles;
         return (
-          <span className={styles.modelTypeIcon} data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "model-management") : type} key={type}>
+          <span className={styles.modelTypeIcon} data-model-type={type} data-tooltip={option ? i18nText(option.labelKey, {}, "user-model") : type} key={type}>
             <Icon size={14} />
           </span>
         );
@@ -996,57 +1001,103 @@ function ModelTypeIcons({ types }: { types: string[] }) {
 
 function ModelHealthIcon({ model }: { model: ProviderModel }) {
   const status = model.health_status || "unknown";
-  const reason = model.health_reason || (status === "healthy" ? i18nText("auto.9181db657143", {}, "model-management") : i18nText("auto.9bc4dcc4d724", {}, "model-management"));
+  const reason = model.health_reason || (status === "healthy" ? i18nText("auto.9181db657143", {}, "user-model") : i18nText("auto.9bc4dcc4d724", {}, "user-model"));
   if (status === "healthy") {
-    return <span title={reason}><CircleCheck className={cn(styles.modelHealthIcon, styles.healthHealthy)} size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "model-management")} /></span>;
+    return <span title={reason}><CircleCheck className={cn(styles.modelHealthIcon, styles.healthHealthy)} size={15} aria-label={i18nText("auto.7f23b05f665d", {}, "user-model")} /></span>;
   }
   if (status === "unhealthy") {
-    return <span title={reason}><CircleAlert className={cn(styles.modelHealthIcon, styles.healthUnhealthy)} size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "model-management")} /></span>;
+    return <span title={reason}><CircleAlert className={cn(styles.modelHealthIcon, styles.healthUnhealthy)} size={15} aria-label={i18nText("auto.6f64769eab8a", {}, "user-model")} /></span>;
   }
-  return <span title={reason}><CircleHelp className={cn(styles.modelHealthIcon, styles.healthUnknown)} size={15} aria-label={i18nText("auto.af55d33df726", {}, "model-management")} /></span>;
+  return <span title={reason}><CircleHelp className={cn(styles.modelHealthIcon, styles.healthUnknown)} size={15} aria-label={i18nText("auto.af55d33df726", {}, "user-model")} /></span>;
 }
 
 function AddProviderModal({
   busy,
   error,
+  providerTypes,
   onClose,
   onSubmit
 }: {
   busy: boolean;
   error: unknown;
+  providerTypes: UserModelProviderType[];
   onClose: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (values: AddProviderValues) => void;
 }) {
+  const schema = useMemo(() => z.object({
+    name: z.string().trim().min(1, i18nText("validation.required", {}, "user-model")),
+    provider_type: z.string().min(1, i18nText("validation.required", {}, "user-model")),
+    api_base_url: z.string().trim().url(i18nText("validation.url", {}, "user-model")),
+    auth_type: z.string().min(1, i18nText("validation.required", {}, "user-model")),
+    api_key_ref: z.string().trim().optional()
+  }), []);
+  const defaultProviderType = providerTypes[0];
+  const form = useForm<AddProviderValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: "",
+      provider_type: defaultProviderType?.id || "",
+      api_base_url: "",
+      auth_type: defaultProviderType?.authentication_types[0] || "",
+      api_key_ref: ""
+    }
+  });
+  const selectedProviderType = providerTypes.find((item) => item.id === form.watch("provider_type"));
+
+  function selectProviderType(providerType: string) {
+    const next = providerTypes.find((item) => item.id === providerType);
+    form.setValue("provider_type", providerType, { shouldValidate: true });
+    form.setValue("auth_type", next?.authentication_types[0] || "", { shouldValidate: true });
+  }
+
   return (
     <div className="asset-modal-backdrop" role="presentation">
-      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
+      <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={form.handleSubmit(onSubmit)}>
         <div className="dialog-head">
           <div>
-            <h3>{i18nText("auto.210c6fa959d0", {}, "model-management")}</h3>
-            <small>{i18nText("auto.f3e775c5852c", {}, "model-management")}</small>
+            <h3>{i18nText("auto.210c6fa959d0", {}, "user-model")}</h3>
+            <small>{i18nText("auto.f3e775c5852c", {}, "user-model")}</small>
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className={styles.providerAddAvatar}>P</div>
-        <div className="settings-form legacy-native-controls">
-          <label>
-            <span>{i18nText("auto.45566d126805", {}, "model-management")}</span>
-            <input name="name" placeholder={i18nText("auto.bdc9a19f411a", {}, "model-management")} />
-          </label>
-          <label>
-            <span>{i18nText("auto.6bd20b2c2f6c", {}, "model-management")}</span>
-            <select name="provider_kind" defaultValue={providerAddOptions[0].key}>
-              {providerAddOptions.map((option) => (
-                <option key={option.key} value={option.key}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+        <div className="settings-form">
+          <div>
+            <Label htmlFor="user-model-provider-name">{i18nText("auto.45566d126805", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Input id="user-model-provider-name" placeholder={i18nText("auto.bdc9a19f411a", {}, "user-model")} aria-invalid={Boolean(form.formState.errors.name)} {...form.register("name")} />
+            {form.formState.errors.name ? <small className="field-error">{form.formState.errors.name.message}</small> : null}
+          </div>
+          <div>
+            <Label>{i18nText("auto.6bd20b2c2f6c", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Select value={form.watch("provider_type")} onValueChange={selectProviderType}>
+              <SelectTrigger className="w-full" aria-invalid={Boolean(form.formState.errors.provider_type)}><SelectValue /></SelectTrigger>
+              <SelectContent>{providerTypes.map((type) => <SelectItem key={type.id} value={type.id}>{type.display_name}</SelectItem>)}</SelectContent>
+            </Select>
+            {form.formState.errors.provider_type ? <small className="field-error">{form.formState.errors.provider_type.message}</small> : null}
+          </div>
+          <div>
+            <Label htmlFor="user-model-provider-url">{i18nText("auto.965c2669173e", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Input id="user-model-provider-url" placeholder="https://api.example.com" aria-invalid={Boolean(form.formState.errors.api_base_url)} {...form.register("api_base_url")} />
+            {form.formState.errors.api_base_url ? <small className="field-error">{form.formState.errors.api_base_url.message}</small> : null}
+          </div>
+          <div>
+            <Label>{i18nText("fields.authType", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Select value={form.watch("auth_type")} onValueChange={(value) => form.setValue("auth_type", value, { shouldValidate: true })}>
+              <SelectTrigger className="w-full" aria-invalid={Boolean(form.formState.errors.auth_type)}><SelectValue /></SelectTrigger>
+              <SelectContent>{(selectedProviderType?.authentication_types || []).map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
+            </Select>
+            {form.formState.errors.auth_type ? <small className="field-error">{form.formState.errors.auth_type.message}</small> : null}
+          </div>
+          <div>
+            <Label htmlFor="user-model-provider-key">{i18nText("auto.98d0c31562f4", {}, "user-model")}</Label>
+            <Input id="user-model-provider-key" type="password" {...form.register("api_key_ref")} />
+          </div>
         </div>
         <ApiErrorView error={error} />
         <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
-          <button className="button primary" type="submit" disabled={busy}>
-            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "model-management")}</button>
+          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
+          <button className="button primary" type="submit" disabled={busy || providerTypes.length === 0}>
+            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "user-model")}</button>
         </div>
       </form>
     </div>
@@ -1055,6 +1106,7 @@ function AddProviderModal({
 
 function ProviderEditModal({
   state,
+  providerTypes,
   canWrite,
   busy,
   onClose,
@@ -1062,6 +1114,7 @@ function ProviderEditModal({
   onSave
 }: {
   state: ProviderEditState;
+  providerTypes: UserModelProviderType[];
   canWrite: boolean;
   busy: boolean;
   onClose: () => void;
@@ -1073,14 +1126,14 @@ function ProviderEditModal({
       <div className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
-            <h3>{i18nText("auto.acfbb7a7bfd4", {}, "model-management")}</h3>
+            <h3>{i18nText("auto.acfbb7a7bfd4", {}, "user-model")}</h3>
             <small>{state.provider.id}</small>
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form legacy-native-controls">
           <label>
-            <span>{i18nText("auto.d959a4255cef", {}, "model-management")}</span>
+            <span>{i18nText("auto.d959a4255cef", {}, "user-model")}</span>
             <input
               value={state.name}
               disabled={!canWrite || busy}
@@ -1088,21 +1141,21 @@ function ProviderEditModal({
             />
           </label>
           <label>
-            <span>{i18nText("auto.3164bb6eb05f", {}, "model-management")}</span>
+            <span>{i18nText("auto.3164bb6eb05f", {}, "user-model")}</span>
             <select
               value={state.type}
               disabled={!canWrite || busy}
               onChange={(event) => onChange({ ...state, type: event.target.value, error: null })}
             >
-              {providerTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+              {providerTypes.map((type) => <option key={type.id} value={type.id}>{type.display_name}</option>)}
             </select>
           </label>
         </div>
         <ApiErrorView error={state.error} />
         <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
+          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
           <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "model-management")}</button>
+            <Save size={16} />{i18nText("auto.6caca6f92ed7", {}, "user-model")}</button>
         </div>
       </div>
     </div>
@@ -1133,14 +1186,14 @@ function AddModelModal({
       <form className={cn("settings-dialog", styles.providerAddDialog)} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} onSubmit={onSubmit}>
         <div className="dialog-head">
           <div>
-            <h3>{i18nText("auto.3c70361b71f4", {}, "model-management")}</h3>
+            <h3>{i18nText("auto.3c70361b71f4", {}, "user-model")}</h3>
             <small>{providerName}</small>
           </div>
           <button className="icon-button button" type="button" disabled={busy} onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form legacy-native-controls">
           <label>
-            <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
+            <span>{i18nText("auto.1b8652cf497a", {}, "user-model")}</span>
             <input
               value={draft.model}
               disabled={!canWrite || busy}
@@ -1150,29 +1203,29 @@ function AddModelModal({
             />
           </label>
           <label>
-            <span>{i18nText("auto.103deedee6bf", {}, "model-management")}</span>
+            <span>{i18nText("auto.103deedee6bf", {}, "user-model")}</span>
             <input
               value={draft.name}
               disabled={!canWrite || busy}
-              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "model-management")}
+              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "user-model")}
               onChange={(event) => onChange({ ...draft, name: event.target.value })}
             />
           </label>
           <label>
-            <span>{i18nText("auto.7fe38732a8a4", {}, "model-management")}</span>
+            <span>{i18nText("auto.7fe38732a8a4", {}, "user-model")}</span>
             <input
               value={draft.group_name}
               disabled={!canWrite || busy}
-              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "model-management")}
+              placeholder={i18nText("auto.a49fa0ce9d0f", {}, "user-model")}
               onChange={(event) => onChange({ ...draft, group_name: event.target.value })}
             />
           </label>
         </div>
         <ApiErrorView error={error} />
         <div className="form-actions">
-          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
+          <button className="button" type="button" disabled={busy} onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
           <button className="button primary" type="submit" disabled={!canWrite || busy}>
-            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "model-management")}</button>
+            <Plus size={16} />{i18nText("auto.afb22b6b1679", {}, "user-model")}</button>
         </div>
       </form>
     </div>
@@ -1209,26 +1262,26 @@ function ModelEditModal({
       <div className="settings-dialog wide" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
-            <h3>{i18nText("auto.52c58a221c90", {}, "model-management")}</h3>
+            <h3>{i18nText("auto.52c58a221c90", {}, "user-model")}</h3>
             <small>{model.model}</small>
           </div>
           <button className="icon-button button" type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="settings-form legacy-native-controls two-column">
           <label>
-            <span>{i18nText("auto.1b8652cf497a", {}, "model-management")}</span>
+            <span>{i18nText("auto.1b8652cf497a", {}, "user-model")}</span>
             <input value={model.model} disabled />
           </label>
           <label>
-            <span>{i18nText("auto.103deedee6bf", {}, "model-management")}</span>
+            <span>{i18nText("auto.103deedee6bf", {}, "user-model")}</span>
             <input value={draft.name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           </label>
           <label>
-            <span>{i18nText("auto.7fe38732a8a4", {}, "model-management")}</span>
+            <span>{i18nText("auto.7fe38732a8a4", {}, "user-model")}</span>
             <input value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
           </label>
           <div className={cn("span-two", styles.typePicker)}>
-            <span>{i18nText("auto.90891e773eb4", {}, "model-management")}</span>
+            <span>{i18nText("fields.featureLabels", {}, "user-model")}</span>
             <div>
               {modelTypeOptions.map((item) => {
                 const Icon = item.icon;
@@ -1241,28 +1294,31 @@ function ModelEditModal({
                     type="button"
                     onClick={() => toggleModelType(item.key)}
                   >
-                    <Icon size={15} /> {i18nText(item.labelKey, {}, "model-management")}
+                    <Icon size={15} /> {i18nText(item.labelKey, {}, "user-model")}
                   </button>
                 );
               })}
             </div>
           </div>
+          <div className={cn("span-two", styles.typePicker)}>
+            <span>{i18nText("fields.verifiedCapabilities", {}, "user-model")}</span>
+            <ModelTypeIcons types={model.capabilities || []} />
+          </div>
           <label>
-            <span>{i18nText("auto.6d8c2dfb5ad0", {}, "model-management")}</span>
+            <span>{i18nText("auto.6d8c2dfb5ad0", {}, "user-model")}</span>
             <button
               className={cn(styles.toggle, styles.modelStreamToggle, draft.supports_stream && styles.toggleOn)}
-              disabled={!canWrite}
+              disabled
               type="button"
-              onClick={() => onChange({ ...draft, supports_stream: !draft.supports_stream })}
             >
               {draft.supports_stream ? "ON" : ""}
             </button>
           </label>
         </div>
         <div className="form-actions">
-          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "model-management")}</button>
+          <button className="button" type="button" onClick={onClose}>{i18nText("auto.87e6464dbb35", {}, "user-model")}</button>
           <button className="button primary" type="button" disabled={!canWrite || busy} onClick={onSave}>
-            <Save size={16} />{i18nText("auto.3eb8a650c3f1", {}, "model-management")}</button>
+            <Save size={16} />{i18nText("auto.3eb8a650c3f1", {}, "user-model")}</button>
         </div>
       </div>
     </div>

@@ -328,7 +328,7 @@
   --radius-notification-pill: 999px;
   --radius-notification-unread-indicator: 0 var(--radius-xs) var(--radius-xs) 0;
 
-  /* Model-management capability and action roles. */
+  /* User Model capability and action roles. */
   --provider-control-border-hover: #c7cdd7;
   --provider-danger-control-border: rgba(180, 35, 24, 0.18);
   --provider-danger-control-border-hover: rgba(180, 35, 24, 0.36);

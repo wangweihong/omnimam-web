@@ -40,7 +40,7 @@
     "canvases": "创作画布",
     "canvasOverview": "领域概览",
     "myCanvases": "我的画布",
-    "modelManagement": "模型管理",
+    "userModel": "用户模型",
     "studio": "生成式应用工作台",
     "infrastructure": "基础设施",
     "agents": "智能体",
@@ -72,7 +72,7 @@
     "canvases": "在业务能力节点上组织生成、处理、分支、并发与人工确认",
     "canvasOverview": "查看领域摘要与最近画布",
     "myCanvases": "浏览最近创建和参与的全部画布",
-    "modelManagement": "管理模型提供商、模型清单、健康状态与默认模型"
+    "userModel": "管理个人模型提供商、模型清单、健康状态与默认模型"
     ,"studio": "管理 Agent Runtime、生成式应用源码、构建与发布"
     ,"infrastructure": "查看 Runtime、Node 与 RuntimeProfile"
     ,"agents": "管理智能体、Session 与 Runtime"

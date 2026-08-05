@@ -1,5 +1,7 @@
 {
   "connection": { "healthy": "Connection healthy", "failed": "Connection failed" },
+  "fields": { "authType": "Authentication type", "featureLabels": "Feature labels", "verifiedCapabilities": "Verified capabilities" },
+  "validation": { "required": "This field is required", "url": "Enter a valid URL" },
   "defaults": {
     "assistant": { "title": "Default assistant model", "description": "Used for new assistants and whenever an assistant has no model configured." },
     "quick": { "title": "Fast model", "description": "Used for lightweight tasks such as topic naming and search keyword extraction." },
@@ -8,7 +10,7 @@
   "modelTypes": { "vision": "Vision", "web": "Web access", "reasoning": "Reasoning", "tool": "Tool calling", "rerank": "Reranking", "embedding": "Embedding" },
   "auto": {
     "825f7d8a17e7": "Refresh",
-    "a0995fc3200c": "Model Management",
+    "a0995fc3200c": "User Model",
     "d025764e41c6": "Model Provider",
     "595971a4b12c": "Default Model",
     "f233a3964993": "Search Model Provider...",
@@ -54,7 +56,7 @@
     "103deedee6bf": "Model Name",
     "a49fa0ce9d0f": "Default Use Model ID",
     "7fe38732a8a4": "Group Name",
-    "90891e773eb4": "Model Type",
+    "90891e773eb4": "Feature Labels",
     "6d8c2dfb5ad0": "Support Incremental Text Output",
     "3eb8a650c3f1": "Save Model",
     "c49856ce1947": "Failed to add model provider",

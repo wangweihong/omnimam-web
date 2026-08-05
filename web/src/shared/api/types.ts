@@ -47,6 +47,12 @@ export interface ProviderModel {
   health_checked_at?: string;
   capabilities?: string[];
   model_types?: string[];
+  feature_labels?: string[];
+  disabled_capability_definition_ids?: string[];
+  executable?: boolean;
+  unavailable_reason?: string;
+  capability_resolution_status?: "unknown" | "resolved" | "unavailable" | "stale" | string;
+  provider_name?: string;
   enabled: boolean;
   default_params?: Record<string, unknown>;
   pricing?: Record<string, unknown>;

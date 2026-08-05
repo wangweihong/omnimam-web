@@ -2,90 +2,95 @@
 
 ## Current Goal And Status
 
-- Goal: 分析 `docs/agent-appstudio-real-user-test-2026-08-04.md` 的 A-001 至 A-011；前端问题直接修复，后端/环境问题给出证据化分析。
-- Status: 前端实现和代码级验证已完成，当前工作区全部改动已提交；后端运行环境仍阻塞 Agent Runtime、Invocation、AppStudio Preview 和删除生命周期，待环境修复后真实用户复测。
-- Scope: 仅使用指定报告与证据、Agent/AppStudio 已发布 SSOT、目标 Web 源码和直接测试；未扫描整个仓库或 SSOT。
+- Goal: 将 `ssot` submodule 从 `spec-v1.16.0` 更新到 `spec-v1.17.0`，并按用户后续明确范围修改 Web。
+- Status: 已完成；SSOT pin、Web User Model 契约迁移、目标验证与残留清理均已完成，变更已纳入本文件所在提交。
+- Scope: 仅读取 SSOT 升级工作流、版本文件、目标 release 直接变更，以及后续用户指定模块的源码和直接测试。
 
 ## Work Completed In This Session
 
-- A-001：移除导航文案中的 Workspace。
-- A-002：Dashboard 直接渲染导航域已翻译的 description，修复含 `/` 的模块 ID 被拼成原始翻译 key。
-- A-006：直接测试确认前端提交 `keyword`；未过滤归为后端列表行为。
-- A-008/A-009：AppStudio 详情补充 Version、Build、RuntimeConfig、Release 和 Runtime Instance 入口；Snapshot 与 Version 保持契约规定的独立动作。
-- A-010：完整创建弹窗标题改为“创建项目”。
-- A-004：确认创建 Agent 时原子创建默认 Session 是已发布 S1 的明确要求，不是缺陷。
-- A-003/A-005/A-007/A-011：完成容器和日志诊断，确认 Hermes 业务进程与挂载文件存在 UID/权限不一致。
-- 已更新真实用户测试报告的逐项归因、状态、阻塞项和最终结论。
-- 已按用户要求将源码、测试、报告、截图证据和既有 `tsconfig.tsbuildinfo` 变化纳入同一个 Git 提交。
+- 已读取 `skills/ssot-product-workflow/SKILL.md` 和 `web/AGENTS.md` 的强制规则。
+- 已确认任务开始时工作区干净。
+- 已确认当前 submodule 为 `7c4ef77766aecf8b092161a879c905085a4bf7da` (`spec-v1.16.0`)。
+- 已确认 `SSOT_VERSION` 与当前 submodule commit/tag 一致。
+- 已将 `ssot` 更新到 `bb3a0e8ff182c740f8d08e46613a6876a8e2aa86` (`spec-v1.17.0`)。
+- 已同步更新 `SSOT_VERSION` 的 commit、tag、日期和 release note。
+- 已以 `ssot/RELEASE.md` 为入口确认最小 Web 迁移范围：旧 Model Management canonical API 无兼容期切换到 User Model。
+- 已新增并生成 `user-model-client.ts`，删除旧 Model Management generator/client，并重生成 AI Chat client。
+- 已将 Provider、Provider Model、Default Model 和 Model Options API 切换到 `/api/v1/user-model/`，删除 legacy fallback。
+- 已按 SSOT 区分 `feature_labels` 可写字段与 Gateway 只读能力、流式和可执行状态字段。
+- 已将 Provider Type 改为目录 API 驱动，并将新增 Provider 表单接入 React Hook Form、Zod 与既有 shadcn 控件。
+- 已将导航和 i18n namespace 从 Model Management 更新为 User Model，保留现有 Web 路由 `/providers`。
+- 已新增 User Model API 聚焦测试，覆盖 canonical 路径、模型更新 payload 和失败不回退行为。
+- 已通过目标 API 测试、i18n 检查和 TypeScript 构建检查。
+- 已扫描本次迁移涉及的 Web 源码并清除最后一处 Model Management 旧名称注释。
 
 ## Current In-Progress Work
 
-- 无源码实现进行中。
-- 环境修复后需要重新部署 Web 并执行 Agent/AppStudio 真实运行闭环。
+- 无。
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified: `web/src/App.tsx`
-- Modified: `web/src/pages/Dashboard.tsx`
-- Modified: `web/src/pages/Dashboard.test.tsx`
-- Modified: `web/src/components/ui/studio-domains.tsx`
-- Modified: `web/src/components/ui/studio-domains.test.tsx`
-- Modified: `web/src/shared/query-keys.ts`
-- Modified: `web/src/i18n/locales/zh-CN/common.json`
-- Modified: `web/src/i18n/locales/en-US/common.json`
-- Modified: `web/src/i18n/locales/zh-CN/appstudio.json`
-- Modified: `web/src/i18n/locales/en-US/appstudio.json`
-- Modified: `docs/agent-appstudio-real-user-test-2026-08-04.md`
 - Modified: `docs/HANDOFF.md`
-- Added: `docs/agent-appstudio-real-user-test-2026-08-04.md`
-- Added: `docs/other-modules-real-user-test-2026-08-04.md`
-- Added: `docs/test-evidence/agent-appstudio-2026-08-04/`
-- Added: `docs/test-evidence/canvas-applications-assets-2026-08-04/`
-- Modified: `web/tsconfig.tsbuildinfo`（任务开始前已有变化；按用户“提交所有改动”要求一并纳入提交）。
+- Modified: `ssot` (submodule pin)
+- Modified: `SSOT_VERSION`
+- Modified: `web/package.json`
+- Modified: `web/src/App.tsx`
+- Modified: `web/src/i18n/index.ts`
+- Modified: `web/src/i18n/types.ts`
+- Modified: `web/src/i18n/locales/en-US/common.json`
+- Modified: `web/src/i18n/locales/zh-CN/common.json`
+- Modified: `web/src/pages/Providers.tsx`
+- Modified: `web/src/shared/api/ai-chat-compat.ts`
+- Modified: `web/src/shared/api/generated/ai-chat-client.ts`
+- Modified: `web/src/shared/api/platform.ts`
+- Modified: `web/src/shared/api/platform.test.ts`
+- Modified: `web/src/shared/api/types.ts`
+- Modified: `web/src/styles/tokens.css`
+- Modified: `web/tsconfig.tsbuildinfo`（TypeScript build metadata）
+- Added: `web/scripts/generate-user-model-client.mjs`
+- Added: `web/src/i18n/locales/en-US/user-model.json`
+- Added: `web/src/i18n/locales/zh-CN/user-model.json`
+- Added: `web/src/shared/api/generated/user-model-client.ts`
+- Removed: `web/scripts/generate-model-management-client.mjs`
+- Removed: `web/src/i18n/locales/en-US/model-management.json`
+- Removed: `web/src/i18n/locales/zh-CN/model-management.json`
+- Removed: `web/src/shared/api/generated/model-management-client.ts`
 
 ## Key Architectural Or Design Decisions
 
-- Workspace remains backend-only and is not exposed in Web navigation.
-- Dashboard descriptions come from the existing domain navigation model, not route-derived translation keys.
-- Version is created only from a READY Source Snapshot; Build selects an existing Version and derives its Snapshot ID.
-- RuntimeConfig accepts public JSON plus secret/integration references only; secret values are never exposed.
-- Release requires a successful Build, a matching Version, and an existing RuntimeConfig for the selected environment.
-- Runtime endpoint is an external link only when `display_ref` is HTTP(S); otherwise it is rendered as controlled text.
-- No API fields, permission codes, business states, dependencies, or backend contracts were added.
+- SSOT 必须 pin 到明确 release tag/commit，不追踪 `main`。
+- 仅按 release implementation gate 修改 User Model 直接消费者；不扩展 Agent、AppStudio 或其他跨域行为。
+- 旧 `/model-providers`、`/provider-models`、`/default-models`、`/model-options` 与 Web legacy fallback 不保留。
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- Added frontend permission mapping for released `appstudio.runtime_config.manage`.
-- Added React Query keys for AppStudio runtime instances and RuntimeConfig.
-- Reused generated AppStudio client operations without changing generated contracts.
-- No dependency or deployment configuration changes.
+- SSOT pin 更新至 `spec-v1.17.0`。
+- User Model canonical base 已切换到 `/api/v1/user-model/`，不再保留旧路径兼容。
+- AI Chat 模型选项查询已使用 `capability_definition_id`。
+- 未新增依赖；仅更新 client generation script 配置。
 
 ## Verification Performed And Remaining Checks
 
-- Passed: `cd web && npx vitest run src/pages/Dashboard.test.tsx src/components/ui/studio-domains.test.tsx` (2 files, 12 tests).
-- Passed: `cd web && npm run check:i18n` (13 namespaces, 2 locales).
-- Passed: `cd web && npx tsc -b --pretty false`.
-- Passed: `git diff --check`.
-- Backend diagnostic: `hermes` is running, but processes run as UID/GID `10000`; `/opt/data/kanban.db.init.lock` is UID/GID `1000`, mode `0644`, and logs repeatedly show `PermissionError: [Errno 13]`.
-- Remaining: deploy/restart the updated frontend and perform browser retest after the Hermes mount ownership/permissions are corrected.
+- Passed: `git status --short`（任务开始时无改动）。
+- Passed: 当前 `SSOT_VERSION.commit`、tag 与 `ssot` submodule 一致。
+- Passed: `cd web && npx vitest run src/shared/api/platform.test.ts`（1 file, 5 tests）。
+- Passed: `cd web && npm run check:i18n`（13 namespaces, 2 locales）。
+- Passed: `cd web && npx tsc -b --pretty false`。
+- Passed: retired name/path scan；`web/src`、`web/scripts`、`web/package.json` 中无旧 domain 名称或 API 路径残留。
+- Passed: `git diff --check`。
+- Remaining: 无。
 
 ## Outstanding Tasks
 
-- Correct ownership/permissions for the Hermes `/opt/data` bind mount, especially the stale `kanban.db.init.lock`, without changing Web code.
-- Revalidate Agent Runtime start/recover, message Invocation completion, and Agent deletion from `DELETING`.
-- Revalidate AppStudio Preview, Snapshot to Version, Build, RuntimeConfig, Release, Runtime Instance, and endpoint access.
-- Confirm backend AppStudio list filtering honors `keyword`.
+- 无。
 
 ## Known Issues And Risks
 
-- The frontend fixes have not been deployed to the running `9990` container, so browser evidence still shows the pre-fix UI.
-- Agent `1dca9028-637d-4644-99ca-4daee44f0801` remained `DELETING` at the last real-user check.
-- Runtime/Preview failures may have additional backend causes after the Hermes permission issue is fixed; do not claim the full chain healthy until retested.
-- `web/tsconfig.tsbuildinfo` 的变化早于本次修复，已按用户明确要求随全部工作区改动一并提交。
+- 当前 Provider 页面仍有 legacy UI 结构；本任务只做 v1.17.0 契约迁移，不扩大为整页 UI 重构。
 
 ## Exact Recommended Next Step
 
-Have the environment owner fix the Hermes bind-mount ownership so UID/GID `10000` can write `/opt/data/kanban.db.init.lock`, redeploy the frontend, and repeat the Agent/AppStudio checks listed under Outstanding Tasks.
+Push the current branch or open a pull request when ready; do not repeat the completed migration or target checks.
 
 Next Prompt:
 

@@ -40,7 +40,7 @@
     "canvases": "Creative Canvas",
     "canvasOverview": "Domain Overview",
     "myCanvases": "My Canvases",
-    "modelManagement": "Model Management",
+    "userModel": "User Model",
     "studio": "Generative App Studio",
     "infrastructure": "Infrastructure",
     "agents": "Agents",
@@ -72,7 +72,7 @@
     "canvases": "Organize generation, processing, branches, concurrency and human review with capability nodes",
     "canvasOverview": "Review domain activity and recently updated canvases",
     "myCanvases": "Browse recently created and joined canvases",
-    "modelManagement": "Manage model providers, model inventory, health and defaults"
+    "userModel": "Manage personal model providers, model inventory, health and defaults"
     ,"studio": "Manage Agent runtimes, generated application source, builds and releases"
     ,"infrastructure": "Review runtimes, nodes, and runtime profiles"
     ,"agents": "Manage Agents, sessions and runtimes"

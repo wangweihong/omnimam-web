@@ -7,6 +7,7 @@ import {
   deleteModelProvider,
   deleteProviderModel as deleteProviderModelV2,
   getDefaultModel,
+  listProviderTypes,
   listModelProviders,
   listProviderModels as listProviderModelsV2,
   saveDefaultModel,
@@ -18,8 +19,9 @@ import {
   type DefaultModelConfig,
   type HealthCheckResult,
   type ModelProvider,
-  type ProviderModel as ModelManagementProviderModel
-} from "./generated/model-management-client";
+  type ProviderModel as UserModelProviderModel,
+  type ProviderType
+} from "./generated/user-model-client";
 import type {
   AssetChunkUploadCancelResponse,
   AssetChunkUploadInitResponse,
@@ -83,35 +85,56 @@ function toModelProviderInput(input: Record<string, unknown>) {
   };
 }
 
-function toLegacyProviderModel(model: ModelManagementProviderModel): ProviderModel {
+export type UserModelProviderType = ProviderType;
+
+function toLegacyProviderModel(model: UserModelProviderModel): ProviderModel {
   return {
     id: model.id,
     name: model.display_name || model.model,
     provider_id: model.provider_id,
+    provider_name: model.provider_name,
     model: model.model,
     group_name: model.group || "",
     health_status: model.health_status,
     health_reason: model.unhealthy_reason,
-    capabilities: model.capabilities || [],
-    model_types: model.capabilities || [],
+    capabilities: model.capability_definition_ids || [],
+    model_types: model.feature_labels || [],
+    feature_labels: model.feature_labels || [],
+    disabled_capability_definition_ids: model.disabled_capability_definition_ids || [],
+    executable: model.executable,
+    unavailable_reason: model.unavailable_reason,
+    capability_resolution_status: model.capability_resolution_status,
     enabled: model.enabled,
     default_params: { supports_stream: model.stream_supported }
   };
 }
 
-function toProviderModelInput(input: Record<string, unknown>) {
-  const capabilities = Array.isArray(input.model_types)
+function getFeatureLabels(input: Record<string, unknown>) {
+  return Array.isArray(input.feature_labels)
+    ? input.feature_labels as string[]
+    : Array.isArray(input.model_types)
     ? input.model_types as string[]
-    : Array.isArray(input.capabilities)
-      ? input.capabilities as string[]
-      : [];
-  const defaultParams = input.default_params as Record<string, unknown> | undefined;
+    : [];
+}
+
+function toProviderModelCreateInput(input: Record<string, unknown>) {
   return {
     model: String(input.model || ""),
     display_name: String(input.name || input.display_name || input.displayName || input.model || ""),
     group: String(input.group_name || input.group || ""),
-    capabilities,
-    stream_supported: Boolean(defaultParams?.supports_stream ?? input.stream_supported ?? input.streamSupported ?? true),
+    feature_labels: getFeatureLabels(input),
+    enabled: Boolean(input.enabled ?? true)
+  };
+}
+
+function toProviderModelUpdateInput(input: Record<string, unknown>) {
+  return {
+    display_name: String(input.name || input.display_name || input.displayName || ""),
+    group: String(input.group_name || input.group || ""),
+    feature_labels: getFeatureLabels(input),
+    disabled_capability_definition_ids: Array.isArray(input.disabled_capability_definition_ids)
+      ? input.disabled_capability_definition_ids as string[]
+      : [],
     enabled: Boolean(input.enabled ?? true)
   };
 }
@@ -119,7 +142,7 @@ function toProviderModelInput(input: Record<string, unknown>) {
 function toLegacyProviderTestResponse(result: HealthCheckResult): ProviderTestResponse {
   return {
     ok: result.success,
-    message: result.message || translate(result.success ? "connection.healthy" : "connection.failed", {}, "model-management"),
+    message: result.message || translate(result.success ? "connection.healthy" : "connection.failed", {}, "user-model"),
     latency_ms: 0
   };
 }
@@ -157,8 +180,11 @@ export function logoutCurrentSession() {
 
 export function listProviders() {
   return listModelProviders()
-    .then((resp) => ({ total: resp.total, providers: (resp.items || []).map(toLegacyProvider) }))
-    .catch(() => apiClient.get<ProviderListResponse>("/providers"));
+    .then((resp) => ({ total: resp.total, providers: (resp.items || []).map(toLegacyProvider) }));
+}
+
+export function listUserModelProviderTypes() {
+  return listProviderTypes();
 }
 
 export function listProviderPresets() {
@@ -176,13 +202,11 @@ export function createProvider(input: Record<string, unknown>) {
 
 export function updateProvider(providerID: string, input: Record<string, unknown>) {
   return updateModelProvider({ provider_id: providerID }, toModelProviderInput(input))
-    .then(toLegacyProvider)
-    .catch(() => apiClient.patch(`/providers/${providerID}`, input));
+    .then(toLegacyProvider);
 }
 
 export function deleteProvider(providerID: string) {
-  return deleteModelProvider({ provider_id: providerID })
-    .catch(() => apiClient.delete(`/providers/${providerID}`));
+  return deleteModelProvider({ provider_id: providerID });
 }
 
 
@@ -192,32 +216,28 @@ export function testProvider(providerID: string, input: Record<string, unknown>)
     ? testUnsavedModelProvider(request)
     : testUnsavedModelProvider(request);
   return next
-    .then(toLegacyProviderTestResponse)
-    .catch(() => apiClient.post<ProviderTestResponse>(`/providers/${providerID}/test`, input));
+    .then(toLegacyProviderTestResponse);
 }
 
 export function listProviderModels(providerID: string) {
   return listProviderModelsV2({ provider_id: providerID })
-    .then((resp) => ({ total: resp.total, models: (resp.items || []).map(toLegacyProviderModel) }))
-    .catch(() => apiClient.get<ProviderModelListResponse>(`/providers/${providerID}/models`));
+    .then((resp) => ({ total: resp.total, models: (resp.items || []).map(toLegacyProviderModel) }));
 }
 
 export function createProviderModel(providerID: string, input: Record<string, unknown>) {
-  return createProviderModelV2({ provider_id: providerID }, toProviderModelInput(input))
+  return createProviderModelV2({ provider_id: providerID }, toProviderModelCreateInput(input))
     .then(toLegacyProviderModel);
 }
 
 export function updateProviderModel(providerID: string, modelID: string, input: Record<string, unknown>) {
   void providerID;
-  return updateProviderModelV2({ model_id: modelID }, toProviderModelInput(input))
-    .then(toLegacyProviderModel)
-    .catch(() => apiClient.patch(`/providers/${providerID}/models/${modelID}`, input));
+  return updateProviderModelV2({ model_id: modelID }, toProviderModelUpdateInput(input))
+    .then(toLegacyProviderModel);
 }
 
 export function deleteProviderModel(providerID: string, modelID: string) {
   void providerID;
-  return deleteProviderModelV2({ model_id: modelID })
-    .catch(() => apiClient.delete(`/providers/${providerID}/models/${modelID}`));
+  return deleteProviderModelV2({ model_id: modelID });
 }
 
 export function syncProviderModels(providerID: string) {
@@ -228,8 +248,7 @@ export function syncProviderModels(providerID: string) {
       updated: resp.updated,
       skipped: resp.skipped,
       models: (resp.models || []).map(toLegacyProviderModel)
-    }))
-    .catch(() => apiClient.post<ProviderModelSyncResponse>(`/providers/${providerID}/models/sync`, {}));
+    }));
 }
 
 export function checkProviderModelHealth(providerID: string, modelID: string) {
@@ -237,9 +256,9 @@ export function checkProviderModelHealth(providerID: string, modelID: string) {
     .then(async () => {
       const resp = await listProviderModelsV2({ provider_id: providerID });
       const model = (resp.items || []).find((item) => item.id === modelID);
-      return { model: model ? toLegacyProviderModel(model) : toLegacyProviderModel({ id: modelID, provider_id: providerID, provider_name: providerID, model: modelID, display_name: modelID, capabilities: [], stream_supported: true, health_status: "unknown", enabled: true, owner_user_id: "", created_at: "", updated_at: "" }) };
-    })
-    .catch(() => apiClient.post<ProviderModelHealthCheckResponse>(`/providers/${providerID}/models/${modelID}/health-check`, {}));
+      if (!model) throw new Error(`Tested model ${modelID} was not returned by User Model`);
+      return { model: toLegacyProviderModel(model) };
+    });
 }
 
 export function getSystemLLMConfig() {
@@ -249,18 +268,16 @@ export function getSystemLLMConfig() {
       const configs = results
         .filter((result): result is PromiseFulfilledResult<DefaultModelConfig> => result.status === "fulfilled")
         .map((result) => toLegacySystemLLMConfig(result.value));
-      if (!configs.length) throw new Error("No default model config from model-management");
+      if (!configs.length) throw new Error("No default model config from User Model");
       return { configs };
-    })
-    .catch(() => apiClient.get<SystemLLMConfigListResponse>("/system-llm-config"));
+    });
 }
 
 export function putSystemLLMConfig(configs: SystemLLMConfig[]) {
   return Promise.all(configs.filter((config) => config.enabled !== false).map((config) => (
     saveDefaultModel({ usage: config.purpose }, { provider_id: config.provider_id, model_id: config.model_id || "" })
   )))
-    .then((items) => ({ configs: items.map(toLegacySystemLLMConfig) }))
-    .catch(() => apiClient.put<SystemLLMConfigListResponse>("/system-llm-config", { configs }));
+    .then((items) => ({ configs: items.map(toLegacySystemLLMConfig) }));
 }
 
 export function listAssets(query: Record<string, string | number | boolean | undefined> = {}) {

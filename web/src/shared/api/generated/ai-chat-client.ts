@@ -110,6 +110,10 @@ export interface GenerationRun {
   topic_id: string;
   assistant_message_id: string;
   operation: Operation;
+  model_id: string;
+  capability_definition_id: string;
+  model_config_version: number;
+  model_snapshot: Record<string, unknown>;
   status: GenerationStatus;
   started_at?: string;
   finished_at?: string;

@@ -9,7 +9,7 @@ export type TranslationNamespace =
   | "asset-library"
   | "ai-chat"
   | "canvas"
-  | "model-management"
+  | "user-model"
   | "notification-center"
   | "identity"
   | "platform-management"

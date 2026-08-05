@@ -13,8 +13,8 @@ import zhAssetLibrary from "./locales/zh-CN/asset-library.json";
 import enAssetLibrary from "./locales/en-US/asset-library.json";
 import zhAIChat from "./locales/zh-CN/ai-chat.json";
 import enAIChat from "./locales/en-US/ai-chat.json";
-import zhModelManagement from "./locales/zh-CN/model-management.json";
-import enModelManagement from "./locales/en-US/model-management.json";
+import zhUserModel from "./locales/zh-CN/user-model.json";
+import enUserModel from "./locales/en-US/user-model.json";
 import zhNotificationCenter from "./locales/zh-CN/notification-center.json";
 import enNotificationCenter from "./locales/en-US/notification-center.json";
 import zhIdentity from "./locales/zh-CN/identity.json";
@@ -34,8 +34,8 @@ export const languageStorageKey = "omnimam-language";
 const legacyLanguageStorageKey = "omnimam-ui-language";
 
 const resources = {
-  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "model-management": zhModelManagement, "notification-center": zhNotificationCenter, identity: zhIdentity, "platform-management": zhPlatformManagement, agent: zhAgent, appstudio: zhAppStudio, infrastructure: zhInfrastructure },
-  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "model-management": enModelManagement, "notification-center": enNotificationCenter, identity: enIdentity, "platform-management": enPlatformManagement, agent: enAgent, appstudio: enAppStudio, infrastructure: enInfrastructure }
+  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "user-model": zhUserModel, "notification-center": zhNotificationCenter, identity: zhIdentity, "platform-management": zhPlatformManagement, agent: zhAgent, appstudio: zhAppStudio, infrastructure: zhInfrastructure },
+  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "user-model": enUserModel, "notification-center": enNotificationCenter, identity: enIdentity, "platform-management": enPlatformManagement, agent: enAgent, appstudio: enAppStudio, infrastructure: enInfrastructure }
 } as const;
 
 export function resolveBrowserLocale(language?: string | null): SupportedLocale {
@@ -71,7 +71,7 @@ export const i18nReady = i18n
     fallbackLng: "zh-CN",
     supportedLngs: ["zh-CN", "en-US"],
     defaultNS: "common",
-    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "model-management", "notification-center", "identity", "platform-management", "agent", "appstudio", "infrastructure"],
+    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "user-model", "notification-center", "identity", "platform-management", "agent", "appstudio", "infrastructure"],
     initAsync: false,
     interpolation: { escapeValue: false },
     detection: { order: ["navigator"], caches: [] }

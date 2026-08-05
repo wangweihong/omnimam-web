@@ -1,5 +1,7 @@
 {
   "connection": { "healthy": "连接正常", "failed": "连接失败" },
+  "fields": { "authType": "认证类型", "featureLabels": "特征标签", "verifiedCapabilities": "已验证能力" },
+  "validation": { "required": "此项为必填项", "url": "请输入有效的 URL" },
   "defaults": {
     "assistant": { "title": "默认助手模型", "description": "创建新助手时使用的模型，如果助手未设置模型，则使用此模型。" },
     "quick": { "title": "快速模型", "description": "执行话题命名、搜索关键词提炼等简单任务时使用的模型。" },
@@ -8,7 +10,7 @@
   "modelTypes": { "vision": "视觉", "web": "联网", "reasoning": "推理", "tool": "工具调用", "rerank": "重排", "embedding": "嵌入" },
   "auto": {
     "825f7d8a17e7": "刷新",
-    "a0995fc3200c": "模型管理",
+    "a0995fc3200c": "用户模型",
     "d025764e41c6": "模型提供商",
     "595971a4b12c": "默认模型",
     "f233a3964993": "搜索模型提供商...",
@@ -54,7 +56,7 @@
     "103deedee6bf": "模型名称",
     "a49fa0ce9d0f": "默认使用模型 ID",
     "7fe38732a8a4": "分组名称",
-    "90891e773eb4": "模型类型",
+    "90891e773eb4": "特征标签",
     "6d8c2dfb5ad0": "支持增量文本输出",
     "3eb8a650c3f1": "保存模型",
     "c49856ce1947": "模型提供商添加失败",
