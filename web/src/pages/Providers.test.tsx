@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguagePreference } from "@/i18n";
 import type { Provider, ProviderModel, UserModelProviderType } from "@omnimam/shared";
 import { ToastProvider } from "../components/ToastViewport";
+import { useWorkspaceHeaderState, WorkspaceHeaderProvider } from "../components/WorkspaceHeaderContext";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { Providers } from "./Providers";
 
@@ -83,10 +84,18 @@ function renderProviders(canWrite = true) {
   return render(
     <ToastProvider>
       <TooltipProvider>
-        <Providers canWrite={canWrite} />
+        <WorkspaceHeaderProvider>
+          <Providers canWrite={canWrite} />
+          <HeaderProbe />
+        </WorkspaceHeaderProvider>
       </TooltipProvider>
     </ToastProvider>
   );
+}
+
+function HeaderProbe() {
+  const header = useWorkspaceHeaderState();
+  return <h1>{header?.title}</h1>;
 }
 
 describe("Providers", () => {
@@ -109,11 +118,25 @@ describe("Providers", () => {
   it("renders providers and models through the shared tables", async () => {
     renderProviders();
 
+    expect(await screen.findByRole("heading", { level: 1, name: "User Model / Model Provider" })).toBeInTheDocument();
     const providerTable = await screen.findByRole("table", { name: "Model Provider" });
     expect(within(providerTable).getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    expect(within(providerTable).getByRole("columnheader", { name: "Type" })).toBeInTheDocument();
+    expect(within(providerTable).getByRole("columnheader", { name: "API Address" })).toBeInTheDocument();
     expect(within(providerTable).getByRole("row", { name: "Alpha Provider" })).toBeInTheDocument();
-    expect(await screen.findByRole("table", { name: "Model" })).toBeInTheDocument();
+    const modelTable = await screen.findByRole("table", { name: "Model" });
+    expect(within(modelTable).getByRole("columnheader", { name: "Model Name" })).toBeInTheDocument();
+    expect(within(modelTable).getByRole("columnheader", { name: "Model ID" })).toBeInTheDocument();
+    expect(within(modelTable).getByRole("columnheader", { name: "Group Name" })).toBeInTheDocument();
     expect(await screen.findByText("Alpha Chat")).toBeInTheDocument();
+  });
+
+  it("updates the hierarchical page title for the active section", async () => {
+    renderProviders();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "User Model / Model Provider" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Default Model" }), { key: "Enter" });
+    expect(await screen.findByRole("heading", { level: 1, name: "User Model / Default Model" })).toBeInTheDocument();
   });
 
   it("loads the selected provider model table from a provider row", async () => {

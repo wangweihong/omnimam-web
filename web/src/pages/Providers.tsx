@@ -157,6 +157,14 @@ type AddProviderValues = {
   api_key_ref?: string;
 };
 
+type UserModelSection = "services" | "defaults";
+
+function sectionLabel(section: UserModelSection) {
+  return section === "services"
+    ? i18nText("sections.providers", {}, "user-model")
+    : i18nText("sections.defaults", {}, "user-model");
+}
+
 function modelDraftFrom(model: ProviderModel): ModelDraft {
   return {
     name: model.name || model.model,
@@ -168,7 +176,7 @@ function modelDraftFrom(model: ProviderModel): ModelDraft {
 
 export function Providers({ canWrite }: { canWrite: boolean }) {
   const toast = useToast();
-  const [section, setSection] = useState<"services" | "defaults">("services");
+  const [section, setSection] = useState<UserModelSection>("services");
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providerTypes, setProviderTypes] = useState<UserModelProviderType[]>([]);
   const [models, setModels] = useState<Record<string, ProviderModel[]>>({});
@@ -629,7 +637,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const providerColumns: DataTableColumn<Provider>[] = [
     {
       id: "name",
-      header: i18nText("auto.d959a4255cef", {}, "user-model"),
+      header: i18nText("fields.name", {}, "user-model"),
       width: "minmax(220px, 1.6fr)",
       render: (provider) => (
         <strong className={cn(styles.providerName, selectedProvider === provider.id && styles.providerNameSelected)}>
@@ -639,13 +647,13 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
     },
     {
       id: "type",
-      header: i18nText("auto.3164bb6eb05f", {}, "user-model"),
+      header: i18nText("fields.type", {}, "user-model"),
       width: "minmax(180px, 1fr)",
       render: (provider) => providerTypes.find((item) => item.id === provider.type)?.display_name || provider.type
     },
     {
       id: "endpoint",
-      header: i18nText("auto.965c2669173e", {}, "user-model"),
+      header: i18nText("fields.apiAddress", {}, "user-model"),
       width: "minmax(260px, 1.8fr)",
       render: (provider) => <span className={styles.endpointCell}>{provider.base_url || "-"}</span>
     },
@@ -669,19 +677,19 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
   const modelColumns: DataTableColumn<ProviderModel>[] = [
     {
       id: "name",
-      header: i18nText("auto.103deedee6bf", {}, "user-model"),
+      header: i18nText("fields.modelName", {}, "user-model"),
       width: "minmax(220px, 1.5fr)",
       render: (model) => <strong>{model.name || model.model}</strong>
     },
     {
       id: "model",
-      header: i18nText("auto.1b8652cf497a", {}, "user-model"),
+      header: i18nText("fields.modelId", {}, "user-model"),
       width: "minmax(210px, 1.35fr)",
       render: (model) => <span className={styles.modelIdentifier}>{model.model}</span>
     },
     {
       id: "group",
-      header: i18nText("auto.7fe38732a8a4", {}, "user-model"),
+      header: i18nText("fields.groupName", {}, "user-model"),
       width: "minmax(150px, .9fr)",
       render: (model) => model.group_name || i18nText("auto.edc6f39b341c", {}, "user-model")
     },
@@ -721,17 +729,17 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
   return (
     <section className={styles.root}>
-      <PageHeader title={i18nText("auto.a0995fc3200c", {}, "user-model")} />
+      <PageHeader title={i18nText("pages.title", { section: sectionLabel(section) }, "user-model")} />
       <ApiErrorView error={pageError} />
-      <Tabs value={section} onValueChange={(value) => setSection(value as "services" | "defaults")}>
-        <TabsList variant="line" aria-label={i18nText("auto.a0995fc3200c", {}, "user-model")}>
-          <TabsTrigger value="services"><Bot />{i18nText("auto.d025764e41c6", {}, "user-model")}</TabsTrigger>
-          <TabsTrigger value="defaults"><Box />{i18nText("auto.595971a4b12c", {}, "user-model")}</TabsTrigger>
+      <Tabs value={section} onValueChange={(value) => setSection(value as UserModelSection)}>
+        <TabsList variant="line" aria-label={i18nText("pages.rootTitle", {}, "user-model")}>
+          <TabsTrigger value="services"><Bot />{sectionLabel("services")}</TabsTrigger>
+          <TabsTrigger value="defaults"><Box />{sectionLabel("defaults")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="services" className={styles.tabContent}>
           <ListPage
-            aria-label={i18nText("auto.d025764e41c6", {}, "user-model")}
+            aria-label={sectionLabel("services")}
             toolbar={(
               <ListToolbar
                 search={(
@@ -773,7 +781,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
             )}
           >
             <DataTable
-              aria-label={i18nText("auto.d025764e41c6", {}, "user-model")}
+              aria-label={sectionLabel("services")}
               rows={visibleProviders}
               columns={providerColumns}
               getRowId={(provider) => provider.id}
@@ -804,7 +812,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                 </PanelHeader>
                 <div className={styles.providerForm}>
                   <div className={styles.field}>
-                    <Label htmlFor="user-model-api-key">{i18nText("auto.98d0c31562f4", {}, "user-model")}</Label>
+                    <Label htmlFor="user-model-api-key">{i18nText("fields.apiKey", {}, "user-model")}</Label>
                     <div className={styles.inlineInput}>
                       <Input
                         id="user-model-api-key"
@@ -824,7 +832,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                     <small>{i18nText("auto.92d078f94117", {}, "user-model")}</small>
                   </div>
                   <div className={styles.field}>
-                    <Label htmlFor="user-model-api-url">{i18nText("auto.965c2669173e", {}, "user-model")}</Label>
+                    <Label htmlFor="user-model-api-url">{i18nText("fields.apiAddress", {}, "user-model")}</Label>
                     <Input
                       id="user-model-api-url"
                       value={draft.base_url}
@@ -847,7 +855,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
 
               <ListPage
                 className={styles.modelListPage}
-                aria-label={i18nText("auto.2c9e007deb50", {}, "user-model")}
+                aria-label={i18nText("sections.models", {}, "user-model")}
                 toolbar={(
                   <ListToolbar
                     utilityActions={(
@@ -885,7 +893,7 @@ export function Providers({ canWrite }: { canWrite: boolean }) {
                 )}
               >
                 <DataTable
-                  aria-label={i18nText("auto.2c9e007deb50", {}, "user-model")}
+                  aria-label={i18nText("sections.models", {}, "user-model")}
                   rows={visibleProviderModels}
                   columns={modelColumns}
                   getRowId={(model) => model.id}
@@ -1182,12 +1190,12 @@ function AddProviderModal({
           <div className={styles.providerAddAvatar}>P</div>
           <div className={styles.formFields}>
             <div className={styles.field}>
-            <Label htmlFor="user-model-provider-name">{i18nText("auto.45566d126805", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Label htmlFor="user-model-provider-name">{i18nText("fields.providerName", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Input id="user-model-provider-name" placeholder={i18nText("auto.bdc9a19f411a", {}, "user-model")} aria-invalid={Boolean(form.formState.errors.name)} {...form.register("name")} />
             {form.formState.errors.name ? <small className="field-error">{form.formState.errors.name.message}</small> : null}
           </div>
           <div className={styles.field}>
-            <Label>{i18nText("auto.6bd20b2c2f6c", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Label>{i18nText("fields.providerType", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Select value={form.watch("provider_type")} onValueChange={selectProviderType}>
               <SelectTrigger className="w-full" aria-invalid={Boolean(form.formState.errors.provider_type)}><SelectValue /></SelectTrigger>
               <SelectContent>{providerTypes.map((type) => <SelectItem key={type.id} value={type.id}>{type.display_name}</SelectItem>)}</SelectContent>
@@ -1195,7 +1203,7 @@ function AddProviderModal({
             {form.formState.errors.provider_type ? <small className="field-error">{form.formState.errors.provider_type.message}</small> : null}
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-provider-url">{i18nText("auto.965c2669173e", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
+            <Label htmlFor="user-model-provider-url">{i18nText("fields.apiAddress", {}, "user-model")}<span className="required-mark" aria-hidden="true">*</span></Label>
             <Input id="user-model-provider-url" placeholder="https://api.example.com" aria-invalid={Boolean(form.formState.errors.api_base_url)} {...form.register("api_base_url")} />
             {form.formState.errors.api_base_url ? <small className="field-error">{form.formState.errors.api_base_url.message}</small> : null}
           </div>
@@ -1208,7 +1216,7 @@ function AddProviderModal({
             {form.formState.errors.auth_type ? <small className="field-error">{form.formState.errors.auth_type.message}</small> : null}
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-provider-key">{i18nText("auto.98d0c31562f4", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-provider-key">{i18nText("fields.apiKey", {}, "user-model")}</Label>
             <Input id="user-model-provider-key" type="password" {...form.register("api_key_ref")} />
           </div>
           </div>
@@ -1250,7 +1258,7 @@ function ProviderEditModal({
         </DialogHeader>
         <div className={styles.formFields}>
           <div className={styles.field}>
-            <Label htmlFor="user-model-provider-edit-name">{i18nText("auto.d959a4255cef", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-provider-edit-name">{i18nText("fields.name", {}, "user-model")}</Label>
             <Input
               id="user-model-provider-edit-name"
               value={state.name}
@@ -1259,7 +1267,7 @@ function ProviderEditModal({
             />
           </div>
           <div className={styles.field}>
-            <Label>{i18nText("auto.3164bb6eb05f", {}, "user-model")}</Label>
+            <Label>{i18nText("fields.type", {}, "user-model")}</Label>
             <Select value={state.type} disabled={!canWrite || busy} onValueChange={(type) => onChange({ ...state, type, error: null })}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{providerTypes.map((type) => <SelectItem key={type.id} value={type.id}>{type.display_name}</SelectItem>)}</SelectContent>
@@ -1307,7 +1315,7 @@ function AddModelModal({
           </DialogHeader>
           <div className={styles.formFields}>
             <div className={styles.field}>
-            <Label htmlFor="user-model-add-model-id">{i18nText("auto.1b8652cf497a", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-add-model-id">{i18nText("fields.modelId", {}, "user-model")}</Label>
             <Input
               id="user-model-add-model-id"
               value={draft.model}
@@ -1318,7 +1326,7 @@ function AddModelModal({
             />
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-add-model-name">{i18nText("auto.103deedee6bf", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-add-model-name">{i18nText("fields.modelName", {}, "user-model")}</Label>
             <Input
               id="user-model-add-model-name"
               value={draft.name}
@@ -1328,7 +1336,7 @@ function AddModelModal({
             />
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-add-model-group">{i18nText("auto.7fe38732a8a4", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-add-model-group">{i18nText("fields.groupName", {}, "user-model")}</Label>
             <Input
               id="user-model-add-model-group"
               value={draft.group_name}
@@ -1385,15 +1393,15 @@ function ModelEditModal({
         </DialogHeader>
         <div className={styles.modelEditGrid}>
           <div className={styles.field}>
-            <Label htmlFor="user-model-edit-model-id">{i18nText("auto.1b8652cf497a", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-edit-model-id">{i18nText("fields.modelId", {}, "user-model")}</Label>
             <Input id="user-model-edit-model-id" value={model.model} disabled />
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-edit-model-name">{i18nText("auto.103deedee6bf", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-edit-model-name">{i18nText("fields.modelName", {}, "user-model")}</Label>
             <Input id="user-model-edit-model-name" value={draft.name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           </div>
           <div className={styles.field}>
-            <Label htmlFor="user-model-edit-model-group">{i18nText("auto.7fe38732a8a4", {}, "user-model")}</Label>
+            <Label htmlFor="user-model-edit-model-group">{i18nText("fields.groupName", {}, "user-model")}</Label>
             <Input id="user-model-edit-model-group" value={draft.group_name} disabled={!canWrite} onChange={(event) => onChange({ ...draft, group_name: event.target.value })} />
           </div>
           <div className={cn(styles.field, styles.fieldFull, styles.typePicker)}>
