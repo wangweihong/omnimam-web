@@ -2,67 +2,90 @@
 
 ## Current Goal And Status
 
-- Goal: 拉取并固定 SSOT `spec-v1.16.0`，同步 `SSOT_VERSION`，并按该 release 对 Web 做最小必要更新。
-- Status: 已完成并提交到当前提交；SSOT submodule 与 `SSOT_VERSION` 已固定到 `spec-v1.16.0` / `7c4ef77766aecf8b092161a879c905085a4bf7da`，受影响的 Agent/AppStudio Web 实现已按新契约更新。
-- Scope: SSOT release pin、版本记录，以及 v1.16.0 明确影响的目标 Web 模块和直接相关测试；不扫描整个 SSOT 或整个仓库。
+- Goal: 分析 `docs/agent-appstudio-real-user-test-2026-08-04.md` 的 A-001 至 A-011；前端问题直接修复，后端/环境问题给出证据化分析。
+- Status: 前端实现和代码级验证已完成，当前工作区全部改动已提交；后端运行环境仍阻塞 Agent Runtime、Invocation、AppStudio Preview 和删除生命周期，待环境修复后真实用户复测。
+- Scope: 仅使用指定报告与证据、Agent/AppStudio 已发布 SSOT、目标 Web 源码和直接测试；未扫描整个仓库或 SSOT。
 
 ## Work Completed In This Session
 
-- 已读取 `skills/ssot-product-workflow/SKILL.md` 和 `web/AGENTS.md`。
-- 已检查 `git submodule status ssot`、`SSOT_VERSION`、远端配置和工作区状态。
-- 已确认已有未提交文件 `web/tsconfig.tsbuildinfo`，本任务保留不动。
-- 已验证远端 annotated tag `spec-v1.16.0` 解引用到 `7c4ef77766aecf8b092161a879c905085a4bf7da`，并将 `ssot` 切换到该 commit。
-- 已读取 v1.16.0 release 入口、Global/Context Map 相关内容及 Agent/AppStudio Domain Context。
-- 已同步 `SSOT_VERSION` 的 commit、tag、domains 和 release note。
-- 已重新生成 v1.16.0 Agent/AppStudio API client。
-- 已将 Agent 创建改为选择 active Platform `AgentProfile`，Session 发送改为 `send_agent_message`，Runtime 操作改为 start/suspend/recover/stop。
-- 已移除 AppStudio 对公共 Coding Agent 和 Workspace 的反查，Source、Snapshot、Preview 全部按 `studio_application_id` 寻址。
-- 已同步 `App.tsx` 权限映射、query keys、中英文文案和直接测试 fixtures。
-- 已完成目标 TypeScript、Vitest、i18n、diff 格式和 SSOT pin 一致性验证。
+- A-001：移除导航文案中的 Workspace。
+- A-002：Dashboard 直接渲染导航域已翻译的 description，修复含 `/` 的模块 ID 被拼成原始翻译 key。
+- A-006：直接测试确认前端提交 `keyword`；未过滤归为后端列表行为。
+- A-008/A-009：AppStudio 详情补充 Version、Build、RuntimeConfig、Release 和 Runtime Instance 入口；Snapshot 与 Version 保持契约规定的独立动作。
+- A-010：完整创建弹窗标题改为“创建项目”。
+- A-004：确认创建 Agent 时原子创建默认 Session 是已发布 S1 的明确要求，不是缺陷。
+- A-003/A-005/A-007/A-011：完成容器和日志诊断，确认 Hermes 业务进程与挂载文件存在 UID/权限不一致。
+- 已更新真实用户测试报告的逐项归因、状态、阻塞项和最终结论。
+- 已按用户要求将源码、测试、报告、截图证据和既有 `tsconfig.tsbuildinfo` 变化纳入同一个 Git 提交。
 
 ## Current In-Progress Work
 
-- 无。
+- 无源码实现进行中。
+- 环境修复后需要重新部署 Web 并执行 Agent/AppStudio 真实运行闭环。
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified: `ssot`、`SSOT_VERSION`、`docs/HANDOFF.md`、Agent/AppStudio generated clients、`web/src/components/ui/studio-domains.tsx`、其直接测试、`web/src/App.tsx`、`web/src/shared/query-keys.ts`、Agent/AppStudio 中英文 locale。
-- Existing unrelated change: `web/tsconfig.tsbuildinfo`，保留原状且未纳入本任务说明。
+- Modified: `web/src/App.tsx`
+- Modified: `web/src/pages/Dashboard.tsx`
+- Modified: `web/src/pages/Dashboard.test.tsx`
+- Modified: `web/src/components/ui/studio-domains.tsx`
+- Modified: `web/src/components/ui/studio-domains.test.tsx`
+- Modified: `web/src/shared/query-keys.ts`
+- Modified: `web/src/i18n/locales/zh-CN/common.json`
+- Modified: `web/src/i18n/locales/en-US/common.json`
+- Modified: `web/src/i18n/locales/zh-CN/appstudio.json`
+- Modified: `web/src/i18n/locales/en-US/appstudio.json`
+- Modified: `docs/agent-appstudio-real-user-test-2026-08-04.md`
+- Modified: `docs/HANDOFF.md`
+- Added: `docs/agent-appstudio-real-user-test-2026-08-04.md`
+- Added: `docs/other-modules-real-user-test-2026-08-04.md`
+- Added: `docs/test-evidence/agent-appstudio-2026-08-04/`
+- Added: `docs/test-evidence/canvas-applications-assets-2026-08-04/`
+- Modified: `web/tsconfig.tsbuildinfo`（任务开始前已有变化；按用户“提交所有改动”要求一并纳入提交）。
 
 ## Key Architectural Or Design Decisions
 
-- SSOT submodule 与 `SSOT_VERSION` 必须同步固定到同一 release commit。
-- 只实现 v1.16.0 已 release S1/S2 明确要求的最小 Web 变更，不新增契约或业务状态。
-- 新契约没有公开 AppStudio Coding Agent 会话入口或 Agent Runtime 查询接口；Web 不再通过公共 Agent 列表反查 Coding Agent，也不伪造替代接口。
-- Workspace 仅保留为后端内部事实，Web 页面、权限映射、查询键和文案中均不再暴露 Workspace。
+- Workspace remains backend-only and is not exposed in Web navigation.
+- Dashboard descriptions come from the existing domain navigation model, not route-derived translation keys.
+- Version is created only from a READY Source Snapshot; Build selects an existing Version and derives its Snapshot ID.
+- RuntimeConfig accepts public JSON plus secret/integration references only; secret values are never exposed.
+- Release requires a successful Build, a matching Version, and an existing RuntimeConfig for the selected environment.
+- Runtime endpoint is an external link only when `display_ref` is HTTP(S); otherwise it is rendered as controlled text.
+- No API fields, permission codes, business states, dependencies, or backend contracts were added.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- SSOT pin 已更新到 `spec-v1.16.0` / `7c4ef77766aecf8b092161a879c905085a4bf7da`。
-- v1.16.0 删除公共 Workspace API/DTO/权限，AppStudio Source/Revision API 改为 `studio_application_id` 寻址。
+- Added frontend permission mapping for released `appstudio.runtime_config.manage`.
+- Added React Query keys for AppStudio runtime instances and RuntimeConfig.
+- Reused generated AppStudio client operations without changing generated contracts.
+- No dependency or deployment configuration changes.
 
 ## Verification Performed And Remaining Checks
 
-- Passed: `git submodule status ssot`、`git -C ssot describe --tags --exact-match HEAD`、`SSOT_VERSION` commit 一致性检查。
-- Passed: `cd web && npx tsc -b --pretty false`。
-- Passed: `cd web && npx vitest run src/components/ui/studio-domains.test.tsx`（1 file / 4 tests）。
-- Passed: `cd web && npm run check:i18n`（13 namespaces / 2 locales）。
-- Passed: `git diff --check`。
-- 未运行全仓库测试或构建，符合本任务目标模块验证范围。
+- Passed: `cd web && npx vitest run src/pages/Dashboard.test.tsx src/components/ui/studio-domains.test.tsx` (2 files, 12 tests).
+- Passed: `cd web && npm run check:i18n` (13 namespaces, 2 locales).
+- Passed: `cd web && npx tsc -b --pretty false`.
+- Passed: `git diff --check`.
+- Backend diagnostic: `hermes` is running, but processes run as UID/GID `10000`; `/opt/data/kanban.db.init.lock` is UID/GID `1000`, mode `0644`, and logs repeatedly show `PermissionError: [Errno 13]`.
+- Remaining: deploy/restart the updated frontend and perform browser retest after the Hermes mount ownership/permissions are corrected.
 
 ## Outstanding Tasks
 
-- 无。
+- Correct ownership/permissions for the Hermes `/opt/data` bind mount, especially the stale `kanban.db.init.lock`, without changing Web code.
+- Revalidate Agent Runtime start/recover, message Invocation completion, and Agent deletion from `DELETING`.
+- Revalidate AppStudio Preview, Snapshot to Version, Build, RuntimeConfig, Release, Runtime Instance, and endpoint access.
+- Confirm backend AppStudio list filtering honors `keyword`.
 
 ## Known Issues And Risks
 
-- `web/tsconfig.tsbuildinfo` 是任务开始前已有修改，不得覆盖或纳入本次变更。
-- v1.16.0 的 `RELEASE.md` 已标记 Agent/AppStudio 为 released，但部分 Context 状态段仍写“未 Release 草稿”；Global Context 明确这些状态文字可能滞后且 release 记录权威。实现仍须逐项核对已发布 S1/S2。
-- 直接测试使用最小 `scrollIntoView` polyfill 兼容 jsdom，重跑后 4/4 通过；未发现剩余阻塞。
+- The frontend fixes have not been deployed to the running `9990` container, so browser evidence still shows the pre-fix UI.
+- Agent `1dca9028-637d-4644-99ca-4daee44f0801` remained `DELETING` at the last real-user check.
+- Runtime/Preview failures may have additional backend causes after the Hermes permission issue is fixed; do not claim the full chain healthy until retested.
+- `web/tsconfig.tsbuildinfo` 的变化早于本次修复，已按用户明确要求随全部工作区改动一并提交。
 
 ## Exact Recommended Next Step
 
-后续若继续开发，先读取本文件并核对 `git status`，从新的未完成任务开始；不要重复本次 SSOT pin 或 Agent/AppStudio 契约迁移。
+Have the environment owner fix the Hermes bind-mount ownership so UID/GID `10000` can write `/opt/data/kanban.db.init.lock`, redeploy the frontend, and repeat the Agent/AppStudio checks listed under Outstanding Tasks.
 
 Next Prompt:
 

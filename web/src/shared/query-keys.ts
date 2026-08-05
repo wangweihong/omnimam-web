@@ -95,6 +95,8 @@ export const queryKeys = {
     releases: (id: string, params: unknown) => ["appstudio", "applications", id, "releases", params] as const,
     versions: (id: string, params: unknown) => ["appstudio", "applications", id, "versions", params] as const,
     snapshots: (id: string, params: unknown) => ["appstudio", "applications", id, "snapshots", params] as const,
-    preview: (id: string) => ["appstudio", "applications", id, "preview"] as const
+    preview: (id: string) => ["appstudio", "applications", id, "preview"] as const,
+    runtimes: (id: string, params: unknown) => ["appstudio", "applications", id, "runtimes", params] as const,
+    runtimeConfig: (versionId: string, environment: string) => ["appstudio", "versions", versionId, "runtime-config", environment] as const
   }
 };

@@ -7,9 +7,9 @@ import { i18n } from "../i18n";
 import { Dashboard, type DashboardModule } from "./Dashboard";
 
 const modules: DashboardModule[] = [
-  { id: "assets", itemCount: 5, path: "/assets", title: "素材管理" },
-  { id: "canvases", itemCount: 2, path: "/canvases/overview", title: "创作画布" },
-  { id: "providers", itemCount: 1, path: "/providers", title: "模型管理" },
+  { id: "assets", itemCount: 5, path: "/assets", title: "素材管理", description: "统一管理素材。" },
+  { id: "canvases", itemCount: 2, path: "/canvases/overview", title: "创作画布", description: "组织创作流程。" },
+  { id: "providers", itemCount: 1, path: "/providers", title: "模型管理", description: "管理模型能力。" },
 ];
 
 const previousLanguage = i18n.resolvedLanguage;
@@ -55,6 +55,7 @@ describe("Dashboard primary modules", () => {
     expect(cards[2]).toHaveAttribute("data-tone", "amber");
     expect(within(cards[0] as HTMLElement).getByText("可访问")).toBeInTheDocument();
     expect(within(cards[0] as HTMLElement).getByText("5 个入口")).toBeInTheDocument();
+    expect(within(cards[0] as HTMLElement).getByText("统一管理素材。")).toBeInTheDocument();
   });
 
   it("opens the existing accessible route from a module card", () => {
@@ -63,6 +64,18 @@ describe("Dashboard primary modules", () => {
     fireEvent.click(screen.getByRole("button", { name: /素材管理/ }));
 
     expect(screen.getByText("素材领域概览路由")).toBeInTheDocument();
+  });
+
+  it("renders supplied descriptions for route-shaped module ids", () => {
+    const routeModules: DashboardModule[] = [
+      { id: "studio/appstudio", itemCount: 1, path: "/studio/appstudio", title: "AppStudio", description: "管理生成式应用。" },
+      { id: "studio/agents", itemCount: 1, path: "/studio/agents", title: "智能体", description: "管理智能体与 Runtime。" },
+    ];
+    render(<MemoryRouter><Dashboard modules={routeModules} /></MemoryRouter>);
+
+    expect(screen.getByText("管理生成式应用。")).toBeInTheDocument();
+    expect(screen.getByText("管理智能体与 Runtime。")).toBeInTheDocument();
+    expect(screen.queryByText(/dashboard\.modules\.cards\.studio\//)).not.toBeInTheDocument();
   });
 
   it("renders PR 5.3 recent work with Demo thumbnails, metadata, and progress", () => {

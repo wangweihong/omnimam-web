@@ -75,7 +75,7 @@
     "modelManagement": "管理模型提供商、模型清单、健康状态与默认模型"
     ,"studio": "管理 Agent Runtime、生成式应用源码、构建与发布"
     ,"infrastructure": "查看 Runtime、Node 与 RuntimeProfile"
-    ,"agents": "管理智能体、Session、Workspace 与 Runtime"
+    ,"agents": "管理智能体、Session 与 Runtime"
     ,"appstudio": "管理生成式 Web/BFF 应用、源码、构建与发布"
   },
   "shell": {

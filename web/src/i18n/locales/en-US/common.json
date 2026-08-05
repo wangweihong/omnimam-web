@@ -75,7 +75,7 @@
     "modelManagement": "Manage model providers, model inventory, health and defaults"
     ,"studio": "Manage Agent runtimes, generated application source, builds and releases"
     ,"infrastructure": "Review runtimes, nodes, and runtime profiles"
-    ,"agents": "Manage Agents, sessions, workspaces and runtimes"
+    ,"agents": "Manage Agents, sessions and runtimes"
     ,"appstudio": "Manage generated Web/BFF applications, source, builds and releases"
   },
   "shell": {

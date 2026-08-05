@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
-import type { StudioApplication, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, type StudioDomainPermissions } from "./studio-domains";
 
@@ -22,6 +22,11 @@ const appStudioApi = vi.hoisted(() => ({
   createApplication: vi.fn(),
   getApplication: vi.fn(),
   getSourceState: vi.fn(),
+  getPreview: vi.fn(),
+  listVersions: vi.fn(),
+  listBuilds: vi.fn(),
+  listReleases: vi.fn(),
+  listRuntimes: vi.fn(),
 }));
 
 vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
@@ -37,6 +42,11 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   create_studio_application: appStudioApi.createApplication,
   get_studio_application: appStudioApi.getApplication,
   get_studio_source_state: appStudioApi.getSourceState,
+  get_studio_preview_runtime: appStudioApi.getPreview,
+  list_studio_application_versions: appStudioApi.listVersions,
+  list_studio_builds: appStudioApi.listBuilds,
+  list_studio_releases: appStudioApi.listReleases,
+  list_studio_runtime_instances: appStudioApi.listRuntimes,
 }));
 
 const profile = {
@@ -95,6 +105,37 @@ const sourceState = {
   updated_at: "2026-08-04T01:00:00Z",
 } satisfies StudioSourceState;
 
+const version = {
+  id: "version-1",
+  studio_application_id: application.id,
+  source_snapshot_id: "snapshot-1",
+  version: "1.0.0",
+  status: "DRAFT",
+} satisfies StudioApplicationVersion;
+
+const build = {
+  id: "build-1",
+  studio_application_id: application.id,
+  source_snapshot_id: version.source_snapshot_id,
+  artifact_id: "artifact-1",
+  artifact_digest: "sha256:artifact",
+  status: "SUCCEEDED",
+  created_at: "2026-08-04T02:00:00Z",
+  updated_at: "2026-08-04T02:05:00Z",
+} satisfies StudioBuild;
+
+const runtime = {
+  id: "runtime-1",
+  studio_release_id: "release-1",
+  environment: "production",
+  status: "READY",
+  health_status: "HEALTHY",
+  is_current: true,
+  endpoint_summary: { display_ref: "https://app.example.test", visibility: "USER_ACCESSIBLE", status: "READY" },
+  created_at: "2026-08-04T03:00:00Z",
+  updated_at: "2026-08-04T03:05:00Z",
+} satisfies StudioRuntimeInstance;
+
 const fullPermissions: StudioDomainPermissions = {
   canReadAgents: true,
   canManageAgents: true,
@@ -108,6 +149,7 @@ const fullPermissions: StudioDomainPermissions = {
   canManageSnapshots: true,
   canManageBuilds: true,
   canOperatePreview: true,
+  canManageRuntimeConfigs: true,
   canManageReleases: true,
   canOperateAtomicTasks: true,
 };
@@ -127,6 +169,11 @@ beforeEach(() => {
   appStudioApi.createApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getSourceState.mockReset().mockResolvedValue(sourceState);
+  appStudioApi.getPreview.mockReset().mockResolvedValue({ id: "preview-1", studio_application_id: application.id, source_revision: 3, status: "STOPPED", created_at: "2026-08-04T01:00:00Z", updated_at: "2026-08-04T01:00:00Z" });
+  appStudioApi.listVersions.mockReset().mockResolvedValue({ total: 1, items: [version] });
+  appStudioApi.listBuilds.mockReset().mockResolvedValue({ total: 1, items: [build] });
+  appStudioApi.listReleases.mockReset().mockResolvedValue({ total: 0, items: [] });
+  appStudioApi.listRuntimes.mockReset().mockResolvedValue({ total: 1, items: [runtime] });
 });
 
 afterEach(cleanup);
@@ -211,5 +258,30 @@ describe("Studio domain pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
     expect(await screen.findByRole("button", { name: "创建" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "收起全部项目" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("submits the AppStudio keyword and uses the localized create-project title", async () => {
+    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+
+    fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+    const search = await screen.findByRole("searchbox", { name: "搜索" });
+    fireEvent.change(search, { target: { value: "unique" } });
+    fireEvent.submit(search.closest("form")!);
+    await waitFor(() => expect(appStudioApi.listApplications).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 0, page_size: 20, keyword: "unique" })));
+
+    fireEvent.click(screen.getByRole("button", { name: "创建" }));
+    expect(await screen.findByRole("heading", { name: "创建项目" })).toBeInTheDocument();
+  });
+
+  it("shows the released AppStudio lifecycle actions and runtime endpoint", async () => {
+    appStudioApi.getApplication.mockResolvedValue(application);
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${application.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByRole("heading", { level: 1, name: application.name })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "创建 Version" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "创建 Build" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "配置运行环境" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "创建 Release" })).toBeEnabled();
+    expect(await screen.findByRole("link", { name: "打开访问入口" })).toHaveAttribute("href", "https://app.example.test");
   });
 });

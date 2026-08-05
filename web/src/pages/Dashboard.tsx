@@ -17,6 +17,7 @@ import {
 import styles from "./Dashboard.module.css";
 
 export interface DashboardModule {
+  description: string;
   id: string;
   itemCount: number;
   path: string;
@@ -88,7 +89,7 @@ export function Dashboard({ modules }: Props) {
                 icon={presentation.icon}
                 tone={presentation.tone}
                 title={module.title}
-                description={t(`dashboard.modules.cards.${module.id}.description`)}
+                description={module.description}
                 status={t("dashboard.modules.available")}
                 meta={t("dashboard.modules.entryCount", { count: module.itemCount })}
                 onClick={() => navigate(module.path)}

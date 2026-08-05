@@ -319,6 +319,7 @@ function AuthenticatedApp() {
   );
   const dashboardModules = useMemo<DashboardModule[]>(
     () => sidebarDomains.map((domain) => ({
+      description: domain.description,
       id: domain.id,
       itemCount: domain.submodules.length,
       path: domain.path,
@@ -384,6 +385,7 @@ function AuthenticatedApp() {
     canManageSnapshots: hasPermission(me, "appstudio.snapshot.manage"),
     canManageBuilds: hasPermission(me, "appstudio.build.manage"),
     canOperatePreview: hasPermission(me, "appstudio.preview.operate"),
+    canManageRuntimeConfigs: hasPermission(me, "appstudio.runtime_config.manage"),
     canManageReleases: hasPermission(me, "appstudio.release.manage"),
     canOperateAtomicTasks: hasPermission(me, "task.atomic.operate")
   };
