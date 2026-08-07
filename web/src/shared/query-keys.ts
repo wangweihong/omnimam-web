@@ -88,8 +88,11 @@ export const queryKeys = {
   },
   appStudio: {
     root: ["appstudio"] as const,
+    codingModels: ["appstudio", "coding-models"] as const,
     applications: (params: unknown) => ["appstudio", "applications", params] as const,
     application: (id: string) => ["appstudio", "applications", id] as const,
+    agent: (id: string) => ["appstudio", "applications", id, "agent"] as const,
+    invocations: (id: string, params: unknown) => ["appstudio", "applications", id, "agent", "invocations", params] as const,
     source: (id: string) => ["appstudio", "applications", id, "source"] as const,
     builds: (id: string, params: unknown) => ["appstudio", "applications", id, "builds", params] as const,
     releases: (id: string, params: unknown) => ["appstudio", "applications", id, "releases", params] as const,

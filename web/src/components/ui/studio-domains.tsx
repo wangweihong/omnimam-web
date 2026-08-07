@@ -14,7 +14,9 @@ import {
   LoaderCircle,
   MessageSquare,
   PackageCheck,
+  Pause,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -56,6 +58,7 @@ import {
 } from "@/shared/api/generated/agent-client";
 import {
   archive_studio_application,
+  cancel_studio_agent_invocation,
   cancel_studio_build,
   create_studio_application,
   create_studio_application_version,
@@ -63,27 +66,36 @@ import {
   create_studio_release,
   create_studio_source_snapshot,
   get_runtime_config,
+  get_studio_agent_status,
   get_studio_application,
   get_studio_preview_runtime,
   get_studio_source_snapshot,
   get_studio_source_state,
   list_studio_applications,
+  list_studio_agent_invocations,
   list_studio_application_versions,
   list_studio_builds,
   list_studio_releases,
   list_studio_runtime_instances,
   replace_runtime_config,
   refresh_studio_preview,
+  replace_studio_agent,
+  restore_studio_source_revision,
+  resume_studio_agent,
+  send_studio_agent_message,
+  suspend_studio_agent,
   update_studio_application,
   type ErrorResponse as AppStudioErrorResponse,
   type StudioApplication,
   type StudioApplicationVersion,
+  type StudioAgentInvocation,
   type StudioBuild,
   type StudioRelease,
   type StudioRuntimeInstance,
   type StudioSourceSnapshot,
   type StudioSourceState,
 } from "@/shared/api/generated/appstudio-client";
+import { listModelOptions, type ProviderModel } from "@/shared/api/generated/user-model-client";
 import { formatDateTime, formatNumber, getLocalizedErrorMessage, getStatusLabel, translate } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
 import { Button } from "./button";
@@ -118,6 +130,8 @@ export interface StudioDomainPermissions {
   canReadAgentProfiles: boolean;
   canReadStudioApplications: boolean;
   canManageStudioApplications: boolean;
+  canReadStudioAgents: boolean;
+  canOperateStudioAgents: boolean;
   canReadStudioSource: boolean;
   canWriteStudioSource: boolean;
   canManageSnapshots: boolean;
@@ -132,6 +146,8 @@ type ConfirmTarget =
   | { kind: "disable-agent" | "enable-agent" | "delete-agent"; agent: Agent }
   | { kind: "close-session"; session: AgentSession }
   | { kind: "cancel-invocation"; invocation: AgentInvocation }
+  | { kind: "cancel-studio-invocation" | "restore-studio-invocation"; invocation: StudioAgentInvocation }
+  | { kind: "replace-studio-agent" }
   | { kind: "archive-application"; application: StudioApplication }
   | { kind: "cancel-build"; build: StudioBuild };
 
@@ -143,9 +159,16 @@ const agentFormSchema = z.object({
 
 const sessionFormSchema = z.object({ title: z.string().trim() });
 const invocationFormSchema = z.object({ content: z.string().trim().min(1, translate("validation.message", {}, "agent")) });
-const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")) });
-const appCreateSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
+const codingModelSchema = z.string().trim().min(1, translate("validation.model", {}, "appstudio"));
+const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")), coding_model_id: codingModelSchema });
+const appCreateSchema = z.object({
+  name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")),
+  description: z.string().trim(),
+  initial_requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")),
+  coding_model_id: codingModelSchema,
+});
 const appEditSchema = z.object({ name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")), description: z.string().trim() });
+const studioMessageSchema = z.object({ instruction: z.string().trim().min(1, translate("validation.instruction", {}, "appstudio")) });
 const versionCreateSchema = z.object({ version: z.string().trim().min(1, translate("validation.version", {}, "appstudio")) });
 const buildCreateSchema = z.object({ studio_application_version_id: z.string().trim().min(1, translate("validation.version", {}, "appstudio")) });
 const runtimeConfigSchema = z.object({
@@ -482,13 +505,19 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const toast = useToast();
   const queryClient = useQueryClient();
   const [suggestionOffset, setSuggestionOffset] = useState(0);
-  const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "" } });
+  const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "", coding_model_id: "" } });
   const listParams = { page_num: 0, page_size: 20 };
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.applications(listParams),
     enabled: permissions.canReadStudioApplications,
     queryFn: async () => unwrapAppStudio(await list_studio_applications(listParams)),
   });
+  const codingModelQuery = useQuery({
+    queryKey: queryKeys.appStudio.codingModels,
+    enabled: permissions.canManageStudioApplications,
+    queryFn: () => listModelOptions({ usage: "agent.coding", sort_field: "display_name", sort_order: "asc" }),
+  });
+  const codingModels = codingModelQuery.data?.items ?? [];
   const applications = applicationQuery.data?.items ?? [];
   const recentApplications = [...applications]
     .sort((left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at))
@@ -496,15 +525,21 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const suggestionKeys = ["imageTool", "contentDashboard", "reviewWorkspace", "eventWebsite", "dataViewer", "portfolio"];
   const visibleSuggestionKeys = Array.from({ length: 4 }, (_, index) => suggestionKeys[(suggestionOffset + index) % suggestionKeys.length]);
   const quickCreate = useMutation({
-    mutationFn: async ({ requirement }: z.infer<typeof quickCreateSchema>) => {
+    mutationFn: async ({ requirement, coding_model_id }: z.infer<typeof quickCreateSchema>) => {
       const description = requirement.trim();
-      return unwrapAppStudio(await create_studio_application({ name: deriveApplicationName(description), description }));
+      return unwrapAppStudio(await create_studio_application({
+        name: deriveApplicationName(description),
+        description,
+        initial_requirement: description,
+        coding_model_selection: { source_type: "USER_PROVIDER_MODEL", source_ref: coding_model_id },
+        idempotency_key: createIdempotencyKey(),
+      }));
     },
     onSuccess: (created) => {
       quickForm.reset();
       toast.success(translate("toast.created", {}, "appstudio"));
       void queryClient.invalidateQueries({ queryKey: ["appstudio", "applications"] });
-      navigate(`/studio/appstudio/${encodeURIComponent(created.id)}`);
+      navigate(`/studio/appstudio/${encodeURIComponent(created.application.id)}`);
     },
     onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
   });
@@ -525,10 +560,14 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
               aria-invalid={Boolean(quickForm.formState.errors.requirement)}
               {...quickForm.register("requirement")}
             />
-            <Button className={styles.quickCreateSubmit} size="icon-lg" type="submit" aria-label={translate("quickCreate.submit", {}, "appstudio")} title={translate("quickCreate.submit", {}, "appstudio")} disabled={quickCreate.isPending}>
-              {quickCreate.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-            </Button>
+            <div className={styles.quickCreateControls}>
+              <Controller control={quickForm.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading || quickCreate.isPending} />} />
+              <Button className={styles.quickCreateSubmit} size="icon-lg" type="submit" aria-label={translate("quickCreate.submit", {}, "appstudio")} title={translate("quickCreate.submit", {}, "appstudio")} disabled={quickCreate.isPending || codingModelQuery.isLoading || !codingModels.length}>
+                {quickCreate.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
+              </Button>
+            </div>
             {quickForm.formState.errors.requirement ? <span className={styles.quickCreateError}>{quickForm.formState.errors.requirement.message}</span> : null}
+            {quickForm.formState.errors.coding_model_id ? <span className={styles.quickCreateError}>{quickForm.formState.errors.coding_model_id.message}</span> : null}
           </form>
           <div className={styles.suggestionBar}>
             <div className={styles.suggestionActions}>
@@ -623,6 +662,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [latestSnapshot, setLatestSnapshot] = useState<StudioSourceSnapshot | null>(null);
   const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
+  const studioMessageForm = useForm<z.infer<typeof studioMessageSchema>>({ resolver: zodResolver(studioMessageSchema), defaultValues: { instruction: "" } });
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.application(studioApplicationId),
     enabled: Boolean(studioApplicationId),
@@ -637,6 +677,18 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryKey: queryKeys.appStudio.source(studioApplicationId),
     enabled: Boolean(studioApplicationId) && permissions.canReadStudioSource,
     queryFn: async () => unwrapAppStudio(await get_studio_source_state({ studio_application_id: studioApplicationId })),
+  });
+  const studioAgentQuery = useQuery({
+    queryKey: queryKeys.appStudio.agent(studioApplicationId),
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await get_studio_agent_status({ studio_application_id: studioApplicationId })),
+    refetchInterval: 5000,
+  });
+  const studioInvocationQuery = useQuery({
+    queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }),
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await list_studio_agent_invocations({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
+    refetchInterval: 3000,
   });
   const buildQuery = useQuery({
     queryKey: queryKeys.appStudio.builds(studioApplicationId, { detail: true }),
@@ -670,6 +722,8 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const versions = versionQuery.data?.items ?? [];
   const runtimes = runtimeQuery.data?.items ?? [];
   const preview = previewQuery.data ?? null;
+  const studioAgent = studioAgentQuery.data;
+  const studioInvocations = [...(studioInvocationQuery.data?.items ?? [])].sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at));
   const snapshotQuery = useQuery({
     queryKey: queryKeys.appStudio.snapshots(studioApplicationId, { id: latestSnapshot?.id }),
     enabled: Boolean(studioApplicationId && latestSnapshot?.id && latestSnapshot.status === "PENDING"),
@@ -694,6 +748,29 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     },
     onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
   });
+  const sendStudioMessage = useMutation({
+    mutationFn: async ({ instruction }: z.infer<typeof studioMessageSchema>) => unwrapAppStudio(await send_studio_agent_message(
+      { studio_application_id: studioApplicationId },
+      { instruction, idempotency_key: createIdempotencyKey() },
+    )),
+    onSuccess: () => {
+      studioMessageForm.reset();
+      toast.success(translate("toast.messageSent", {}, "appstudio"));
+      void studioInvocationQuery.refetch();
+      void studioAgentQuery.refetch();
+    },
+    onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
+  });
+  const operateStudioAgent = useMutation({
+    mutationFn: async (action: "suspend" | "resume") => action === "suspend"
+      ? unwrapAppStudio(await suspend_studio_agent({ studio_application_id: studioApplicationId }, { request_id: createIdempotencyKey() }))
+      : unwrapAppStudio(await resume_studio_agent({ studio_application_id: studioApplicationId }, { request_id: createIdempotencyKey() })),
+    onSuccess: (_, action) => {
+      toast.success(translate(action === "suspend" ? "toast.agentSuspended" : "toast.agentResumed", {}, "appstudio"));
+      void studioAgentQuery.refetch();
+    },
+    onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
+  });
 
   async function runConfirm() {
     if (!confirm) return;
@@ -708,6 +785,30 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         await cancel_studio_build({ studio_build_id: confirm.build.id }, { request_id: createIdempotencyKey() });
         toast.success(translate("toast.buildCancelled", {}, "appstudio"));
         void buildQuery.refetch();
+      }
+      if (confirm.kind === "cancel-studio-invocation") {
+        await cancel_studio_agent_invocation(
+          { studio_application_id: studioApplicationId, agent_invocation_id: confirm.invocation.id },
+          { request_id: createIdempotencyKey() },
+        );
+        toast.success(translate("toast.invocationCancelled", {}, "appstudio"));
+        void studioInvocationQuery.refetch();
+        void studioAgentQuery.refetch();
+      }
+      if (confirm.kind === "restore-studio-invocation" && sourceState && confirm.invocation.resulting_source_revision != null) {
+        await restore_studio_source_revision(
+          { studio_application_id: studioApplicationId },
+          { source_revision: confirm.invocation.resulting_source_revision, base_revision: sourceState.current_revision, idempotency_key: createIdempotencyKey() },
+        );
+        toast.success(translate("toast.revisionRestored", {}, "appstudio"));
+        void sourceStateQuery.refetch();
+        void studioInvocationQuery.refetch();
+      }
+      if (confirm.kind === "replace-studio-agent") {
+        await replace_studio_agent({ studio_application_id: studioApplicationId }, { idempotency_key: createIdempotencyKey() });
+        toast.success(translate("toast.agentReplaced", {}, "appstudio"));
+        void studioAgentQuery.refetch();
+        void studioInvocationQuery.refetch();
       }
       setConfirm(null);
     } catch (error) {
@@ -730,8 +831,13 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         </aside>
         <div className={styles.conversationWorkspace}>
           <header className={styles.conversationHeader}>
-            <div><h1>{application.name}</h1><StatusBadge value={application.status} /></div>
-            {permissions.canManageStudioApplications ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.edit", {}, "appstudio")} title={translate("actions.edit", {}, "appstudio")} onClick={() => setEditOpen(true)}><Pencil /></Button> : null}
+            <div><h1>{application.name}</h1><StatusBadge value={application.status} />{studioAgent ? <><StatusBadge value={studioAgent.status} /><small>{translate("fields.generation", {}, "appstudio")} {studioAgent.generation}</small></> : null}</div>
+            <div className={styles.conversationHeaderActions}>
+              {permissions.canOperateStudioAgents && studioAgent?.status === "SUSPENDED" ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.resumeAgent", {}, "appstudio")} title={translate("actions.resumeAgent", {}, "appstudio")} disabled={operateStudioAgent.isPending} onClick={() => operateStudioAgent.mutate("resume")}><Play /></Button> : null}
+              {permissions.canOperateStudioAgents && studioAgent && !["SUSPENDED", "DISABLED", "DELETING"].includes(studioAgent.status) ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.suspendAgent", {}, "appstudio")} title={translate("actions.suspendAgent", {}, "appstudio")} disabled={operateStudioAgent.isPending} onClick={() => operateStudioAgent.mutate("suspend")}><Pause /></Button> : null}
+              {permissions.canOperateStudioAgents && studioAgent ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.replaceAgent", {}, "appstudio")} title={translate("actions.replaceAgent", {}, "appstudio")} onClick={() => setConfirm({ kind: "replace-studio-agent" })}><RefreshCw /></Button> : null}
+              {permissions.canManageStudioApplications ? <Button variant="ghost" size="icon" type="button" aria-label={translate("actions.edit", {}, "appstudio")} title={translate("actions.edit", {}, "appstudio")} onClick={() => setEditOpen(true)}><Pencil /></Button> : null}
+            </div>
           </header>
           <div className={styles.conversationFeed} aria-label={translate("conversation.projectSummary", {}, "appstudio")}>
             <div className={styles.assistantMessage}>
@@ -739,7 +845,24 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
               <p>{application.description || translate("sections.summaryDesc", {}, "appstudio")}</p>
               <small>{formatDateTime(application.updated_at)}</small>
             </div>
+            {studioInvocationQuery.isLoading ? <div className={styles.conversationState}><LoaderCircle className="animate-spin" />{translate("conversation.loadingInvocations", {}, "appstudio")}</div> : null}
+            {studioInvocationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(studioInvocationQuery.error)} onRetry={() => void studioInvocationQuery.refetch()} /> : null}
+            {studioInvocations.map((invocation) => <div className={styles.assistantMessage} key={invocation.id}>
+              <span><Bot />{translate("conversation.codingAgent", { generation: invocation.generation }, "appstudio")}<StatusBadge value={invocation.status} /></span>
+              <p>{studioInvocationSummary(invocation)}</p>
+              <div className={styles.messageActions}>
+                {permissions.canOperateStudioAgents && isActiveStudioInvocation(invocation) ? <Button size="sm" variant="outline" type="button" onClick={() => setConfirm({ kind: "cancel-studio-invocation", invocation })}><Square />{translate("actions.cancelInvocation", {}, "appstudio")}</Button> : null}
+                {permissions.canWriteStudioSource && invocation.resulting_source_revision != null && invocation.resulting_source_revision !== sourceState?.current_revision ? <Button size="sm" variant="outline" type="button" onClick={() => setConfirm({ kind: "restore-studio-invocation", invocation })}><RotateCcw />{translate("actions.restoreRevision", { revision: invocation.resulting_source_revision }, "appstudio")}</Button> : null}
+                {invocation.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="sm" variant="ghost"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : null}
+              </div>
+              <small>{formatDateTime(invocation.updated_at)}</small>
+            </div>)}
           </div>
+          {permissions.canOperateStudioAgents ? <form className={styles.conversationComposer} onSubmit={studioMessageForm.handleSubmit((values) => sendStudioMessage.mutate(values))}>
+            <Textarea rows={3} placeholder={translate("conversation.messagePlaceholder", {}, "appstudio")} aria-invalid={Boolean(studioMessageForm.formState.errors.instruction)} disabled={sendStudioMessage.isPending || studioAgent?.status === "SUSPENDED"} {...studioMessageForm.register("instruction")} />
+            <Button size="icon-lg" type="submit" aria-label={translate("actions.sendInstruction", {}, "appstudio")} title={translate("actions.sendInstruction", {}, "appstudio")} disabled={sendStudioMessage.isPending || studioAgent?.status === "SUSPENDED"}>{sendStudioMessage.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}</Button>
+            {studioMessageForm.formState.errors.instruction ? <span className={styles.quickCreateError}>{studioMessageForm.formState.errors.instruction.message}</span> : null}
+          </form> : null}
         </div>
       </div>
       <details className={styles.projectDetails} open>
@@ -755,7 +878,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
           </div>
           <div className={styles.detailColumns}>
             <Card><CardHeader><CardTitle>{translate("sections.source", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.revision", {}, "appstudio")} value={sourceState?.current_revision ?? "-"} /><Detail label={translate("fields.status", {}, "appstudio")} value={sourceState ? <StatusBadge value={sourceState.status} /> : "-"} /><Detail label={translate("fields.snapshot", {}, "appstudio")} value={latestSnapshot ? <StatusBadge value={latestSnapshot.status} /> : "-"} /><Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(sourceState?.updated_at ?? application.updated_at)} /></CardContent></Card>
-            <Card><CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "STOPPED"} />} /><Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.source_revision ?? "-"} /><Detail label={translate("fields.endpoint", {}, "appstudio")} value={preview?.endpoint_summary?.display_ref || "-"} /></CardContent></Card>
+            <Card><CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "STOPPED"} />} /><Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.source_revision ?? "-"} /><Detail label={translate("fields.endpoint", {}, "appstudio")} value={<RuntimeEndpoint displayRef={preview?.endpoint_summary?.display_ref} />} /></CardContent></Card>
           </div>
           <Card><CardHeader><CardTitle>{translate("sections.builds", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.builds", {}, "appstudio")} rows={builds} columns={studioBuildColumns(permissions, setConfirm)} getRowId={(build) => build.id} loading={buildQuery.isLoading} errorState={buildQuery.error ? <ListErrorState message={getLocalizedErrorMessage(buildQuery.error)} onRetry={() => void buildQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
           <Card><CardHeader><CardTitle>{translate("sections.releases", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.releases", {}, "appstudio")} rows={releases} columns={studioReleaseColumns()} getRowId={(release) => release.id} loading={releaseQuery.isLoading} errorState={releaseQuery.error ? <ListErrorState message={getLocalizedErrorMessage(releaseQuery.error)} onRetry={() => void releaseQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
@@ -850,21 +973,37 @@ function AppEditDialog({ application, open, onOpenChange, onSaved }: { applicati
 
 function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (application: StudioApplication) => void }) {
   const toast = useToast();
-  const form = useForm<z.infer<typeof appCreateSchema>>({ resolver: zodResolver(appCreateSchema), defaultValues: { name: "", description: "" } });
+  const form = useForm<z.infer<typeof appCreateSchema>>({ resolver: zodResolver(appCreateSchema), defaultValues: { name: "", description: "", initial_requirement: "", coding_model_id: "" } });
+  const codingModelQuery = useQuery({
+    queryKey: queryKeys.appStudio.codingModels,
+    enabled: open,
+    queryFn: () => listModelOptions({ usage: "agent.coding", sort_field: "display_name", sort_order: "asc" }),
+  });
+  const codingModels = codingModelQuery.data?.items ?? [];
 
   async function submit(values: z.infer<typeof appCreateSchema>) {
     try {
-      const application = unwrapAppStudio(await create_studio_application({ name: values.name, description: values.description || undefined }));
+      const created = unwrapAppStudio(await create_studio_application({
+        name: values.name,
+        description: values.description || undefined,
+        initial_requirement: values.initial_requirement,
+        coding_model_selection: { source_type: "USER_PROVIDER_MODEL", source_ref: values.coding_model_id },
+        idempotency_key: createIdempotencyKey(),
+      }));
       form.reset();
       onOpenChange(false);
       toast.success(translate("toast.created", {}, "appstudio"));
-      onCreated(application);
+      onCreated(created.application);
     } catch (error) {
       toast.error(translate("loadFailed", {}, "appstudio"), error);
     }
   }
 
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createProject", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createProject", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.codingModel", {}, "appstudio")} required error={form.formState.errors.coding_model_id?.message}><Controller control={form.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading} />} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><FormField label={translate("fields.initialRequirement", {}, "appstudio")} required error={form.formState.errors.initial_requirement?.message}><Textarea rows={6} {...form.register("initial_requirement")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || codingModelQuery.isLoading || !codingModels.length}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+}
+
+function CodingModelSelect({ models, value, onValueChange, disabled }: { models: ProviderModel[]; value: string; onValueChange: (value: string) => void; disabled?: boolean }) {
+  return <Select value={value} onValueChange={onValueChange} disabled={disabled}><SelectTrigger aria-label={translate("fields.codingModel", {}, "appstudio")}><SelectValue placeholder={translate("actions.selectCodingModel", {}, "appstudio")} /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem key={model.id} value={model.id}>{codingModelLabel(model)}</SelectItem>)}</SelectContent></Select>;
 }
 
 function PreviewCheckDialog({ applicationId, sourceState, open, onOpenChange, onSaved }: { applicationId: string; sourceState: StudioSourceState; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
@@ -1089,6 +1228,9 @@ function confirmTitle(target: ConfirmTarget) {
   if (target.kind === "delete-agent") return translate("actions.delete", {}, "agent");
   if (target.kind === "close-session") return translate("actions.closeSession", {}, "agent");
   if (target.kind === "cancel-invocation") return translate("actions.cancel");
+  if (target.kind === "cancel-studio-invocation") return translate("actions.cancelInvocation", {}, "appstudio");
+  if (target.kind === "restore-studio-invocation") return translate("actions.restoreStage", {}, "appstudio");
+  if (target.kind === "replace-studio-agent") return translate("actions.replaceAgent", {}, "appstudio");
   if (target.kind === "archive-application") return translate("actions.archive", {}, "appstudio");
   return translate("actions.cancelBuild", {}, "appstudio");
 }
@@ -1099,6 +1241,9 @@ function confirmDescription(target: ConfirmTarget) {
   if (target.kind === "delete-agent") return translate("confirm.delete", {}, "agent");
   if (target.kind === "close-session") return translate("confirm.closeSession", {}, "agent");
   if (target.kind === "cancel-invocation") return translate("actions.cancel");
+  if (target.kind === "cancel-studio-invocation") return translate("confirm.cancelInvocation", {}, "appstudio");
+  if (target.kind === "restore-studio-invocation") return translate("confirm.restoreRevision", { revision: target.invocation.resulting_source_revision ?? "-" }, "appstudio");
+  if (target.kind === "replace-studio-agent") return translate("confirm.replaceAgent", {}, "appstudio");
   if (target.kind === "archive-application") return translate("confirm.archive", {}, "appstudio");
   return translate("confirm.cancelBuild", {}, "appstudio");
 }
@@ -1110,6 +1255,20 @@ function createIdempotencyKey() {
 function deriveApplicationName(requirement: string) {
   const normalized = requirement.replace(/\s+/g, " ").trim();
   return normalized.split(/[。！？.!?]/, 1)[0] || normalized;
+}
+
+function codingModelLabel(model: ProviderModel) {
+  return `${model.display_name || model.model} · ${model.provider_name}`;
+}
+
+function isActiveStudioInvocation(invocation: StudioAgentInvocation) {
+  return ["QUEUED", "STARTING", "RUNNING", "WAITING_FOR_TOOL", "WAITING_FOR_USER"].includes(invocation.status);
+}
+
+function studioInvocationSummary(invocation: StudioAgentInvocation) {
+  if (invocation.failure_message || invocation.failure_code) return invocation.failure_message || invocation.failure_code || "-";
+  if (invocation.resulting_source_revision != null) return translate("conversation.revisionReady", { revision: invocation.resulting_source_revision }, "appstudio");
+  return translate("conversation.invocationState", { status: getStatusLabel(invocation.status) }, "appstudio");
 }
 
 function unwrapAgent<T>(value: T | AgentErrorResponse): T {

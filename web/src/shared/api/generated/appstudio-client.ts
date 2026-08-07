@@ -34,12 +34,82 @@ export interface StudioApplication {
 export interface StudioApplicationCreateRequest {
   name: string;
   description?: string;
+  initial_requirement: string;
+  application_type?: "STATIC_WEB" | "WEB_WITH_LIGHT_BACKEND";
+  backend_required?: boolean;
+  coding_agent_profile?: string;
+  coding_model_selection: StudioCodingModelSelection;
+  attachments?: StudioAgentAttachment[];
+  idempotency_key: string;
+}
+
+export interface StudioApplicationCreateResponse {
+  application: StudioApplication;
+  coding_agent: StudioAgentStatus;
+  initial_invocation: StudioAgentInvocation;
+}
+
+export interface StudioCodingModelSelection {
+  source_type: "USER_DEFAULT_MODEL" | "USER_PROVIDER_MODEL" | "PLATFORM_MODEL";
+  source_ref: string;
 }
 
 export interface StudioApplicationUpdateRequest {
   name?: string;
   description?: string;
   resource_version?: number;
+}
+
+export interface StudioAgentStatus {
+  studio_application_id: string;
+  agent_id: string;
+  session_id: string;
+  generation: number;
+  status: "CREATING" | "READY" | "STARTING" | "RUNNING" | "IDLE" | "SUSPENDED" | "ERROR" | "DISABLED" | "DELETING";
+  current_invocation_id?: string | null;
+}
+
+export interface StudioAgentMessageRequest {
+  instruction: string;
+  idempotency_key: string;
+  attachments?: StudioAgentAttachment[];
+}
+
+export interface StudioAgentAttachment {
+  type: "ASSET" | "ARTIFACT" | "SOURCE_FILE" | "BUILD_LOG" | "PREVIEW_LOG";
+  reference_id: string;
+}
+
+export interface StudioAgentInvocation {
+  id: string;
+  agent_id: string;
+  session_id: string;
+  generation: number;
+  type: "CODING";
+  status: "QUEUED" | "STARTING" | "RUNNING" | "WAITING_FOR_TOOL" | "WAITING_FOR_USER" | "SUCCEEDED" | "FAILED" | "CANCELING" | "CANCELED";
+  atomic_task_id?: string | null;
+  runtime_binding_id?: string | null;
+  runtime_session_ref?: string | null;
+  runtime_invocation_ref?: string | null;
+  last_event_sequence?: number;
+  resulting_change_set_id?: string | null;
+  resulting_source_revision?: number | null;
+  failure_code?: string | null;
+  failure_message?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudioAgentInvocationListResponse {
+  total: number;
+  items: StudioAgentInvocation[];
+}
+
+export interface StudioAgentReplaceRequest {
+  idempotency_key: string;
+  coding_agent_profile?: string;
+  coding_model_selection?: string;
 }
 
 export interface StudioSourceState {
@@ -334,6 +404,48 @@ export interface ArchiveStudioApplicationParams {
   studio_application_id: string;
 }
 
+export interface GetStudioAgentStatusParams {
+  studio_application_id: string;
+}
+
+export interface SendStudioAgentMessageParams {
+  studio_application_id: string;
+}
+
+export interface ListStudioAgentInvocationsParams {
+  studio_application_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface GetStudioAgentInvocationParams {
+  studio_application_id: string;
+  agent_invocation_id: string;
+}
+
+export interface CancelStudioAgentInvocationParams {
+  studio_application_id: string;
+  agent_invocation_id: string;
+}
+
+export interface StreamStudioAgentInvocationEventsParams {
+  studio_application_id: string;
+  agent_invocation_id: string;
+  "Last-Event-ID"?: string;
+}
+
+export interface SuspendStudioAgentParams {
+  studio_application_id: string;
+}
+
+export interface ResumeStudioAgentParams {
+  studio_application_id: string;
+}
+
+export interface ReplaceStudioAgentParams {
+  studio_application_id: string;
+}
+
 export interface GetStudioSourceStateParams {
   studio_application_id: string;
 }
@@ -477,8 +589,8 @@ export async function list_studio_applications(params: ListStudioApplicationsPar
   return apiClient.get<StudioApplicationListResponse>("/studio-applications", { ...options, query: pickQuery(params, ["page_num","page_size","keyword"]) });
 }
 
-export async function create_studio_application(body: StudioApplicationCreateRequest, options: RequestOptions = {}): Promise<StudioApplication> {
-  return apiClient.post<StudioApplication>("/studio-applications", body, { ...options });
+export async function create_studio_application(body: StudioApplicationCreateRequest, options: RequestOptions = {}): Promise<StudioApplicationCreateResponse> {
+  return apiClient.post<StudioApplicationCreateResponse>("/studio-applications", body, { ...options });
 }
 
 export async function get_studio_application(params: GetStudioApplicationParams, options: RequestOptions = {}): Promise<StudioApplication> {
@@ -491,6 +603,42 @@ export async function update_studio_application(params: UpdateStudioApplicationP
 
 export async function archive_studio_application(params: ArchiveStudioApplicationParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioApplication> {
   return apiClient.post<StudioApplication>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/archive", body, { ...options });
+}
+
+export async function get_studio_agent_status(params: GetStudioAgentStatusParams, options: RequestOptions = {}): Promise<StudioAgentStatus> {
+  return apiClient.get<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent", { ...options });
+}
+
+export async function send_studio_agent_message(params: SendStudioAgentMessageParams, body: StudioAgentMessageRequest, options: RequestOptions = {}): Promise<StudioAgentInvocation> {
+  return apiClient.post<StudioAgentInvocation>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/messages", body, { ...options });
+}
+
+export async function list_studio_agent_invocations(params: ListStudioAgentInvocationsParams, options: RequestOptions = {}): Promise<StudioAgentInvocationListResponse> {
+  return apiClient.get<StudioAgentInvocationListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function get_studio_agent_invocation(params: GetStudioAgentInvocationParams, options: RequestOptions = {}): Promise<StudioAgentInvocation> {
+  return apiClient.get<StudioAgentInvocation>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations/" + encodeURIComponent(params.agent_invocation_id), { ...options });
+}
+
+export async function cancel_studio_agent_invocation(params: CancelStudioAgentInvocationParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioAgentInvocation> {
+  return apiClient.post<StudioAgentInvocation>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations/" + encodeURIComponent(params.agent_invocation_id) + "/cancel", body, { ...options });
+}
+
+export async function stream_studio_agent_invocation_events(params: StreamStudioAgentInvocationEventsParams, options: RequestOptions = {}): Promise<string> {
+  return apiClient.get<string>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations/" + encodeURIComponent(params.agent_invocation_id) + "/events", { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["Last-Event-ID"])) });
+}
+
+export async function suspend_studio_agent(params: SuspendStudioAgentParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioAgentStatus> {
+  return apiClient.post<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/suspend", body, { ...options });
+}
+
+export async function resume_studio_agent(params: ResumeStudioAgentParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioAgentStatus> {
+  return apiClient.post<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/resume", body, { ...options });
+}
+
+export async function replace_studio_agent(params: ReplaceStudioAgentParams, body: StudioAgentReplaceRequest, options: RequestOptions = {}): Promise<StudioAgentStatus> {
+  return apiClient.post<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/replace", body, { ...options });
 }
 
 export async function get_studio_source_state(params: GetStudioSourceStateParams, options: RequestOptions = {}): Promise<StudioSourceState> {

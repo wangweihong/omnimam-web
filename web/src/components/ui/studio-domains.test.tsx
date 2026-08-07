@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
-import type { StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { StudioAgentInvocation, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { ProviderModel } from "@/shared/api/generated/user-model-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, type StudioDomainPermissions } from "./studio-domains";
 
@@ -27,7 +28,17 @@ const appStudioApi = vi.hoisted(() => ({
   listBuilds: vi.fn(),
   listReleases: vi.fn(),
   listRuntimes: vi.fn(),
+  getAgentStatus: vi.fn(),
+  listInvocations: vi.fn(),
+  sendMessage: vi.fn(),
+  cancelInvocation: vi.fn(),
+  suspendAgent: vi.fn(),
+  resumeAgent: vi.fn(),
+  replaceAgent: vi.fn(),
+  restoreSource: vi.fn(),
 }));
+
+const userModelApi = vi.hoisted(() => ({ listOptions: vi.fn() }));
 
 vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/agent-client")>(),
@@ -47,6 +58,19 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   list_studio_builds: appStudioApi.listBuilds,
   list_studio_releases: appStudioApi.listReleases,
   list_studio_runtime_instances: appStudioApi.listRuntimes,
+  get_studio_agent_status: appStudioApi.getAgentStatus,
+  list_studio_agent_invocations: appStudioApi.listInvocations,
+  send_studio_agent_message: appStudioApi.sendMessage,
+  cancel_studio_agent_invocation: appStudioApi.cancelInvocation,
+  suspend_studio_agent: appStudioApi.suspendAgent,
+  resume_studio_agent: appStudioApi.resumeAgent,
+  replace_studio_agent: appStudioApi.replaceAgent,
+  restore_studio_source_revision: appStudioApi.restoreSource,
+}));
+
+vi.mock("@/shared/api/generated/user-model-client", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/shared/api/generated/user-model-client")>(),
+  listModelOptions: userModelApi.listOptions,
 }));
 
 const profile = {
@@ -98,6 +122,49 @@ const createdApplication = {
   description: "新应用。应用描述",
 } satisfies StudioApplication;
 
+const codingModel = {
+  id: "model-coding-1",
+  owner_user_id: "user-1",
+  provider_id: "provider-1",
+  provider_name: "DeepSeek",
+  model: "deepseek-coder",
+  display_name: "DeepSeek Coder",
+  feature_labels: [],
+  disabled_capability_definition_ids: [],
+  capability_definition_ids: ["chat.completions"],
+  stream_supported: true,
+  executable: true,
+  capability_resolution_status: "resolved",
+  health_status: "healthy",
+  enabled: true,
+  config_version: 1,
+  created_at: "2026-08-01T01:00:00Z",
+  updated_at: "2026-08-04T01:00:00Z",
+} satisfies ProviderModel;
+
+const studioAgent = {
+  studio_application_id: createdApplication.id,
+  agent_id: "coding-agent-1",
+  session_id: "coding-session-1",
+  generation: 1,
+  status: "IDLE",
+  current_invocation_id: null,
+} satisfies StudioAgentStatus;
+
+const studioInvocation = {
+  id: "coding-invocation-1",
+  agent_id: studioAgent.agent_id,
+  session_id: studioAgent.session_id,
+  generation: 1,
+  type: "CODING",
+  status: "SUCCEEDED",
+  atomic_task_id: "atomic-coding-1",
+  resulting_change_set_id: "change-set-1",
+  resulting_source_revision: 2,
+  created_at: "2026-08-04T00:00:00Z",
+  updated_at: "2026-08-04T00:05:00Z",
+} satisfies StudioAgentInvocation;
+
 const sourceState = {
   studio_application_id: createdApplication.id,
   current_revision: 3,
@@ -146,6 +213,8 @@ const fullPermissions: StudioDomainPermissions = {
   canReadAgentProfiles: true,
   canReadStudioApplications: true,
   canManageStudioApplications: true,
+  canReadStudioAgents: true,
+  canOperateStudioAgents: true,
   canReadStudioSource: true,
   canWriteStudioSource: true,
   canManageSnapshots: true,
@@ -168,7 +237,7 @@ beforeEach(() => {
   agentApi.listProfiles.mockReset().mockResolvedValue({ total: 1, items: [profile] });
   agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
-  appStudioApi.createApplication.mockReset().mockResolvedValue(createdApplication);
+  appStudioApi.createApplication.mockReset().mockResolvedValue({ application: createdApplication, coding_agent: studioAgent, initial_invocation: studioInvocation });
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getSourceState.mockReset().mockResolvedValue(sourceState);
   appStudioApi.getPreview.mockReset().mockResolvedValue({ id: "preview-1", studio_application_id: application.id, source_revision: 3, status: "STOPPED", created_at: "2026-08-04T01:00:00Z", updated_at: "2026-08-04T01:00:00Z" });
@@ -176,6 +245,15 @@ beforeEach(() => {
   appStudioApi.listBuilds.mockReset().mockResolvedValue({ total: 1, items: [build] });
   appStudioApi.listReleases.mockReset().mockResolvedValue({ total: 0, items: [] });
   appStudioApi.listRuntimes.mockReset().mockResolvedValue({ total: 1, items: [runtime] });
+  appStudioApi.getAgentStatus.mockReset().mockResolvedValue(studioAgent);
+  appStudioApi.listInvocations.mockReset().mockResolvedValue({ total: 1, items: [studioInvocation] });
+  appStudioApi.sendMessage.mockReset().mockResolvedValue({ ...studioInvocation, id: "coding-invocation-2", status: "QUEUED", resulting_source_revision: null });
+  appStudioApi.cancelInvocation.mockReset().mockResolvedValue({ ...studioInvocation, status: "CANCELING" });
+  appStudioApi.suspendAgent.mockReset().mockResolvedValue({ ...studioAgent, status: "SUSPENDED" });
+  appStudioApi.resumeAgent.mockReset().mockResolvedValue(studioAgent);
+  appStudioApi.replaceAgent.mockReset().mockResolvedValue({ ...studioAgent, agent_id: "coding-agent-2", session_id: "coding-session-2", generation: 2 });
+  appStudioApi.restoreSource.mockReset().mockResolvedValue({ id: "change-set-restore", studio_application_id: createdApplication.id, base_revision: 3, target_revision: 4, status: "APPLIED", idempotency_key: "restore-key", created_at: "2026-08-04T01:10:00Z" });
+  userModelApi.listOptions.mockReset().mockResolvedValue({ total: 1, items: [codingModel] });
 });
 
 afterEach(cleanup);
@@ -241,14 +319,24 @@ describe("Studio domain pages", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "一句话，创建你的应用" })).toBeInTheDocument();
     await screen.findByText("AI 图片对比工具");
+    fireEvent.click(screen.getByRole("combobox", { name: "Coding 模型" }));
+    fireEvent.click(await screen.findByRole("option", { name: "DeepSeek Coder · DeepSeek" }));
     fireEvent.change(screen.getByPlaceholderText(/描述你想创建的应用/), { target: { value: "新应用。应用描述" } });
     fireEvent.click(screen.getByRole("button", { name: "创建项目" }));
 
-    await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({ name: "新应用", description: "新应用。应用描述" }));
+    await waitFor(() => expect(appStudioApi.createApplication).toHaveBeenCalledWith({
+      name: "新应用",
+      description: "新应用。应用描述",
+      initial_requirement: "新应用。应用描述",
+      coding_model_selection: { source_type: "USER_PROVIDER_MODEL", source_ref: codingModel.id },
+      idempotency_key: expect.any(String),
+    }));
+    expect(userModelApi.listOptions).toHaveBeenCalledWith({ usage: "agent.coding", sort_field: "display_name", sort_order: "asc" });
     expect(await screen.findByRole("heading", { level: 1, name: "新应用" })).toBeInTheDocument();
     expect(screen.getByText("新应用。应用描述")).toBeInTheDocument();
     expect(appStudioApi.getApplication).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(appStudioApi.getSourceState).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
+    expect(appStudioApi.getAgentStatus).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(agentApi.listAgents).not.toHaveBeenCalled();
   });
 
@@ -304,5 +392,63 @@ describe("Studio domain pages", () => {
     fireEvent.click(within(releaseDialog).getAllByRole("combobox")[0]);
     expect(await screen.findByRole("option", { name: build.name })).toBeInTheDocument();
     expect(screen.queryByText(build.artifact_digest!)).not.toBeInTheDocument();
+  });
+
+  it("sends a Coding Agent instruction and restores a completed source revision", async () => {
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByRole("heading", { level: 1, name: createdApplication.name })).toBeInTheDocument();
+    const instruction = screen.getByPlaceholderText("告诉 Coding Agent 下一步要修改什么");
+    fireEvent.change(instruction, { target: { value: "增加导出按钮" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送开发指令" }));
+
+    await waitFor(() => expect(appStudioApi.sendMessage).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id },
+      { instruction: "增加导出按钮", idempotency_key: expect.any(String) },
+    ));
+    expect(instruction).toHaveValue("");
+
+    fireEvent.click(screen.getByRole("button", { name: "恢复到 Revision 2" }));
+    const restoreDialog = await screen.findByRole("alertdialog");
+    expect(within(restoreDialog).getByRole("heading", { name: "恢复构建阶段" })).toBeInTheDocument();
+    fireEvent.click(within(restoreDialog).getByRole("button", { name: "确认" }));
+
+    await waitFor(() => expect(appStudioApi.restoreSource).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id },
+      { source_revision: 2, base_revision: 3, idempotency_key: expect.any(String) },
+    ));
+  });
+
+  it("cancels an active Coding Agent invocation", async () => {
+    appStudioApi.listInvocations.mockResolvedValue({ total: 1, items: [{ ...studioInvocation, status: "RUNNING", resulting_source_revision: null }] });
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    fireEvent.click(await screen.findByRole("button", { name: "取消执行" }));
+    const cancelDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(cancelDialog).getByRole("button", { name: "确认" }));
+
+    await waitFor(() => expect(appStudioApi.cancelInvocation).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id, agent_invocation_id: studioInvocation.id },
+      { request_id: expect.any(String) },
+    ));
+  });
+
+  it("suspends and replaces the application Coding Agent", async () => {
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    fireEvent.click(await screen.findByRole("button", { name: "挂起 Coding Agent" }));
+    await waitFor(() => expect(appStudioApi.suspendAgent).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id },
+      { request_id: expect.any(String) },
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "替换 Coding Agent" }));
+    const replaceDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(replaceDialog).getByRole("button", { name: "确认" }));
+
+    await waitFor(() => expect(appStudioApi.replaceAgent).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id },
+      { idempotency_key: expect.any(String) },
+    ));
   });
 });

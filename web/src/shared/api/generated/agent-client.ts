@@ -95,7 +95,13 @@ export interface AgentInvocation {
   user_message_id?: string | null;
   assistant_message_id?: string | null;
   atomic_task_id?: string | null;
+  runtime_binding_id?: string | null;
+  runtime_session_ref?: string | null;
+  runtime_invocation_ref?: string | null;
+  last_event_sequence?: number;
   failure_code?: string | null;
+  failure_message?: string | null;
+  completed_at?: string | null;
   created_at: string;
   updated_at: string;
 }

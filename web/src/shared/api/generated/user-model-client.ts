@@ -16,7 +16,7 @@ export interface SuccessResponse {
   success: boolean;
 }
 
-export type DefaultUsage = "assistant.default" | "quick" | "translation";
+export type DefaultUsage = "assistant.default" | "quick" | "translation" | "agent.chat" | "agent.coding";
 
 export type HealthStatus = "unknown" | "healthy" | "unhealthy";
 

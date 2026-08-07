@@ -66,7 +66,7 @@
   .quickCreateInput {
     min-height: 144px;
     resize: none;
-    padding: var(--space-5) 64px 56px var(--space-5);
+    padding: var(--space-5);
     background: var(--surface-card);
     border-color: var(--border-default);
     border-radius: var(--radius-card);
@@ -76,9 +76,15 @@
   }
 
   .quickCreateSubmit {
-    position: absolute;
-    right: var(--space-4);
-    bottom: var(--space-4);
+    flex: 0 0 auto;
+  }
+
+  .quickCreateControls {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) auto;
+    justify-content: space-between;
+    gap: var(--space-2);
+    align-items: center;
   }
 
   .quickCreateError {
@@ -218,6 +224,15 @@
     white-space: nowrap;
   }
 
+  .conversationHeader small {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .conversationHeaderActions {
+    flex: 0 0 auto;
+  }
+
   .conversationFeed {
     display: flex;
     min-height: 0;
@@ -273,6 +288,12 @@
   .userMessage small {
     color: var(--text-muted);
     font-size: var(--font-size-xs);
+  }
+
+  .messageActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .activityMessage {
@@ -675,8 +696,12 @@
 
     .quickCreateInput {
       min-height: 128px;
-      padding: var(--space-4) 56px 52px var(--space-4);
+      padding: var(--space-4);
       font-size: var(--font-size-base);
+    }
+
+    .quickCreateControls {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     .suggestionActions {
