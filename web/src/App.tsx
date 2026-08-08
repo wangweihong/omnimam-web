@@ -28,8 +28,8 @@ import { ApplicationDetail, ApplicationEngineDetail, ApplicationEngines, Applica
 import { ApplicationOverview } from "./pages/ApplicationOverview";
 import { ApplicationWorkflowDetail, ApplicationWorkflows } from "./pages/ApplicationWorkflows";
 import { ProviderCapabilities, ProviderCapabilityDetail } from "./pages/ProviderCapabilities";
-import brandMark from "./assets/brand/omnimam-mark.webp";
-import brandWordmark from "./assets/brand/omnimam-wordmark.webp";
+import brandLockup from "./assets/brand/omnimam-creative-intelligence-studio.png";
+import brandSymbol from "./assets/brand/omnimam-intelligence-mark.png";
 import aboutVisual from "./assets/brand/omnimam-about.webp";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "./shared/shell-preferences";
 import { LoginPage } from "./pages/LoginPage";
@@ -452,13 +452,12 @@ function AuthenticatedApp() {
     <NotificationCenterProvider>
     <div className={`app-shell ${sidebarExpanded ? "" : "sidebar-collapsed"} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""} shell-${layoutMode} ${assetLibraryWorkspaceShell ? "asset-library-workspace-shell" : ""} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}>
       <aside className={`sidebar ${sidebarExpanded ? "expanded" : ""} ${mobileSidebarOpen ? "open" : ""}`} aria-label={translate("shell.sidebarLabel")}>
-        <div className="brand brand-row">
-          <div className="brand-mark">
-            <img src={brandMark} alt="" aria-hidden="true" />
+        <div className="brand brand-row" role="img" aria-label="OmniMAM Creative Intelligence Studio">
+          <div className="brand-symbol" aria-hidden="true">
+            <img src={brandSymbol} alt="" />
           </div>
-          <div className="brand-wordmark">
-            <img src={brandWordmark} alt="OmniMAM" />
-            <span>{translate("shell.brandTagline")}</span>
+          <div className="brand-wordmark" aria-hidden="true">
+            <img src={brandLockup} alt="" />
           </div>
         </div>
         <button

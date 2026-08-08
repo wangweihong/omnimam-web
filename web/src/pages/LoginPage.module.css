@@ -70,39 +70,15 @@
   }
 
   .brandLockup {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
+    width: min(100%, 320px);
+    aspect-ratio: 1614 / 579;
   }
 
-  .brandMark {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--brand-mark-radius);
-    object-fit: contain;
-    background: var(--brand-mark-background);
-    filter: var(--brand-mark-filter);
-  }
-
-  .brandWordmark {
-    width: 178px;
-  }
-
-  .brandWordmark img {
+  .brandLockup img {
     display: block;
     width: 100%;
-    height: 34px;
+    height: 100%;
     object-fit: contain;
-    object-position: left center;
-    filter: hue-rotate(260deg) saturate(.78) brightness(1.08) contrast(1.04);
-  }
-
-  .brandWordmark span {
-    display: block;
-    margin-top: -2px;
-    color: var(--brand-studio-color);
-    font-size: 10px;
-    letter-spacing: .42px;
   }
 
   .heroCopy {
@@ -356,7 +332,7 @@
     }
 
     .brandStage {
-      min-height: 420px;
+      min-height: 540px;
       padding: 28px;
     }
 
@@ -387,7 +363,7 @@
     }
 
     .brandStage {
-      min-height: 420px;
+      min-height: 520px;
     }
 
     .heroCopy {

@@ -79,6 +79,12 @@ describe("LoginPage request errors", () => {
     await setLanguagePreference("en-US");
   });
 
+  it("renders the complete OmniMAM brand lockup", () => {
+    renderLoginPage();
+
+    expect(screen.getByRole("img", { name: "OmniMAM Creative Intelligence Studio" })).toBeInTheDocument();
+  });
+
   it.each([
     ["zh-CN", "用户名或邮箱", "密码", "进入 OmniMAM", "用户名或密码错误。"],
     ["en-US", "Username or email", "Password", "Enter OmniMAM", "The username or password is invalid."]

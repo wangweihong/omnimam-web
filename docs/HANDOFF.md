@@ -2,11 +2,16 @@
 
 ## Current Goal And Status
 
-- Goal: update the pinned SSOT to `spec-v1.18.0` and implement the released AppStudio chat-driven Coding Agent workflow in the Web client.
-- Status: complete. Implementation and focused automated verification passed; authenticated browser verification is blocked by the local login state.
+- Goal: use the supplied OmniMAM image for both the login page and main sidebar, adapted to blend with their backgrounds.
+- Status: complete. Both locations use transparent assets derived from the supplied image and focused verification passed.
 
 ## Work Completed In This Session
 
+- Converted the supplied opaque-black 1774x887 image to a tightly cropped 1614x579 transparent PNG while preserving the logo, glow, bulb, and tagline.
+- Replaced the login page lockup with the processed image in a stable responsive aspect-ratio container.
+- Added a LoginPage regression assertion for the complete lockup's accessible name.
+- Replaced the sidebar lockup with processed image assets; expanded/mobile states show the full lockup and collapsed state uses a derived transparent bulb `i` crop for clear recognition.
+- Added an authenticated application regression assertion for the sidebar lockup's accessible name.
 - Read `skills/ssot-product-workflow/SKILL.md` and `web/AGENTS.md`.
 - Updated the `ssot` submodule and `SSOT_VERSION` from `spec-v1.17.2` to released `spec-v1.18.0` at `b0de28e6b6d9462d95ae8e59a8412640047a218e`.
 - Regenerated the AppStudio, user-model, and Agent TypeScript clients from the released contracts.
@@ -23,6 +28,8 @@
 
 ## Files Added, Modified, Renamed, Or Removed
 
+- Added: `web/src/assets/brand/omnimam-creative-intelligence-studio.png`, `web/src/assets/brand/omnimam-intelligence-mark.png`.
+- Modified: `web/src/pages/LoginPage.tsx`, `web/src/pages/LoginPage.module.css`, `web/src/pages/LoginPage.test.tsx`, `web/src/App.tsx`, `web/src/App.test.tsx`, `web/src/styles/layout/index.css`, `docs/HANDOFF.md`.
 - Modified: `SSOT_VERSION`, `docs/HANDOFF.md`, `web/src/App.tsx`, `web/src/shared/query-keys.ts`.
 - Updated submodule pointer: `ssot` to `spec-v1.18.0`.
 - Regenerated: `web/src/shared/api/generated/appstudio-client.ts`, `web/src/shared/api/generated/user-model-client.ts`, `web/src/shared/api/generated/agent-client.ts`.
@@ -46,7 +53,12 @@
 
 ## Verification Performed And Remaining Checks
 
+- `cd web && npm test -- src/pages/LoginPage.test.tsx src/App.test.tsx`: passed, 23/23 tests.
 - `cd web && npm run typecheck`: passed.
+- `cd web && npx stylelint src/pages/LoginPage.module.css src/styles/layout/index.css`: passed.
+- Desktop login browser check at 1280x720 passed: the transparent image loaded at 320x115, blended with the stage background without a black rectangle, and caused no horizontal overflow.
+- Sidebar background compositing check passed for the full transparent lockup and the square collapsed-state bulb mark.
+- Authenticated sidebar browser inspection remains unavailable because the current local browser has no signed-in session; no credentials were provided or used.
 - `cd web && npm test -- src/components/ui/studio-domains.test.tsx`: passed, 10/10 tests.
 - `git diff --check`: passed.
 - Started the Web development server at `http://127.0.0.1:5174/` and confirmed the application and `/studio/appstudio` route load in the browser.
@@ -54,7 +66,7 @@
 
 ## Outstanding Tasks
 
-- Optional real-user verification after signing in: creation, chat iteration, preview, Revision restore, release controls, and mobile layout.
+- Optional real-user AppStudio verification after signing in remains from the prior completed task.
 
 ## Known Issues And Risks
 
@@ -65,7 +77,7 @@
 
 ## Exact Recommended Next Step
 
-Sign in to the local Web application and run the optional real-user AppStudio desktop/mobile workflow if additional end-to-end verification is required.
+No further implementation is required. Sign in to inspect the sidebar visually or run the optional real-user AppStudio workflow if additional end-to-end coverage is needed.
 
 Next Prompt:
 

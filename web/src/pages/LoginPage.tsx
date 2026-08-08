@@ -12,8 +12,7 @@ import { getLocalizedErrorMessage, translate as i18nText } from "../i18n";
 import { useToast } from "../components/ToastViewport";
 import { Button, Checkbox, Input, Label, LanguageMenu } from "../components/ui";
 import { ModeToggle } from "../components/mode-toggle";
-import brandMark from "../assets/brand/omnimam-mark.webp";
-import brandWordmark from "../assets/brand/omnimam-wordmark.webp";
+import brandLockup from "../assets/brand/omnimam-creative-intelligence-studio.png";
 import styles from "./LoginPage.module.css";
 
 type Mode = "login" | "register";
@@ -117,11 +116,7 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: () => void })
       <div className={styles.shell}>
         <section className={styles.brandStage} aria-label="OmniMAM">
           <div className={styles.brandLockup}>
-            <img className={styles.brandMark} src={brandMark} alt="" aria-hidden="true" />
-            <div className={styles.brandWordmark}>
-              <img src={brandWordmark} alt="OmniMAM" />
-              <span>Creative Intelligence Studio</span>
-            </div>
+            <img src={brandLockup} alt="OmniMAM Creative Intelligence Studio" />
           </div>
           <div className={styles.heroCopy}>
             <p className={styles.kicker}>{i18nText("brand.kicker", {}, "identity")}</p>

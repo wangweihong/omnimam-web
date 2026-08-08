@@ -107,6 +107,7 @@ describe("AuthenticatedApp primary navigation", () => {
   it("promotes AppStudio and 智能体 to first-level navigation", async () => {
     renderApp();
 
+    expect(await screen.findByRole("img", { name: "OmniMAM Creative Intelligence Studio" })).toBeInTheDocument();
     const navigation = await screen.findByRole("navigation", { name: "主导航" });
     expect(within(navigation).getByRole("link", { name: /AppStudio/ })).toHaveAttribute("href", "/studio/appstudio");
     expect(within(navigation).getByRole("link", { name: /智能体/ })).toHaveAttribute("href", "/studio/agents");
