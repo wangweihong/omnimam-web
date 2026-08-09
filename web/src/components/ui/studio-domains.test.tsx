@@ -23,6 +23,8 @@ const appStudioApi = vi.hoisted(() => ({
   createApplication: vi.fn(),
   getApplication: vi.fn(),
   getSourceState: vi.fn(),
+  listSourceFiles: vi.fn(),
+  getFileContent: vi.fn(),
   getPreview: vi.fn(),
   listVersions: vi.fn(),
   listBuilds: vi.fn(),
@@ -53,6 +55,8 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   create_studio_application: appStudioApi.createApplication,
   get_studio_application: appStudioApi.getApplication,
   get_studio_source_state: appStudioApi.getSourceState,
+  list_studio_source_files: appStudioApi.listSourceFiles,
+  get_studio_file_content: appStudioApi.getFileContent,
   get_studio_preview_runtime: appStudioApi.getPreview,
   list_studio_application_versions: appStudioApi.listVersions,
   list_studio_builds: appStudioApi.listBuilds,
@@ -240,6 +244,12 @@ beforeEach(() => {
   appStudioApi.createApplication.mockReset().mockResolvedValue({ application: createdApplication, coding_agent: studioAgent, initial_invocation: studioInvocation });
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getSourceState.mockReset().mockResolvedValue(sourceState);
+  appStudioApi.listSourceFiles.mockReset().mockResolvedValue({ total: 3, items: [
+    { path: "src/app.ts", content_digest: "sha256:app", size_bytes: 48, deleted: false, protected: true },
+    { path: "README.md", content_digest: "sha256:readme", size_bytes: 24, deleted: false },
+    { path: "legacy.ts", content_digest: "sha256:legacy", size_bytes: 12, deleted: true },
+  ] });
+  appStudioApi.getFileContent.mockReset().mockResolvedValue({ path: "src/app.ts", content: "export const app = 'OmniMAM';", truncated: true, source_revision: 3 });
   appStudioApi.getPreview.mockReset().mockResolvedValue({ id: "preview-1", studio_application_id: application.id, source_revision: 3, status: "STOPPED", created_at: "2026-08-04T01:00:00Z", updated_at: "2026-08-04T01:00:00Z" });
   appStudioApi.listVersions.mockReset().mockResolvedValue({ total: 1, items: [version] });
   appStudioApi.listBuilds.mockReset().mockResolvedValue({ total: 1, items: [build] });
@@ -417,6 +427,7 @@ describe("Studio domain pages", () => {
       { studio_application_id: createdApplication.id },
       { source_revision: 2, base_revision: 3, idempotency_key: expect.any(String) },
     ));
+    await waitFor(() => expect(appStudioApi.listSourceFiles).toHaveBeenCalledTimes(2));
   });
 
   it("cancels an active Coding Agent invocation", async () => {
@@ -431,6 +442,32 @@ describe("Studio domain pages", () => {
       { studio_application_id: createdApplication.id, agent_invocation_id: studioInvocation.id },
       { request_id: expect.any(String) },
     ));
+  });
+
+  it("browses the current source revision without exposing write actions", async () => {
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByRole("tree")).toBeInTheDocument();
+    expect(appStudioApi.listSourceFiles).toHaveBeenCalledWith({
+      studio_application_id: createdApplication.id,
+      page_num: 0,
+      page_size: 100,
+      source_revision: sourceState.current_revision,
+    });
+    expect(screen.getByText("src")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /legacy\.ts/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /app\.ts/ }));
+    expect(await screen.findByText("内容过长，仅显示服务端返回的部分内容。")).toBeInTheDocument();
+    expect(screen.getByText("export const app = 'OmniMAM';")).toBeInTheDocument();
+    expect(screen.getByText("受保护")).toBeInTheDocument();
+    expect(screen.getByTitle("Digest: sha256:app")).toHaveTextContent("sha256:app");
+    expect(appStudioApi.getFileContent).toHaveBeenCalledWith({
+      studio_application_id: createdApplication.id,
+      path: "src/app.ts",
+      source_revision: sourceState.current_revision,
+    });
+    expect(screen.queryByRole("button", { name: /保存|删除文件|移动文件/ })).not.toBeInTheDocument();
   });
 
   it("suspends and replaces the application Coding Agent", async () => {
