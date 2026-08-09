@@ -76,7 +76,8 @@ export function useStudioAgentInvocationStream({
     let failures = 0;
     let terminalReceived = false;
     const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-    if (processedSequence > 0) headers["Last-Event-ID"] = String(processedSequence);
+    // fetch-event-source updates this lowercase key on reconnect; matching it avoids a second case-variant header.
+    if (processedSequence > 0) headers["last-event-id"] = String(processedSequence);
     const url = `/api/v1/studio-applications/${encodeURIComponent(applicationId)}/agent/invocations/${encodeURIComponent(invocationId)}/events`;
 
     setState("connecting");

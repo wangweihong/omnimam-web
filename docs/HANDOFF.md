@@ -2,81 +2,70 @@
 
 ## Current Goal And Status
 
-- Goal: update the Web repository to released SSOT `spec-v1.20.0` and implement the AppStudio Coding Agent SSE integration defined by that release.
-- Status: complete. SSOT pin, generated contract, AppStudio message history, SSE transport, stable-ID merge, degradation fallback, and focused verification are finished.
-- Current Web SSOT is `spec-v1.20.0` at `0e6300c8e776df08972a229f48775ed71ad5bff9`; submodule, tag, and `SSOT_VERSION` match.
+- Goal: fix duplicate `Last-Event-ID` headers in the global and AppStudio Invocation Fetch SSE clients so reconnects send one canonical cursor.
+- Status: implementation, focused verification, production build, and local frontend deployment complete.
+- SSOT: `spec-v1.20.0` at `0e6300c8e776df08972a229f48775ed71ad5bff9`; submodule and `SSOT_VERSION` match.
 
 ## Work Completed In This Session
 
-- Re-read the mandatory SSOT product workflow and Web implementation rules.
-- Verified the task starts from a cleanly matched `spec-v1.18.0` submodule/`SSOT_VERSION` pair.
-- Fetched and pinned `ssot` to released tag `spec-v1.20.0` (`0e6300c8e776df08972a229f48775ed71ad5bff9`) and updated `SSOT_VERSION`.
-- Read the new AppStudio message-history and Invocation SSE implementation gate plus the directly referenced S1/S2 event semantics.
-- Regenerated `web/src/shared/api/generated/appstudio-client.ts`; it now contains message DTOs, stable message IDs on Invocation, and the 12 typed SSE event envelopes.
-- Added the dedicated AppStudio Invocation SSE transport with Bearer authentication, strict envelope/cursor validation, session-scoped `Last-Event-ID`, retry/degraded state, and abort on terminal event/application switch/unmount.
-- Replaced normal AppStudio Agent/Invocation polling with persisted message history plus SSE cache updates; polling now runs only while an active stream is degraded.
-- Wired stable `user_message_id`/`assistant_message_id` optimistic merge, message delta/final merge, terminal REST refresh, generation replacement refresh, and conversation rendering/actions.
-- Preserved the unrelated edit in `docs/real-user-test-appstudio-agent-2026-08-05.md`.
+- Confirmed the failing global SSE retries contain merged values such as `Last-Event-ID: 444, 457`.
+- Traced the merge to a case-sensitive JavaScript object mismatch: application code initialized `Last-Event-ID`, while `@microsoft/fetch-event-source` mutates lowercase `last-event-id` after receiving an event ID.
+- Confirmed the released global SSE contract accepts one optional positive integer cursor and the AppStudio Invocation stream accepts one canonical non-negative decimal cursor.
+- Added regression expectations for the lowercase library-owned key; both target tests failed against the old uppercase implementation as expected.
+- Changed the global Realtime Provider and AppStudio Invocation stream initializers to `headers["last-event-id"]`, so library reconnect updates overwrite the existing property instead of creating a second case variant.
+- Preserved the existing uncommitted AppStudio stream retry/degraded-polling changes.
+- Built `frontend:sse-cursor-fix`, recreated only `omnimam-frontend`, and reloaded the authenticated local AppStudio page on the new asset `index-CjFEW8zz.js`.
 
 ## Current In-Progress Work
 
 - None.
 
-## Files Modified
+## Files Added, Modified, Renamed, Or Removed
 
-- `docs/HANDOFF.md`
-- `SSOT_VERSION`
-- `ssot` (submodule pin)
-- `web/src/shared/api/generated/appstudio-client.ts`
-- `web/scripts/generate-appstudio-client.mjs`
-- `web/src/components/ui/appstudio-agent-stream.ts`
-- `web/src/components/ui/appstudio-agent-stream.test.ts`
-- `web/src/components/ui/appstudio-domain-pages.tsx`
-- `web/src/components/ui/appstudio-workbench.tsx`
-- `web/src/components/ui/conversation-message-row.tsx`
-- `web/src/components/ui/studio-domains.test.tsx`
-- `web/src/shared/query-keys.ts`
-- `web/src/i18n/locales/en-US/appstudio.json`
-- `web/src/i18n/locales/zh-CN/appstudio.json`
-- `web/tsconfig.tsbuildinfo` (updated by TypeScript/build verification)
-- Existing unrelated modification preserved: `docs/real-user-test-appstudio-agent-2026-08-05.md`.
+- Modified for this fix: `web/src/shared/realtime/realtime-provider.tsx`.
+- Modified for this fix: `web/src/shared/realtime/realtime-provider.test.ts`.
+- Modified for this fix within an already-dirty file: `web/src/components/ui/appstudio-agent-stream.ts`.
+- Modified for this fix: `web/src/components/ui/studio-domains.test.tsx`.
+- Modified: `docs/HANDOFF.md`.
+- Existing unrelated or earlier-session modifications preserved: `docs/real-user-test-appstudio-agent-2026-08-05.md`, `web/src/components/ui/appstudio-agent-stream.test.ts`, `web/src/components/ui/appstudio-domain-pages.tsx`, and `web/tsconfig.tsbuildinfo`.
+- No files added, renamed, or removed.
 
 ## Key Architectural Or Design Decisions
 
-- Reuse the existing source workbench and API-neutral conversation row.
-- Consume AppStudio SSE with the existing `@microsoft/fetch-event-source`, not the generated JSON response client.
-- Keep polling only as connection-degradation fallback and abort streams on terminal state, application switch, or unmount.
+- Keep the released HTTP contract unchanged. Header field names are case-insensitive on the wire; lowercase is required only to match the Fetch SSE library's exact JavaScript object key.
+- Fix both current call sites using `@microsoft/fetch-event-source`; leaving the Invocation stream uppercase would retain the same reconnect defect there.
+- Do not make the backend choose one value from a merged cursor list because that could repeat or skip events.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- SSOT moved from `spec-v1.18.0` to released `spec-v1.20.0`; AppStudio generated types now expose message history and typed Invocation event envelopes.
-- The generated JSON client intentionally skips `stream_studio_agent_invocation_events`; its schemas/types remain generated, while `appstudio-agent-stream.ts` owns streaming transport because the generic client consumes one-shot JSON responses.
-- AppStudio conversation state uses REST history as the complete fact source; SSE only applies later ordered deltas/hints, and terminal events force REST refresh.
+- No API path, request value, response schema, dependency, permission, error code, or persistent configuration changed.
+- Local runtime deployment now uses image `frontend:sse-cursor-fix` for `omnimam-frontend`.
 
 ## Verification Performed And Remaining Checks
 
-- Pin consistency check passed for submodule commit, declared commit, and tag target.
-- `npm run generate:appstudio-client` completed successfully.
-- `npm test -- src/components/ui/studio-domains.test.tsx`: passed, 12/12 after one fixture-only correction for unique stable Message IDs.
-- `npm run typecheck -- --pretty false`: passed.
-- `npm test -- src/components/ui/appstudio-agent-stream.test.ts src/components/ui/studio-domains.test.tsx`: passed, 14/14.
-- `npm run check:i18n`: passed for 13 namespaces and 2 locales.
-- `npm run build`: passed; Vite production build and list-table contract check succeeded.
-- `git diff --check`: passed.
-- Final submodule/declared commit/tag consistency check passed for `spec-v1.20.0`.
+- Pre-fix regression run failed exactly on the two uppercase Header expectations.
+- Passed `npm test -- src/shared/realtime/realtime-provider.test.ts src/components/ui/appstudio-agent-stream.test.ts src/components/ui/studio-domains.test.tsx`: 24/24.
+- Passed `npm run typecheck -- --pretty false`.
+- Passed `npm run build`, including Vite production build and list/table contract checking; existing large-chunk warnings remain.
+- Docker image build passed, including lint, style governance/audit, production build, and container export.
+- Verified the deployed bundle contains lowercase `last-event-id` initialization in both target streams.
+- Verified the refreshed authenticated AppStudio page loads successfully from the new bundle with no `SSE connection rejected` browser log; the controlled in-app reconnect completed with HTTP 200 and no malformed merged Header.
+- Passed `git diff --check`.
+- Remaining operational action: browser tabs that loaded the old bundle must be refreshed or closed; JavaScript already in memory cannot be replaced by the container update.
 
 ## Outstanding Tasks
 
-- None for the requested implementation. An authenticated live-backend Network check can be performed when the matching Server implementation is running.
+- No code work remains for this cursor-header defect.
+- Refresh any pre-deployment AppStudio tabs, then retry the normal project-creation flow.
 
 ## Known Issues And Risks
 
-- No authenticated live-backend SSE session was available in this task, so HTTP streaming/heartbeat behavior was verified through focused transport tests rather than a real Network trace.
-- The existing non-fatal Vite large-chunk warning remains; this task did not change bundle splitting.
+- An older external browser tab is still retrying `Last-Event-ID: 444, 457` about every 15 seconds and will continue until that tab reloads or closes.
+- The repository contains earlier AppStudio retry-policy and documentation changes that are outside this focused fix and were intentionally preserved.
 
 ## Exact Recommended Next Step
 
-Review the completed diff and, when a matching authenticated Server is available, confirm the Invocation request carries `Last-Event-ID` and closes after the terminal event in the browser Network panel.
+Reload the affected AppStudio browser tab so it downloads `index-CjFEW8zz.js`, retry project creation, and confirm the API log no longer contains a comma-separated `Last-Event-ID` value for that client instance.
 
 Next Prompt:
 

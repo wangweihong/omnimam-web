@@ -136,7 +136,7 @@ describe("RealtimeProvider resync", () => {
 });
 
 describe("RealtimeProvider connection", () => {
-  it("sends the access token and persisted cursor when opening the event stream", async () => {
+  it("uses the fetch-event-source cursor key when opening the event stream", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     sessionStorage.setItem("sse:client-instance-id", "client-1");
     sessionStorage.setItem("sse:last-event-id:user-1:client-1", "42");
@@ -159,7 +159,7 @@ describe("RealtimeProvider connection", () => {
       expect.objectContaining({
         headers: {
           Authorization: "Bearer access-token",
-          "Last-Event-ID": "42",
+          "last-event-id": "42",
         },
       }),
     ));

@@ -499,7 +499,7 @@ describe("Studio domain pages", () => {
       onmessage: (message: { id: string; event: string; data: string }) => void;
     }];
     expect(streamUrl).toBe(`/api/v1/studio-applications/${createdApplication.id}/agent/invocations/${runningInvocation.id}/events`);
-    expect(streamOptions.headers).toEqual({ Authorization: "Bearer access-token", "Last-Event-ID": "2" });
+    expect(streamOptions.headers).toEqual({ Authorization: "Bearer access-token", "last-event-id": "2" });
 
     await act(async () => streamOptions.onopen(new Response(null, { status: 200, headers: { "Content-Type": "text/event-stream" } })));
     act(() => streamOptions.onmessage({

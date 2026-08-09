@@ -142,7 +142,8 @@ export function RealtimeProvider({ children, enabled, userId }: RealtimeProvider
     const headers: Record<string, string> = {
       Authorization: `Bearer ${accessToken}`
     };
-    if (storedCursor > 0) headers["Last-Event-ID"] = String(storedCursor);
+    // fetch-event-source updates this lowercase key on reconnect; matching it avoids a second case-variant header.
+    if (storedCursor > 0) headers["last-event-id"] = String(storedCursor);
 
     void fetchEventSource(url.pathname + url.search, {
       signal: controller.signal,
