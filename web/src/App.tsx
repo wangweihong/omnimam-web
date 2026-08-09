@@ -641,7 +641,12 @@ function AuthenticatedApp() {
         <div className="workspace-content">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<Dashboard modules={dashboardModules} />} />
+            <Route path="/dashboard" element={<Dashboard
+              canReadAssets={hasPermission(me, "asset.read")}
+              canReadRunningTasks={hasPermission(me, "task.atomic.operate")}
+              canReadStorage={hasPermission(me, "asset.storage.read")}
+              modules={dashboardModules}
+            />} />
             <Route path="/notifications" element={canReadNotifications ? <NotificationCenterPage canManage={canManageNotifications} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/assets" element={<AssetOverview canReadAssets={hasPermission(me, "asset.read")} permissions={assetPermissions} />} />
             <Route path="/assets/library/:assetId/details" element={<AssetDetailPage permissions={assetPermissions} />} />

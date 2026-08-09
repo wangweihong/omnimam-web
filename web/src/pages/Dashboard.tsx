@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -13,6 +14,14 @@ import {
   SectionHeader,
   WorkItem,
 } from "../components/ui";
+import {
+  list_assets,
+  list_storage_backends,
+  type BusinessError,
+  type StorageBackendListResponse,
+} from "../shared/api/generated/asset-library-client";
+import { list_atomic_tasks } from "../shared/api/generated/task-center-client";
+import { queryKeys } from "../shared/query-keys";
 
 import styles from "./Dashboard.module.css";
 
@@ -25,6 +34,9 @@ export interface DashboardModule {
 }
 
 interface Props {
+  canReadAssets?: boolean;
+  canReadRunningTasks?: boolean;
+  canReadStorage?: boolean;
   modules: DashboardModule[];
 }
 
@@ -51,9 +63,28 @@ const systemActivity = [
   { id: "appStudio", tone: "blue" },
 ] as const;
 
-export function Dashboard({ modules }: Props) {
+export function Dashboard({ canReadAssets = false, canReadRunningTasks = false, canReadStorage = false, modules }: Props) {
   const { t } = useTranslation("canvas");
   const navigate = useNavigate();
+  const assets = useQuery({
+    queryKey: [...queryKeys.assets.lists, "dashboard-count"],
+    queryFn: async () => unwrap(await list_assets({ page_num: 0, page_size: 1 })),
+    enabled: canReadAssets,
+  });
+  const runningTasks = useQuery({
+    queryKey: queryKeys.tasks.atomicList({ status: "RUNNING", pageSize: 1 }),
+    queryFn: () => list_atomic_tasks({ page_num: 0, page_size: 1, status: "RUNNING" }),
+    enabled: canReadRunningTasks,
+  });
+  const storage = useQuery({
+    queryKey: ["storage-backends", "dashboard-capacity"],
+    queryFn: async () => unwrap(await list_storage_backends({ page_num: 0, page_size: 100 })),
+    enabled: canReadStorage,
+  });
+
+  const assetCount = assets.data?.total;
+  const runningTaskCount = runningTasks.data?.total;
+  const storageCapacity = sumStorageQuota(storage.data);
 
   return (
     <section>
@@ -67,10 +98,14 @@ export function Dashboard({ modules }: Props) {
           { label: t("dashboard.hero.models"), onClick: () => navigate("/providers"), variant: "secondary" },
         ]}
         stats={[
-          { label: "Assets", value: "12,846", detail: t("dashboard.hero.stats.assets") },
-          { label: "Running", value: "18", detail: t("dashboard.hero.stats.running") },
+          { label: "Assets", value: formatCount(assetCount), detail: t("dashboard.hero.stats.assets") },
+          { label: "Running", value: formatCount(runningTaskCount), detail: t("dashboard.hero.stats.running") },
           { label: "Models", value: "37", detail: t("dashboard.hero.stats.models") },
-          { label: "Storage", value: "68%", detail: "8.2 TB / 12 TB" },
+          {
+            label: "Storage",
+            value: storageCapacity === undefined ? "-" : formatBytes(storageCapacity),
+            detail: storage.data ? t("dashboard.hero.stats.storage", { count: storage.data.total }) : "-",
+          },
         ]}
       />
       <section className={styles.modulesSection} aria-labelledby="dashboard-modules-title">
@@ -152,4 +187,30 @@ export function Dashboard({ modules }: Props) {
       </section>
     </section>
   );
+}
+
+function unwrap<T>(value: T | BusinessError): T {
+  if (value && typeof value === "object" && "code" in value) throw new Error(value.message);
+  return value as T;
+}
+
+function formatCount(value: number | undefined) {
+  return value === undefined ? "-" : new Intl.NumberFormat().format(value);
+}
+
+function sumStorageQuota(value: StorageBackendListResponse | undefined) {
+  if (!value) return undefined;
+  return value.items.reduce((total, backend) => total + backend.quota, 0);
+}
+
+function formatBytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  const units = ["KB", "MB", "GB", "TB", "PB"];
+  let amount = value;
+  let unit = -1;
+  do {
+    amount /= 1024;
+    unit += 1;
+  } while (amount >= 1024 && unit < units.length - 1);
+  return `${amount.toFixed(amount >= 10 ? 0 : 1)} ${units[unit]}`;
 }

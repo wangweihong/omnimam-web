@@ -9,9 +9,11 @@
       "assets": "Browse Asset Library",
       "models": "Manage Model Capabilities",
       "stats": {
-        "assets": "128 added today",
-        "running": "6 GPU tasks",
-        "models": "33 available"
+        "assets": "Total assets",
+        "running": "Currently running",
+        "models": "33 available",
+        "storage_one": "Configured capacity across {{count}} storage backend",
+        "storage_other": "Configured capacity across {{count}} storage backends"
       }
     },
     "modules": {

@@ -9,9 +9,11 @@
       "assets": "浏览素材库",
       "models": "管理模型能力",
       "stats": {
-        "assets": "今日新增 128",
-        "running": "6 个 GPU 任务",
-        "models": "33 个可用"
+        "assets": "素材总数",
+        "running": "当前运行中",
+        "models": "33 个可用",
+        "storage_one": "{{count}} 个存储后端的配置容量",
+        "storage_other": "{{count}} 个存储后端的配置容量"
       }
     },
     "modules": {
