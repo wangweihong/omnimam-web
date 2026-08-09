@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
-import type { StudioAgentInvocation, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { StudioAgentInvocation, StudioAgentMessage, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
 import type { ProviderModel } from "@/shared/api/generated/user-model-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, type StudioDomainPermissions } from "./studio-domains";
@@ -31,6 +31,7 @@ const appStudioApi = vi.hoisted(() => ({
   listReleases: vi.fn(),
   listRuntimes: vi.fn(),
   getAgentStatus: vi.fn(),
+  listMessages: vi.fn(),
   listInvocations: vi.fn(),
   sendMessage: vi.fn(),
   cancelInvocation: vi.fn(),
@@ -41,6 +42,7 @@ const appStudioApi = vi.hoisted(() => ({
 }));
 
 const userModelApi = vi.hoisted(() => ({ listOptions: vi.fn() }));
+const appStudioStream = vi.hoisted(() => ({ fetchEventSource: vi.fn() }));
 
 vi.mock("@/shared/api/generated/agent-client", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/shared/api/generated/agent-client")>(),
@@ -63,6 +65,7 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   list_studio_releases: appStudioApi.listReleases,
   list_studio_runtime_instances: appStudioApi.listRuntimes,
   get_studio_agent_status: appStudioApi.getAgentStatus,
+  list_studio_agent_messages: appStudioApi.listMessages,
   list_studio_agent_invocations: appStudioApi.listInvocations,
   send_studio_agent_message: appStudioApi.sendMessage,
   cancel_studio_agent_invocation: appStudioApi.cancelInvocation,
@@ -70,6 +73,16 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   resume_studio_agent: appStudioApi.resumeAgent,
   replace_studio_agent: appStudioApi.replaceAgent,
   restore_studio_source_revision: appStudioApi.restoreSource,
+}));
+
+vi.mock("@microsoft/fetch-event-source", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@microsoft/fetch-event-source")>(),
+  fetchEventSource: appStudioStream.fetchEventSource,
+}));
+
+vi.mock("@/shared/auth/session", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/shared/auth/session")>(),
+  getAccessToken: () => "access-token",
 }));
 
 vi.mock("@/shared/api/generated/user-model-client", async (importOriginal) => ({
@@ -162,12 +175,33 @@ const studioInvocation = {
   generation: 1,
   type: "CODING",
   status: "SUCCEEDED",
+  user_message_id: "coding-message-user-1",
+  assistant_message_id: "coding-message-assistant-1",
   atomic_task_id: "atomic-coding-1",
   resulting_change_set_id: "change-set-1",
   resulting_source_revision: 2,
   created_at: "2026-08-04T00:00:00Z",
   updated_at: "2026-08-04T00:05:00Z",
 } satisfies StudioAgentInvocation;
+
+const studioMessages = [
+  {
+    id: studioInvocation.user_message_id,
+    invocation_id: studioInvocation.id,
+    role: "USER",
+    content: "创建图片对比功能",
+    attachments: [],
+    created_at: "2026-08-04T00:00:00Z",
+  },
+  {
+    id: studioInvocation.assistant_message_id,
+    invocation_id: studioInvocation.id,
+    role: "ASSISTANT",
+    content: "图片对比功能已完成",
+    attachments: [],
+    created_at: "2026-08-04T00:05:00Z",
+  },
+] satisfies StudioAgentMessage[];
 
 const sourceState = {
   studio_application_id: createdApplication.id,
@@ -237,6 +271,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  sessionStorage.clear();
   agentApi.listAgents.mockReset().mockResolvedValue({ total: 1, items: [agent] });
   agentApi.listProfiles.mockReset().mockResolvedValue({ total: 1, items: [profile] });
   agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
@@ -256,14 +291,23 @@ beforeEach(() => {
   appStudioApi.listReleases.mockReset().mockResolvedValue({ total: 0, items: [] });
   appStudioApi.listRuntimes.mockReset().mockResolvedValue({ total: 1, items: [runtime] });
   appStudioApi.getAgentStatus.mockReset().mockResolvedValue(studioAgent);
+  appStudioApi.listMessages.mockReset().mockResolvedValue({ total: studioMessages.length, items: [...studioMessages].reverse() });
   appStudioApi.listInvocations.mockReset().mockResolvedValue({ total: 1, items: [studioInvocation] });
-  appStudioApi.sendMessage.mockReset().mockResolvedValue({ ...studioInvocation, id: "coding-invocation-2", status: "QUEUED", resulting_source_revision: null });
+  appStudioApi.sendMessage.mockReset().mockResolvedValue({
+    ...studioInvocation,
+    id: "coding-invocation-2",
+    status: "QUEUED",
+    user_message_id: "coding-message-user-2",
+    assistant_message_id: "coding-message-assistant-2",
+    resulting_source_revision: null,
+  });
   appStudioApi.cancelInvocation.mockReset().mockResolvedValue({ ...studioInvocation, status: "CANCELING" });
   appStudioApi.suspendAgent.mockReset().mockResolvedValue({ ...studioAgent, status: "SUSPENDED" });
   appStudioApi.resumeAgent.mockReset().mockResolvedValue(studioAgent);
   appStudioApi.replaceAgent.mockReset().mockResolvedValue({ ...studioAgent, agent_id: "coding-agent-2", session_id: "coding-session-2", generation: 2 });
   appStudioApi.restoreSource.mockReset().mockResolvedValue({ id: "change-set-restore", studio_application_id: createdApplication.id, base_revision: 3, target_revision: 4, status: "APPLIED", idempotency_key: "restore-key", created_at: "2026-08-04T01:10:00Z" });
   userModelApi.listOptions.mockReset().mockResolvedValue({ total: 1, items: [codingModel] });
+  appStudioStream.fetchEventSource.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
@@ -428,6 +472,63 @@ describe("Studio domain pages", () => {
       { source_revision: 2, base_revision: 3, idempotency_key: expect.any(String) },
     ));
     await waitFor(() => expect(appStudioApi.listSourceFiles).toHaveBeenCalledTimes(2));
+  });
+
+  it("loads AppStudio message history and merges ordered SSE events by stable message ID", async () => {
+    const runningInvocation = { ...studioInvocation, status: "RUNNING" as const, last_event_sequence: 2, resulting_source_revision: null };
+    appStudioApi.getAgentStatus.mockResolvedValue({ ...studioAgent, status: "RUNNING", current_invocation_id: runningInvocation.id });
+    appStudioApi.listInvocations.mockResolvedValue({ total: 1, items: [runningInvocation] });
+    appStudioApi.listMessages.mockResolvedValue({
+      total: 2,
+      items: [
+        { ...studioMessages[1], content: "基础内容：" },
+        studioMessages[0],
+      ],
+    });
+
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByText("创建图片对比功能")).toBeInTheDocument();
+    expect(screen.getByText("基础内容：")).toBeInTheDocument();
+    expect(appStudioApi.listMessages).toHaveBeenCalledWith({ studio_application_id: createdApplication.id, page_num: 0, page_size: 100 });
+    await waitFor(() => expect(appStudioStream.fetchEventSource).toHaveBeenCalledOnce());
+    const [streamUrl, streamOptions] = appStudioStream.fetchEventSource.mock.calls[0] as [string, {
+      headers: Record<string, string>;
+      signal: AbortSignal;
+      onopen: (response: Response) => Promise<void>;
+      onmessage: (message: { id: string; event: string; data: string }) => void;
+    }];
+    expect(streamUrl).toBe(`/api/v1/studio-applications/${createdApplication.id}/agent/invocations/${runningInvocation.id}/events`);
+    expect(streamOptions.headers).toEqual({ Authorization: "Bearer access-token", "Last-Event-ID": "2" });
+
+    await act(async () => streamOptions.onopen(new Response(null, { status: 200, headers: { "Content-Type": "text/event-stream" } })));
+    act(() => streamOptions.onmessage({
+      id: "3",
+      event: "message.delta",
+      data: JSON.stringify({
+        invocation_id: runningInvocation.id,
+        sequence_no: 3,
+        occurred_at: "2026-08-04T00:04:00Z",
+        event: "message.delta",
+        payload: { message_id: runningInvocation.assistant_message_id, delta: "新增导出按钮" },
+      }),
+    }));
+    expect(await screen.findByText("基础内容：新增导出按钮")).toBeInTheDocument();
+    expect(sessionStorage.getItem(`appstudio:sse:last-event-id:${createdApplication.id}:${runningInvocation.id}`)).toBe("3");
+
+    act(() => streamOptions.onmessage({
+      id: "4",
+      event: "invocation.completed",
+      data: JSON.stringify({
+        invocation_id: runningInvocation.id,
+        sequence_no: 4,
+        occurred_at: "2026-08-04T00:05:00Z",
+        event: "invocation.completed",
+        payload: { status: "SUCCEEDED", assistant_message_id: runningInvocation.assistant_message_id },
+      }),
+    }));
+    expect(streamOptions.signal.aborted).toBe(true);
+    await waitFor(() => expect(appStudioApi.listMessages.mock.calls.length).toBeGreaterThan(1));
   });
 
   it("cancels an active Coding Agent invocation", async () => {

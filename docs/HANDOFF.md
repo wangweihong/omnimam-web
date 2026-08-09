@@ -2,85 +2,81 @@
 
 ## Current Goal And Status
 
-- Goal: implement the currently contract-safe phase of the AppStudio real-time conversation and source-browser plan.
-- Status: complete for the currently released contract. Module splitting, the extracted AppStudio workbench, read-only source browsing, and API-neutral message presentation are implemented and verified.
-- Blocked scope: released `spec-v1.18.0` has neither `list_studio_agent_messages` nor typed payloads for `stream_studio_agent_invocation_events`; persisted AppStudio messages and SSE are intentionally not implemented from guessed fields.
+- Goal: update the Web repository to released SSOT `spec-v1.20.0` and implement the AppStudio Coding Agent SSE integration defined by that release.
+- Status: complete. SSOT pin, generated contract, AppStudio message history, SSE transport, stable-ID merge, degradation fallback, and focused verification are finished.
+- Current Web SSOT is `spec-v1.20.0` at `0e6300c8e776df08972a229f48775ed71ad5bff9`; submodule, tag, and `SSOT_VERSION` match.
 
 ## Work Completed In This Session
 
-- Read and applied `skills/ssot-product-workflow/SKILL.md` and `web/AGENTS.md`.
-- Verified the pinned SSOT remains released `spec-v1.18.0` at `b0de28e6b6d9462d95ae8e59a8412640047a218e`.
-- Replaced the 1282-line `studio-domains.tsx` implementation with a compatibility export entry and split Agent and AppStudio pages into domain modules without changing public exports or routes.
-- Added a revision-scoped, read-only AppStudio source browser with a directory-first stable tree, local content loading, and protected/deleted/truncated/empty/binary states.
-- Added desktop source/content/conversation workspace layout and narrow-screen source/conversation tabs.
-- Extracted the AppStudio workbench into a dedicated presentational component while keeping queries and mutations in the page container.
-- Exposed each source file's `content_digest` in the content header with overflow-safe presentation.
-- Changed source restore invalidation to cover the application source query prefix, refreshing source state, file tree, and selected content.
-- Extracted `ConversationMessageRow` with an API-independent display model; the Agent page now maps public `AgentMessage` values before rendering.
-- Removed cross-domain client imports, schemas, confirmation branches, and helpers left by the mechanical module split.
-- Preserved the unrelated existing edit in `docs/real-user-test-appstudio-agent-2026-08-05.md`.
+- Re-read the mandatory SSOT product workflow and Web implementation rules.
+- Verified the task starts from a cleanly matched `spec-v1.18.0` submodule/`SSOT_VERSION` pair.
+- Fetched and pinned `ssot` to released tag `spec-v1.20.0` (`0e6300c8e776df08972a229f48775ed71ad5bff9`) and updated `SSOT_VERSION`.
+- Read the new AppStudio message-history and Invocation SSE implementation gate plus the directly referenced S1/S2 event semantics.
+- Regenerated `web/src/shared/api/generated/appstudio-client.ts`; it now contains message DTOs, stable message IDs on Invocation, and the 12 typed SSE event envelopes.
+- Added the dedicated AppStudio Invocation SSE transport with Bearer authentication, strict envelope/cursor validation, session-scoped `Last-Event-ID`, retry/degraded state, and abort on terminal event/application switch/unmount.
+- Replaced normal AppStudio Agent/Invocation polling with persisted message history plus SSE cache updates; polling now runs only while an active stream is degraded.
+- Wired stable `user_message_id`/`assistant_message_id` optimistic merge, message delta/final merge, terminal REST refresh, generation replacement refresh, and conversation rendering/actions.
+- Preserved the unrelated edit in `docs/real-user-test-appstudio-agent-2026-08-05.md`.
 
 ## Current In-Progress Work
 
 - None.
 
-## Files Added, Modified, Renamed, Or Removed
+## Files Modified
 
-- Added: `web/src/components/ui/agent-domain-pages.tsx`.
-- Added: `web/src/components/ui/appstudio-domain-pages.tsx`.
-- Added: `web/src/components/ui/appstudio-source-browser.tsx`.
-- Added: `web/src/components/ui/appstudio-workbench.tsx`.
-- Added: `web/src/components/ui/conversation-message-row.tsx`.
-- Added: `web/src/components/ui/studio-domain-types.ts`.
-- Modified: `web/src/components/ui/studio-domains.tsx`.
-- Modified: `web/src/components/ui/studio-domains.module.css`.
-- Modified: `web/src/components/ui/studio-domains.test.tsx`.
-- Modified: `web/src/shared/query-keys.ts`.
-- Modified: `web/src/i18n/locales/en-US/appstudio.json`.
-- Modified: `web/src/i18n/locales/zh-CN/appstudio.json`.
-- Modified by TypeScript verification: `web/tsconfig.tsbuildinfo`.
-- Modified: `docs/HANDOFF.md`.
+- `docs/HANDOFF.md`
+- `SSOT_VERSION`
+- `ssot` (submodule pin)
+- `web/src/shared/api/generated/appstudio-client.ts`
+- `web/scripts/generate-appstudio-client.mjs`
+- `web/src/components/ui/appstudio-agent-stream.ts`
+- `web/src/components/ui/appstudio-agent-stream.test.ts`
+- `web/src/components/ui/appstudio-domain-pages.tsx`
+- `web/src/components/ui/appstudio-workbench.tsx`
+- `web/src/components/ui/conversation-message-row.tsx`
+- `web/src/components/ui/studio-domains.test.tsx`
+- `web/src/shared/query-keys.ts`
+- `web/src/i18n/locales/en-US/appstudio.json`
+- `web/src/i18n/locales/zh-CN/appstudio.json`
+- `web/tsconfig.tsbuildinfo` (updated by TypeScript/build verification)
 - Existing unrelated modification preserved: `docs/real-user-test-appstudio-agent-2026-08-05.md`.
 
 ## Key Architectural Or Design Decisions
 
-- Coding Agent operations remain exclusively behind the AppStudio application facade; Web does not use the public Agent API for Coding Agent history.
-- Invocation polling remains the released-contract fallback. No SSE transport is added until event envelope, payload, replay, and terminal semantics are released.
-- Source browsing is read-only. There are no apply-change-set, edit, save, move, or delete controls.
-- Source content queries include `source_revision`; restore invalidates the complete source prefix to prevent stale revision content.
-- The shared conversation row consumes only a UI display model, leaving each domain responsible for mapping its own API type.
+- Reuse the existing source workbench and API-neutral conversation row.
+- Consume AppStudio SSE with the existing `@microsoft/fetch-event-source`, not the generated JSON response client.
+- Keep polling only as connection-degradation fallback and abort streams on terminal state, application switch, or unmount.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- No API, schema, permission, state, dependency, or configuration changes were introduced.
-- No generated clients or SSOT pins were changed in this session.
+- SSOT moved from `spec-v1.18.0` to released `spec-v1.20.0`; AppStudio generated types now expose message history and typed Invocation event envelopes.
+- The generated JSON client intentionally skips `stream_studio_agent_invocation_events`; its schemas/types remain generated, while `appstudio-agent-stream.ts` owns streaming transport because the generic client consumes one-shot JSON responses.
+- AppStudio conversation state uses REST history as the complete fact source; SSE only applies later ordered deltas/hints, and terminal events force REST refresh.
 
 ## Verification Performed And Remaining Checks
 
-- `cd web && npm run typecheck -- --pretty false`: passed after final workbench extraction.
-- `cd web && npm test -- src/components/ui/studio-domains.test.tsx`: passed, 11/11 after final workbench extraction and digest coverage.
-- `cd web && npm run stylelint -- --formatter compact src/components/ui/studio-domains.module.css`: passed.
-- `cd web && npm run build`: passed; Vite production build and list-table contract check succeeded. The existing large-chunk warning remains non-fatal.
+- Pin consistency check passed for submodule commit, declared commit, and tag target.
+- `npm run generate:appstudio-client` completed successfully.
+- `npm test -- src/components/ui/studio-domains.test.tsx`: passed, 12/12 after one fixture-only correction for unique stable Message IDs.
+- `npm run typecheck -- --pretty false`: passed.
+- `npm test -- src/components/ui/appstudio-agent-stream.test.ts src/components/ui/studio-domains.test.tsx`: passed, 14/14.
+- `npm run check:i18n`: passed for 13 namespaces and 2 locales.
+- `npm run build`: passed; Vite production build and list-table contract check succeeded.
 - `git diff --check`: passed.
-- Confirmed Agent and AppStudio split modules import only their own generated domain clients.
-- Confirmed SSOT pins, generated clients, dependencies, and public route exports were not changed.
-- The development server at `http://127.0.0.1:4174/` returns HTTP 200.
-- Browser reached `http://127.0.0.1:4174/` but redirected to login; authenticated desktop/mobile AppStudio visual verification remains unavailable without a reusable session. No credentials were read or guessed.
+- Final submodule/declared commit/tag consistency check passed for `spec-v1.20.0`.
 
 ## Outstanding Tasks
 
-- After a future released SSOT/backend update: regenerate clients, then implement AppStudio message history and typed SSE replay/reconnect behavior with dedicated tests.
-- Perform authenticated desktop/mobile browser verification when a session is available.
+- None for the requested implementation. An authenticated live-backend Network check can be performed when the matching Server implementation is running.
 
 ## Known Issues And Risks
 
-- Current AppStudio Coding Agent updates still use 3-second Invocation polling and display Invocation summaries, not persisted conversation messages.
-- The current generated SSE operation is a JSON-oriented `Promise<string>` and is not safe for event-stream consumption.
-- Authenticated workbench layout and interaction have not been visually verified in a browser during this session.
+- No authenticated live-backend SSE session was available in this task, so HTTP streaming/heartbeat behavior was verified through focused transport tests rather than a real Network trace.
+- The existing non-fatal Vite large-chunk warning remains; this task did not change bundle splitting.
 
 ## Exact Recommended Next Step
 
-When the AppStudio message-list and typed SSE contracts are released, update the SSOT submodule and `SSOT_VERSION`, regenerate the AppStudio client, and implement the gated message/SSE phase. Until then, the only available next check is authenticated desktop/mobile browser verification.
+Review the completed diff and, when a matching authenticated Server is available, confirm the Invocation request carries `Last-Event-ID` and closes after the terminal event in the browser Network panel.
 
 Next Prompt:
 

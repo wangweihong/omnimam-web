@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import type {
   StudioAgentInvocation,
+  StudioAgentMessage,
   StudioAgentStatus,
   StudioApplication,
   StudioSourceState,
@@ -11,7 +12,8 @@ import type {
 import { formatDateTime, getLocalizedErrorMessage, getStatusLabel, translate } from "@/i18n";
 import { AppStudioSourceBrowser } from "./appstudio-source-browser";
 import { Button } from "./button";
-import { ListErrorState } from "./list-system";
+import { ConversationMessageRow } from "./conversation-message-row";
+import { ListEmptyState, ListErrorState } from "./list-system";
 import { StatusBadge } from "./status-badge";
 import styles from "./studio-domains.module.css";
 
@@ -22,9 +24,11 @@ export function AppStudioWorkbench({
   application,
   sourceState,
   studioAgent,
+  messages,
   invocations,
-  invocationsLoading,
-  invocationsError,
+  messagesLoading,
+  messagesError,
+  streamDegraded,
   permissions,
   selectedSourcePath,
   workbenchView,
@@ -37,7 +41,7 @@ export function AppStudioWorkbench({
   onAgentOperation,
   onReplaceAgent,
   onEditApplication,
-  onRetryInvocations,
+  onRetryMessages,
   onCancelInvocation,
   onRestoreInvocation,
 }: {
@@ -45,9 +49,11 @@ export function AppStudioWorkbench({
   application: StudioApplication;
   sourceState?: StudioSourceState;
   studioAgent?: StudioAgentStatus;
+  messages: StudioAgentMessage[];
   invocations: StudioAgentInvocation[];
-  invocationsLoading: boolean;
-  invocationsError: unknown;
+  messagesLoading: boolean;
+  messagesError: unknown;
+  streamDegraded: boolean;
   permissions: {
     canReadStudioSource: boolean;
     canWriteStudioSource: boolean;
@@ -66,7 +72,7 @@ export function AppStudioWorkbench({
   onAgentOperation: (action: "suspend" | "resume") => void;
   onReplaceAgent: () => void;
   onEditApplication: () => void;
-  onRetryInvocations: () => void;
+  onRetryMessages: () => void;
   onCancelInvocation: (invocation: StudioAgentInvocation) => void;
   onRestoreInvocation: (invocation: StudioAgentInvocation) => void;
 }) {
@@ -101,18 +107,34 @@ export function AppStudioWorkbench({
             <p>{application.description || translate("sections.summaryDesc", {}, "appstudio")}</p>
             <small>{formatDateTime(application.updated_at)}</small>
           </div>
-          {invocationsLoading ? <div className={styles.conversationState}><LoaderCircle className="animate-spin" />{translate("conversation.loadingInvocations", {}, "appstudio")}</div> : null}
-          {invocationsError ? <ListErrorState message={getLocalizedErrorMessage(invocationsError)} onRetry={onRetryInvocations} /> : null}
-          {invocations.map((invocation) => <div className={styles.assistantMessage} key={invocation.id}>
-            <span><Bot />{translate("conversation.codingAgent", { generation: invocation.generation }, "appstudio")}<StatusBadge value={invocation.status} /></span>
-            <p>{studioInvocationSummary(invocation)}</p>
-            <div className={styles.messageActions}>
-              {permissions.canOperateStudioAgents && isActiveStudioInvocation(invocation) ? <Button size="sm" variant="outline" type="button" onClick={() => onCancelInvocation(invocation)}><Square />{translate("actions.cancelInvocation", {}, "appstudio")}</Button> : null}
-              {permissions.canWriteStudioSource && invocation.resulting_source_revision != null && invocation.resulting_source_revision !== sourceState?.current_revision ? <Button size="sm" variant="outline" type="button" onClick={() => onRestoreInvocation(invocation)}><RotateCcw />{translate("actions.restoreRevision", { revision: invocation.resulting_source_revision }, "appstudio")}</Button> : null}
-              {invocation.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="sm" variant="ghost"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : null}
-            </div>
-            <small>{formatDateTime(invocation.updated_at)}</small>
-          </div>)}
+          {messagesLoading ? <div className={styles.conversationState}><LoaderCircle className="animate-spin" />{translate("conversation.loadingMessages", {}, "appstudio")}</div> : null}
+          {messagesError ? <ListErrorState message={getLocalizedErrorMessage(messagesError)} onRetry={onRetryMessages} /> : null}
+          {streamDegraded ? <div className={styles.conversationState} role="status">{translate("conversation.streamDegraded", {}, "appstudio")}</div> : null}
+          {messages.map((message) => {
+            const invocation = message.invocation_id ? invocations.find((item) => item.id === message.invocation_id) : undefined;
+            const showInvocation = invocation && message.id === invocation.assistant_message_id;
+            return <ConversationMessageRow key={message.id} message={{
+              role: message.role === "USER" ? "user" : "assistant",
+              label: invocation ? translate("conversation.codingAgent", { generation: invocation.generation }, "appstudio") : message.role,
+              content: message.content || (invocation && isActiveStudioInvocation(invocation) ? translate("conversation.agentWorking", {}, "appstudio") : ""),
+              timestamp: formatDateTime(message.created_at),
+            }} status={showInvocation ? <StatusBadge value={invocation.status} /> : undefined} actions={showInvocation ? <div className={styles.messageActions}>
+                {permissions.canOperateStudioAgents && isActiveStudioInvocation(invocation) ? <Button size="sm" variant="outline" type="button" onClick={() => onCancelInvocation(invocation)}><Square />{translate("actions.cancelInvocation", {}, "appstudio")}</Button> : null}
+                {permissions.canWriteStudioSource && invocation.resulting_source_revision != null && invocation.resulting_source_revision !== sourceState?.current_revision ? <Button size="sm" variant="outline" type="button" onClick={() => onRestoreInvocation(invocation)}><RotateCcw />{translate("actions.restoreRevision", { revision: invocation.resulting_source_revision }, "appstudio")}</Button> : null}
+                {invocation.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="sm" variant="ghost"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : null}
+              </div> : undefined} />;
+          })}
+          {!messages.length && !messagesLoading && !messagesError ? <ListEmptyState title={translate("conversation.noMessages", {}, "appstudio")} /> : null}
+          {invocations.filter((invocation) => !messages.some((message) => message.id === invocation.assistant_message_id)).map((invocation) => <div className={styles.assistantMessage} key={invocation.id}>
+              <span><Bot />{translate("conversation.codingAgent", { generation: invocation.generation }, "appstudio")}<StatusBadge value={invocation.status} /></span>
+              <p>{studioInvocationSummary(invocation)}</p>
+              <div className={styles.messageActions}>
+                {permissions.canOperateStudioAgents && isActiveStudioInvocation(invocation) ? <Button size="sm" variant="outline" type="button" onClick={() => onCancelInvocation(invocation)}><Square />{translate("actions.cancelInvocation", {}, "appstudio")}</Button> : null}
+                {permissions.canWriteStudioSource && invocation.resulting_source_revision != null && invocation.resulting_source_revision !== sourceState?.current_revision ? <Button size="sm" variant="outline" type="button" onClick={() => onRestoreInvocation(invocation)}><RotateCcw />{translate("actions.restoreRevision", { revision: invocation.resulting_source_revision }, "appstudio")}</Button> : null}
+                {invocation.atomic_task_id && permissions.canOperateAtomicTasks ? <Button asChild size="sm" variant="ghost"><Link to={`/task-center/atomic/${encodeURIComponent(invocation.atomic_task_id)}`}><ExternalLink />{translate("actions.viewTask", {}, "appstudio")}</Link></Button> : null}
+              </div>
+              <small>{formatDateTime(invocation.updated_at)}</small>
+            </div>)}
         </div>
         {composer}
       </div>

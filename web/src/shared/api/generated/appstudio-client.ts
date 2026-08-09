@@ -80,6 +80,20 @@ export interface StudioAgentAttachment {
   reference_id: string;
 }
 
+export interface StudioAgentMessage {
+  id: string;
+  invocation_id: string | null;
+  role: "USER" | "ASSISTANT" | "SYSTEM" | "TOOL";
+  content: string;
+  attachments: StudioAgentAttachment[];
+  created_at: string;
+}
+
+export interface StudioAgentMessageListResponse {
+  total: number;
+  items: StudioAgentMessage[];
+}
+
 export interface StudioAgentInvocation {
   id: string;
   agent_id: string;
@@ -87,6 +101,8 @@ export interface StudioAgentInvocation {
   generation: number;
   type: "CODING";
   status: "QUEUED" | "STARTING" | "RUNNING" | "WAITING_FOR_TOOL" | "WAITING_FOR_USER" | "SUCCEEDED" | "FAILED" | "CANCELING" | "CANCELED";
+  user_message_id: string;
+  assistant_message_id: string;
   atomic_task_id?: string | null;
   runtime_binding_id?: string | null;
   runtime_session_ref?: string | null;
@@ -104,6 +120,107 @@ export interface StudioAgentInvocation {
 export interface StudioAgentInvocationListResponse {
   total: number;
   items: StudioAgentInvocation[];
+}
+
+export type StudioAgentInvocationEventEnvelope = StudioAgentInvocationStartedEvent | StudioAgentMessageDeltaEvent | StudioAgentMessageCompletedEvent | StudioAgentToolRequestedEvent | StudioAgentToolStartedEvent | StudioAgentToolProgressEvent | StudioAgentToolCompletedEvent | StudioAgentToolFailedEvent | StudioAgentUserInputRequiredEvent | StudioAgentInvocationCompletedEvent | StudioAgentInvocationFailedEvent | StudioAgentInvocationCanceledEvent;
+
+export interface StudioAgentInvocationEventBase {
+  invocation_id: string;
+  sequence_no: number;
+  occurred_at: string;
+}
+
+export type StudioAgentInvocationStartedEvent = StudioAgentInvocationEventBase & { event: "invocation.started"; payload: StudioAgentInvocationStartedPayload; };
+
+export type StudioAgentMessageDeltaEvent = StudioAgentInvocationEventBase & { event: "message.delta"; payload: StudioAgentMessageDeltaPayload; };
+
+export type StudioAgentMessageCompletedEvent = StudioAgentInvocationEventBase & { event: "message.completed"; payload: StudioAgentMessageCompletedPayload; };
+
+export type StudioAgentToolRequestedEvent = StudioAgentInvocationEventBase & { event: "tool.requested"; payload: StudioAgentToolRequestedPayload; };
+
+export type StudioAgentToolStartedEvent = StudioAgentInvocationEventBase & { event: "tool.started"; payload: StudioAgentToolStartedPayload; };
+
+export type StudioAgentToolProgressEvent = StudioAgentInvocationEventBase & { event: "tool.progress"; payload: StudioAgentToolProgressPayload; };
+
+export type StudioAgentToolCompletedEvent = StudioAgentInvocationEventBase & { event: "tool.completed"; payload: StudioAgentToolCompletedPayload; };
+
+export type StudioAgentToolFailedEvent = StudioAgentInvocationEventBase & { event: "tool.failed"; payload: StudioAgentToolFailedPayload; };
+
+export type StudioAgentUserInputRequiredEvent = StudioAgentInvocationEventBase & { event: "user.input_required"; payload: StudioAgentUserInputRequiredPayload; };
+
+export type StudioAgentInvocationCompletedEvent = StudioAgentInvocationEventBase & { event: "invocation.completed"; payload: StudioAgentInvocationCompletedPayload; };
+
+export type StudioAgentInvocationFailedEvent = StudioAgentInvocationEventBase & { event: "invocation.failed"; payload: StudioAgentInvocationFailedPayload; };
+
+export type StudioAgentInvocationCanceledEvent = StudioAgentInvocationEventBase & { event: "invocation.canceled"; payload: StudioAgentInvocationCanceledPayload; };
+
+export interface StudioAgentInvocationStartedPayload {
+  status: "RUNNING";
+}
+
+export interface StudioAgentMessageDeltaPayload {
+  message_id: string;
+  delta: string;
+}
+
+export interface StudioAgentMessageCompletedPayload {
+  message_id: string;
+  role: "ASSISTANT";
+  content: string;
+  attachments: StudioAgentAttachment[];
+  created_at: string;
+}
+
+export interface StudioAgentToolRequestedPayload {
+  tool_call_id: string;
+  tool_name: string;
+  input_summary?: string;
+}
+
+export interface StudioAgentToolStartedPayload {
+  tool_call_id: string;
+  tool_name: string;
+}
+
+export interface StudioAgentToolProgressPayload {
+  tool_call_id: string;
+  tool_name: string;
+  progress_message: string;
+  progress_percent?: number;
+}
+
+export interface StudioAgentToolCompletedPayload {
+  tool_call_id: string;
+  tool_name: string;
+  output_summary?: string;
+}
+
+export interface StudioAgentToolFailedPayload {
+  tool_call_id: string;
+  tool_name: string;
+  failure_code: string;
+  failure_message: string;
+}
+
+export interface StudioAgentUserInputRequiredPayload {
+  request_id: string;
+  prompt: string;
+}
+
+export interface StudioAgentInvocationCompletedPayload {
+  status: "SUCCEEDED";
+  assistant_message_id: string;
+}
+
+export interface StudioAgentInvocationFailedPayload {
+  status: "FAILED";
+  failure_code: string;
+  failure_message: string;
+}
+
+export interface StudioAgentInvocationCanceledPayload {
+  status: "CANCELED";
+  reason?: string;
 }
 
 export interface StudioAgentReplaceRequest {
@@ -408,6 +525,12 @@ export interface GetStudioAgentStatusParams {
   studio_application_id: string;
 }
 
+export interface ListStudioAgentMessagesParams {
+  studio_application_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
 export interface SendStudioAgentMessageParams {
   studio_application_id: string;
 }
@@ -426,12 +549,6 @@ export interface GetStudioAgentInvocationParams {
 export interface CancelStudioAgentInvocationParams {
   studio_application_id: string;
   agent_invocation_id: string;
-}
-
-export interface StreamStudioAgentInvocationEventsParams {
-  studio_application_id: string;
-  agent_invocation_id: string;
-  "Last-Event-ID"?: string;
 }
 
 export interface SuspendStudioAgentParams {
@@ -609,6 +726,10 @@ export async function get_studio_agent_status(params: GetStudioAgentStatusParams
   return apiClient.get<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent", { ...options });
 }
 
+export async function list_studio_agent_messages(params: ListStudioAgentMessagesParams, options: RequestOptions = {}): Promise<StudioAgentMessageListResponse> {
+  return apiClient.get<StudioAgentMessageListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/messages", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
 export async function send_studio_agent_message(params: SendStudioAgentMessageParams, body: StudioAgentMessageRequest, options: RequestOptions = {}): Promise<StudioAgentInvocation> {
   return apiClient.post<StudioAgentInvocation>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/messages", body, { ...options });
 }
@@ -623,10 +744,6 @@ export async function get_studio_agent_invocation(params: GetStudioAgentInvocati
 
 export async function cancel_studio_agent_invocation(params: CancelStudioAgentInvocationParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioAgentInvocation> {
   return apiClient.post<StudioAgentInvocation>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations/" + encodeURIComponent(params.agent_invocation_id) + "/cancel", body, { ...options });
-}
-
-export async function stream_studio_agent_invocation_events(params: StreamStudioAgentInvocationEventsParams, options: RequestOptions = {}): Promise<string> {
-  return apiClient.get<string>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/invocations/" + encodeURIComponent(params.agent_invocation_id) + "/events", { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["Last-Event-ID"])) });
 }
 
 export async function suspend_studio_agent(params: SuspendStudioAgentParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioAgentStatus> {

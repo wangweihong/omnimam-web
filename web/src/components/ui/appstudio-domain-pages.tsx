@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
@@ -38,6 +38,7 @@ import {
   get_studio_source_snapshot,
   get_studio_source_state,
   list_studio_applications,
+  list_studio_agent_messages,
   list_studio_agent_invocations,
   list_studio_application_versions,
   list_studio_builds,
@@ -54,7 +55,11 @@ import {
   type ErrorResponse as AppStudioErrorResponse,
   type StudioApplication,
   type StudioApplicationVersion,
+  type StudioAgentInvocationEventEnvelope,
   type StudioAgentInvocation,
+  type StudioAgentInvocationListResponse,
+  type StudioAgentMessage,
+  type StudioAgentMessageListResponse,
   type StudioBuild,
   type StudioRelease,
   type StudioRuntimeInstance,
@@ -82,6 +87,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { StatusBadge } from "./status-badge";
 import { Textarea } from "./textarea";
+import { useStudioAgentInvocationStream } from "./appstudio-agent-stream";
 import { AppStudioWorkbench } from "./appstudio-workbench";
 import styles from "./studio-domains.module.css";
 
@@ -310,13 +316,16 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryKey: queryKeys.appStudio.agent(studioApplicationId),
     enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await get_studio_agent_status({ studio_application_id: studioApplicationId })),
-    refetchInterval: 5000,
+  });
+  const studioMessageQuery = useQuery({
+    queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }),
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await list_studio_agent_messages({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const studioInvocationQuery = useQuery({
     queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }),
     enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await list_studio_agent_invocations({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
-    refetchInterval: 3000,
   });
   const buildQuery = useQuery({
     queryKey: queryKeys.appStudio.builds(studioApplicationId, { detail: true }),
@@ -352,6 +361,62 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const preview = previewQuery.data ?? null;
   const studioAgent = studioAgentQuery.data;
   const studioInvocations = [...(studioInvocationQuery.data?.items ?? [])].sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at));
+  const studioMessages = [...(studioMessageQuery.data?.items ?? [])].sort(compareStudioMessages);
+  const currentInvocation = studioInvocations.find((invocation) => invocation.id === studioAgent?.current_invocation_id);
+  const activeInvocation = currentInvocation && isStudioInvocationActive(currentInvocation)
+    ? currentInvocation
+    : [...studioInvocations].reverse().find(isStudioInvocationActive);
+  const handleStudioAgentEvent = useCallback((event: StudioAgentInvocationEventEnvelope) => {
+    const invocationKey = queryKeys.appStudio.invocations(studioApplicationId, { detail: true });
+    queryClient.setQueryData<StudioAgentInvocationListResponse>(invocationKey, (current) => updateInvocationFromEvent(current, event));
+
+    const messageKey = queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 });
+    if (event.event === "message.delta") {
+      queryClient.setQueryData<StudioAgentMessageListResponse>(messageKey, (current) => mergeStudioMessage(current, {
+        id: event.payload.message_id,
+        invocation_id: event.invocation_id,
+        role: "ASSISTANT",
+        content: event.payload.delta,
+        attachments: [],
+        created_at: event.occurred_at,
+      }, true));
+    }
+    if (event.event === "message.completed") {
+      queryClient.setQueryData<StudioAgentMessageListResponse>(messageKey, (current) => mergeStudioMessage(current, {
+        id: event.payload.message_id,
+        invocation_id: event.invocation_id,
+        role: event.payload.role,
+        content: event.payload.content,
+        attachments: event.payload.attachments,
+        created_at: event.payload.created_at,
+      }));
+    }
+    if (isStudioTerminalEvent(event)) {
+      void queryClient.invalidateQueries({ queryKey: messageKey });
+      void queryClient.invalidateQueries({ queryKey: invocationKey });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appStudio.agent(studioApplicationId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appStudio.source(studioApplicationId) });
+    }
+  }, [queryClient, studioApplicationId]);
+  const studioAgentStreamState = useStudioAgentInvocationStream({
+    applicationId: studioApplicationId,
+    invocationId: activeInvocation?.id,
+    initialSequence: activeInvocation?.last_event_sequence ?? 0,
+    enabled: permissions.canReadStudioAgents,
+    onEvent: handleStudioAgentEvent,
+  });
+  useEffect(() => {
+    if (studioAgentStreamState !== "degraded" || !activeInvocation) return undefined;
+    const poll = () => {
+      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }) });
+      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }) });
+      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.agent(studioApplicationId) });
+      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.source(studioApplicationId) });
+    };
+    poll();
+    const timer = window.setInterval(poll, 3_000);
+    return () => window.clearInterval(timer);
+  }, [activeInvocation?.id, queryClient, studioAgentStreamState, studioApplicationId]);
   const snapshotQuery = useQuery({
     queryKey: queryKeys.appStudio.snapshots(studioApplicationId, { id: latestSnapshot?.id }),
     enabled: Boolean(studioApplicationId && latestSnapshot?.id && latestSnapshot.status === "PENDING"),
@@ -381,10 +446,35 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
       { studio_application_id: studioApplicationId },
       { instruction, idempotency_key: createIdempotencyKey() },
     )),
-    onSuccess: () => {
+    onSuccess: (invocation, variables) => {
       studioMessageForm.reset();
       toast.success(translate("toast.messageSent", {}, "appstudio"));
-      void studioInvocationQuery.refetch();
+      queryClient.setQueryData<StudioAgentInvocationListResponse>(
+        queryKeys.appStudio.invocations(studioApplicationId, { detail: true }),
+        (current) => upsertStudioInvocation(current, invocation),
+      );
+      queryClient.setQueryData<StudioAgentMessageListResponse>(
+        queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }),
+        (current) => mergeStudioMessage(mergeStudioMessage(current, {
+          id: invocation.user_message_id,
+          invocation_id: invocation.id,
+          role: "USER",
+          content: variables.instruction,
+          attachments: [],
+          created_at: invocation.created_at,
+        }), {
+          id: invocation.assistant_message_id,
+          invocation_id: invocation.id,
+          role: "ASSISTANT",
+          content: "",
+          attachments: [],
+          created_at: invocation.created_at,
+        }),
+      );
+      queryClient.setQueryData(
+        queryKeys.appStudio.agent(studioApplicationId),
+        (current: typeof studioAgent | undefined) => current ? { ...current, current_invocation_id: invocation.id } : current,
+      );
       void studioAgentQuery.refetch();
     },
     onError: (error) => toast.error(translate("loadFailed", {}, "appstudio"), error),
@@ -436,6 +526,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         await replace_studio_agent({ studio_application_id: studioApplicationId }, { idempotency_key: createIdempotencyKey() });
         toast.success(translate("toast.agentReplaced", {}, "appstudio"));
         void studioAgentQuery.refetch();
+        void studioMessageQuery.refetch();
         void studioInvocationQuery.refetch();
       }
       setConfirm(null);
@@ -454,9 +545,11 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         application={application}
         sourceState={sourceState}
         studioAgent={studioAgent}
+        messages={studioMessages}
         invocations={studioInvocations}
-        invocationsLoading={studioInvocationQuery.isLoading}
-        invocationsError={studioInvocationQuery.error}
+        messagesLoading={studioMessageQuery.isLoading}
+        messagesError={studioMessageQuery.error || studioInvocationQuery.error}
+        streamDegraded={studioAgentStreamState === "degraded" && Boolean(activeInvocation)}
         permissions={permissions}
         selectedSourcePath={selectedSourcePath}
         workbenchView={workbenchView}
@@ -468,7 +561,10 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         onAgentOperation={(action) => operateStudioAgent.mutate(action)}
         onReplaceAgent={() => setConfirm({ kind: "replace-studio-agent" })}
         onEditApplication={() => setEditOpen(true)}
-        onRetryInvocations={() => void studioInvocationQuery.refetch()}
+        onRetryMessages={() => {
+          void studioMessageQuery.refetch();
+          void studioInvocationQuery.refetch();
+        }}
         onCancelInvocation={(invocation) => setConfirm({ kind: "cancel-studio-invocation", invocation })}
         onRestoreInvocation={(invocation) => setConfirm({ kind: "restore-studio-invocation", invocation })}
         composer={permissions.canOperateStudioAgents ? <form className={styles.conversationComposer} onSubmit={studioMessageForm.handleSubmit((values) => sendStudioMessage.mutate(values))}>
@@ -765,6 +861,76 @@ function confirmDescription(target: ConfirmTarget) {
   if (target.kind === "replace-studio-agent") return translate("confirm.replaceAgent", {}, "appstudio");
   if (target.kind === "archive-application") return translate("confirm.archive", {}, "appstudio");
   return translate("confirm.cancelBuild", {}, "appstudio");
+}
+
+function compareStudioMessages(left: StudioAgentMessage, right: StudioAgentMessage) {
+  const timeDifference = Date.parse(left.created_at) - Date.parse(right.created_at);
+  return timeDifference || left.id.localeCompare(right.id);
+}
+
+function isStudioInvocationActive(invocation: StudioAgentInvocation) {
+  return ["QUEUED", "STARTING", "RUNNING", "WAITING_FOR_TOOL", "WAITING_FOR_USER", "CANCELING"].includes(invocation.status);
+}
+
+function isStudioTerminalEvent(event: StudioAgentInvocationEventEnvelope) {
+  return ["invocation.completed", "invocation.failed", "invocation.canceled"].includes(event.event);
+}
+
+function updateInvocationFromEvent(
+  current: StudioAgentInvocationListResponse | undefined,
+  event: StudioAgentInvocationEventEnvelope,
+) {
+  if (!current) return current;
+  return {
+    ...current,
+    items: current.items.map((invocation) => {
+      if (invocation.id !== event.invocation_id) return invocation;
+      const updated = { ...invocation, updated_at: event.occurred_at };
+      if (event.event === "invocation.started") return { ...updated, status: event.payload.status };
+      if (event.event === "invocation.completed") return { ...updated, status: event.payload.status, completed_at: event.occurred_at };
+      if (event.event === "invocation.failed") return {
+        ...updated,
+        status: event.payload.status,
+        failure_code: event.payload.failure_code,
+        failure_message: event.payload.failure_message,
+        completed_at: event.occurred_at,
+      };
+      if (event.event === "invocation.canceled") return { ...updated, status: event.payload.status, completed_at: event.occurred_at };
+      return updated;
+    }),
+  };
+}
+
+function mergeStudioMessage(
+  current: StudioAgentMessageListResponse | undefined,
+  message: StudioAgentMessage,
+  appendContent = false,
+): StudioAgentMessageListResponse {
+  if (!current) return { total: 1, items: [message] };
+  const existingIndex = current.items.findIndex((item) => item.id === message.id);
+  if (existingIndex < 0) return { ...current, total: current.total + 1, items: [...current.items, message] };
+  const existing = current.items[existingIndex];
+  const merged = {
+    ...existing,
+    ...message,
+    content: appendContent ? `${existing.content}${message.content}` : message.content,
+  };
+  return { ...current, items: current.items.map((item, index) => index === existingIndex ? merged : item) };
+}
+
+function upsertStudioInvocation(
+  current: StudioAgentInvocationListResponse | undefined,
+  invocation: StudioAgentInvocation,
+): StudioAgentInvocationListResponse {
+  if (!current) return { total: 1, items: [invocation] };
+  const exists = current.items.some((item) => item.id === invocation.id);
+  return {
+    ...current,
+    total: exists ? current.total : current.total + 1,
+    items: exists
+      ? current.items.map((item) => item.id === invocation.id ? invocation : item)
+      : [...current.items, invocation],
+  };
 }
 
 

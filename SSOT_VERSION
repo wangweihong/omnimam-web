@@ -1,13 +1,13 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: b0de28e6b6d9462d95ae8e59a8412640047a218e
-tag: spec-v1.18.0
+commit: 0e6300c8e776df08972a229f48775ed71ad5bff9
+tag: spec-v1.20.0
 domains:
   - platform-management
   - identity
   - infrastructure
   - agent
   - appstudio
-updated_at: 2026-08-07
+updated_at: 2026-08-09
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -46,3 +46,5 @@ notes:
   - spec-v1.17.1 publishes Agent and StudioBuild Artifact producer contracts
   - spec-v1.17.2 publishes Hermes endpoint resolution and RuntimeOutput content delivery contracts
   - spec-v1.18.0 publishes AppStudio model-selected project creation, Coding Agent invocation facade, and source restore contracts
+  - spec-v1.19.0 publishes Agent MCP runtime contracts
+  - spec-v1.20.0 publishes the AppStudio real-time Coding Agent stream contracts
