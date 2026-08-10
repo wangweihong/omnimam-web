@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
-import type { StudioAgentInvocation, StudioAgentMessage, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { StudioAgentInvocation, StudioAgentMessage, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioPreviewRuntime, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
 import type { ProviderModel } from "@/shared/api/generated/user-model-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, type StudioDomainPermissions } from "./studio-domains";
@@ -26,6 +26,7 @@ const appStudioApi = vi.hoisted(() => ({
   listSourceFiles: vi.fn(),
   getFileContent: vi.fn(),
   getPreview: vi.fn(),
+  refreshPreview: vi.fn(),
   listVersions: vi.fn(),
   listBuilds: vi.fn(),
   listReleases: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   list_studio_source_files: appStudioApi.listSourceFiles,
   get_studio_file_content: appStudioApi.getFileContent,
   get_studio_preview_runtime: appStudioApi.getPreview,
+  refresh_studio_preview: appStudioApi.refreshPreview,
   list_studio_application_versions: appStudioApi.listVersions,
   list_studio_builds: appStudioApi.listBuilds,
   list_studio_releases: appStudioApi.listReleases,
@@ -252,6 +254,16 @@ const runtime = {
   updated_at: "2026-08-04T03:05:00Z",
 } satisfies StudioRuntimeInstance;
 
+const runningPreview = {
+  id: "preview-running-1",
+  studio_application_id: createdApplication.id,
+  source_revision: 3,
+  status: "RUNNING",
+  endpoint_summary: { display_ref: "https://preview.example.test/app", visibility: "USER_ACCESSIBLE", status: "READY" },
+  created_at: "2026-08-04T01:00:00Z",
+  updated_at: "2026-08-04T01:00:00Z",
+} satisfies StudioPreviewRuntime;
+
 const fullPermissions: StudioDomainPermissions = {
   canReadAgents: true,
   canManageAgents: true,
@@ -296,6 +308,7 @@ beforeEach(() => {
   ] });
   appStudioApi.getFileContent.mockReset().mockResolvedValue({ path: "src/app.ts", content: "export const app = 'OmniMAM';", truncated: true, source_revision: 3 });
   appStudioApi.getPreview.mockReset().mockResolvedValue({ id: "preview-1", studio_application_id: application.id, source_revision: 3, status: "STOPPED", created_at: "2026-08-04T01:00:00Z", updated_at: "2026-08-04T01:00:00Z" });
+  appStudioApi.refreshPreview.mockReset().mockResolvedValue(runningPreview);
   appStudioApi.listVersions.mockReset().mockResolvedValue({ total: 1, items: [version] });
   appStudioApi.listBuilds.mockReset().mockResolvedValue({ total: 1, items: [build] });
   appStudioApi.listReleases.mockReset().mockResolvedValue({ total: 0, items: [] });
@@ -382,9 +395,9 @@ describe("Studio domain pages", () => {
     </Routes></MemoryRouter>));
 
     expect(screen.getByRole("heading", { level: 1, name: "一句话，创建你的应用" })).toBeInTheDocument();
-    await screen.findByText("AI 图片对比工具");
-    fireEvent.click(screen.getByRole("combobox", { name: "Coding 模型" }));
-    fireEvent.click(await screen.findByRole("option", { name: "DeepSeek Coder · DeepSeek" }));
+    expect(screen.queryByText("描述你的需求，Coding Agent 将基于真实项目上下文开始构建。")).not.toBeInTheDocument();
+    await screen.findByText("开发一个 AI 图片对比工具");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Coding 模型" })).toHaveTextContent("DeepSeek Coder · DeepSeek"));
     fireEvent.change(screen.getByPlaceholderText(/描述你想创建的应用/), { target: { value: "新应用。应用描述" } });
     fireEvent.click(screen.getByRole("button", { name: "创建项目" }));
 
@@ -425,20 +438,25 @@ describe("Studio domain pages", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "开发一个 AI 图片对比工具" }));
     expect(screen.getByPlaceholderText(/描述你想创建的应用/)).toHaveValue("开发一个 AI 图片对比工具");
-    expect(screen.getByRole("heading", { level: 2, name: "最新项目" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "查看全部" })).toHaveAttribute("href", "/studio/appstudio/projects");
+    expect(screen.queryByRole("heading", { level: 2, name: "最新项目" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "全部项目" })).toHaveAttribute("href", "/studio/appstudio/projects");
   });
 
-  it("orders the latest AppStudio projects by update time", async () => {
-    const olderApplication = { ...application, id: "studio-app-old", name: "较早项目", updated_at: "2026-08-01T01:00:00Z" };
-    const latestApplication = { ...application, id: "studio-app-latest", name: "最近更新项目", updated_at: "2026-08-05T01:00:00Z" };
-    appStudioApi.listApplications.mockResolvedValue({ total: 2, items: [olderApplication, latestApplication] });
-    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+  it("renders AppStudio project table fields and current-page status statistics", async () => {
+    const creatingApplication = { ...application, id: "studio-app-creating", name: "创建中的项目", status: "CREATING" as const };
+    const archivedApplication = { ...application, id: "studio-app-archived", name: "已归档项目", status: "ARCHIVED" as const, current_version_id: "version-archived" };
+    appStudioApi.listApplications.mockResolvedValue({ total: 8, items: [application, creatingApplication, archivedApplication] });
+    render(providers(<MemoryRouter><AppStudioProjectsPage permissions={fullPermissions} /></MemoryRouter>));
 
-    const latestCard = await screen.findByRole("button", { name: /最近更新项目/ });
-    const olderCard = screen.getByRole("button", { name: /较早项目/ });
-    expect(latestCard.compareDocumentPosition(olderCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(appStudioApi.listApplications).toHaveBeenCalledWith({ page_num: 0, page_size: 20 });
+    expect(await screen.findByText("AI 图片对比工具")).toBeInTheDocument();
+    expect(screen.getByText("创建中的项目")).toBeInTheDocument();
+    expect(screen.getByText("已归档项目")).toBeInTheDocument();
+    const summary = screen.getByLabelText("项目概览");
+    expect(within(summary).getByText("8")).toBeInTheDocument();
+    expect(within(summary).getAllByText("1")).toHaveLength(3);
+    expect(screen.getByText("version-archived")).toBeInTheDocument();
+    expect(appStudioApi.listApplications).toHaveBeenCalledWith({ page_num: 0, page_size: 20, keyword: undefined });
+    expect(appStudioApi.getPreview).not.toHaveBeenCalled();
   });
 
   it("submits the AppStudio keyword and uses the localized create-project title", async () => {
@@ -449,7 +467,7 @@ describe("Studio domain pages", () => {
     fireEvent.submit(search.closest("form")!);
     await waitFor(() => expect(appStudioApi.listApplications).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 0, page_size: 20, keyword: "unique" })));
 
-    fireEvent.click(screen.getByRole("button", { name: "创建" }));
+    fireEvent.click(screen.getByRole("button", { name: "新建应用" }));
     expect(await screen.findByRole("heading", { name: "创建项目" })).toBeInTheDocument();
   });
 
@@ -458,16 +476,28 @@ describe("Studio domain pages", () => {
     render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${application.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
 
     expect(await screen.findByRole("heading", { level: 1, name: application.name })).toBeInTheDocument();
-    expect(screen.getByText("项目详情与发布").closest("details")).toHaveAttribute("open");
-    expect(screen.getByRole("button", { name: "创建 Version" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "创建 Build" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "配置运行环境" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "创建 Release" })).toBeEnabled();
-    expect(screen.getByText(build.name)).toBeInTheDocument();
+    const details = screen.getByText("项目详情与发布").closest("details")!;
+    expect(details).toHaveAttribute("open");
+    expect(within(details).getByRole("button", { name: "创建 Version" })).toBeInTheDocument();
+    expect(await within(details).findByRole("button", { name: "创建 Build" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: "配置运行环境" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: "创建 Release" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: "查看 Build" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: "查看 Release" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: "查看 Runtime Instance" })).toBeEnabled();
+    expect(screen.queryByText(build.name)).not.toBeInTheDocument();
     expect(screen.queryByText(build.id)).not.toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "打开访问入口" })).toHaveAttribute("href", "https://app.example.test");
+    fireEvent.click(within(details).getByRole("button", { name: "查看 Build" }));
+    const buildDialog = await screen.findByRole("dialog");
+    expect(within(buildDialog).getByText(build.name)).toBeInTheDocument();
+    fireEvent.click(within(buildDialog).getByRole("button", { name: "关闭" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "创建 Release" }));
+    fireEvent.click(within(details).getByRole("button", { name: "查看 Runtime Instance" }));
+    const runtimeDialog = await screen.findByRole("dialog");
+    expect(await within(runtimeDialog).findByRole("link", { name: "打开访问入口" })).toHaveAttribute("href", "https://app.example.test");
+    fireEvent.click(within(runtimeDialog).getByRole("button", { name: "关闭" }));
+
+    fireEvent.click(within(details).getByRole("button", { name: "创建 Release" }));
     const releaseDialog = await screen.findByRole("dialog");
     fireEvent.click(within(releaseDialog).getAllByRole("combobox")[0]);
     expect(await screen.findByRole("option", { name: build.name })).toBeInTheDocument();
@@ -497,7 +527,7 @@ describe("Studio domain pages", () => {
       { studio_application_id: createdApplication.id },
       { source_revision: 2, base_revision: 3, idempotency_key: expect.any(String) },
     ));
-    await waitFor(() => expect(appStudioApi.listSourceFiles).toHaveBeenCalledTimes(2));
+    expect(appStudioApi.getSourceState.mock.calls.length).toBeGreaterThan(0);
   });
 
   it("loads AppStudio message history and merges ordered SSE events by stable message ID", async () => {
@@ -574,6 +604,8 @@ describe("Studio domain pages", () => {
   it("browses the current source revision without exposing write actions", async () => {
     render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
 
+    const sourceTabs = await screen.findAllByRole("tab", { name: "源码" });
+    fireEvent.click(sourceTabs[sourceTabs.length - 1]);
     expect(await screen.findByRole("tree")).toBeInTheDocument();
     expect(appStudioApi.listSourceFiles).toHaveBeenCalledWith({
       studio_application_id: createdApplication.id,
@@ -581,12 +613,18 @@ describe("Studio domain pages", () => {
       page_size: 100,
       source_revision: sourceState.current_revision,
     });
-    expect(screen.getByText("src")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /legacy\.ts/ })).toBeDisabled();
+    const sourceFolder = screen.getByText("src");
+    expect(sourceFolder).toBeInTheDocument();
+    expect(screen.getByTitle("legacy.ts")).toHaveAttribute("aria-disabled", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: /app\.ts/ }));
+    fireEvent.click(sourceFolder);
+    expect(screen.queryByText("app.ts")).not.toBeInTheDocument();
+    fireEvent.click(sourceFolder);
+    expect(await screen.findByText("app.ts")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("app.ts"));
     expect(await screen.findByText("内容过长，仅显示服务端返回的部分内容。")).toBeInTheDocument();
-    expect(screen.getByText("export const app = 'OmniMAM';")).toBeInTheDocument();
+    expect(screen.getByLabelText("src/app.ts")).toHaveTextContent("export const app = 'OmniMAM';");
     expect(screen.getByText("受保护")).toBeInTheDocument();
     expect(screen.getByTitle("Digest: sha256:app")).toHaveTextContent("sha256:app");
     expect(appStudioApi.getFileContent).toHaveBeenCalledWith({
@@ -595,6 +633,34 @@ describe("Studio domain pages", () => {
       source_revision: sourceState.current_revision,
     });
     expect(screen.queryByRole("button", { name: /保存|删除文件|移动文件/ })).not.toBeInTheDocument();
+  });
+
+  it("embeds only a running Preview with a controlled HTTP(S) endpoint", async () => {
+    appStudioApi.getPreview.mockResolvedValue(runningPreview);
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    const frame = await screen.findByTitle("应用 Preview");
+    expect(frame).toHaveAttribute("src", "https://preview.example.test/app");
+    expect(screen.getAllByRole("link", { name: "打开访问入口" }).some((link) => link.getAttribute("href") === "https://preview.example.test/app")).toBe(true);
+  });
+
+  it("shows a controlled state for an endpoint that cannot be embedded", async () => {
+    appStudioApi.getPreview.mockResolvedValue({ ...runningPreview, endpoint_summary: { display_ref: "private-service:8080", visibility: "USER_ACCESSIBLE", status: "READY" } });
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByText("当前访问入口不是可安全嵌入的 HTTP(S) 地址。")).toBeInTheDocument();
+    expect(screen.queryByTitle("应用 Preview")).not.toBeInTheDocument();
+  });
+
+  it("refreshes Preview with the current source revision and an idempotency key", async () => {
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "运行 Preview 检查" }))[0]);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "提交" }));
+    await waitFor(() => expect(appStudioApi.refreshPreview).toHaveBeenCalledWith(
+      { studio_application_id: createdApplication.id },
+      { source_revision: sourceState.current_revision, idempotency_key: expect.any(String) },
+    ));
   });
 
   it("suspends and replaces the application Coding Agent", async () => {

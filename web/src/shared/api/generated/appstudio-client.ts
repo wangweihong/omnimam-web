@@ -69,6 +69,54 @@ export interface StudioAgentStatus {
   current_invocation_id?: string | null;
 }
 
+export interface StudioAgentRuntime {
+  runtime_id: string;
+  agent_id: string;
+  generation: number;
+  state: "CREATING" | "STARTING" | "READY" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED" | "DELETED";
+  activity_state: "IDLE" | "ACTIVE";
+  health_status: "HEALTHY" | "UNHEALTHY" | "UNKNOWN";
+  started_at?: string | null;
+  stopped_at?: string | null;
+  last_health_at?: string | null;
+  uptime_seconds: number;
+  idle_timeout_seconds: 1800;
+  maximum_lifetime_seconds: 28800;
+  current_task?: StudioAgentRuntimeCurrentTask;
+}
+
+export type StudioAgentRuntimeHistoryItem = StudioAgentRuntime & { is_current: boolean; };
+
+export interface StudioAgentRuntimeCurrentTask {
+  id: string;
+  type: "CHAT" | "CODING" | "TOOL_OPERATION" | "BACKGROUND_OPERATION";
+  status: "QUEUED" | "STARTING" | "RUNNING" | "WAITING_FOR_TOOL" | "WAITING_FOR_USER" | "CANCELING";
+  started_at?: string | null;
+}
+
+export interface StudioAgentRuntimeListResponse {
+  total: number;
+  items: StudioAgentRuntimeHistoryItem[];
+}
+
+export interface StudioAgentRuntimeLogEntry {
+  occurred_at: string;
+  level: "INFO" | "WARN" | "ERROR";
+  message: string;
+}
+
+export interface StudioAgentRuntimeLogListResponse {
+  total: number;
+  items: StudioAgentRuntimeLogEntry[];
+}
+
+export interface StudioAgentRuntimeHealth {
+  status: "HEALTHY" | "UNHEALTHY" | "UNKNOWN";
+  source: "PROJECTION" | "LIVE";
+  checked_at: string;
+  reason?: "NO_HEALTH_OBSERVATION" | "RUNTIME_NOT_PROVISIONED" | "RUNTIME_NOT_RUNNING" | "RUNTIME_SERVICE_UNREACHABLE" | "RUNTIME_SERVICE_UNHEALTHY" | "INFRASTRUCTURE_UNAVAILABLE" | "PROBE_INDETERMINATE" | null;
+}
+
 export interface StudioAgentMessageRequest {
   instruction: string;
   idempotency_key: string;
@@ -525,6 +573,27 @@ export interface GetStudioAgentStatusParams {
   studio_application_id: string;
 }
 
+export interface GetStudioAgentRuntimeParams {
+  studio_application_id: string;
+}
+
+export interface ListStudioAgentRuntimesParams {
+  studio_application_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface ListStudioAgentRuntimeLogsParams {
+  studio_application_id: string;
+  page_num?: number;
+  page_size?: number;
+}
+
+export interface GetStudioAgentRuntimeHealthParams {
+  studio_application_id: string;
+  probe?: boolean;
+}
+
 export interface ListStudioAgentMessagesParams {
   studio_application_id: string;
   page_num?: number;
@@ -724,6 +793,22 @@ export async function archive_studio_application(params: ArchiveStudioApplicatio
 
 export async function get_studio_agent_status(params: GetStudioAgentStatusParams, options: RequestOptions = {}): Promise<StudioAgentStatus> {
   return apiClient.get<StudioAgentStatus>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent", { ...options });
+}
+
+export async function get_studio_agent_runtime(params: GetStudioAgentRuntimeParams, options: RequestOptions = {}): Promise<StudioAgentRuntime> {
+  return apiClient.get<StudioAgentRuntime>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/runtime", { ...options });
+}
+
+export async function list_studio_agent_runtimes(params: ListStudioAgentRuntimesParams, options: RequestOptions = {}): Promise<StudioAgentRuntimeListResponse> {
+  return apiClient.get<StudioAgentRuntimeListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/runtimes", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function list_studio_agent_runtime_logs(params: ListStudioAgentRuntimeLogsParams, options: RequestOptions = {}): Promise<StudioAgentRuntimeLogListResponse> {
+  return apiClient.get<StudioAgentRuntimeLogListResponse>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/runtime/logs", { ...options, query: pickQuery(params, ["page_num","page_size"]) });
+}
+
+export async function get_studio_agent_runtime_health(params: GetStudioAgentRuntimeHealthParams, options: RequestOptions = {}): Promise<StudioAgentRuntimeHealth> {
+  return apiClient.get<StudioAgentRuntimeHealth>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/agent/runtime/health", { ...options, query: pickQuery(params, ["probe"]) });
 }
 
 export async function list_studio_agent_messages(params: ListStudioAgentMessagesParams, options: RequestOptions = {}): Promise<StudioAgentMessageListResponse> {

@@ -11,7 +11,7 @@
 
 ## 总体结论
 
-完整闭环仍未通过。RBUG-001、RBUG-002、RBUG-004 和 RBUG-006 已完成修复复测，真实 DeepSeek Provider、模型同步、连接检测和 `assistant.default` 配置已通过，AppStudio Preview 已能稳定返回可见入口并记录健康诊断；Agent Invocation 仍因缺少已发布 CHAT task/runtime contract 而失败，AppStudio Build 仍阻断于 Artifact/Asset Library 身份注册，因此 Release 与 Runtime Instance 尚无法继续。
+完整闭环仍未通过。RBUG-001、RBUG-002、RBUG-004 和 RBUG-006 已完成修复复测，真实 DeepSeek Provider、模型同步、连接检测和 `assistant.default` 配置已通过，AppStudio Preview 已能稳定返回入口引用并记录健康诊断。2026-08-06 的新一轮页面复测确认：一句话新建项目不会产生源码 Revision，无法进入 Build；复用已有 Version 重试 Build 时，当前直接失败原因已变为运行节点缺少 `alpine:3.20` 镜像。Release、Runtime Instance 和最终应用访问仍无法继续。此前检查到的 Hermes 容器属于通用 `agent.hermes` 运行时，不能作为 AppStudio `agent.coding` / OpenCode 镜像选择的证据。
 
 ## 测试结果
 
@@ -30,6 +30,9 @@
 | RT-011 | 保存 Runtime Config | 通过 | Version `1.0.0`、环境 `Preview`、公开配置 `{}` 保存成功。 |
 | RT-012 | 运行 Preview 检查 | 通过（缺陷复测） | 刷新后已有 Preview 显示访问入口；再次提交检查后 AtomicTask 成功，Preview 保持 `RUNNING`，并生成新的 `infra-endpoint://` 入口。 |
 | RT-013 | 创建 Release 与 Runtime Instance | 阻断 | Build 失败后“创建 Release”持续禁用，Release 和 Runtime Instance 列表为空，无法完成发布与访问验证。 |
+| RT-014 | 新建 DeepSeek AppStudio 项目并生成源码 | 失败 | 新项目 `0c6ede87-682e-403f-8a68-d871f873ff5a` 创建成功，Preview 可启动，但源码 Revision 始终为 `0`；创建源码快照返回 `source revision is empty`。 |
+| RT-015 | 复用已有 Version 重试 Build | 失败 | Build `2b00979d-ebc7-4ea8-8d28-aa54749ca71d` 两次尝试均失败，Docker 返回 `No such image: alpine:3.20`。 |
+| RT-016 | 通用 Hermes Agent 容器运行检查 | 异常（不归因 AppStudio Coding Agent） | 常驻 `hermes` 容器运行但无 healthcheck；4 个动态 `nousresearch/hermes-agent:v2026.8.3` 容器均以 exit code `111` 立即退出。该结果不代表 AppStudio `agent.coding` / OpenCode Runtime。 |
 
 ## 异常记录
 
@@ -83,6 +86,36 @@
 - 新任务核对：再次提交 Preview 检查后，AtomicTask `955ac7fb-d7e2-4d72-84af-26cffc31311a` 为 `SUCCESS`；Preview `e79bb3fe-5000-4f23-8ca5-a4501ffdb10a` 为 `RUNNING`，入口为 `infra-endpoint://f8d8e507-3378-4632-b754-7dfd91f2939d`，Infrastructure runtime 为 `d90540c4-4d21-40cf-986c-90c94aea0db0`。
 - 持久化核对：`studio_preview_runtimes.diagnostics_summary_json` 为 `{"health_status":"HEALTHY"}`，页面读取路径已返回受控的 `USER_ACCESSIBLE` / `READY` EndpointSummary。
 
+### RBUG-007 一句话创建项目未触发真实模型源码生成
+
+- 新项目：`0c6ede87-682e-403f-8a68-d871f873ff5a`
+- 模型前置：DeepSeek Official API Provider 已启用，模型健康，默认助手模型为 `deepseek-v4-flash`。
+- 实际：项目创建成功并显示就绪；运行 Preview 后状态为运行中且产生 `infra-endpoint://8157a050-456a-411e-8fd2-cf6f200550a0`，但应用源码 Revision 始终为 `0`，Source Snapshot 为 `-`。
+- 错误：点击“创建源码快照”返回 `The Source Snapshot is incomplete or its digest validation failed.:source revision is empty`。
+- 影响：新项目没有可验证源码，Version、Build、运行配置和 Release 均不可用；无法证明真实 DeepSeek 被用于项目应用构建。
+
+### RBUG-008 Build 运行节点缺少固定运行镜像
+
+- 复用项目：`4a2cbd8a-9e02-4387-b399-d007ebdeee4f`
+- Build：`2b00979d-ebc7-4ea8-8d28-aa54749ca71d`
+- AtomicTask：`53ef5658-4781-4b32-935f-2c5e795c9273`
+- 实际：Attempt 1、Attempt 2 均失败；最近错误为 `docker api 404 Not Found: {"message":"No such image: alpine:3.20"}`。
+- 主机核对：`docker image inspect alpine:3.20` 返回镜像不存在。
+- 影响：没有生成 Artifact，创建 Release 按钮继续禁用，无法创建 Runtime Instance 或验证最终应用 URL。
+
+### RBUG-009 通用 Hermes Agent 容器因只读 /run 无法启动（不等同于 AppStudio Coding Agent）
+
+- 常驻容器：`hermes` 使用 `nousresearch/hermes-agent`，状态为 running、restart count 为 0，但没有配置 Docker healthcheck。
+- 动态容器：当前可见的 4 个 `nousresearch/hermes-agent:v2026.8.3` 容器均为 exited，exit code 为 `111`，启动后约 0.1 秒退出。
+- 日志：`s6-rmrf: fatal: unable to remove /run/s6: Read-only file system`，随后 `s6-overlay-suexec: fatal: child failed with exit code 111`。
+- 影响：常驻容器运行不能代表 Hermes 业务健康；该异常不能直接解释 AppStudio Coding Agent 未生成源码，因为 SSOT 规定 AppStudio Coding Agent 使用 `agent.coding` / OpenCode 适配器。本轮尚未取得 AppStudio Coding Agent 的实际 Runtime 容器 ID 或镜像选择证据。
+
+### RBUG-010 AppStudio Coding Agent 的实际 OpenCode Runtime 未被当前证据确认
+
+- SSOT 约束：`agent.coding` 用于 AppStudio 应用开发，示例 Runtime Adapter 为 `opencode_compatible`；AppStudio 不应使用用户侧 `agent.hermes` 代替它。
+- 主机现状：存在 `ghcr.io/anomalyco/opencode:1.18.13`，Entrypoint 为 `opencode`；当前容器列表未发现以该镜像创建的 AppStudio Coding Agent 容器。
+- 影响：无法仅凭现有页面和 Docker 列表确认 AppStudio 是否实际启动了 OpenCode，也不能把 Hermes 容器异常归因到 AppStudio Coding Agent。需要 Agent Service/Task Worker 的 `agent.coding` Runtime 创建记录和 Infra Profile 解析结果。
+
 ## 创建的测试数据
 
 - Agent：`DeepSeek 真实链路 Agent 20260805`
@@ -91,6 +124,9 @@
 - AppStudio Version：`1.0.0`
 - AppStudio Build：`fade5990-92d4-4fdb-a36f-6036b8d93628`
 - Build AtomicTask：`1649d04d-de8a-4604-9102-fd150758f5b3`
+- 本轮新 AppStudio 项目：`0c6ede87-682e-403f-8a68-d871f873ff5a`
+- 本轮重试 Build：`2b00979d-ebc7-4ea8-8d28-aa54749ca71d`
+- 本轮 Build AtomicTask：`53ef5658-4781-4b32-935f-2c5e795c9273`
 
 上述资源用于问题复现，未删除或归档，以便后续从页面和服务日志继续排查。
 
@@ -101,3 +137,5 @@
 3. 修复 AppStudio 源码生成/快照持久化，禁止对空内容快照显示成功。
 4. 修复 Build Artifact 与 Asset Library 的可信身份注册。
 5. Preview 访问入口和健康诊断已修复；待 Build 的 SSOT 冲突修正并完成 Artifact 注册后，继续 Release/Runtime Instance 复测。
+6. 从 Agent Service/Task Worker 获取 AppStudio `agent.coding` Runtime 创建记录，确认实际 Runtime Profile、镜像、容器 ID 和 OpenCode Endpoint；不要用 `agent.hermes` 容器替代核验。
+7. 在 Build 执行节点预置或允许拉取固定的 `alpine:3.20` 镜像，再重试 Build、Release、Runtime Instance 和最终访问 URL。

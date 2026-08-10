@@ -4,16 +4,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
-  ArrowRight,
   ArrowUp,
   Archive,
   Braces,
   CirclePlay,
   ExternalLink,
+  Hammer,
   LoaderCircle,
   PackageCheck,
   Plus,
   RefreshCw,
+  Rocket,
+  Server,
   Send,
   Sparkles,
 } from "lucide-react";
@@ -33,6 +35,8 @@ import {
   create_studio_source_snapshot,
   get_runtime_config,
   get_studio_agent_status,
+  get_studio_agent_runtime,
+  get_studio_agent_runtime_health,
   get_studio_application,
   get_studio_preview_runtime,
   get_studio_source_snapshot,
@@ -40,6 +44,8 @@ import {
   list_studio_applications,
   list_studio_agent_messages,
   list_studio_agent_invocations,
+  list_studio_agent_runtimes,
+  list_studio_agent_runtime_logs,
   list_studio_application_versions,
   list_studio_builds,
   list_studio_releases,
@@ -58,6 +64,10 @@ import {
   type StudioAgentInvocationEventEnvelope,
   type StudioAgentInvocation,
   type StudioAgentInvocationListResponse,
+  type StudioAgentRuntime,
+  type StudioAgentRuntimeHealth,
+  type StudioAgentRuntimeListResponse,
+  type StudioAgentRuntimeLogListResponse,
   type StudioAgentMessage,
   type StudioAgentMessageListResponse,
   type StudioBuild,
@@ -89,6 +99,7 @@ import { StatusBadge } from "./status-badge";
 import { Textarea } from "./textarea";
 import { shouldPollStudioAgentQuery, useStudioAgentInvocationStream } from "./appstudio-agent-stream";
 import { AppStudioWorkbench } from "./appstudio-workbench";
+import type { AppStudioWorkbenchView } from "./appstudio-workbench";
 import styles from "./studio-domains.module.css";
 
 import type { StudioDomainPermissions } from "./studio-domain-types";
@@ -139,22 +150,12 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const queryClient = useQueryClient();
   const [suggestionOffset, setSuggestionOffset] = useState(0);
   const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "", coding_model_id: "" } });
-  const listParams = { page_num: 0, page_size: 20 };
-  const applicationQuery = useQuery({
-    queryKey: queryKeys.appStudio.applications(listParams),
-    enabled: permissions.canReadStudioApplications,
-    queryFn: async () => unwrapAppStudio(await list_studio_applications(listParams)),
-  });
   const codingModelQuery = useQuery({
     queryKey: queryKeys.appStudio.codingModels,
     enabled: permissions.canManageStudioApplications,
     queryFn: () => listModelOptions({ usage: "agent.coding", sort_field: "display_name", sort_order: "asc" }),
   });
   const codingModels = codingModelQuery.data?.items ?? [];
-  const applications = applicationQuery.data?.items ?? [];
-  const recentApplications = [...applications]
-    .sort((left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at))
-    .slice(0, 3);
   const suggestionKeys = ["imageTool", "contentDashboard", "reviewWorkspace", "eventWebsite", "dataViewer", "portfolio"];
   const visibleSuggestionKeys = Array.from({ length: 4 }, (_, index) => suggestionKeys[(suggestionOffset + index) % suggestionKeys.length]);
   const quickCreate = useMutation({
@@ -178,8 +179,10 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   });
 
   return (
-    <section className={`${styles.root} ${styles.appstudio}`}>
-      <div className={styles.quickCreateHero}>
+    <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
+      <AppStudioLocalToolbar context={translate("quickCreate.context", {}, "appstudio")} />
+      <div className={styles.quickCreateView}>
+        <div className={styles.quickCreateHero}>
         <div className={styles.quickCreateHeading}>
           <span><Sparkles />AppStudio</span>
           <h1>{translate("quickCreate.title", {}, "appstudio")}</h1>
@@ -194,7 +197,7 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
               {...quickForm.register("requirement")}
             />
             <div className={styles.quickCreateControls}>
-              <Controller control={quickForm.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading || quickCreate.isPending} />} />
+              <Controller control={quickForm.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading || quickCreate.isPending} canvasTone />} />
               <Button className={styles.quickCreateSubmit} size="icon-lg" type="submit" aria-label={translate("quickCreate.submit", {}, "appstudio")} title={translate("quickCreate.submit", {}, "appstudio")} disabled={quickCreate.isPending || codingModelQuery.isLoading || !codingModels.length}>
                 {quickCreate.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
               </Button>
@@ -202,25 +205,15 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
             {quickForm.formState.errors.requirement ? <span className={styles.quickCreateError}>{quickForm.formState.errors.requirement.message}</span> : null}
             {quickForm.formState.errors.coding_model_id ? <span className={styles.quickCreateError}>{quickForm.formState.errors.coding_model_id.message}</span> : null}
           </form>
+          {quickCreate.isPending ? <div className={styles.quickCreatePending} role="status"><LoaderCircle className="animate-spin" />{translate("quickCreate.pending", {}, "appstudio")}</div> : null}
           <div className={styles.suggestionBar}>
             <div className={styles.suggestionActions}>
               {visibleSuggestionKeys.map((key) => <Button key={key} variant="outline" size="sm" type="button" onClick={() => quickForm.setValue("requirement", translate(`quickCreate.suggestions.${key}`, {}, "appstudio"), { shouldValidate: true })}>{translate(`quickCreate.suggestions.${key}`, {}, "appstudio")}</Button>)}
             </div>
-            <Button variant="ghost" size="sm" type="button" onClick={() => setSuggestionOffset((offset) => (offset + 4) % suggestionKeys.length)}><RefreshCw />{translate("quickCreate.refreshSuggestions", {}, "appstudio")}</Button>
+            <Button className={styles.canvasGhostButton} variant="ghost" size="sm" type="button" onClick={() => setSuggestionOffset((offset) => (offset + 4) % suggestionKeys.length)}><RefreshCw />{translate("quickCreate.refreshSuggestions", {}, "appstudio")}</Button>
           </div>
         </> : null}
-      </div>
-
-      <div className={styles.recentSection}>
-        <div className={styles.sectionHeading}>
-          <h2>{translate("sections.recent", {}, "appstudio")}</h2>
-          <Button asChild variant="ghost" size="sm"><Link to="/studio/appstudio/projects">{translate("quickCreate.showAll", {}, "appstudio")}<ArrowRight /></Link></Button>
         </div>
-        {applicationQuery.isLoading ? <div className={styles.listState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "appstudio")}</div> : applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} onRetry={() => void applicationQuery.refetch()} /> : recentApplications.length ? (
-          <div className={`${styles.cardGrid} ${styles.recentGrid}`}>
-            {recentApplications.map((application) => <ApplicationProjectCard key={application.id} application={application} onOpen={() => navigate(`/studio/appstudio/${encodeURIComponent(application.id)}`)} />)}
-          </div>
-        ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
       </div>
     </section>
   );
@@ -241,24 +234,48 @@ export function AppStudioProjectsPage({ permissions }: { permissions: StudioDoma
     queryFn: async () => unwrapAppStudio(await list_studio_applications(listParams)),
   });
   const applications = applicationQuery.data?.items ?? [];
+  const pageStats = {
+    ready: applications.filter((application) => application.status === "READY").length,
+    creating: applications.filter((application) => application.status === "CREATING").length,
+    attention: applications.filter((application) => application.status === "ERROR" || application.status === "ARCHIVED").length,
+  };
 
   return (
-    <section className={`${styles.root} ${styles.appstudio}`}>
+    <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
+      <AppStudioLocalToolbar context={translate("projects.context", {}, "appstudio")} />
+      <header className={styles.projectListHeader}>
+        <div><h1>{translate("sections.all", {}, "appstudio")}</h1><p>{translate("projects.description", {}, "appstudio")}</p></div>
+        {permissions.canManageStudioApplications ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("projects.new", {}, "appstudio")}</Button> : null}
+      </header>
+      <div className={styles.projectStats} aria-label={translate("projects.summary", {}, "appstudio")}>
+        <ProjectStat label={translate("projects.total", {}, "appstudio")} value={applicationQuery.data?.total ?? 0} />
+        <ProjectStat label={translate("projects.ready", {}, "appstudio")} value={pageStats.ready} pageScoped />
+        <ProjectStat label={translate("projects.creating", {}, "appstudio")} value={pageStats.creating} pageScoped />
+        <ProjectStat label={translate("projects.attention", {}, "appstudio")} value={pageStats.attention} pageScoped />
+      </div>
       <ListPage
-        className={styles.cardList}
+        className={styles.projectList}
         aria-label={translate("sections.all", {}, "appstudio")}
         toolbar={<ListToolbar
           search={<ListSearch value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={() => { setSubmittedKeyword(keyword.trim()); setPage(0); }} placeholder={translate("actions.search")} aria-label={translate("actions.search")} />}
           utilityActions={<Button variant="outline" size="icon" type="button" aria-label={translate("actions.refresh", {}, "appstudio")} title={translate("actions.refresh", {}, "appstudio")} disabled={applicationQuery.isFetching} onClick={() => void applicationQuery.refetch()}><RefreshCw className={applicationQuery.isFetching ? "animate-spin" : ""} /></Button>}
-          primaryActions={permissions.canManageStudioApplications ? <Button type="button" onClick={() => setCreateOpen(true)}><Plus />{translate("actions.create")}</Button> : null}
+          primaryActions={null}
         />}
         pagination={<ListPagination pagination={{ page, pageSize, total: applicationQuery.data?.total ?? 0 }} itemCount={applications.length} loading={applicationQuery.isFetching} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(0); }} />}
       >
-        {applicationQuery.isLoading ? <div className={styles.listState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "appstudio")}</div> : applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} onRetry={() => void applicationQuery.refetch()} /> : applications.length ? (
-          <div className={styles.cardGrid}>
-            {applications.map((application) => <ApplicationProjectCard key={application.id} application={application} onOpen={() => navigate(`/studio/appstudio/${encodeURIComponent(application.id)}`)} />)}
-          </div>
-        ) : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
+        <DataTable
+          className={styles.projectTable}
+          aria-label={translate("sections.all", {}, "appstudio")}
+          rows={applications}
+          columns={studioApplicationColumns()}
+          getRowId={(application) => application.id}
+          getRowLabel={(application) => application.name}
+          onRowClick={(application) => navigate(`/studio/appstudio/${encodeURIComponent(application.id)}`)}
+          loading={applicationQuery.isLoading}
+          errorState={applicationQuery.error ? <ListErrorState message={getLocalizedErrorMessage(applicationQuery.error)} onRetry={() => void applicationQuery.refetch()} /> : undefined}
+          emptyState={<ListEmptyState title={translate("empty", {}, "appstudio")} />}
+          minWidth={880}
+        />
       </ListPage>
       <AppCreateDialog
         open={createOpen}
@@ -272,14 +289,18 @@ export function AppStudioProjectsPage({ permissions }: { permissions: StudioDoma
   );
 }
 
-function ApplicationProjectCard({ application, onOpen }: { application: StudioApplication; onOpen: () => void }) {
-  return <button className={styles.resourceCard} type="button" onClick={onOpen}>
-    <span className={styles.resourceIcon}><Braces /></span>
-    <StatusBadge value={application.status} />
-    <strong>{application.name}</strong>
-    <p>{application.description || "-"}</p>
-    <small>{translate("fields.updatedAt", {}, "appstudio")}: {formatDateTime(application.updated_at)}</small>
-  </button>;
+function AppStudioLocalToolbar({ context }: { context: string }) {
+  return <header className={styles.studioLocalToolbar}>
+    <Link className={styles.studioLocalBrand} to="/studio/appstudio"><span><Braces /></span><strong>OmniMAM AppStudio</strong><small>{context}</small></Link>
+    <nav className={styles.studioLocalActions} aria-label={translate("conversation.projects", {}, "appstudio")}>
+      <Button asChild variant="ghost" size="sm"><Link to="/studio/appstudio">{translate("conversation.newProject", {}, "appstudio")}</Link></Button>
+      <Button asChild variant="ghost" size="sm"><Link to="/studio/appstudio/projects">{translate("sections.all", {}, "appstudio")}</Link></Button>
+    </nav>
+  </header>;
+}
+
+function ProjectStat({ label, value, pageScoped = false }: { label: string; value: number; pageScoped?: boolean }) {
+  return <div className={styles.projectStat}><span>{label}</span><strong>{formatNumber(value)}</strong>{pageScoped ? <small>{translate("projects.currentPage", {}, "appstudio")}</small> : <small>{translate("projects.allPages", {}, "appstudio")}</small>}</div>;
 }
 
 export function AppStudioDetailPage({ permissions }: { permissions: StudioDomainPermissions }) {
@@ -293,20 +314,16 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const [buildOpen, setBuildOpen] = useState(false);
   const [runtimeConfigOpen, setRuntimeConfigOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [lifecycleList, setLifecycleList] = useState<"builds" | "releases" | "runtimes" | null>(null);
   const [latestSnapshot, setLatestSnapshot] = useState<StudioSourceSnapshot | null>(null);
   const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
   const [selectedSourcePath, setSelectedSourcePath] = useState<string | null>(null);
-  const [workbenchView, setWorkbenchView] = useState<"source" | "conversation">("conversation");
+  const [workbenchView, setWorkbenchView] = useState<AppStudioWorkbenchView>("conversation");
   const studioMessageForm = useForm<z.infer<typeof studioMessageSchema>>({ resolver: zodResolver(studioMessageSchema), defaultValues: { instruction: "" } });
   const applicationQuery = useQuery({
     queryKey: queryKeys.appStudio.application(studioApplicationId),
     enabled: Boolean(studioApplicationId),
     queryFn: async () => unwrapAppStudio(await get_studio_application({ studio_application_id: studioApplicationId })),
-  });
-  const projectListQuery = useQuery({
-    queryKey: queryKeys.appStudio.applications({ projectRail: true }),
-    enabled: permissions.canReadStudioApplications,
-    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 20 })),
   });
   const sourceStateQuery = useQuery({
     queryKey: queryKeys.appStudio.source(studioApplicationId),
@@ -317,6 +334,26 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryKey: queryKeys.appStudio.agent(studioApplicationId),
     enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await get_studio_agent_status({ studio_application_id: studioApplicationId })),
+  });
+  const studioRuntimeQuery = useQuery({
+    queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime"],
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await get_studio_agent_runtime({ studio_application_id: studioApplicationId })),
+  });
+  const studioRuntimeHistoryQuery = useQuery({
+    queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtimes"],
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await list_studio_agent_runtimes({ studio_application_id: studioApplicationId, page_num: 0, page_size: 20 })),
+  });
+  const studioRuntimeLogsQuery = useQuery({
+    queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime-logs"],
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioRuntimeLogs !== false,
+    queryFn: async () => unwrapAppStudio(await list_studio_agent_runtime_logs({ studio_application_id: studioApplicationId, page_num: 0, page_size: 50 })),
+  });
+  const studioRuntimeHealthQuery = useQuery({
+    queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime-health"],
+    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    queryFn: async () => unwrapAppStudio(await get_studio_agent_runtime_health({ studio_application_id: studioApplicationId, probe: false })),
   });
   const studioMessageQuery = useQuery({
     queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }),
@@ -544,12 +581,21 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   if (applicationQuery.error || !application) return <ListErrorState message={applicationQuery.error ? getLocalizedErrorMessage(applicationQuery.error) : translate("notFound", {}, "appstudio")} onRetry={() => void applicationQuery.refetch()} />;
 
   return (
-    <section className={`${styles.root} ${styles.appstudio}`}>
+    <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
       <AppStudioWorkbench
-        applications={projectListQuery.data?.items ?? []}
         application={application}
         sourceState={sourceState}
+        preview={preview}
+        previewLoading={previewQuery.isLoading}
+        previewError={previewQuery.error}
         studioAgent={studioAgent}
+        studioRuntime={studioRuntimeQuery.data}
+        studioRuntimeHistory={studioRuntimeHistoryQuery.data}
+        studioRuntimeLogs={studioRuntimeLogsQuery.data}
+        studioRuntimeHealth={studioRuntimeHealthQuery.data}
+        runtimeDiagnosticsLoading={studioRuntimeQuery.isLoading || studioRuntimeHealthQuery.isLoading}
+        runtimeDiagnosticsError={studioRuntimeQuery.error || studioRuntimeHealthQuery.error}
+        onRefreshRuntimeDiagnostics={() => { void studioRuntimeQuery.refetch(); void studioRuntimeHistoryQuery.refetch(); void studioRuntimeLogsQuery.refetch(); void studioRuntimeHealthQuery.refetch(); }}
         messages={studioMessages}
         invocations={studioInvocations}
         messagesLoading={studioMessageQuery.isLoading}
@@ -560,7 +606,6 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
         workbenchView={workbenchView}
         agentOperationPending={operateStudioAgent.isPending}
         onNewProject={() => navigate("/studio/appstudio")}
-        onSelectProject={(applicationId) => navigate(`/studio/appstudio/${encodeURIComponent(applicationId)}`)}
         onSelectedSourcePathChange={setSelectedSourcePath}
         onWorkbenchViewChange={setWorkbenchView}
         onAgentOperation={(action) => operateStudioAgent.mutate(action)}
@@ -570,8 +615,14 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
           void studioMessageQuery.refetch();
           void studioInvocationQuery.refetch();
         }}
+        onRetryPreview={() => void previewQuery.refetch()}
+        onRefreshPreview={() => setPreviewOpen(true)}
         onCancelInvocation={(invocation) => setConfirm({ kind: "cancel-studio-invocation", invocation })}
         onRestoreInvocation={(invocation) => setConfirm({ kind: "restore-studio-invocation", invocation })}
+        primaryActions={<>
+          {permissions.canManageBuilds ? <Button className={styles.canvasGhostButton} variant="ghost" size="sm" type="button" disabled={!versions.length} onClick={() => setBuildOpen(true)}>{translate("actions.createBuild", {}, "appstudio")}</Button> : null}
+          {permissions.canManageReleases ? <Button size="sm" type="button" disabled={!builds.some((build) => build.status === "SUCCEEDED") || !versions.length} onClick={() => setReleaseOpen(true)}>{translate("actions.createRelease", {}, "appstudio")}</Button> : null}
+        </>}
         composer={permissions.canOperateStudioAgents ? <form className={styles.conversationComposer} onSubmit={studioMessageForm.handleSubmit((values) => sendStudioMessage.mutate(values))}>
             <Textarea rows={3} placeholder={translate("conversation.messagePlaceholder", {}, "appstudio")} aria-invalid={Boolean(studioMessageForm.formState.errors.instruction)} disabled={sendStudioMessage.isPending || studioAgent?.status === "SUSPENDED"} {...studioMessageForm.register("instruction")} />
             <Button size="icon-lg" type="submit" aria-label={translate("actions.sendInstruction", {}, "appstudio")} title={translate("actions.sendInstruction", {}, "appstudio")} disabled={sendStudioMessage.isPending || studioAgent?.status === "SUSPENDED"}>{sendStudioMessage.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}</Button>
@@ -588,14 +639,14 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
             {permissions.canManageBuilds ? <Button variant="outline" type="button" disabled={!versions.length} onClick={() => setBuildOpen(true)}><Plus />{translate("actions.createBuild", {}, "appstudio")}</Button> : null}
             {permissions.canManageRuntimeConfigs ? <Button variant="outline" type="button" disabled={!versions.length} onClick={() => setRuntimeConfigOpen(true)}><Plus />{translate("actions.configureRuntime", {}, "appstudio")}</Button> : null}
             {permissions.canManageReleases ? <Button type="button" disabled={!builds.some((build) => build.status === "SUCCEEDED") || !versions.length} onClick={() => setReleaseOpen(true)}><Plus />{translate("actions.createRelease", {}, "appstudio")}</Button> : null}
+            {permissions.canManageBuilds ? <Button variant="outline" type="button" onClick={() => setLifecycleList("builds")}><Hammer />{translate("actions.viewBuilds", {}, "appstudio")}</Button> : null}
+            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => setLifecycleList("releases")}><Rocket />{translate("actions.viewReleases", {}, "appstudio")}</Button> : null}
+            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => setLifecycleList("runtimes")}><Server />{translate("actions.viewRuntimes", {}, "appstudio")}</Button> : null}
           </div>
           <div className={styles.detailColumns}>
             <Card><CardHeader><CardTitle>{translate("sections.source", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.revision", {}, "appstudio")} value={sourceState?.current_revision ?? "-"} /><Detail label={translate("fields.status", {}, "appstudio")} value={sourceState ? <StatusBadge value={sourceState.status} /> : "-"} /><Detail label={translate("fields.snapshot", {}, "appstudio")} value={latestSnapshot ? <StatusBadge value={latestSnapshot.status} /> : "-"} /><Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(sourceState?.updated_at ?? application.updated_at)} /></CardContent></Card>
             <Card><CardHeader><CardTitle>{translate("fields.preview", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.status", {}, "appstudio")} value={<StatusBadge value={preview?.status ?? "STOPPED"} />} /><Detail label={translate("fields.revision", {}, "appstudio")} value={preview?.source_revision ?? "-"} /><Detail label={translate("fields.endpoint", {}, "appstudio")} value={<RuntimeEndpoint displayRef={preview?.endpoint_summary?.display_ref} />} /></CardContent></Card>
           </div>
-          <Card><CardHeader><CardTitle>{translate("sections.builds", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.builds", {}, "appstudio")} rows={builds} columns={studioBuildColumns(permissions, setConfirm)} getRowId={(build) => build.id} loading={buildQuery.isLoading} errorState={buildQuery.error ? <ListErrorState message={getLocalizedErrorMessage(buildQuery.error)} onRetry={() => void buildQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
-          <Card><CardHeader><CardTitle>{translate("sections.releases", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.releases", {}, "appstudio")} rows={releases} columns={studioReleaseColumns()} getRowId={(release) => release.id} loading={releaseQuery.isLoading} errorState={releaseQuery.error ? <ListErrorState message={getLocalizedErrorMessage(releaseQuery.error)} onRetry={() => void releaseQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></CardContent></Card>
-          <Card><CardHeader><CardTitle>{translate("sections.runtimes", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.tableContent}><DataTable aria-label={translate("sections.runtimes", {}, "appstudio")} rows={runtimes} columns={studioRuntimeColumns()} getRowId={(runtime) => runtime.id} loading={runtimeQuery.isLoading} errorState={runtimeQuery.error ? <ListErrorState message={getLocalizedErrorMessage(runtimeQuery.error)} onRetry={() => void runtimeQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={900} /></CardContent></Card>
           <div className={styles.metaFooter}><span>{translate("fields.createdAt", {}, "appstudio")}: {formatDateTime(application.created_at)}</span><span>{translate("fields.updatedAt", {}, "appstudio")}: {formatDateTime(application.updated_at)}</span><span>Versions: {formatNumber(versionQuery.data?.total)}</span></div>
           {permissions.canManageStudioApplications ? <div className={styles.dangerActions}><Button variant="danger" type="button" onClick={() => setConfirm({ kind: "archive-application", application })}><Archive />{translate("actions.archive", {}, "appstudio")}</Button></div> : null}
         </div>
@@ -606,9 +657,16 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
       <BuildCreateDialog applicationId={application.id} versions={versions} open={buildOpen} onOpenChange={setBuildOpen} onCreated={() => { setBuildOpen(false); void buildQuery.refetch(); }} />
       <RuntimeConfigDialog versions={versions} open={runtimeConfigOpen} onOpenChange={setRuntimeConfigOpen} />
       <ReleaseCreateDialog applicationId={application.id} builds={builds} versions={versions} open={releaseOpen} onOpenChange={setReleaseOpen} onCreated={() => { setReleaseOpen(false); void releaseQuery.refetch(); void runtimeQuery.refetch(); }} />
+      {permissions.canManageBuilds ? <LifecycleListDialog title={translate("sections.builds", {}, "appstudio")} open={lifecycleList === "builds"} onOpenChange={(open) => setLifecycleList(open ? "builds" : null)}><DataTable aria-label={translate("sections.builds", {}, "appstudio")} rows={builds} columns={studioBuildColumns(permissions, setConfirm)} getRowId={(build) => build.id} loading={buildQuery.isLoading} errorState={buildQuery.error ? <ListErrorState message={getLocalizedErrorMessage(buildQuery.error)} onRetry={() => void buildQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></LifecycleListDialog> : null}
+      {permissions.canManageReleases ? <LifecycleListDialog title={translate("sections.releases", {}, "appstudio")} open={lifecycleList === "releases"} onOpenChange={(open) => setLifecycleList(open ? "releases" : null)}><DataTable aria-label={translate("sections.releases", {}, "appstudio")} rows={releases} columns={studioReleaseColumns()} getRowId={(release) => release.id} loading={releaseQuery.isLoading} errorState={releaseQuery.error ? <ListErrorState message={getLocalizedErrorMessage(releaseQuery.error)} onRetry={() => void releaseQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={980} /></LifecycleListDialog> : null}
+      {permissions.canManageReleases ? <LifecycleListDialog title={translate("sections.runtimes", {}, "appstudio")} open={lifecycleList === "runtimes"} onOpenChange={(open) => setLifecycleList(open ? "runtimes" : null)}><DataTable aria-label={translate("sections.runtimes", {}, "appstudio")} rows={runtimes} columns={studioRuntimeColumns()} getRowId={(runtime) => runtime.id} loading={runtimeQuery.isLoading} errorState={runtimeQuery.error ? <ListErrorState message={getLocalizedErrorMessage(runtimeQuery.error)} onRetry={() => void runtimeQuery.refetch()} /> : undefined} emptyState={<ListEmptyState title={translate("states.noData")} />} minWidth={900} /></LifecycleListDialog> : null}
       {confirm ? <ConfirmDialog title={confirmTitle(confirm)} description={confirmDescription(confirm)} tone={confirm.kind === "archive-application" ? "danger" : "default"} onCancel={() => setConfirm(null)} onConfirm={runConfirm} /> : null}
     </section>
   );
+}
+
+function LifecycleListDialog({ title, open, onOpenChange, children }: { title: string; open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent variant="panel" className={`sm:max-w-[calc(100vw-32px)] xl:max-w-[1180px] ${styles.appstudioDialog} ${styles.lifecycleListDialog}`} aria-describedby={undefined}><DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader><div className={styles.lifecycleListDialogBody}>{children}</div></DialogContent></Dialog>;
 }
 
 
@@ -624,7 +682,7 @@ function AppEditDialog({ application, open, onOpenChange, onSaved }: { applicati
       toast.error(translate("loadFailed", {}, "appstudio"), error);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.edit", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.save")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.edit", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.save")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (application: StudioApplication) => void }) {
@@ -655,10 +713,10 @@ function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
     }
   }
 
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createProject", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.codingModel", {}, "appstudio")} required error={form.formState.errors.coding_model_id?.message}><Controller control={form.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading} />} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><FormField label={translate("fields.initialRequirement", {}, "appstudio")} required error={form.formState.errors.initial_requirement?.message}><Textarea rows={6} {...form.register("initial_requirement")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || codingModelQuery.isLoading || !codingModels.length}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.createProject", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.name", {}, "appstudio")} required error={form.formState.errors.name?.message}><Input {...form.register("name")} /></FormField><FormField label={translate("fields.codingModel", {}, "appstudio")} required error={form.formState.errors.coding_model_id?.message}><Controller control={form.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading} />} /></FormField><FormField label={translate("fields.description", {}, "appstudio")}><Textarea {...form.register("description")} /></FormField><FormField label={translate("fields.initialRequirement", {}, "appstudio")} required error={form.formState.errors.initial_requirement?.message}><Textarea rows={6} {...form.register("initial_requirement")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || codingModelQuery.isLoading || !codingModels.length}>{form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : <Plus />}{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
-function CodingModelSelect({ models, value, onValueChange, disabled }: { models: ProviderModel[]; value: string; onValueChange: (value: string) => void; disabled?: boolean }) {
+function CodingModelSelect({ models, value, onValueChange, disabled, canvasTone = false }: { models: ProviderModel[]; value: string; onValueChange: (value: string) => void; disabled?: boolean; canvasTone?: boolean }) {
   useEffect(() => {
     if (!models.length || value && models.some((model) => model.id === value)) return;
     let stored: string | null = null;
@@ -680,7 +738,7 @@ function CodingModelSelect({ models, value, onValueChange, disabled }: { models:
     onValueChange(modelId);
   }
 
-  return <Select value={value} onValueChange={selectModel} disabled={disabled}><SelectTrigger aria-label={translate("fields.codingModel", {}, "appstudio")}><SelectValue placeholder={translate("actions.selectCodingModel", {}, "appstudio")} /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem key={model.id} value={model.id}>{codingModelLabel(model)}</SelectItem>)}</SelectContent></Select>;
+  return <Select value={value} onValueChange={selectModel} disabled={disabled}><SelectTrigger className={canvasTone ? styles.codingModelTrigger : undefined} variant={canvasTone ? "toolbar" : "default"} aria-label={translate("fields.codingModel", {}, "appstudio")}><SelectValue placeholder={translate("actions.selectCodingModel", {}, "appstudio")} /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem className={canvasTone ? styles.codingModelOption : undefined} key={model.id} value={model.id}>{codingModelLabel(model)}</SelectItem>)}</SelectContent></Select>;
 }
 
 function PreviewCheckDialog({ applicationId, sourceState, open, onOpenChange, onSaved }: { applicationId: string; sourceState: StudioSourceState; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
@@ -701,7 +759,7 @@ function PreviewCheckDialog({ applicationId, sourceState, open, onOpenChange, on
       setSubmitting(false);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.previewCheck", {}, "appstudio")}</DialogTitle></DialogHeader><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="button" disabled={submitting} onClick={() => void submit()}>{submitting ? <LoaderCircle className="animate-spin" /> : <CirclePlay />}{translate("actions.submit")}</Button></DialogFooter></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.previewCheck", {}, "appstudio")}</DialogTitle></DialogHeader><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="button" disabled={submitting} onClick={() => void submit()}>{submitting ? <LoaderCircle className="animate-spin" /> : <CirclePlay />}{translate("actions.submit")}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function VersionCreateDialog({ applicationId, snapshot, open, onOpenChange, onCreated }: { applicationId: string; snapshot: StudioSourceSnapshot; open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
@@ -720,7 +778,7 @@ function VersionCreateDialog({ applicationId, snapshot, open, onOpenChange, onCr
       toast.error(translate("loadFailed", {}, "appstudio"), error);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createVersion", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.snapshot", {}, "appstudio")}><Input value={`${snapshot.source_revision} · ${snapshot.content_digest || snapshot.id}`} disabled /></FormField><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.version?.message}><Input {...form.register("version")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || snapshot.status !== "READY"}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.createVersion", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.snapshot", {}, "appstudio")}><Input value={`${snapshot.source_revision} · ${snapshot.content_digest || snapshot.id}`} disabled /></FormField><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.version?.message}><Input {...form.register("version")} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || snapshot.status !== "READY"}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function BuildCreateDialog({ applicationId, versions, open, onOpenChange, onCreated }: { applicationId: string; versions: StudioApplicationVersion[]; open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
@@ -741,7 +799,7 @@ function BuildCreateDialog({ applicationId, versions, open, onOpenChange, onCrea
       toast.error(translate("loadFailed", {}, "appstudio"), error);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createBuild", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{versions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.createBuild", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{versions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function RuntimeConfigDialog({ versions, open, onOpenChange }: { versions: StudioApplicationVersion[]; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -780,7 +838,7 @@ function RuntimeConfigDialog({ versions, open, onOpenChange }: { versions: Studi
     }
   }
   const loadBlocked = Boolean(configQuery.error && !(configQuery.error instanceof ApiError && configQuery.error.status === 404));
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.configureRuntime", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{versions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.environment", {}, "appstudio")}><Controller control={form.control} name="environment" render={({ field }) => <EnvironmentSelect value={field.value} onValueChange={field.onChange} />}/></FormField><div className={styles.fullWidth}><FormField label={translate("fields.publicConfig", {}, "appstudio")} error={form.formState.errors.public_config?.message}><Textarea rows={6} {...form.register("public_config")} /></FormField></div><FormField label={translate("fields.secretReferences", {}, "appstudio")}><Textarea rows={4} {...form.register("secret_references")} /></FormField><FormField label={translate("fields.integrationReferences", {}, "appstudio")}><Textarea rows={4} {...form.register("integration_references")} /></FormField>{loadBlocked ? <div className={styles.fullWidth}><ListErrorState message={getLocalizedErrorMessage(configQuery.error)} onRetry={() => void configQuery.refetch()} /></div> : null}<DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || configQuery.isLoading || loadBlocked}>{translate("actions.save")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.configureRuntime", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{versions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.environment", {}, "appstudio")}><Controller control={form.control} name="environment" render={({ field }) => <EnvironmentSelect value={field.value} onValueChange={field.onChange} />}/></FormField><div className={styles.fullWidth}><FormField label={translate("fields.publicConfig", {}, "appstudio")} error={form.formState.errors.public_config?.message}><Textarea rows={6} {...form.register("public_config")} /></FormField></div><FormField label={translate("fields.secretReferences", {}, "appstudio")}><Textarea rows={4} {...form.register("secret_references")} /></FormField><FormField label={translate("fields.integrationReferences", {}, "appstudio")}><Textarea rows={4} {...form.register("integration_references")} /></FormField>{loadBlocked ? <div className={styles.fullWidth}><ListErrorState message={getLocalizedErrorMessage(configQuery.error)} onRetry={() => void configQuery.refetch()} /></div> : null}<DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || configQuery.isLoading || loadBlocked}>{translate("actions.save")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function ReleaseCreateDialog({ applicationId, builds, versions, open, onOpenChange, onCreated }: { applicationId: string; builds: StudioBuild[]; versions: StudioApplicationVersion[]; open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
@@ -813,7 +871,7 @@ function ReleaseCreateDialog({ applicationId, builds, versions, open, onOpenChan
       toast.error(translate("loadFailed", {}, "appstudio"), error);
     }
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><DialogHeader><DialogTitle>{translate("actions.createRelease", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.build", {}, "appstudio")} required error={form.formState.errors.studio_build_id?.message}><Controller control={form.control} name="studio_build_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectBuild", {}, "appstudio")} /></SelectTrigger><SelectContent>{successfulBuilds.map((build) => <SelectItem key={build.id} value={build.id}>{build.name}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={!selectedBuild}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{compatibleVersions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.environment", {}, "appstudio")}><Controller control={form.control} name="environment" render={({ field }) => <EnvironmentSelect value={field.value} onValueChange={field.onChange} />}/></FormField>{versionId && !configQuery.isLoading && !configQuery.data ? <div className={styles.fullWidth}><p>{translate("states.runtimeConfigRequired", {}, "appstudio")}</p></div> : null}<DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || configQuery.isLoading || !configQuery.data}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={styles.appstudioDialog}><DialogHeader><DialogTitle>{translate("actions.createRelease", {}, "appstudio")}</DialogTitle></DialogHeader><form className={styles.form} onSubmit={form.handleSubmit(submit)}><FormField label={translate("fields.build", {}, "appstudio")} required error={form.formState.errors.studio_build_id?.message}><Controller control={form.control} name="studio_build_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange}><SelectTrigger><SelectValue placeholder={translate("actions.selectBuild", {}, "appstudio")} /></SelectTrigger><SelectContent>{successfulBuilds.map((build) => <SelectItem key={build.id} value={build.id}>{build.name}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.version", {}, "appstudio")} required error={form.formState.errors.studio_application_version_id?.message}><Controller control={form.control} name="studio_application_version_id" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={!selectedBuild}><SelectTrigger><SelectValue placeholder={translate("actions.selectVersion", {}, "appstudio")} /></SelectTrigger><SelectContent>{compatibleVersions.map((version) => <SelectItem key={version.id} value={version.id}>{version.version}</SelectItem>)}</SelectContent></Select>} /></FormField><FormField label={translate("fields.environment", {}, "appstudio")}><Controller control={form.control} name="environment" render={({ field }) => <EnvironmentSelect value={field.value} onValueChange={field.onChange} />}/></FormField>{versionId && !configQuery.isLoading && !configQuery.data ? <div className={styles.fullWidth}><p>{translate("states.runtimeConfigRequired", {}, "appstudio")}</p></div> : null}<DialogFooter><Button variant="outline" type="button" onClick={() => onOpenChange(false)}>{translate("actions.cancel")}</Button><Button type="submit" disabled={form.formState.isSubmitting || configQuery.isLoading || !configQuery.data}>{translate("actions.create")}</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
 function EnvironmentSelect({ value, onValueChange }: { value: "preview" | "production"; onValueChange: (value: "preview" | "production") => void }) {
@@ -843,6 +901,26 @@ function studioBuildColumns(permissions: StudioDomainPermissions, onConfirm: (ta
     { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "180px", render: (build) => formatDateTime(build.created_at) },
     { id: "action", header: translate("list.actions"), width: "130px", align: "end", render: (build) => ["PENDING", "RUNNING"].includes(build.status) ? <Button size="table" variant="danger" type="button" onClick={() => onConfirm({ kind: "cancel-build", build })}>{translate("actions.cancelBuild", {}, "appstudio")}</Button> : "-" },
   ];
+}
+
+function studioApplicationColumns(): DataTableColumn<StudioApplication>[] {
+  return [
+    {
+      id: "project",
+      header: translate("fields.project", {}, "appstudio"),
+      width: "minmax(280px, 1.6fr)",
+      render: (application) => <span className={styles.projectIdentity}><span className={styles.projectMonogram}>{projectMonogram(application.name)}</span><span><strong>{application.name}</strong><small>{application.description || "-"}</small></span></span>,
+    },
+    { id: "status", header: translate("fields.status", {}, "appstudio"), width: "120px", render: (application) => <StatusBadge value={application.status} /> },
+    { id: "version", header: translate("fields.version", {}, "appstudio"), width: "minmax(150px, .8fr)", render: (application) => application.current_version_id || "-" },
+    { id: "created", header: translate("fields.createdAt", {}, "appstudio"), width: "170px", render: (application) => formatDateTime(application.created_at) },
+    { id: "updated", header: translate("fields.updatedAt", {}, "appstudio"), width: "170px", render: (application) => formatDateTime(application.updated_at) },
+  ];
+}
+
+function projectMonogram(name: string) {
+  const compact = name.trim().replace(/\s+/g, "");
+  return compact.slice(0, 2).toUpperCase() || "AP";
 }
 
 function studioReleaseColumns(): DataTableColumn<StudioRelease>[] {

@@ -7,6 +7,7 @@ export interface StudioDomainPermissions {
   canReadStudioApplications: boolean;
   canManageStudioApplications: boolean;
   canReadStudioAgents: boolean;
+  canReadStudioRuntimeLogs?: boolean;
   canOperateStudioAgents: boolean;
   canReadStudioSource: boolean;
   canWriteStudioSource: boolean;

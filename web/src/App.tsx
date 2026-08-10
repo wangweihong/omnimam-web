@@ -391,6 +391,7 @@ function AuthenticatedApp() {
     canReadStudioApplications: hasPermission(me, "appstudio.application.read"),
     canManageStudioApplications: hasPermission(me, "appstudio.application.manage"),
     canReadStudioAgents: hasPermission(me, "appstudio.agent.read"),
+    canReadStudioRuntimeLogs: hasPermission(me, "appstudio.agent.runtime.logs.read"),
     canOperateStudioAgents: hasPermission(me, "appstudio.agent.operate"),
     canReadStudioSource: hasPermission(me, "appstudio.source.read"),
     canWriteStudioSource: hasPermission(me, "appstudio.source.write"),

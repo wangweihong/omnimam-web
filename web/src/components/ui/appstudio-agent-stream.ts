@@ -1,6 +1,7 @@
 import { fetchEventSource, type EventSourceMessage } from "@microsoft/fetch-event-source";
 import { useEffect, useRef, useState } from "react";
 
+import { ApiError } from "@/shared/api/client";
 import type { StudioAgentInvocationEventEnvelope } from "@/shared/api/generated/appstudio-client";
 import { getAccessToken } from "@/shared/auth/session";
 
@@ -21,7 +22,39 @@ const eventNames = new Set([
   "invocation.canceled",
 ]);
 const terminalEventNames = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
-const retryDelays = [1_000, 2_000, 3_000, 5_000, 15_000];
+const retryDelays = [1_000, 2_000];
+
+export class StudioAgentStreamConnectionError extends Error {
+  constructor(message: string, readonly retryable: boolean) {
+    super(message);
+    this.name = "StudioAgentStreamConnectionError";
+  }
+}
+
+export function assertStudioAgentStreamResponse(response: Pick<Response, "headers" | "ok" | "status">) {
+  const isEventStream = response.headers.get("content-type")?.includes("text/event-stream");
+  if (response.ok && isEventStream) return;
+
+  const retryable = !response.ok && (response.status >= 500 || [408, 425, 429].includes(response.status));
+  throw new StudioAgentStreamConnectionError(
+    `AppStudio SSE connection rejected with HTTP ${response.status}`,
+    retryable,
+  );
+}
+
+export function shouldPollStudioAgentQuery(error: unknown) {
+  return !(error instanceof ApiError
+    && !error.retryable
+    && error.status >= 400
+    && error.status < 500);
+}
+
+export function getStudioAgentStreamRetryDelay(error: unknown, failureCount: number) {
+  if ((error instanceof StudioAgentStreamConnectionError && !error.retryable) || failureCount >= 3) {
+    throw error;
+  }
+  return retryDelays[Math.min(Math.max(failureCount, 1) - 1, retryDelays.length - 1)];
+}
 
 export function parseStudioAgentInvocationEvent(
   message: Pick<EventSourceMessage, "data" | "event" | "id">,
@@ -87,9 +120,7 @@ export function useStudioAgentInvocationStream({
       credentials: "same-origin",
       openWhenHidden: true,
       async onopen(response) {
-        if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream")) {
-          throw new Error(`AppStudio SSE connection rejected with HTTP ${response.status}`);
-        }
+        assertStudioAgentStreamResponse(response);
         failures = 0;
         setState("connected");
       },
@@ -107,10 +138,16 @@ export function useStudioAgentInvocationStream({
       onclose() {
         if (!terminalReceived && !controller.signal.aborted) throw new Error("AppStudio SSE connection closed before a terminal event");
       },
-      onerror() {
+      onerror(error) {
         failures += 1;
-        setState(failures >= 3 ? "degraded" : "reconnecting");
-        return retryDelays[Math.min(failures - 1, retryDelays.length - 1)];
+        try {
+          const delay = getStudioAgentStreamRetryDelay(error, failures);
+          setState("reconnecting");
+          return delay;
+        } catch (terminalError) {
+          setState("degraded");
+          throw terminalError;
+        }
       },
     }).catch(() => {
       if (!controller.signal.aborted) setState("degraded");

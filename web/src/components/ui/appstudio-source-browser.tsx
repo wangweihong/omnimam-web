@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { File, FolderOpen, LoaderCircle, Shield } from "lucide-react";
+import { Tree, type NodeRendererProps } from "react-arborist";
+import { ChevronDown, ChevronRight, FileCode2, Folder, FolderOpen, LoaderCircle, Shield } from "lucide-react";
 
 import {
   get_studio_file_content,
@@ -9,14 +10,14 @@ import {
 } from "@/shared/api/generated/appstudio-client";
 import { getLocalizedErrorMessage, translate } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
-import { Button } from "./button";
 import { ListErrorState } from "./list-system";
+import { ReadOnlyCodeViewer, type CodeViewerLanguage } from "./read-only-code-viewer";
 import styles from "./studio-domains.module.css";
 
 interface SourceTreeNode {
   name: string;
   path: string;
-  children: SourceTreeNode[];
+  children?: SourceTreeNode[];
   file?: SourceFile;
 }
 
@@ -47,6 +48,8 @@ export function AppStudioSourceBrowser({
     }),
   });
   const tree = useMemo(() => buildSourceTree(files), [files]);
+  const treeContainerRef = useRef<HTMLDivElement>(null);
+  const treeHeight = useElementHeight(treeContainerRef, 320);
 
   return (
     <section className={styles.sourceBrowser} aria-label={translate("source.browser", {}, "appstudio")}>
@@ -58,7 +61,31 @@ export function AppStudioSourceBrowser({
         {filesQuery.isLoading ? <div className={styles.sourcePaneState}><LoaderCircle className="animate-spin" />{translate("source.loadingFiles", {}, "appstudio")}</div> : null}
         {filesQuery.error ? <ListErrorState message={getLocalizedErrorMessage(filesQuery.error)} onRetry={() => void filesQuery.refetch()} /> : null}
         {!filesQuery.isLoading && !filesQuery.error && tree.length === 0 ? <div className={styles.sourcePaneState}>{translate("source.empty", {}, "appstudio")}</div> : null}
-        {tree.length ? <ul className={styles.sourceTree} role="tree">{tree.map((node) => <SourceTreeItem key={node.path} node={node} selectedPath={selectedPath} onSelect={onSelectedPathChange} depth={0} />)}</ul> : null}
+        {tree.length ? <div ref={treeContainerRef} className={styles.sourceTree}>
+          <Tree<SourceTreeNode>
+            data={tree}
+            idAccessor="path"
+            childrenAccessor={(node) => node.children ?? null}
+            width="100%"
+            height={treeHeight}
+            rowHeight={30}
+            indent={14}
+            paddingTop={6}
+            paddingBottom={6}
+            openByDefault
+            selection={selectedPath ?? undefined}
+            disableDrag
+            disableDrop
+            disableEdit
+            disableMultiSelection
+            disableSelect={(node) => !node.file || node.file.deleted}
+            onActivate={(node) => {
+              if (node.data.file && !node.data.file.deleted) onSelectedPathChange(node.data.path);
+            }}
+          >
+            {SourceTreeNodeRow}
+          </Tree>
+        </div> : null}
       </div>
       <div className={styles.sourceContentPane}>
         <header className={styles.sourcePaneHeader}>
@@ -75,9 +102,9 @@ export function AppStudioSourceBrowser({
         {contentQuery.error ? <ListErrorState message={getLocalizedErrorMessage(contentQuery.error)} onRetry={() => void contentQuery.refetch()} /> : null}
         {contentQuery.data?.truncated ? <div className={styles.sourceNotice}>{translate("source.truncated", {}, "appstudio")}</div> : null}
         {contentQuery.data && isProbablyBinary(contentQuery.data.content) ? <div className={styles.sourceContentState}>{translate("source.binary", {}, "appstudio")}</div> : null}
-        {contentQuery.data && !isProbablyBinary(contentQuery.data.content) ? (
+        {selectedFile && contentQuery.data && !isProbablyBinary(contentQuery.data.content) ? (
           contentQuery.data.content
-            ? <pre className={styles.sourceCode} tabIndex={0}>{contentQuery.data.content}</pre>
+            ? <ReadOnlyCodeViewer key={selectedFile.path} className={styles.sourceCodeViewer} value={contentQuery.data.content} language={sourceLanguage(selectedFile.path)} label={selectedFile.path} height="100%" />
             : <div className={styles.sourceContentState}>{translate("source.emptyFile", {}, "appstudio")}</div>
         ) : null}
       </div>
@@ -85,30 +112,30 @@ export function AppStudioSourceBrowser({
   );
 }
 
-function SourceTreeItem({ node, selectedPath, onSelect, depth }: { node: SourceTreeNode; selectedPath: string | null; onSelect: (path: string) => void; depth: number }) {
-  if (!node.file) {
-    return <li role="treeitem" aria-expanded="true">
-      <span className={styles.sourceFolder} style={{ paddingInlineStart: `${8 + depth * 14}px` }}><FolderOpen />{node.name}</span>
-      <ul role="group">{node.children.map((child) => <SourceTreeItem key={child.path} node={child} selectedPath={selectedPath} onSelect={onSelect} depth={depth + 1} />)}</ul>
-    </li>;
-  }
+function SourceTreeNodeRow({ node, style }: NodeRendererProps<SourceTreeNode>) {
+  const deleted = Boolean(node.data.file?.deleted);
+  const className = node.isSelected
+    ? styles.sourceTreeNodeActive
+    : deleted
+      ? styles.sourceTreeNodeDisabled
+      : styles.sourceTreeNode;
 
-  return <li role="treeitem" aria-selected={selectedPath === node.path}>
-    <Button
-      className={selectedPath === node.path ? styles.sourceFileActive : styles.sourceFile}
-      variant="ghost"
-      type="button"
-      title={node.path}
-      disabled={node.file.deleted}
-      onClick={() => onSelect(node.path)}
-      style={{ paddingInlineStart: `${8 + depth * 14}px` }}
-    >
-      <File />
-      <span>{node.name}</span>
-      {node.file.protected ? <Shield aria-label={translate("source.protected", {}, "appstudio")} /> : null}
-      {node.file.deleted ? <small>{translate("source.deleted", {}, "appstudio")}</small> : null}
-    </Button>
-  </li>;
+  return <div
+    className={className}
+    style={style}
+    title={node.data.path}
+    data-kind={node.isInternal ? "folder" : "file"}
+    aria-disabled={deleted || undefined}
+    onClick={() => node.isInternal ? node.toggle() : node.activate()}
+  >
+    {node.isInternal ? <>
+      {node.isOpen ? <ChevronDown className={styles.sourceTreeChevron} /> : <ChevronRight className={styles.sourceTreeChevron} />}
+      {node.isOpen ? <FolderOpen /> : <Folder />}
+    </> : <><span className={styles.sourceTreeIndent} /><FileCode2 /></>}
+    <span>{node.data.name}</span>
+    {node.data.file?.protected ? <Shield aria-label={translate("source.protected", {}, "appstudio")} /> : null}
+    {deleted ? <small>{translate("source.deleted", {}, "appstudio")}</small> : null}
+  </div>;
 }
 
 async function listAllSourceFiles(applicationId: string, sourceRevision: number) {
@@ -133,17 +160,19 @@ function buildSourceTree(files: SourceFile[]) {
     let parent = root;
     segments.forEach((segment, index) => {
       const path = segments.slice(0, index + 1).join("/");
-      let child = parent.children.find((candidate) => candidate.path === path);
+      let child = parent.children?.find((candidate) => candidate.path === path);
       if (!child) {
-        child = { name: segment, path, children: [] };
-        parent.children.push(child);
+        child = index === segments.length - 1
+          ? { name: segment, path, file }
+          : { name: segment, path, children: [] };
+        parent.children?.push(child);
       }
       if (index === segments.length - 1) child.file = file;
       parent = child;
     });
   }
-  sortSourceTree(root.children);
-  return root.children;
+  sortSourceTree(root.children ?? []);
+  return root.children ?? [];
 }
 
 function sortSourceTree(nodes: SourceTreeNode[]) {
@@ -151,7 +180,39 @@ function sortSourceTree(nodes: SourceTreeNode[]) {
     if (Boolean(left.file) !== Boolean(right.file)) return left.file ? 1 : -1;
     return left.name.localeCompare(right.name);
   });
-  nodes.forEach((node) => sortSourceTree(node.children));
+  nodes.forEach((node) => sortSourceTree(node.children ?? []));
+}
+
+function sourceLanguage(path: string): CodeViewerLanguage {
+  const extension = path.split(".").pop()?.toLowerCase();
+  if (extension === "css") return "css";
+  if (extension === "html" || extension === "htm") return "html";
+  if (extension === "js" || extension === "mjs" || extension === "cjs") return "javascript";
+  if (extension === "jsx") return "jsx";
+  if (extension === "json") return "json";
+  if (extension === "md" || extension === "mdx") return "markdown";
+  if (extension === "ts" || extension === "mts" || extension === "cts") return "typescript";
+  if (extension === "tsx") return "tsx";
+  return "text";
+}
+
+function useElementHeight(ref: React.RefObject<HTMLElement | null>, fallback: number) {
+  const [height, setHeight] = useState(fallback);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const syncHeight = () => {
+      const nextHeight = Math.floor(element.getBoundingClientRect().height);
+      if (nextHeight > 0) setHeight(nextHeight);
+    };
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return height;
 }
 
 function formatBytes(size: number) {

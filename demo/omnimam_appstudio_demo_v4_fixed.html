@@ -1,0 +1,1929 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OmniMAM AppStudio Demo</title>
+<style>
+  :root{
+    --bg:#0a0b0b;
+    --bg-2:#0e100f;
+    --panel:#111312;
+    --panel-2:#151816;
+    --panel-3:#1a1d1b;
+    --text:#f3f5f3;
+    --muted:#8d948f;
+    --muted-2:#626963;
+    --line:rgba(255,255,255,.085);
+    --line-strong:rgba(255,255,255,.14);
+    --accent:#7fe27a;
+    --accent-2:#4fb95d;
+    --blue:#7aa8ff;
+    --warning:#e7b765;
+    --danger:#f07171;
+    --shadow:0 30px 90px rgba(0,0,0,.35);
+    --radius:22px;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 82% 7%, rgba(127,226,122,.05), transparent 22%),
+      radial-gradient(circle at 12% 90%, rgba(82,120,255,.045), transparent 24%),
+      var(--bg);
+    color:var(--text);
+    font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+  }
+
+  button,select,textarea,input{font:inherit}
+
+  .app{
+    height:100vh;
+    display:grid;
+    grid-template-rows:56px minmax(0,1fr);
+  }
+
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 18px;
+    border-bottom:1px solid var(--line);
+    background:rgba(10,11,11,.88);
+    backdrop-filter:blur(18px);
+  }
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+  }
+
+  .logo{
+    width:28px;height:28px;
+    display:grid;place-items:center;
+    border:1px solid rgba(127,226,122,.35);
+    border-radius:9px;
+    color:var(--accent);
+    background:rgba(127,226,122,.06);
+    font-weight:800;
+  }
+
+  .brand strong{font-size:14px;letter-spacing:.01em}
+  .brand span{font-size:12px;color:var(--muted)}
+  .top-actions{display:flex;gap:8px;align-items:center}
+
+  .ghost,.primary,.icon-btn,.seg-btn{
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    border-radius:12px;
+    height:34px;
+    padding:0 12px;
+    cursor:pointer;
+    transition:.18s ease;
+  }
+  .ghost:hover,.icon-btn:hover,.seg-btn:hover{border-color:var(--line-strong);background:#191c1a}
+  .primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#0a100a;
+    font-weight:700;
+  }
+  .primary:hover{background:#91ec8d}
+  .primary:disabled{opacity:.35;cursor:not-allowed}
+  .icon-btn{width:34px;padding:0;display:grid;place-items:center}
+
+  .main{min-height:0;position:relative}
+
+  /* ---------- create state ---------- */
+  .create-view{
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:36px 24px 100px;
+  }
+
+  .create-inner{
+    width:min(980px,calc(100vw - 64px));
+    transform:translateY(-3vh);
+  }
+
+  .hero{
+    text-align:center;
+    margin-bottom:28px;
+  }
+
+  .hero h1{
+    margin:0;
+    font-size:38px;
+    line-height:1.15;
+    letter-spacing:-.04em;
+    font-weight:760;
+  }
+
+  .hero p{
+    margin:10px 0 0;
+    color:var(--muted);
+    font-size:14px;
+  }
+
+  .composer-shell{
+    position:relative;
+    border:1px solid var(--line-strong);
+    border-radius:24px;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01)),
+      var(--panel);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+
+  .composer-shell::after{
+    content:"";
+    position:absolute;
+    inset:auto 4% -34px 58%;
+    height:70px;
+    filter:blur(28px);
+    background:linear-gradient(90deg,transparent,rgba(127,226,122,.2),rgba(124,95,255,.12));
+    pointer-events:none;
+  }
+
+  textarea{
+    width:100%;
+    min-height:145px;
+    resize:none;
+    border:0;
+    outline:0;
+    padding:22px 24px 58px;
+    color:var(--text);
+    background:transparent;
+    line-height:1.6;
+  }
+  textarea::placeholder{color:#707772}
+
+  .composer-footer{
+    position:absolute;
+    left:14px;right:14px;bottom:12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+
+  .footer-left,.footer-right{display:flex;align-items:center;gap:8px}
+  .pill,select{
+    height:34px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:#181b19;
+    color:#d9dedb;
+    padding:0 11px;
+  }
+  select{outline:none;cursor:pointer}
+  .pill{
+    display:flex;align-items:center;gap:7px;
+    font-size:13px;color:#c2c8c4;
+  }
+
+  .startup-panel{
+    margin:18px auto 0;
+    border:1px solid var(--line);
+    background:rgba(15,17,16,.92);
+    border-radius:18px;
+    overflow:hidden;
+    max-height:0;
+    opacity:0;
+    transition:.28s ease;
+  }
+  .startup-panel.visible{
+    max-height:360px;
+    opacity:1;
+  }
+  .startup-head{
+    height:46px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .startup-title{display:flex;align-items:center;gap:10px;font-size:13px}
+  .spinner{
+    width:15px;height:15px;
+    border:2px solid rgba(127,226,122,.22);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation:spin 1s linear infinite;
+  }
+  .spinner.done{
+    animation:none;border:0;
+    display:grid;place-items:center;
+    background:rgba(127,226,122,.14);
+    color:var(--accent);
+    font-size:11px;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .startup-body{
+    display:grid;
+    grid-template-columns:1fr 220px;
+    gap:0;
+  }
+  .steps{padding:12px 16px 14px}
+  .step{
+    position:relative;
+    display:grid;
+    grid-template-columns:20px 1fr auto;
+    gap:9px;
+    align-items:start;
+    min-height:43px;
+    font-size:12px;
+    color:#aab0ac;
+  }
+  .step:not(:last-child)::after{
+    content:"";
+    position:absolute;
+    left:7px;top:21px;bottom:2px;
+    width:1px;background:var(--line);
+  }
+  .dot{
+    width:15px;height:15px;border-radius:50%;
+    border:1px solid #4d544f;
+    margin-top:1px;
+    display:grid;place-items:center;
+    font-size:9px;
+  }
+  .step.active .dot{border-color:var(--accent);box-shadow:0 0 0 3px rgba(127,226,122,.08)}
+  .step.done .dot{background:rgba(127,226,122,.14);border-color:rgba(127,226,122,.45);color:var(--accent)}
+  .step-name{color:#d5dad6;margin-bottom:3px}
+  .step-desc{color:var(--muted-2);font-size:11px}
+  .step-time{color:var(--muted-2);white-space:nowrap}
+
+  .runtime-box{
+    border-left:1px solid var(--line);
+    padding:15px;
+    background:rgba(255,255,255,.01);
+  }
+  .runtime-box .label{font-size:11px;color:var(--muted);margin-bottom:12px}
+  .runtime-card{
+    border:1px solid var(--line);
+    border-radius:13px;
+    padding:11px;
+    background:#111412;
+    margin-bottom:8px;
+  }
+  .runtime-card .k{font-size:10px;color:var(--muted)}
+  .runtime-card .v{margin-top:5px;font-size:12px}
+  .status-line{display:flex;align-items:center;gap:7px}
+  .status-led{width:7px;height:7px;border-radius:50%;background:var(--warning)}
+  .status-led.ok{background:var(--accent)}
+
+  /* ---------- workspace ---------- */
+  .workspace{
+    height:100%;
+    display:none;
+    grid-template-columns:minmax(0,1.18fr) minmax(420px,.82fr);
+  }
+  .workspace.visible{display:grid}
+
+  .chat-pane,.preview-pane{
+    min-width:0;min-height:0;
+  }
+  .chat-pane{
+    border-right:1px solid var(--line);
+    display:grid;
+    grid-template-rows:48px minmax(0,1fr) auto;
+    background:#0b0c0c;
+  }
+  .pane-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px 0 16px;
+    border-bottom:1px solid var(--line);
+    background:#0e100f;
+  }
+  .project-title{
+    display:flex;align-items:center;gap:10px;min-width:0;
+  }
+  .project-title strong{
+    font-size:13px;
+    max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .project-meta{font-size:11px;color:var(--muted)}
+  .head-actions{display:flex;gap:7px;align-items:center}
+  .mini-badge{
+    border:1px solid var(--line);
+    border-radius:999px;
+    height:26px;padding:0 9px;
+    display:flex;align-items:center;gap:6px;
+    color:#b8beb9;font-size:11px;
+  }
+  .mini-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+  .messages{
+    overflow:auto;
+    padding:26px 28px 150px;
+  }
+  .message{
+    display:flex;
+    gap:12px;
+    margin-bottom:22px;
+  }
+  .message.user{justify-content:flex-end}
+  .bubble{
+    max-width:min(760px,74%);
+    border:1px solid var(--line);
+    border-radius:17px;
+    padding:12px 14px;
+    font-size:13px;
+    line-height:1.65;
+    background:var(--panel-2);
+  }
+  .message.user .bubble{
+    background:#181a19;
+  }
+  .avatar{
+    width:28px;height:28px;flex:0 0 28px;
+    border:1px solid var(--line);
+    border-radius:9px;
+    display:grid;place-items:center;
+    color:var(--accent);
+    background:#111412;
+    font-size:11px;font-weight:800;
+  }
+
+  .activity-card{
+    border:1px solid var(--line);
+    border-radius:15px;
+    overflow:hidden;
+    margin-top:10px;
+    background:#101211;
+  }
+  .activity-title{
+    height:38px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 12px;
+    border-bottom:1px solid var(--line);
+    color:#cfd4d1;font-size:12px;
+  }
+  .activity-list{padding:6px 12px 8px}
+  .activity-item{
+    display:grid;
+    grid-template-columns:13px 1fr auto;
+    gap:8px;
+    padding:7px 0;
+    color:#9ba29d;
+    font-size:11px;
+  }
+  .activity-item .ok{color:var(--accent)}
+  .activity-item code{font-family:"SFMono-Regular",Consolas,monospace;color:#bcc2be}
+  .activity-item .t{color:#666c68}
+
+
+  /* AgentInvocation：模型思考摘要 + 执行流程 */
+  .invocation{
+    width:min(820px,88%);
+  }
+
+  .reasoning-block{
+    margin-bottom:10px;
+    border-left:1px solid rgba(255,255,255,.12);
+    padding-left:13px;
+  }
+
+  .reasoning-head{
+    min-height:30px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:#c9cfcb;
+    font-size:12px;
+    cursor:pointer;
+    user-select:none;
+  }
+
+  .reasoning-head .brain{
+    width:18px;height:18px;
+    display:grid;place-items:center;
+    border-radius:6px;
+    color:#aeb5b0;
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--line);
+    font-size:10px;
+  }
+
+  .reasoning-head .chev{
+    color:#656c67;
+    transition:transform .18s ease;
+  }
+
+  .reasoning-block.open .reasoning-head .chev{transform:rotate(180deg)}
+
+  .reasoning-time{
+    color:#666d68;
+    font-size:10px;
+    margin-left:2px;
+  }
+
+  .reasoning-live{
+    width:6px;height:6px;
+    border-radius:50%;
+    background:var(--warning);
+    box-shadow:0 0 0 4px rgba(231,183,101,.08);
+  }
+
+  .reasoning-block.done .reasoning-live{
+    background:var(--accent);
+    box-shadow:none;
+  }
+
+  .reasoning-content{
+    max-height:0;
+    overflow:hidden;
+    opacity:0;
+    transition:max-height .22s ease,opacity .18s ease;
+    color:#8d958f;
+    font-size:11px;
+    line-height:1.65;
+  }
+
+  .reasoning-block.open .reasoning-content{
+    max-height:220px;
+    opacity:1;
+    padding:5px 0 9px 27px;
+  }
+
+  .reasoning-note{
+    color:#626a64;
+    margin-top:5px;
+    font-size:10px;
+  }
+
+  .agent-process{
+    margin:8px 0 12px;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    padding:11px 0 8px;
+  }
+
+  .agent-process-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:7px;
+    font-size:11px;
+    color:#adb4af;
+  }
+
+  .process-count{color:#6e756f;font-size:10px}
+
+  .process-row{
+    position:relative;
+    min-height:31px;
+    display:grid;
+    grid-template-columns:17px 1fr auto;
+    gap:8px;
+    align-items:start;
+    color:#8c948e;
+    font-size:11px;
+  }
+
+  .process-row:not(:last-child)::after{
+    content:"";
+    position:absolute;
+    left:6px;
+    top:17px;
+    bottom:1px;
+    width:1px;
+    background:rgba(255,255,255,.07);
+  }
+
+  .process-icon{
+    width:13px;height:13px;
+    border-radius:50%;
+    border:1px solid #4b524d;
+    display:grid;place-items:center;
+    font-size:8px;
+    margin-top:1px;
+    background:#0e100f;
+    z-index:1;
+  }
+
+  .process-row.active .process-icon{
+    border-color:var(--warning);
+    box-shadow:0 0 0 3px rgba(231,183,101,.06);
+  }
+
+  .process-row.done .process-icon{
+    color:var(--accent);
+    border-color:rgba(127,226,122,.38);
+    background:rgba(127,226,122,.08);
+  }
+
+  .process-main{min-width:0}
+  .process-title{color:#b3bab5}
+  .process-detail{
+    margin-top:2px;
+    color:#606762;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  .process-duration{color:#59605b;font-size:10px;white-space:nowrap}
+
+  .agent-answer-label{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    color:#b8bfba;
+    font-size:11px;
+    margin:12px 0 7px;
+  }
+
+  .agent-answer-label::before{
+    content:"";
+    width:6px;height:6px;border-radius:50%;
+    background:var(--accent);
+  }
+
+  .chat-composer-wrap{
+    position:absolute;
+    left:18px;right:calc(41% + 18px);bottom:18px;
+    z-index:5;
+    pointer-events:none;
+  }
+  .chat-composer{
+    pointer-events:auto;
+    position:relative;
+    min-height:106px;
+    border:1px solid var(--line-strong);
+    border-radius:18px;
+    background:rgba(19,21,20,.96);
+    box-shadow:0 18px 60px rgba(0,0,0,.32);
+    overflow:hidden;
+  }
+  .chat-composer textarea{
+    min-height:102px;
+    padding:14px 16px 45px;
+    font-size:13px;
+  }
+
+  .preview-pane{
+    display:grid;
+    grid-template-rows:48px minmax(0,1fr) 36px;
+    background:#101211;
+  }
+  .preview-toolbar{
+    display:flex;align-items:center;gap:8px;
+    padding:0 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .segmented{
+    display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  }
+  .seg-btn{
+    border:0;border-radius:0;height:28px;font-size:11px;padding:0 10px;background:transparent;color:var(--muted);
+  }
+  .seg-btn.active{background:#1a1d1b;color:#fff}
+  .address{
+    height:28px;min-width:0;flex:1;
+    border:1px solid var(--line);
+    border-radius:9px;
+    background:#0b0d0c;
+    color:#707873;
+    padding:0 10px;
+    font-size:11px;
+    display:flex;align-items:center;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .preview-actions{display:flex;gap:6px}
+
+  .preview-stage{
+    min-height:0;
+    padding:26px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:auto;
+    background:
+      radial-gradient(circle at 50% 14%, rgba(127,226,122,.04), transparent 28%),
+      #0d0f0e;
+  }
+
+  .browser-frame{
+    width:min(930px,96%);
+    min-height:520px;
+    border:1px solid var(--line-strong);
+    border-radius:18px;
+    overflow:hidden;
+    background:#0a0b0b;
+    box-shadow:0 35px 80px rgba(0,0,0,.35);
+  }
+
+  .mock-site{
+    min-height:520px;
+    padding:34px 38px;
+    background:
+      radial-gradient(circle at 80% 20%, rgba(127,226,122,.12), transparent 27%),
+      radial-gradient(circle at 15% 80%, rgba(81,125,255,.11), transparent 24%),
+      #0c0e0d;
+  }
+  .mock-nav{display:flex;justify-content:space-between;align-items:center}
+  .mock-brand{font-weight:800;letter-spacing:.06em}
+  .mock-links{display:flex;gap:18px;color:#979e99;font-size:11px}
+  .mock-hero{
+    padding:80px 0 45px;
+    max-width:580px;
+  }
+  .mock-eyebrow{color:var(--accent);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  .mock-hero h2{
+    font-size:42px;line-height:1.08;letter-spacing:-.045em;margin:13px 0 16px;
+  }
+  .mock-hero p{color:#9aa19c;line-height:1.7;font-size:13px}
+  .mock-cta{display:flex;gap:8px;margin-top:22px}
+  .mock-btn{
+    height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);
+    display:flex;align-items:center;background:#151816;font-size:11px
+  }
+  .mock-btn.primary{background:var(--accent);color:#0b110b;border-color:var(--accent)}
+  .mock-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .mock-card{
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.025);
+    border-radius:14px;
+    padding:15px;
+  }
+  .mock-card b{font-size:12px}
+  .mock-card p{font-size:10px;color:#7d857f;line-height:1.5}
+
+  .preview-empty{
+    display:none;
+    width:340px;height:520px;
+    border:1px solid var(--line-strong);
+    border-radius:24px;
+    background:#090a0a;
+    align-items:center;justify-content:center;
+    color:#5e655f;
+    letter-spacing:.35em;
+    box-shadow:0 30px 70px rgba(0,0,0,.35);
+  }
+
+  .preview-status{
+    border-top:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 12px;
+    color:#747b76;font-size:10px;
+  }
+
+
+
+  /* ---------- Project List ---------- */
+  .project-list-view{height:100%;display:none;overflow:auto;padding:30px 34px 50px;background:radial-gradient(circle at 78% 6%, rgba(127,226,122,.05), transparent 24%),#0b0d0c}
+  .project-list-view.visible{display:block}
+  .project-list-inner{width:min(1500px,100%);margin:0 auto}
+  .project-list-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}
+  .project-list-head h1{margin:0;font-size:26px;letter-spacing:-.035em}
+  .project-list-head p{margin:7px 0 0;color:var(--muted);font-size:12px}
+  .project-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  .project-stat{border:1px solid var(--line);border-radius:15px;background:#111412;padding:14px 15px}
+  .project-stat .k{color:#69716b;font-size:10px;margin-bottom:7px}.project-stat .v{font-size:22px;letter-spacing:-.03em}.project-stat .sub{color:#6e766f;font-size:10px;margin-top:5px}
+  .project-toolbar{display:flex;align-items:center;gap:9px;margin-bottom:14px}
+  .project-search{flex:1;min-width:240px;height:36px;border:1px solid var(--line);border-radius:12px;background:#111412;color:#d8ddd9;padding:0 12px;outline:none}
+  .project-search:focus{border-color:rgba(127,226,122,.32)}
+  .project-filter{height:36px;border:1px solid var(--line);border-radius:12px;background:#111412;color:#b9c0bb;padding:0 10px;outline:none}
+  .project-table{border:1px solid var(--line);border-radius:17px;overflow:hidden;background:#0f1110}
+  .project-table-head,.project-row{display:grid;grid-template-columns:minmax(260px,1.35fr) 120px 132px 120px 142px 148px 78px;align-items:center;gap:10px;padding:0 16px}
+  .project-table-head{min-height:40px;border-bottom:1px solid var(--line);background:#121513;color:#687069;font-size:9.5px;text-transform:uppercase;letter-spacing:.06em}
+  .project-row{min-height:74px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer;transition:.15s ease}
+  .project-row:last-child{border-bottom:0}.project-row:hover{background:#141715}
+  .project-main{min-width:0;display:flex;align-items:center;gap:12px}
+  .project-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:linear-gradient(145deg,rgba(127,226,122,.12),rgba(99,115,255,.06)),#141715;color:#d6ddd7;font-size:12px;font-weight:750}
+  .project-text{min-width:0}.project-name{color:#dce1dd;font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-desc{color:#666e68;font-size:10px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .project-cell{color:#8d958f;font-size:10.5px}.project-status{display:inline-flex;align-items:center;gap:6px}.project-status::before{content:'';width:6px;height:6px;border-radius:50%;background:#6d746e}.project-status.ready::before,.project-status.running::before{background:var(--accent)}.project-status.building::before{background:var(--warning)}.project-status.failed::before{background:var(--danger)}.project-status.archived::before{background:#686f69}
+  .project-version{display:flex;flex-direction:column;gap:3px}.project-version strong{color:#aeb5b0;font-size:10.5px;font-weight:550}.project-version span{color:#616862;font-size:9px}
+  .project-actions{display:flex;justify-content:flex-end}.project-menu{width:30px;height:30px;border:1px solid transparent;background:transparent;color:#767e78;border-radius:9px;cursor:pointer}.project-menu:hover{border-color:var(--line);background:#181b19;color:#d0d6d2}
+  .empty-projects{padding:50px;text-align:center;color:#69716b;font-size:12px;display:none}
+  @media (max-width:1250px){.project-table-head,.project-row{grid-template-columns:minmax(250px,1.4fr) 110px 120px 118px 132px 90px}.project-col-version{display:none}.project-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+  /* ---------- Runtime Admin ---------- */
+  .runtime-admin-overlay{
+    position:fixed;
+    inset:56px 0 0 0;
+    z-index:60;
+    background:rgba(0,0,0,.46);
+    backdrop-filter:blur(3px);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .18s ease;
+  }
+
+  .runtime-admin-overlay.visible{
+    opacity:1;
+    pointer-events:auto;
+  }
+
+  .runtime-admin-drawer{
+    position:absolute;
+    top:0;
+    right:0;
+    width:min(780px,72vw);
+    height:100%;
+    border-left:1px solid var(--line-strong);
+    background:#0d0f0e;
+    box-shadow:-30px 0 80px rgba(0,0,0,.42);
+    display:grid;
+    grid-template-rows:54px minmax(0,1fr);
+    transform:translateX(24px);
+    transition:transform .18s ease;
+  }
+
+  .runtime-admin-overlay.visible .runtime-admin-drawer{
+    transform:translateX(0);
+  }
+
+  .runtime-admin-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 16px 0 18px;
+    border-bottom:1px solid var(--line);
+    background:#101211;
+  }
+
+  .runtime-admin-title{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+
+  .runtime-admin-title strong{
+    font-size:13px;
+  }
+
+  .runtime-admin-title span{
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  .runtime-admin-body{
+    min-height:0;
+    display:grid;
+    grid-template-columns:270px minmax(0,1fr);
+  }
+
+  .runtime-list{
+    min-height:0;
+    overflow:auto;
+    border-right:1px solid var(--line);
+    padding:12px;
+    background:#0b0d0c;
+  }
+
+  .runtime-list-label{
+    font-size:10px;
+    color:var(--muted);
+    margin:2px 4px 10px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+  }
+
+  .runtime-item{
+    border:1px solid transparent;
+    border-radius:13px;
+    padding:11px;
+    margin-bottom:7px;
+    cursor:pointer;
+    background:transparent;
+    transition:.16s ease;
+  }
+
+  .runtime-item:hover{
+    background:#121513;
+    border-color:var(--line);
+  }
+
+  .runtime-item.active{
+    background:#151815;
+    border-color:var(--line-strong);
+  }
+
+  .runtime-item-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+
+  .runtime-item-name{
+    font-size:12px;
+    font-weight:650;
+    color:#d6dbd7;
+  }
+
+  .runtime-kind{
+    display:inline-flex;
+    align-items:center;
+    height:20px;
+    padding:0 7px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    color:#7f8781;
+    font-size:9px;
+  }
+
+  .runtime-item-meta{
+    margin-top:7px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:#687069;
+    font-size:10px;
+  }
+
+  .health{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+  }
+
+  .health::before{
+    content:"";
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:#687069;
+  }
+
+  .health.healthy{color:#8edb8a}
+  .health.healthy::before{background:var(--accent)}
+  .health.starting{color:#d5ae67}
+  .health.starting::before{background:var(--warning)}
+  .health.failed{color:#e98585}
+  .health.failed::before{background:var(--danger)}
+
+  .runtime-detail{
+    min-width:0;
+    min-height:0;
+    display:grid;
+    grid-template-rows:auto 42px minmax(0,1fr);
+  }
+
+  .runtime-summary{
+    padding:18px 18px 15px;
+    border-bottom:1px solid var(--line);
+  }
+
+  .runtime-summary-top{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:20px;
+  }
+
+  .runtime-summary h3{
+    margin:0 0 5px;
+    font-size:15px;
+  }
+
+  .runtime-summary p{
+    margin:0;
+    font-size:10px;
+    color:var(--muted);
+  }
+
+  .runtime-summary-actions{
+    display:flex;
+    gap:7px;
+  }
+
+  .runtime-grid{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:8px;
+    margin-top:15px;
+  }
+
+  .runtime-stat{
+    min-width:0;
+    border:1px solid var(--line);
+    border-radius:11px;
+    padding:9px 10px;
+    background:#111412;
+  }
+
+  .runtime-stat .k{
+    font-size:9px;
+    color:#667069;
+    margin-bottom:5px;
+  }
+
+  .runtime-stat .v{
+    font-size:11px;
+    color:#c6cdc8;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  .runtime-tabs{
+    display:flex;
+    align-items:end;
+    gap:18px;
+    padding:0 18px;
+    border-bottom:1px solid var(--line);
+  }
+
+  .runtime-tab{
+    height:42px;
+    display:flex;
+    align-items:center;
+    border:0;
+    border-bottom:2px solid transparent;
+    background:transparent;
+    color:#757d77;
+    font-size:11px;
+    cursor:pointer;
+    padding:0 1px;
+  }
+
+  .runtime-tab.active{
+    color:#d7dcd8;
+    border-bottom-color:var(--accent);
+  }
+
+  .runtime-tab-panel{
+    min-height:0;
+    overflow:auto;
+  }
+
+  .runtime-log-toolbar{
+    height:42px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 14px 0 18px;
+    border-bottom:1px solid var(--line);
+    background:#0b0d0c;
+  }
+
+  .runtime-log-toolbar span{
+    font-size:10px;
+    color:#687069;
+  }
+
+  .log-actions{
+    display:flex;
+    gap:6px;
+  }
+
+  .runtime-log{
+    margin:0;
+    padding:14px 18px 30px;
+    font:10.5px/1.75 "SFMono-Regular",Consolas,monospace;
+    color:#8e9790;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+
+  .log-time{color:#555d57}
+  .log-info{color:#a4aca6}
+  .log-ok{color:#8edb8a}
+  .log-warn{color:#d8b26d}
+  .log-err{color:#e98585}
+
+  .runtime-events{
+    padding:12px 18px 30px;
+  }
+
+  .runtime-event{
+    display:grid;
+    grid-template-columns:78px 1fr auto;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid rgba(255,255,255,.045);
+    font-size:10px;
+  }
+
+  .runtime-event .time{color:#5e655f}
+  .runtime-event .event{color:#aab1ac}
+  .runtime-event .source{color:#626a64}
+
+  @media (max-width:1000px){
+    .runtime-admin-drawer{width:88vw}
+    .runtime-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
+  .hidden{display:none!important}
+
+  @media (max-width:1100px){
+    .workspace{grid-template-columns:minmax(0,1fr) 44%}
+    .chat-composer-wrap{right:calc(44% + 18px)}
+    .create-inner{width:min(900px,calc(100vw - 40px))}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">O</div>
+      <div>
+        <strong>OmniMAM AppStudio</strong>
+        <span id="topContext"> · 对话创建应用</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="ghost" id="projectsBtn">应用</button>
+      <button class="ghost" id="buildBtn">Build</button>
+      <button class="ghost" id="releaseBtn">Release</button>
+      <button class="ghost" id="runtimeAdminBtn">运行管理</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 初始创建页 -->
+    <section class="create-view" id="createView">
+      <div class="create-inner">
+        <div class="hero">
+          <h1>你想创建什么应用？</h1>
+          <p>选择 Coding Model，输入需求后直接创建项目并启动 Coding Agent。</p>
+        </div>
+
+        <div class="composer-shell">
+          <textarea id="initialPrompt" placeholder="例如：做一个人工智能科技公司官网，包含应用介绍、输入区域、生成结果预览和使用说明。"></textarea>
+          <div class="composer-footer">
+            <div class="footer-left">
+              <button class="icon-btn" title="添加附件">＋</button>
+              <div class="pill">网站 ▾</div>
+            </div>
+            <div class="footer-right">
+              <select id="modelSelect" aria-label="Coding Model">
+                <option value="">选择模型</option>
+                <option value="claude-sonnet-4.5">Claude Sonnet 4.5</option>
+                <option value="gpt-5.6-codex">GPT-5.6 Codex</option>
+                <option value="glm-5">GLM-5</option>
+                <option value="qwen3-coder">Qwen3-Coder</option>
+              </select>
+              <button class="primary" id="createBtn" disabled>创建应用</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="startup-panel" id="startupPanel">
+          <div class="startup-head">
+            <div class="startup-title">
+              <div class="spinner" id="startupSpinner"></div>
+              <span id="startupHeadline">正在初始化项目</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted)" id="elapsed">0.0s</div>
+          </div>
+          <div class="startup-body">
+            <div class="steps" id="steps">
+              <div class="step" data-step="0">
+                <div class="dot"></div>
+                <div>
+                  <div class="step-name">创建 StudioApplication</div>
+                  <div class="step-desc">Application / SourceRepository / source revision 0</div>
+                </div>
+                <div class="step-time">等待</div>
+              </div>
+              <div class="step" data-step="1">
+                <div class="dot"></div>
+                <div>
+                  <div class="step-name">绑定 Coding Agent</div>
+                  <div class="step-desc">创建 Agent / Session / ModelBinding / 默认 MCP Binding</div>
+                </div>
+                <div class="step-time">等待</div>
+              </div>
+              <div class="step" data-step="2">
+                <div class="dot"></div>
+                <div>
+                  <div class="step-name">启动 Agent Runtime</div>
+                  <div class="step-desc">Task Center → Task Worker → Infra Service → agent.coding</div>
+                </div>
+                <div class="step-time">等待</div>
+              </div>
+              <div class="step" data-step="3">
+                <div class="dot"></div>
+                <div>
+                  <div class="step-name">提交首次 Coding Invocation</div>
+                  <div class="step-desc">把初始需求发送给 Agent，开始生成代码</div>
+                </div>
+                <div class="step-time">等待</div>
+              </div>
+              <div class="step" data-step="4">
+                <div class="dot"></div>
+                <div>
+                  <div class="step-name">项目就绪</div>
+                  <div class="step-desc">进入持续对话开发，右侧启动 Preview</div>
+                </div>
+                <div class="step-time">等待</div>
+              </div>
+            </div>
+
+            <aside class="runtime-box">
+              <div class="label">当前运行状态</div>
+              <div class="runtime-card">
+                <div class="k">Coding Model</div>
+                <div class="v" id="runtimeModel">未选择</div>
+              </div>
+              <div class="runtime-card">
+                <div class="k">Agent Runtime</div>
+                <div class="v status-line"><span class="status-led" id="agentLed"></span><span id="agentState">PENDING</span></div>
+              </div>
+              <div class="runtime-card">
+                <div class="k">Source</div>
+                <div class="v">revision <span id="sourceRevision">0</span></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 全部项目 -->
+    <section class="project-list-view" id="projectListView">
+      <div class="project-list-inner">
+        <div class="project-list-head">
+          <div>
+            <h1>全部项目</h1>
+            <p>管理 AppStudio 创建的 StudioApplication，并查看开发、Preview、Build 与 Runtime 状态。</p>
+          </div>
+          <button class="primary" id="newProjectBtn">＋ 新建应用</button>
+        </div>
+
+        <div class="project-overview">
+          <div class="project-stat"><div class="k">全部项目</div><div class="v">8</div><div class="sub">6 个最近 7 天有活动</div></div>
+          <div class="project-stat"><div class="k">Coding Agent 运行中</div><div class="v">3</div><div class="sub">2 个当前有 Invocation</div></div>
+          <div class="project-stat"><div class="k">Preview 运行中</div><div class="v">4</div><div class="sub">全部健康</div></div>
+          <div class="project-stat"><div class="k">Production Runtime</div><div class="v">3</div><div class="sub">1 个 Build 失败待处理</div></div>
+        </div>
+
+        <div class="project-toolbar">
+          <input class="project-search" id="projectSearch" placeholder="搜索项目名称或描述…" />
+          <select class="project-filter" id="projectStatusFilter"><option value="all">全部状态</option><option value="ready">READY</option><option value="building">BUILDING</option><option value="failed">FAILED</option><option value="archived">ARCHIVED</option></select>
+          <select class="project-filter"><option>最近更新</option><option>创建时间</option><option>名称</option></select>
+        </div>
+
+        <div class="project-table">
+          <div class="project-table-head"><div>项目</div><div>状态</div><div>Agent</div><div>Preview</div><div>Production</div><div class="project-col-version">源码 / Release</div><div></div></div>
+          <div id="projectRows">
+            <div class="project-row" data-status="ready" data-project="AI 科技官网">
+              <div class="project-main"><div class="project-icon">AI</div><div class="project-text"><div class="project-name">AI 科技官网</div><div class="project-desc">人工智能科技公司官网，产品能力、生成体验与使用说明。</div></div></div>
+              <div class="project-cell"><span class="project-status ready">READY</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell"><span class="project-status running">HEALTHY</span></div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 4</strong><span>release-6</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="ready" data-project="素材智能整理助手">
+              <div class="project-main"><div class="project-icon">AS</div><div class="project-text"><div class="project-name">素材智能整理助手</div><div class="project-desc">调用 Asset Library 对图片和视频进行分类、标签和检索。</div></div></div>
+              <div class="project-cell"><span class="project-status ready">READY</span></div><div class="project-cell"><span class="project-status">IDLE</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell"><span class="project-status running">HEALTHY</span></div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 18</strong><span>release-4</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="building" data-project="短视频脚本生成器">
+              <div class="project-main"><div class="project-icon">SV</div><div class="project-text"><div class="project-name">短视频脚本生成器</div><div class="project-desc">面向短视频生产的脚本、镜头和提示词生成工作台。</div></div></div>
+              <div class="project-cell"><span class="project-status building">BUILDING</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell">—</div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 27</strong><span>Build #18</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="failed" data-project="视频批处理工具">
+              <div class="project-main"><div class="project-icon">VB</div><div class="project-text"><div class="project-name">视频批处理工具</div><div class="project-desc">批量转码、裁切和生成预览，后台复用 Task Center。</div></div></div>
+              <div class="project-cell"><span class="project-status failed">BUILD FAILED</span></div><div class="project-cell"><span class="project-status">IDLE</span></div><div class="project-cell">—</div><div class="project-cell"><span class="project-status running">HEALTHY</span></div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 12</strong><span>release-2</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="ready" data-project="ComfyUI 工作流门户">
+              <div class="project-main"><div class="project-icon">CW</div><div class="project-text"><div class="project-name">ComfyUI 工作流门户</div><div class="project-desc">将多个已发布 ApplicationVersion 组合为独立使用界面。</div></div></div>
+              <div class="project-cell"><span class="project-status ready">READY</span></div><div class="project-cell"><span class="project-status">SUSPENDED</span></div><div class="project-cell">—</div><div class="project-cell"><span class="project-status running">HEALTHY</span></div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 31</strong><span>release-8</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="ready" data-project="角色设定生成器">
+              <div class="project-main"><div class="project-icon">CH</div><div class="project-text"><div class="project-name">角色设定生成器</div><div class="project-desc">根据文本需求生成角色设定、参考提示词和素材引用。</div></div></div>
+              <div class="project-cell"><span class="project-status ready">READY</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell">—</div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 9</strong><span>未发布</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="archived" data-project="旧版营销页">
+              <div class="project-main"><div class="project-icon">MK</div><div class="project-text"><div class="project-name">旧版营销页</div><div class="project-desc">历史营销活动页面，已归档但保留源码与 Release 记录。</div></div></div>
+              <div class="project-cell"><span class="project-status archived">ARCHIVED</span></div><div class="project-cell">—</div><div class="project-cell">—</div><div class="project-cell">STOPPED</div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 6</strong><span>release-1</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+            <div class="project-row" data-status="ready" data-project="模型能力实验台">
+              <div class="project-main"><div class="project-icon">ML</div><div class="project-text"><div class="project-name">模型能力实验台</div><div class="project-desc">对多个模型执行结果进行对比和可视化。</div></div></div>
+              <div class="project-cell"><span class="project-status ready">READY</span></div><div class="project-cell"><span class="project-status">IDLE</span></div><div class="project-cell"><span class="project-status running">RUNNING</span></div><div class="project-cell">—</div><div class="project-cell project-col-version"><div class="project-version"><strong>revision 14</strong><span>未发布</span></div></div><div class="project-actions"><button class="project-menu">•••</button></div>
+            </div>
+          </div>
+          <div class="empty-projects" id="emptyProjects">没有符合当前条件的项目</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 项目工作台 -->
+    <section class="workspace" id="workspace">
+      <div class="chat-pane">
+        <div class="pane-head">
+          <div class="project-title">
+            <strong id="projectName">AI 科技官网</strong>
+            <span class="project-meta">source revision <span id="projectRevision">3</span></span>
+          </div>
+          <div class="head-actions">
+            <div class="mini-badge"><span class="mini-dot"></span><span id="agentModelBadge">Coding Agent · Ready</span></div>
+            <button class="ghost" style="height:28px;font-size:11px">查看变更</button>
+          </div>
+        </div>
+
+        <div class="messages" id="messages">
+          <div class="message user">
+            <div class="bubble" id="firstUserMessage">做一个人工智能科技公司官网，包含应用介绍、输入区域、生成结果预览和使用说明。</div>
+          </div>
+
+          <div class="message">
+            <div class="avatar">AI</div>
+            <div class="invocation">
+              <div class="reasoning-block done open" onclick="this.classList.toggle('open')">
+                <div class="reasoning-head">
+                  <span class="brain">◇</span>
+                  <span>思考</span>
+                  <span class="reasoning-time">8.6s</span>
+                  <span class="reasoning-live"></span>
+                  <span class="chev">⌃</span>
+                </div>
+                <div class="reasoning-content">
+                  <div>理解需求：这是一个 <b style="color:#aeb5b0">STATIC_WEB</b> 类型的 AI 科技公司官网。</div>
+                  <div>执行计划：建立首页信息架构与视觉方向，再生成代码并启动 Preview 验证。</div>
+                  <div>影响范围：当前只修改页面和样式，不新增后端；基于 source revision 0。</div>
+                  <div class="reasoning-note">展示的是面向用户的思考摘要，不是模型内部原始推理文本。</div>
+                </div>
+              </div>
+
+              <div class="agent-process">
+                <div class="agent-process-head">
+                  <span>已执行 6 个操作</span>
+                  <span class="process-count">AgentInvocation #1</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">读取当前源码</div>
+                    <div class="process-detail">source revision 0 · package.json · src/</div>
+                  </div>
+                  <span class="process-duration">0.2s</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">规划页面结构</div>
+                    <div class="process-detail">Hero / 产品能力 / CTA / 使用说明</div>
+                  </div>
+                  <span class="process-duration">0.5s</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">生成并修改代码</div>
+                    <div class="process-detail">更新 src/App.tsx、src/styles.css</div>
+                  </div>
+                  <span class="process-duration">4.1s</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">提交 ChangeSet</div>
+                    <div class="process-detail">base revision 0 → source revision 3</div>
+                  </div>
+                  <span class="process-duration">0.4s</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">启动 Preview</div>
+                    <div class="process-detail">Task Center → Task Worker → Infra Service</div>
+                  </div>
+                  <span class="process-duration">1.9s</span>
+                </div>
+
+                <div class="process-row done">
+                  <span class="process-icon">✓</span>
+                  <div class="process-main">
+                    <div class="process-title">检查 Preview</div>
+                    <div class="process-detail">入口可访问 · health check passed</div>
+                  </div>
+                  <span class="process-duration">1.5s</span>
+                </div>
+              </div>
+
+              <div class="agent-answer-label">回答</div>
+              <div class="bubble" style="max-width:100%">
+                第一版已经完成并启动 Preview。整体采用深色科技视觉，首页包含产品介绍、核心能力和行动入口。你可以继续直接描述修改要求。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-composer-wrap">
+          <div class="chat-composer">
+            <textarea id="chatPrompt" placeholder="告诉 Coding Agent 接下来要修改什么…"></textarea>
+            <div class="composer-footer">
+              <div class="footer-left">
+                <button class="icon-btn">＋</button>
+              </div>
+              <div class="footer-right">
+                <div class="pill" id="chatModelPill">Coding Model</div>
+                <button class="primary" id="sendBtn">发送</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-pane">
+        <div class="preview-toolbar">
+          <div class="segmented">
+            <button class="seg-btn active">预览</button>
+            <button class="seg-btn">源码</button>
+          </div>
+          <div class="address">http://127.0.0.1:43127</div>
+          <div class="preview-actions">
+            <button class="icon-btn" style="width:28px;height:28px;font-size:12px">↻</button>
+            <button class="primary" style="height:28px;font-size:11px">发布</button>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <div class="browser-frame" id="browserFrame">
+            <div class="mock-site">
+              <div class="mock-nav">
+                <div class="mock-brand">NOVA AI</div>
+                <div class="mock-links"><span>产品</span><span>能力</span><span>案例</span><span>关于</span></div>
+              </div>
+              <div class="mock-hero">
+                <div class="mock-eyebrow">AI PRODUCT STUDIO</div>
+                <h2>让智能能力真正进入业务流程</h2>
+                <p>为团队提供可组合的 AI 应用能力，从模型调用、内容生成到生产工作流，一站式构建和交付。</p>
+                <div class="mock-cta">
+                  <div class="mock-btn primary">开始体验</div>
+                  <div class="mock-btn">查看能力</div>
+                </div>
+              </div>
+              <div class="mock-cards">
+                <div class="mock-card"><b>生成式应用</b><p>文本、图像、视频等生成能力，以产品化方式接入业务。</p></div>
+                <div class="mock-card"><b>智能工作流</b><p>组合模型、素材和任务，构建稳定可复用的执行链路。</p></div>
+                <div class="mock-card"><b>安全运行</b><p>运行时隔离、受控访问、可审计版本与发布流程。</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-empty" id="previewEmpty">PREVIEW</div>
+        </div>
+
+        <div class="preview-status">
+          <span><span class="mini-dot" style="display:inline-block;margin-right:6px"></span>Preview RUNNING · revision 3</span>
+          <span>Task #APP-PREVIEW-231</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="runtime-admin-overlay" id="runtimeAdminOverlay">
+  <section class="runtime-admin-drawer" role="dialog" aria-modal="true" aria-label="Runtime 运行管理">
+    <header class="runtime-admin-head">
+      <div class="runtime-admin-title">
+        <strong>Runtime 运行管理</strong>
+        <span>查看实例状态与运行日志</span>
+      </div>
+      <button class="icon-btn" id="runtimeAdminClose">×</button>
+    </header>
+
+    <div class="runtime-admin-body">
+      <aside class="runtime-list">
+        <div class="runtime-list-label">当前应用 Runtime</div>
+
+        <div class="runtime-item active"
+             data-runtime="production"
+             data-name="Production Runtime"
+             data-kind="StudioRuntimeInstance"
+             data-status="READY"
+             data-health="HEALTHY"
+             data-runtime-id="rt-studio-9fe2"
+             data-task-id="TASK-DEPLOY-241"
+             data-endpoint="127.0.0.1:43280">
+          <div class="runtime-item-top">
+            <div class="runtime-item-name">Production Runtime</div>
+            <span class="runtime-kind">StudioRuntimeInstance</span>
+          </div>
+          <div class="runtime-item-meta">
+            <span class="health healthy">READY / HEALTHY</span>
+            <span>release-6</span>
+          </div>
+        </div>
+
+        <div class="runtime-item"
+             data-runtime="preview"
+             data-name="Preview Runtime"
+             data-kind="StudioPreviewRuntime"
+             data-status="RUNNING"
+             data-health="HEALTHY"
+             data-runtime-id="rt-preview-31bc"
+             data-task-id="TASK-PREVIEW-231"
+             data-endpoint="127.0.0.1:43127">
+          <div class="runtime-item-top">
+            <div class="runtime-item-name">Preview Runtime</div>
+            <span class="runtime-kind">StudioPreviewRuntime</span>
+          </div>
+          <div class="runtime-item-meta">
+            <span class="health healthy">RUNNING / HEALTHY</span>
+            <span>revision 4</span>
+          </div>
+        </div>
+
+        <div class="runtime-item"
+             data-runtime="agent"
+             data-name="Coding Agent Runtime"
+             data-kind="Agent Runtime"
+             data-status="RUNNING"
+             data-health="HEALTHY"
+             data-runtime-id="rt-agent-a71d"
+             data-task-id="TASK-AGENT-118"
+             data-endpoint="internal">
+          <div class="runtime-item-top">
+            <div class="runtime-item-name">Coding Agent Runtime</div>
+            <span class="runtime-kind">Agent Runtime</span>
+          </div>
+          <div class="runtime-item-meta">
+            <span class="health healthy">RUNNING / HEALTHY</span>
+            <span>agent.coding</span>
+          </div>
+        </div>
+      </aside>
+
+      <section class="runtime-detail">
+        <div class="runtime-summary">
+          <div class="runtime-summary-top">
+            <div>
+              <h3 id="runtimeDetailName">Production Runtime</h3>
+              <p id="runtimeDetailKind">StudioRuntimeInstance · 当前正式运行实例</p>
+            </div>
+            <div class="runtime-summary-actions">
+              <button class="ghost" style="height:28px;font-size:10px">刷新状态</button>
+              <button class="ghost" style="height:28px;font-size:10px">查看任务</button>
+            </div>
+          </div>
+
+          <div class="runtime-grid">
+            <div class="runtime-stat">
+              <div class="k">Status</div>
+              <div class="v" id="runtimeDetailStatus">READY</div>
+            </div>
+            <div class="runtime-stat">
+              <div class="k">Health</div>
+              <div class="v" id="runtimeDetailHealth">HEALTHY</div>
+            </div>
+            <div class="runtime-stat">
+              <div class="k">Infra Runtime</div>
+              <div class="v" id="runtimeDetailId">rt-studio-9fe2</div>
+            </div>
+            <div class="runtime-stat">
+              <div class="k">Endpoint</div>
+              <div class="v" id="runtimeDetailEndpoint">127.0.0.1:43280</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="runtime-tabs">
+          <button class="runtime-tab active" data-tab="logs">Runtime 日志</button>
+          <button class="runtime-tab" data-tab="events">状态事件</button>
+        </div>
+
+        <div class="runtime-tab-panel" id="runtimeLogsPanel">
+          <div class="runtime-log-toolbar">
+            <span id="runtimeLogSource">StudioRuntimeInstance · rt-studio-9fe2</span>
+            <div class="log-actions">
+              <button class="ghost" style="height:26px;font-size:9px">自动滚动</button>
+              <button class="ghost" style="height:26px;font-size:9px">刷新</button>
+            </div>
+          </div>
+          <pre class="runtime-log" id="runtimeLogContent"><span class="log-time">12:41:08.412</span> <span class="log-info">[runtime]</span> resolving release artifact sha256:2e80...
+<span class="log-time">12:41:08.795</span> <span class="log-info">[runtime]</span> injecting RuntimeConfig and secret references
+<span class="log-time">12:41:09.144</span> <span class="log-info">[service]</span> starting node server on 0.0.0.0:3000
+<span class="log-time">12:41:09.918</span> <span class="log-ok">[health]</span> GET /health 200 OK
+<span class="log-time">12:41:10.021</span> <span class="log-ok">[runtime]</span> instance READY / HEALTHY
+<span class="log-time">12:44:31.387</span> <span class="log-info">[http]</span> GET / 200 18ms
+<span class="log-time">12:45:08.102</span> <span class="log-info">[http]</span> GET /assets/index.css 200 4ms
+<span class="log-time">12:47:55.554</span> <span class="log-info">[http]</span> GET /api/app-config 200 12ms</pre>
+        </div>
+
+        <div class="runtime-tab-panel hidden" id="runtimeEventsPanel">
+          <div class="runtime-events" id="runtimeEventsContent">
+            <div class="runtime-event"><span class="time">12:41:08</span><span class="event">appstudio.runtime.created</span><span class="source">AppStudio</span></div>
+            <div class="runtime-event"><span class="time">12:41:09</span><span class="event">infra.runtime.started</span><span class="source">Infra Service</span></div>
+            <div class="runtime-event"><span class="time">12:41:10</span><span class="event">appstudio.runtime.ready</span><span class="source">AppStudio</span></div>
+            <div class="runtime-event"><span class="time">12:41:10</span><span class="event">health = HEALTHY</span><span class="source">Runtime Probe</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const createBtn = document.getElementById('createBtn');
+  const modelSelect = document.getElementById('modelSelect');
+  const initialPrompt = document.getElementById('initialPrompt');
+  const startupPanel = document.getElementById('startupPanel');
+  const startupHeadline = document.getElementById('startupHeadline');
+  const startupSpinner = document.getElementById('startupSpinner');
+  const runtimeModel = document.getElementById('runtimeModel');
+  const agentState = document.getElementById('agentState');
+  const agentLed = document.getElementById('agentLed');
+  const elapsed = document.getElementById('elapsed');
+  const createView = document.getElementById('createView');
+  const workspace = document.getElementById('workspace');
+  const firstUserMessage = document.getElementById('firstUserMessage');
+  const agentModelBadge = document.getElementById('agentModelBadge');
+  const chatModelPill = document.getElementById('chatModelPill');
+  const topContext = document.getElementById('topContext');
+
+  modelSelect.addEventListener('change', () => {
+    createBtn.disabled = !modelSelect.value;
+  });
+
+  function markStep(index, state, timeText){
+    const el = document.querySelector(`.step[data-step="${index}"]`);
+    if(!el) return;
+    el.classList.remove('active','done');
+    if(state) el.classList.add(state);
+    const dot = el.querySelector('.dot');
+    const tm = el.querySelector('.step-time');
+    if(state === 'done'){
+      dot.textContent = '✓';
+      tm.textContent = timeText || '完成';
+    }else if(state === 'active'){
+      dot.textContent = '';
+      tm.textContent = '进行中';
+    }else{
+      dot.textContent = '';
+      tm.textContent = '等待';
+    }
+  }
+
+  createBtn.addEventListener('click', async () => {
+    if(!modelSelect.value) return;
+
+    const prompt = initialPrompt.value.trim() ||
+      '做一个人工智能科技公司官网，包含应用介绍、输入区域、生成结果预览和使用说明。';
+
+    createBtn.disabled = true;
+    modelSelect.disabled = true;
+    startupPanel.classList.add('visible');
+    runtimeModel.textContent = modelSelect.options[modelSelect.selectedIndex].text;
+    agentState.textContent = 'PENDING';
+    agentLed.classList.remove('ok');
+
+    const started = performance.now();
+    const timer = setInterval(() => {
+      elapsed.textContent = ((performance.now() - started)/1000).toFixed(1) + 's';
+    },100);
+
+    const phases = [
+      {i:0, title:'正在创建应用与源码上下文', wait:700, time:'0.7s'},
+      {i:1, title:'正在创建并绑定 Coding Agent', wait:850, time:'0.8s'},
+      {i:2, title:'正在启动 Agent Runtime', wait:1200, time:'1.2s', runtime:'STARTING'},
+      {i:3, title:'正在提交首次 Coding Invocation', wait:850, time:'0.8s', runtime:'READY'},
+      {i:4, title:'项目已经就绪', wait:650, time:'完成'}
+    ];
+
+    for(let p=0;p<phases.length;p++){
+      const phase = phases[p];
+      for(let j=0;j<phase.i;j++){
+        if(!document.querySelector(`.step[data-step="${j}"]`).classList.contains('done')){
+          markStep(j,'done');
+        }
+      }
+      markStep(phase.i,'active');
+      startupHeadline.textContent = phase.title;
+
+      if(phase.runtime){
+        agentState.textContent = phase.runtime;
+        if(phase.runtime === 'READY') agentLed.classList.add('ok');
+      }
+
+      await new Promise(r => setTimeout(r, phase.wait));
+      markStep(phase.i,'done',phase.time);
+    }
+
+    clearInterval(timer);
+    startupSpinner.classList.add('done');
+    startupSpinner.textContent = '✓';
+    startupHeadline.textContent = '项目初始化完成，进入开发工作台';
+    agentState.textContent = 'READY';
+    agentLed.classList.add('ok');
+
+    firstUserMessage.textContent = prompt;
+    const selectedModelText = modelSelect.options[modelSelect.selectedIndex].text;
+    agentModelBadge.textContent = selectedModelText + ' · Ready';
+    chatModelPill.textContent = selectedModelText;
+    topContext.textContent = ' · AI 科技官网';
+
+    setTimeout(() => {
+      createView.classList.add('hidden');
+      workspace.classList.add('visible');
+    },700);
+  });
+
+  const sendBtn = document.getElementById('sendBtn');
+  const chatPrompt = document.getElementById('chatPrompt');
+  const messages = document.getElementById('messages');
+
+  sendBtn.addEventListener('click', async () => {
+    const text = chatPrompt.value.trim();
+    if(!text) return;
+
+    sendBtn.disabled = true;
+
+    const userWrap = document.createElement('div');
+    userWrap.className = 'message user';
+    userWrap.innerHTML = `<div class="bubble"></div>`;
+    userWrap.querySelector('.bubble').textContent = text;
+    messages.appendChild(userWrap);
+    chatPrompt.value = '';
+
+    const invocationId = 'INV-' + Math.floor(1000 + Math.random()*9000);
+    const aiWrap = document.createElement('div');
+    aiWrap.className = 'message';
+    aiWrap.innerHTML = `
+      <div class="avatar">AI</div>
+      <div class="invocation">
+        <div class="reasoning-block open" data-reasoning>
+          <div class="reasoning-head">
+            <span class="brain">◇</span>
+            <span data-reasoning-title>正在思考</span>
+            <span class="reasoning-time" data-reasoning-time>0.0s</span>
+            <span class="reasoning-live"></span>
+            <span class="chev">⌃</span>
+          </div>
+          <div class="reasoning-content">
+            <div data-reasoning-text>正在理解你的修改目标，并结合当前 source revision 3 制定最小修改计划…</div>
+            <div class="reasoning-note">展示执行方向摘要，不展示模型内部原始推理文本。</div>
+          </div>
+        </div>
+
+        <div class="agent-process">
+          <div class="agent-process-head">
+            <span data-process-title>执行中</span>
+            <span class="process-count">AgentInvocation ${invocationId}</span>
+          </div>
+
+          <div class="process-row" data-p="0">
+            <span class="process-icon"></span>
+            <div class="process-main">
+              <div class="process-title">理解修改需求</div>
+              <div class="process-detail">分析用户意图与当前应用状态</div>
+            </div>
+            <span class="process-duration">等待</span>
+          </div>
+
+          <div class="process-row" data-p="1">
+            <span class="process-icon"></span>
+            <div class="process-main">
+              <div class="process-title">读取相关源码</div>
+              <div class="process-detail">只读取本次修改需要的文件</div>
+            </div>
+            <span class="process-duration">等待</span>
+          </div>
+
+          <div class="process-row" data-p="2">
+            <span class="process-icon"></span>
+            <div class="process-main">
+              <div class="process-title">生成并校验 ChangeSet</div>
+              <div class="process-detail">基于 base revision 3 生成原子修改</div>
+            </div>
+            <span class="process-duration">等待</span>
+          </div>
+
+          <div class="process-row" data-p="3">
+            <span class="process-icon"></span>
+            <div class="process-main">
+              <div class="process-title">应用源码修改</div>
+              <div class="process-detail">提交 ChangeSet，生成新的 source revision</div>
+            </div>
+            <span class="process-duration">等待</span>
+          </div>
+
+          <div class="process-row" data-p="4">
+            <span class="process-icon"></span>
+            <div class="process-main">
+              <div class="process-title">刷新并检查 Preview</div>
+              <div class="process-detail">Preview Task → Infra Service → health check</div>
+            </div>
+            <span class="process-duration">等待</span>
+          </div>
+        </div>
+
+        <div class="agent-answer-label hidden" data-answer-label>回答</div>
+        <div class="bubble hidden" style="max-width:100%" data-answer>
+          已完成这次修改，新的 source revision 已提交，右侧 Preview 已刷新。
+        </div>
+      </div>`;
+    messages.appendChild(aiWrap);
+    messages.scrollTop = messages.scrollHeight;
+
+    const reasoning = aiWrap.querySelector('[data-reasoning]');
+    reasoning.querySelector('.reasoning-head').addEventListener('click', () => reasoning.classList.toggle('open'));
+
+    const startedAt = performance.now();
+    const thinkingTimer = setInterval(() => {
+      aiWrap.querySelector('[data-reasoning-time]').textContent =
+        ((performance.now() - startedAt)/1000).toFixed(1) + 's';
+    }, 100);
+
+    const rows = [...aiWrap.querySelectorAll('.process-row')];
+    const phaseData = [
+      {ms:650, detail:'已识别为当前页面的定向修改，不创建新模块'},
+      {ms:850, detail:'读取 src/App.tsx、src/styles.css 与当前页面结构'},
+      {ms:1100, detail:'生成最小 ChangeSet，并检查路径与 base revision'},
+      {ms:800, detail:'ChangeSet applied · source revision 4'},
+      {ms:1000, detail:'Preview RUNNING · health check passed'}
+    ];
+
+    const setRow = (row, state, detail, duration) => {
+      row.classList.remove('active','done');
+      if(state) row.classList.add(state);
+      const icon = row.querySelector('.process-icon');
+      icon.textContent = state === 'done' ? '✓' : '';
+      if(detail) row.querySelector('.process-detail').textContent = detail;
+      row.querySelector('.process-duration').textContent =
+        state === 'active' ? '处理中' : (duration || '等待');
+    };
+
+    for(let i=0;i<rows.length;i++){
+      setRow(rows[i], 'active');
+
+      const summaries = [
+        '正在理解修改目标，判断影响范围，并规划只修改必要文件。',
+        '修改范围已经确定，正在查看当前实现与相关样式，避免覆盖无关代码。',
+        '已确定实现方式，正在生成受控 ChangeSet，并校验 Revision 与文件操作。',
+        'ChangeSet 已通过校验，正在原子提交源码修改。',
+        '代码修改已经提交，正在验证右侧 Preview 是否可以正常启动和访问。'
+      ];
+      aiWrap.querySelector('[data-reasoning-text]').textContent = summaries[i];
+
+      await new Promise(r => setTimeout(r, phaseData[i].ms));
+      setRow(rows[i], 'done', phaseData[i].detail, (phaseData[i].ms/1000).toFixed(1)+'s');
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    clearInterval(thinkingTimer);
+    reasoning.classList.add('done');
+    aiWrap.querySelector('[data-reasoning-title]').textContent = '思考完成';
+    aiWrap.querySelector('[data-reasoning-text]').textContent =
+      '修改范围、源码影响和验证方式已经确认；本次只更新必要页面文件，并通过 Preview 验证。';
+    aiWrap.querySelector('[data-process-title]').textContent = '已执行 5 个操作';
+    aiWrap.querySelector('[data-answer-label]').classList.remove('hidden');
+    aiWrap.querySelector('[data-answer]').classList.remove('hidden');
+
+    document.getElementById('projectRevision').textContent = '4';
+    messages.scrollTop = messages.scrollHeight;
+    sendBtn.disabled = false;
+  });
+
+
+  // 全部项目
+  const projectsBtn = document.getElementById('projectsBtn');
+  const projectListView = document.getElementById('projectListView');
+  const newProjectBtn = document.getElementById('newProjectBtn');
+  const projectSearch = document.getElementById('projectSearch');
+  const projectStatusFilter = document.getElementById('projectStatusFilter');
+  const projectRows = [...document.querySelectorAll('.project-row')];
+  const emptyProjects = document.getElementById('emptyProjects');
+
+  function showProjectList(){
+    createView.classList.add('hidden');
+    workspace.classList.remove('visible');
+    projectListView.classList.add('visible');
+    topContext.textContent = ' · 全部项目';
+  }
+
+  function showCreateView(){
+    projectListView.classList.remove('visible');
+    workspace.classList.remove('visible');
+    createView.classList.remove('hidden');
+    topContext.textContent = ' · 对话创建应用';
+  }
+
+  function showWorkspace(projectName){
+    projectListView.classList.remove('visible');
+    createView.classList.add('hidden');
+    workspace.classList.add('visible');
+    if(projectName){
+      document.getElementById('projectName').textContent = projectName;
+      topContext.textContent = ' · ' + projectName;
+    }
+  }
+
+  projectsBtn.addEventListener('click', showProjectList);
+  newProjectBtn.addEventListener('click', showCreateView);
+
+  projectRows.forEach(row => {
+    row.addEventListener('click', (e) => {
+      if(e.target.closest('.project-menu')) return;
+      showWorkspace(row.dataset.project);
+    });
+  });
+
+  function filterProjects(){
+    const q = projectSearch.value.trim().toLowerCase();
+    const status = projectStatusFilter.value;
+    let visible = 0;
+    projectRows.forEach(row => {
+      const text = row.textContent.toLowerCase();
+      const show = (!q || text.includes(q)) && (status === 'all' || row.dataset.status === status);
+      row.style.display = show ? 'grid' : 'none';
+      if(show) visible++;
+    });
+    emptyProjects.style.display = visible ? 'none' : 'block';
+  }
+
+  projectSearch.addEventListener('input', filterProjects);
+  projectStatusFilter.addEventListener('change', filterProjects);
+
+  // Runtime 运行管理
+  const runtimeAdminBtn = document.getElementById('runtimeAdminBtn');
+  const runtimeAdminOverlay = document.getElementById('runtimeAdminOverlay');
+  const runtimeAdminClose = document.getElementById('runtimeAdminClose');
+  const runtimeItems = [...document.querySelectorAll('.runtime-item')];
+  const runtimeTabs = [...document.querySelectorAll('.runtime-tab')];
+  const runtimeLogsPanel = document.getElementById('runtimeLogsPanel');
+  const runtimeEventsPanel = document.getElementById('runtimeEventsPanel');
+
+  const runtimeLogs = {
+    production: `<span class="log-time">12:41:08.412</span> <span class="log-info">[runtime]</span> resolving release artifact sha256:2e80...
+<span class="log-time">12:41:08.795</span> <span class="log-info">[runtime]</span> injecting RuntimeConfig and secret references
+<span class="log-time">12:41:09.144</span> <span class="log-info">[service]</span> starting node server on 0.0.0.0:3000
+<span class="log-time">12:41:09.918</span> <span class="log-ok">[health]</span> GET /health 200 OK
+<span class="log-time">12:41:10.021</span> <span class="log-ok">[runtime]</span> instance READY / HEALTHY
+<span class="log-time">12:44:31.387</span> <span class="log-info">[http]</span> GET / 200 18ms
+<span class="log-time">12:45:08.102</span> <span class="log-info">[http]</span> GET /assets/index.css 200 4ms`,
+    preview: `<span class="log-time">12:48:13.228</span> <span class="log-info">[preview]</span> mounting source revision 4 (read-only)
+<span class="log-time">12:48:13.504</span> <span class="log-info">[preview]</span> pnpm dev --host 0.0.0.0
+<span class="log-time">12:48:14.019</span> <span class="log-info">[vite]</span> Local: http://0.0.0.0:5173/
+<span class="log-time">12:48:14.302</span> <span class="log-ok">[health]</span> preview endpoint ready
+<span class="log-time">12:48:20.781</span> <span class="log-info">[vite]</span> hmr update /src/App.tsx
+<span class="log-time">12:48:20.812</span> <span class="log-ok">[preview]</span> RUNNING · source revision 4`,
+    agent: `<span class="log-time">12:46:01.441</span> <span class="log-info">[agent]</span> runtime identity initialized
+<span class="log-time">12:46:01.780</span> <span class="log-info">[agent]</span> model binding resolved
+<span class="log-time">12:46:02.114</span> <span class="log-info">[mcp]</span> omnimam-platform binding ready
+<span class="log-time">12:46:02.667</span> <span class="log-ok">[agent]</span> coding runtime READY
+<span class="log-time">12:49:03.921</span> <span class="log-info">[invocation]</span> INV-4831 started
+<span class="log-time">12:49:05.184</span> <span class="log-info">[tool]</span> source.read revision=3
+<span class="log-time">12:49:08.633</span> <span class="log-ok">[tool]</span> changeset applied revision=4`
+  };
+
+  const runtimeDescriptions = {
+    production: 'StudioRuntimeInstance · 当前正式运行实例',
+    preview: 'StudioPreviewRuntime · 当前源码预览实例',
+    agent: 'Agent Runtime · Coding Agent 运行实例'
+  };
+
+  function openRuntimeAdmin(){
+    runtimeAdminOverlay.classList.add('visible');
+  }
+
+  function closeRuntimeAdmin(){
+    runtimeAdminOverlay.classList.remove('visible');
+  }
+
+  runtimeAdminBtn.addEventListener('click', openRuntimeAdmin);
+  runtimeAdminClose.addEventListener('click', closeRuntimeAdmin);
+  runtimeAdminOverlay.addEventListener('click', (e) => {
+    if(e.target === runtimeAdminOverlay) closeRuntimeAdmin();
+  });
+
+  runtimeItems.forEach(item => {
+    item.addEventListener('click', () => {
+      runtimeItems.forEach(x => x.classList.remove('active'));
+      item.classList.add('active');
+
+      const key = item.dataset.runtime;
+      document.getElementById('runtimeDetailName').textContent = item.dataset.name;
+      document.getElementById('runtimeDetailKind').textContent = runtimeDescriptions[key];
+      document.getElementById('runtimeDetailStatus').textContent = item.dataset.status;
+      document.getElementById('runtimeDetailHealth').textContent = item.dataset.health;
+      document.getElementById('runtimeDetailId').textContent = item.dataset.runtimeId;
+      document.getElementById('runtimeDetailEndpoint').textContent = item.dataset.endpoint;
+      document.getElementById('runtimeLogSource').textContent = item.dataset.kind + ' · ' + item.dataset.runtimeId;
+      document.getElementById('runtimeLogContent').innerHTML = runtimeLogs[key];
+    });
+  });
+
+  runtimeTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      runtimeTabs.forEach(x => x.classList.remove('active'));
+      tab.classList.add('active');
+      const isLogs = tab.dataset.tab === 'logs';
+      runtimeLogsPanel.classList.toggle('hidden', !isLogs);
+      runtimeEventsPanel.classList.toggle('hidden', isLogs);
+    });
+  });
+
+})();
+</script>
+
+</body>
+</html>
