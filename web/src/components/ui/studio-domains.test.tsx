@@ -159,6 +159,15 @@ const codingModel = {
   updated_at: "2026-08-04T01:00:00Z",
 } satisfies ProviderModel;
 
+const alternateCodingModel = {
+  ...codingModel,
+  id: "model-coding-2",
+  provider_id: "provider-2",
+  provider_name: "OpenAI",
+  model: "gpt-coding",
+  display_name: "GPT Coding",
+} satisfies ProviderModel;
+
 const studioAgent = {
   studio_application_id: createdApplication.id,
   agent_id: "coding-agent-1",
@@ -272,6 +281,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   agentApi.listAgents.mockReset().mockResolvedValue({ total: 1, items: [agent] });
   agentApi.listProfiles.mockReset().mockResolvedValue({ total: 1, items: [profile] });
   agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
@@ -392,6 +402,22 @@ describe("Studio domain pages", () => {
     expect(appStudioApi.getSourceState).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(appStudioApi.getAgentStatus).toHaveBeenCalledWith({ studio_application_id: "studio-app-2" });
     expect(agentApi.listAgents).not.toHaveBeenCalled();
+  });
+
+  it("remembers the selected Coding model and defaults to the first available model", async () => {
+    userModelApi.listOptions.mockResolvedValue({ total: 2, items: [codingModel, alternateCodingModel] });
+    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+
+    const modelSelect = await screen.findByRole("combobox", { name: "Coding 模型" });
+    await waitFor(() => expect(modelSelect).toHaveTextContent("DeepSeek Coder · DeepSeek"));
+    fireEvent.click(modelSelect);
+    fireEvent.click(await screen.findByRole("option", { name: "GPT Coding · OpenAI" }));
+    expect(localStorage.getItem("omnimam-appstudio-coding-model")).toBe(alternateCodingModel.id);
+
+    cleanup();
+    render(providers(<MemoryRouter><AppStudioOverview permissions={fullPermissions} /></MemoryRouter>));
+    const restoredSelect = await screen.findByRole("combobox", { name: "Coding 模型" });
+    await waitFor(() => expect(restoredSelect).toHaveTextContent("GPT Coding · OpenAI"));
   });
 
   it("fills a quick-create suggestion and links to the full project list", async () => {

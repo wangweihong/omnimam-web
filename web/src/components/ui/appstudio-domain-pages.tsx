@@ -87,7 +87,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { StatusBadge } from "./status-badge";
 import { Textarea } from "./textarea";
-import { useStudioAgentInvocationStream } from "./appstudio-agent-stream";
+import { shouldPollStudioAgentQuery, useStudioAgentInvocationStream } from "./appstudio-agent-stream";
 import { AppStudioWorkbench } from "./appstudio-workbench";
 import styles from "./studio-domains.module.css";
 
@@ -101,6 +101,7 @@ type ConfirmTarget =
   | { kind: "cancel-build"; build: StudioBuild };
 
 const codingModelSchema = z.string().trim().min(1, translate("validation.model", {}, "appstudio"));
+const codingModelPreferenceKey = "omnimam-appstudio-coding-model";
 const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")), coding_model_id: codingModelSchema });
 const appCreateSchema = z.object({
   name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")),
@@ -405,18 +406,22 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     enabled: permissions.canReadStudioAgents,
     onEvent: handleStudioAgentEvent,
   });
+  const canPollStudioMessages = shouldPollStudioAgentQuery(studioMessageQuery.error);
+  const canPollStudioInvocations = shouldPollStudioAgentQuery(studioInvocationQuery.error);
+  const canPollStudioAgent = shouldPollStudioAgentQuery(studioAgentQuery.error);
+  const canPollStudioSource = shouldPollStudioAgentQuery(sourceStateQuery.error);
   useEffect(() => {
     if (studioAgentStreamState !== "degraded" || !activeInvocation) return undefined;
     const poll = () => {
-      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }) });
-      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }) });
-      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.agent(studioApplicationId) });
-      void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.source(studioApplicationId) });
+      if (canPollStudioMessages) void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }) });
+      if (canPollStudioInvocations) void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }) });
+      if (canPollStudioAgent) void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.agent(studioApplicationId) });
+      if (canPollStudioSource) void queryClient.refetchQueries({ queryKey: queryKeys.appStudio.source(studioApplicationId) });
     };
     poll();
     const timer = window.setInterval(poll, 3_000);
     return () => window.clearInterval(timer);
-  }, [activeInvocation?.id, queryClient, studioAgentStreamState, studioApplicationId]);
+  }, [activeInvocation?.id, canPollStudioAgent, canPollStudioInvocations, canPollStudioMessages, canPollStudioSource, queryClient, studioAgentStreamState, studioApplicationId]);
   const snapshotQuery = useQuery({
     queryKey: queryKeys.appStudio.snapshots(studioApplicationId, { id: latestSnapshot?.id }),
     enabled: Boolean(studioApplicationId && latestSnapshot?.id && latestSnapshot.status === "PENDING"),
@@ -654,7 +659,28 @@ function AppCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
 }
 
 function CodingModelSelect({ models, value, onValueChange, disabled }: { models: ProviderModel[]; value: string; onValueChange: (value: string) => void; disabled?: boolean }) {
-  return <Select value={value} onValueChange={onValueChange} disabled={disabled}><SelectTrigger aria-label={translate("fields.codingModel", {}, "appstudio")}><SelectValue placeholder={translate("actions.selectCodingModel", {}, "appstudio")} /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem key={model.id} value={model.id}>{codingModelLabel(model)}</SelectItem>)}</SelectContent></Select>;
+  useEffect(() => {
+    if (!models.length || value && models.some((model) => model.id === value)) return;
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(codingModelPreferenceKey);
+    } catch {
+      // Storage can be unavailable in privacy-restricted browser contexts.
+    }
+    const preferred = stored && models.some((model) => model.id === stored) ? stored : models[0].id;
+    onValueChange(preferred);
+  }, [models, onValueChange, value]);
+
+  function selectModel(modelId: string) {
+    try {
+      window.localStorage.setItem(codingModelPreferenceKey, modelId);
+    } catch {
+      // The form still works when browser storage is unavailable.
+    }
+    onValueChange(modelId);
+  }
+
+  return <Select value={value} onValueChange={selectModel} disabled={disabled}><SelectTrigger aria-label={translate("fields.codingModel", {}, "appstudio")}><SelectValue placeholder={translate("actions.selectCodingModel", {}, "appstudio")} /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem key={model.id} value={model.id}>{codingModelLabel(model)}</SelectItem>)}</SelectContent></Select>;
 }
 
 function PreviewCheckDialog({ applicationId, sourceState, open, onOpenChange, onSaved }: { applicationId: string; sourceState: StudioSourceState; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
