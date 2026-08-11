@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniMAM - 代码仓库 Demo</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafb;
+      --text: #17211b;
+      --muted: #68736c;
+      --line: #dfe5e1;
+      --line-strong: #cdd6d0;
+      --accent: #16794f;
+      --accent-soft: #e9f5ef;
+      --danger: #c73838;
+      --warning: #aa6c0d;
+      --warning-soft: #fff5dd;
+      --danger-soft: #fff0ef;
+      --shadow: 0 12px 32px rgba(20, 35, 27, 0.12);
+      font-family: Inter, "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    svg { width: 18px; height: 18px; stroke-width: 1.8; }
+
+    .app { min-height: 100vh; display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+    .sidebar {
+      min-height: 100vh;
+      background: #111813;
+      color: #f4f7f5;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #243129;
+    }
+    .brand { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #273129; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; background: #2cab72; color: #07130c; border-radius: 6px; font-weight: 800; }
+    .brand strong { font-size: 15px; letter-spacing: 0; }
+    .nav { padding: 16px 12px; display: grid; gap: 4px; }
+    .nav-item, .nav-group-title {
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      color: #aeb9b2;
+      background: transparent;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .nav-item:hover, .nav-group-title:hover { color: #fff; background: #1c2821; }
+    .nav-group-title { color: #f1f5f2; }
+    .nav-group-title .chevron { margin-left: auto; width: 15px; }
+    .nav-children { display: grid; gap: 4px; padding: 4px 0 4px 28px; }
+    .nav-child { padding-left: 12px; }
+    .nav-child.active { color: #d9f8e8; background: #1d4d37; box-shadow: inset 3px 0 #35c883; }
+    .nav-subgroup { margin: 4px 0; }
+    .nav-subgroup-label { color: #c7d1ca; font-size: 13px; padding: 8px 12px 6px; display: flex; align-items: center; gap: 10px; }
+    .nav-grandchild { min-height: 36px; padding-left: 34px; font-size: 13px; }
+    .nav-grandchild.active { color: #dcf9e9; background: #1d4d37; box-shadow: inset 3px 0 #35c883; }
+    .sidebar-footer { margin-top: auto; padding: 14px 16px; border-top: 1px solid #273129; display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: #dfe8e2; color: #18231c; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+    .account strong, .account span { display: block; }
+    .account strong { font-size: 13px; }
+    .account span { margin-top: 2px; color: #93a198; font-size: 11px; }
+
+    .workspace { min-width: 0; }
+    .topbar { height: 64px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+    .crumb { color: var(--muted); font-size: 13px; }
+    .crumb strong { color: var(--text); font-weight: 600; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-button, .button {
+      height: 36px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .icon-button { width: 36px; padding: 0; }
+    .button { padding: 0 14px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+    .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .button.danger { color: var(--danger); }
+    .button:hover, .icon-button:hover { border-color: #a9b7ae; background: #f7faf8; }
+    .button.primary:hover { background: #116a44; border-color: #116a44; }
+
+    main { padding: 28px; }
+    .page-header { min-height: 48px; display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+    .page-header h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: 0; }
+    .page-title-row { display: flex; align-items: center; gap: 12px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .list-shell { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .toolbar { min-height: 64px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .search { width: min(320px, 34vw); height: 36px; position: relative; }
+    .search svg { position: absolute; left: 11px; top: 9px; color: #849088; width: 17px; }
+    .search input { width: 100%; height: 100%; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 12px 0 36px; color: var(--text); background: #fff; outline: none; }
+    .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(22, 121, 79, 0.11); }
+    .filter-label { color: var(--muted); font-size: 13px; margin-left: 4px; }
+    select { height: 36px; min-width: 112px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 30px 0 10px; background: #fff; color: var(--text); }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; min-width: 940px; border-collapse: collapse; table-layout: fixed; }
+    th { height: 42px; background: var(--surface-subtle); color: #4f5c54; font-size: 12px; font-weight: 650; text-align: left; border-bottom: 1px solid var(--line); padding: 0 14px; }
+    td { height: 64px; border-bottom: 1px solid #edf0ee; padding: 10px 14px; font-size: 13px; vertical-align: middle; }
+    tbody tr:hover { background: #fbfcfb; }
+    tbody tr.clickable-row { cursor: pointer; }
+    tbody tr.clickable-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .number { width: 60px; text-align: center; color: var(--muted); }
+    .name-cell strong, .name-cell span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name-cell strong { font-size: 13px; }
+    .name-cell span { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .ready { color: #14734a; background: var(--accent-soft); }
+    .unknown { color: var(--warning); background: var(--warning-soft); }
+    .error { color: var(--danger); background: var(--danger-soft); }
+    .row-actions { display: flex; justify-content: flex-end; gap: 4px; }
+    .row-actions .icon-button { width: 32px; height: 32px; border-color: transparent; background: transparent; color: #4d5b52; }
+    .row-actions .icon-button:hover { background: #eef3f0; }
+    .pagination { min-height: 56px; border-top: 1px solid var(--line); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .pager-controls { display: flex; align-items: center; gap: 6px; }
+    .pager-controls .icon-button { width: 30px; height: 30px; }
+    .page-input { width: 44px; height: 30px; text-align: center; border: 1px solid var(--line-strong); border-radius: 5px; }
+
+    .dialog-backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(8, 15, 11, 0.48); display: none; place-items: center; padding: 24px; }
+    .dialog-backdrop.open { display: grid; }
+    .dialog { width: min(720px, 100%); max-height: 85vh; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+    .dialog-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .dialog-header h2 { margin: 0; font-size: 18px; }
+    .dialog-body { padding: 20px 24px; overflow-y: auto; display: grid; gap: 16px; }
+    .section { border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .section h3 { margin: 0 0 16px; font-size: 14px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 650; }
+    .required { color: #ff3838; margin-left: 2px; }
+    .field input { height: 38px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 11px; outline: none; }
+    .field small { color: var(--muted); font-size: 11px; line-height: 16px; }
+    .dialog-footer { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 72px minmax(0, 1fr); }
+      .brand { padding: 0; justify-content: center; }
+      .brand strong, .nav-item span, .nav-group-title span, .nav-group-title .chevron, .nav-children, .account { display: none; }
+      .nav-item, .nav-group-title { justify-content: center; padding: 0; }
+      .sidebar-footer { justify-content: center; padding: 14px 0; }
+      main { padding: 20px; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .toolbar-left, .toolbar-right { flex-wrap: wrap; }
+      .search { width: min(100%, 360px); }
+    }
+    @media (max-width: 640px) {
+      .app { display: block; }
+      .sidebar { display: none; }
+      .topbar { padding: 0 16px; }
+      main { padding: 16px; }
+      .toolbar-right { width: 100%; }
+      .toolbar-right .button.primary { flex: 1; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .pagination { align-items: flex-start; gap: 12px; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">O</div><strong>OmniMAM</strong></div>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item"><i data-lucide="gauge"></i><span>工作台</span></button>
+        <button class="nav-item"><i data-lucide="images"></i><span>资产库</span></button>
+        <button class="nav-item"><i data-lucide="blocks"></i><span>应用</span></button>
+        <button class="nav-item"><i data-lucide="users"></i><span>身份管理</span></button>
+        <div>
+          <button class="nav-group-title"><i data-lucide="settings-2"></i><span>平台管理</span><i class="chevron" data-lucide="chevron-down"></i></button>
+          <div class="nav-children">
+            <button class="nav-item nav-child"><i data-lucide="layout-dashboard"></i><span>概览</span></button>
+            <button class="nav-item nav-child"><i data-lucide="server"></i><span>基础设施</span></button>
+            <button class="nav-item nav-child active" data-repository-home><i data-lucide="git-branch"></i><span>代码仓库</span></button>
+            <button class="nav-item nav-child"><i data-lucide="shield-check"></i><span>认证配置</span></button>
+            <button class="nav-item nav-child"><i data-lucide="file-search"></i><span>审计日志</span></button>
+          </div>
+        </div>
+      </nav>
+      <div class="sidebar-footer"><div class="avatar">AD</div><div class="account"><strong>Administrator</strong><span>超级管理员</span></div></div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="crumb" id="breadcrumb">平台管理 / <strong>代码仓库</strong></div>
+        <div class="top-actions">
+          <button class="icon-button" aria-label="通知" title="通知"><i data-lucide="bell"></i></button>
+          <button class="icon-button" aria-label="帮助" title="帮助"><i data-lucide="circle-help"></i></button>
+        </div>
+      </header>
+
+      <main>
+        <section class="view active" id="servers-view">
+          <div class="page-header"><h1>代码仓库</h1></div>
+          <div class="list-shell">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <label class="search"><i data-lucide="search"></i><input type="search" placeholder="搜索代码仓库名称" aria-label="搜索代码仓库名称"></label>
+                <span class="filter-label">状态</span>
+                <select aria-label="状态"><option>全部</option><option>就绪</option><option>未检测</option><option>异常</option></select>
+              </div>
+              <div class="toolbar-right">
+                <button class="icon-button" aria-label="刷新代码仓库列表" title="刷新代码仓库列表"><i data-lucide="refresh-cw"></i></button>
+                <button class="button primary" data-open-dialog><i data-lucide="plus"></i>新建代码仓库</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table aria-label="代码仓库列表">
+                <colgroup><col style="width:60px"><col style="width:22%"><col style="width:24%"><col style="width:16%"><col style="width:110px"><col style="width:160px"><col style="width:148px"></colgroup>
+                <thead><tr><th class="number">序号</th><th>代码仓库名称</th><th>API 地址</th><th>Namespace</th><th>状态</th><th>最近检测</th><th style="text-align:right">操作</th></tr></thead>
+                <tbody>
+                  <tr class="clickable-row" data-server-row="生产 GitLab" tabindex="0">
+                    <td class="number">1</td><td class="name-cell"><strong>生产 GitLab</strong><span>公司生产代码托管服务</span></td><td class="mono">https://gitlab.example.com/api/v4</td><td class="mono">omnimam</td><td><span class="status ready">就绪</span></td><td>2026-08-11 14:32</td>
+                    <td><div class="row-actions"><button class="icon-button" title="检测连接" aria-label="检测生产 GitLab 连接"><i data-lucide="plug-zap"></i></button><button class="icon-button" title="编辑服务" aria-label="编辑生产 GitLab"><i data-lucide="pencil"></i></button><button class="icon-button" title="删除服务" aria-label="删除生产 GitLab"><i data-lucide="trash-2"></i></button></div></td>
+                  </tr>
+                  <tr class="clickable-row" data-server-row="测试 GitLab" tabindex="0">
+                    <td class="number">2</td><td class="name-cell"><strong>测试 GitLab</strong><span>测试环境代码托管服务</span></td><td class="mono">https://gitlab-test.example.com/api/v4</td><td class="mono">sandbox</td><td><span class="status unknown">未检测</span></td><td>-</td>
+                    <td><div class="row-actions"><button class="icon-button" title="检测连接" aria-label="检测测试 GitLab 连接"><i data-lucide="plug-zap"></i></button><button class="icon-button" title="编辑服务" aria-label="编辑测试 GitLab"><i data-lucide="pencil"></i></button><button class="icon-button" title="删除服务" aria-label="删除测试 GitLab"><i data-lucide="trash-2"></i></button></div></td>
+                  </tr>
+                  <tr class="clickable-row" data-server-row="研发 GitLab" tabindex="0">
+                    <td class="number">3</td><td class="name-cell"><strong>研发 GitLab</strong><span>内部研发环境</span></td><td class="mono">https://dev-gitlab.example.com/api/v4</td><td class="mono">research</td><td><span class="status error">异常</span></td><td>2026-08-11 13:08</td>
+                    <td><div class="row-actions"><button class="icon-button" title="检测连接" aria-label="检测研发 GitLab 连接"><i data-lucide="plug-zap"></i></button><button class="icon-button" title="编辑服务" aria-label="编辑研发 GitLab"><i data-lucide="pencil"></i></button><button class="icon-button" title="删除服务" aria-label="删除研发 GitLab"><i data-lucide="trash-2"></i></button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination"><span>显示 1-3 项，共 3 项</span><div class="pager-controls"><span>每页 20 项</span><button class="icon-button" disabled aria-label="首页"><i data-lucide="chevrons-left"></i></button><button class="icon-button" disabled aria-label="上一页"><i data-lucide="chevron-left"></i></button><input class="page-input" value="1" aria-label="当前页"><span>/ 1</span><button class="icon-button" disabled aria-label="下一页"><i data-lucide="chevron-right"></i></button><button class="icon-button" disabled aria-label="末页"><i data-lucide="chevrons-right"></i></button></div></div>
+          </div>
+        </section>
+
+        <section class="view" id="projects-view">
+          <div class="page-header"><div class="page-title-row"><button class="icon-button" data-back-to-repositories aria-label="返回代码仓库列表" title="返回代码仓库列表"><i data-lucide="arrow-left"></i></button><h1 id="repository-detail-title">生产 GitLab</h1></div></div>
+          <div class="list-shell">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <label class="search"><i data-lucide="search"></i><input type="search" placeholder="搜索项目名称或路径" aria-label="搜索项目名称或路径"></label>
+              </div>
+              <div class="toolbar-right"><button class="icon-button" aria-label="刷新项目列表" title="刷新项目列表"><i data-lucide="refresh-cw"></i></button><button class="button primary"><i data-lucide="plus"></i>新建项目</button></div>
+            </div>
+            <div class="table-scroll">
+              <table aria-label="GitLab 项目列表">
+                <colgroup><col style="width:60px"><col style="width:24%"><col style="width:24%"><col style="width:18%"><col style="width:120px"><col style="width:160px"><col style="width:104px"></colgroup>
+                <thead><tr><th class="number">序号</th><th>项目名称</th><th>完整路径</th><th>代码仓库</th><th>默认分支</th><th>更新时间</th><th style="text-align:right">操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="number">1</td><td class="name-cell"><strong>media-worker</strong><span>媒体处理服务</span></td><td class="mono">omnimam/media-worker</td><td>生产 GitLab</td><td class="mono">main</td><td>2026-08-11 12:20</td><td><div class="row-actions"><button class="icon-button" title="打开 GitLab" aria-label="在 GitLab 打开 media-worker"><i data-lucide="external-link"></i></button><button class="icon-button" title="删除项目" aria-label="删除 media-worker"><i data-lucide="trash-2"></i></button></div></td></tr>
+                  <tr><td class="number">2</td><td class="name-cell"><strong>asset-indexer</strong><span>资产索引服务</span></td><td class="mono">omnimam/asset-indexer</td><td>生产 GitLab</td><td class="mono">main</td><td>2026-08-10 18:43</td><td><div class="row-actions"><button class="icon-button" title="打开 GitLab" aria-label="在 GitLab 打开 asset-indexer"><i data-lucide="external-link"></i></button><button class="icon-button" title="删除项目" aria-label="删除 asset-indexer"><i data-lucide="trash-2"></i></button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination"><span>显示 1-2 项，共 2 项</span><div class="pager-controls"><span>每页 20 项</span><button class="icon-button" disabled aria-label="首页"><i data-lucide="chevrons-left"></i></button><button class="icon-button" disabled aria-label="上一页"><i data-lucide="chevron-left"></i></button><input class="page-input" value="1" aria-label="当前页"><span>/ 1</span><button class="icon-button" disabled aria-label="下一页"><i data-lucide="chevron-right"></i></button><button class="icon-button" disabled aria-label="末页"><i data-lucide="chevrons-right"></i></button></div></div>
+          </div>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <div class="dialog-backdrop" id="create-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="dialog">
+      <div class="dialog-header"><h2 id="dialog-title">新建代码仓库</h2><button class="icon-button" data-close-dialog aria-label="关闭"><i data-lucide="x"></i></button></div>
+      <div class="dialog-body">
+        <section class="section">
+          <h3>基本信息</h3>
+          <div class="form-grid">
+            <div class="field"><label>代码仓库名称<span class="required" aria-hidden="true">*</span></label><input placeholder="例如：生产 GitLab"></div>
+            <div class="field"><label>Namespace Path<span class="required" aria-hidden="true">*</span></label><input placeholder="例如：omnimam"><small>新建项目固定归属此 Namespace。</small></div>
+            <div class="field full"><label>描述</label><input placeholder="可选"></div>
+          </div>
+        </section>
+        <section class="section">
+          <h3>连接配置</h3>
+          <div class="form-grid">
+            <div class="field full"><label>API 地址<span class="required" aria-hidden="true">*</span></label><input placeholder="https://gitlab.example.com/api/v4"></div>
+            <div class="field full"><label>External 地址<span class="required" aria-hidden="true">*</span></label><input placeholder="https://gitlab.example.com"></div>
+            <div class="field full"><label>Personal Access Token<span class="required" aria-hidden="true">*</span></label><input type="password" value="glpat-example-token"><small>凭据仅写入，保存后不再展示。</small></div>
+          </div>
+        </section>
+      </div>
+      <div class="dialog-footer"><button class="button" data-close-dialog>取消</button><button class="button primary">创建代码仓库</button></div>
+    </div>
+  </div>
+
+  <script>
+    const repositoryList = document.querySelector("#servers-view");
+    const repositoryDetail = document.querySelector("#projects-view");
+    const breadcrumb = document.querySelector("#breadcrumb");
+    const detailTitle = document.querySelector("#repository-detail-title");
+    function showRepositoryList() {
+      repositoryDetail.classList.remove("active");
+      repositoryList.classList.add("active");
+      breadcrumb.innerHTML = "平台管理 / <strong>代码仓库</strong>";
+    }
+    function showRepositoryDetail(name) {
+      repositoryList.classList.remove("active");
+      repositoryDetail.classList.add("active");
+      detailTitle.textContent = name;
+      breadcrumb.innerHTML = `平台管理 / 代码仓库 / <strong>${name}</strong>`;
+    }
+    document.querySelector("[data-repository-home]").addEventListener("click", showRepositoryList);
+    document.querySelector("[data-back-to-repositories]").addEventListener("click", showRepositoryList);
+    document.querySelectorAll("[data-server-row]").forEach((row) => {
+      row.addEventListener("click", () => showRepositoryDetail(row.dataset.serverRow));
+      row.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showRepositoryDetail(row.dataset.serverRow);
+        }
+      });
+    });
+    document.querySelectorAll(".row-actions button").forEach((button) => button.addEventListener("click", (event) => event.stopPropagation()));
+    const dialog = document.querySelector("#create-dialog");
+    document.querySelector("[data-open-dialog]").addEventListener("click", () => dialog.classList.add("open"));
+    document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => dialog.classList.remove("open")));
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.classList.remove("open"); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") dialog.classList.remove("open"); });
+    lucide.createIcons();
+  </script>
+</body>
+</html>

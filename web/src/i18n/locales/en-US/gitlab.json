@@ -1,0 +1,87 @@
+{
+  "nav": {
+    "repositories": "Code Repositories",
+    "repositoriesDesc": "Manage GitLab repository connections and projects"
+  },
+  "title": "Code Repositories",
+  "fields": {
+    "name": "Repository name",
+    "description": "Description",
+    "apiUrl": "API URL",
+    "externalUrl": "External URL",
+    "namespacePath": "Namespace Path",
+    "credential": "Personal Access Token",
+    "status": "Status",
+    "lastCheckedAt": "Last checked",
+    "projectName": "Project name",
+    "projectPath": "Project path",
+    "pathWithNamespace": "Full path",
+    "repository": "Repository",
+    "defaultBranch": "Default branch",
+    "updatedAt": "Updated"
+  },
+  "placeholders": {
+    "searchRepositories": "Search repository name",
+    "searchProjects": "Search project name or path",
+    "name": "Example: Production GitLab",
+    "namespacePath": "Example: omnimam",
+    "apiUrl": "https://gitlab.example.com/api/v4",
+    "externalUrl": "https://gitlab.example.com",
+    "credentialOptional": "Leave blank to keep the current credential",
+    "projectName": "Example: media-worker",
+    "projectPath": "Example: media-worker"
+  },
+  "status": {
+    "all": "All",
+    "UNKNOWN": "Not tested",
+    "READY": "Ready",
+    "ERROR": "Error"
+  },
+  "actions": {
+    "refreshRepositories": "Refresh repository list",
+    "refreshProjects": "Refresh project list",
+    "createRepository": "New repository",
+    "editRepository": "Edit repository",
+    "testConnection": "Test connection",
+    "deleteRepository": "Delete repository",
+    "createProject": "New project",
+    "openProject": "Open project in GitLab",
+    "deleteProject": "Delete project",
+    "back": "Back to repositories",
+    "save": "Save"
+  },
+  "sections": {
+    "basic": "Basic information",
+    "connection": "Connection"
+  },
+  "hints": {
+    "namespace": "New projects always use this namespace.",
+    "credentialCreate": "The credential is write-only and is not displayed after saving.",
+    "credentialEdit": "Credentials are never returned. Leave this blank to keep the current credential.",
+    "projectRequiresReady": "Projects can only be created in a ready repository."
+  },
+  "empty": {
+    "repositories": "No code repositories",
+    "projects": "No projects in this repository"
+  },
+  "confirm": {
+    "deleteRepositoryTitle": "Delete repository",
+    "deleteRepositoryDescription": "Delete repository “{{name}}”? The server rejects deletion while projects are associated.",
+    "deleteProjectTitle": "Delete project",
+    "deleteProjectDescription": "Delete project “{{name}}”? The remote GitLab project is deleted first."
+  },
+  "toast": {
+    "repositoryCreated": "Repository created",
+    "repositoryUpdated": "Repository updated",
+    "repositoryDeleted": "Repository deleted",
+    "connectionReady": "Connection test succeeded",
+    "connectionError": "Connection test completed with an error status",
+    "projectCreated": "Project created",
+    "projectDeleted": "Project deleted"
+  },
+  "validation": {
+    "required": "This field is required",
+    "url": "Enter a valid HTTP(S) URL",
+    "projectPath": "Use letters, numbers, underscores, dots, and hyphens only"
+  }
+}

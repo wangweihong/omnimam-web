@@ -332,6 +332,7 @@
       "authConfig": "Auth Configuration",
       "audit": "Audit Logs",
       "infrastructure": "Infrastructure",
+      "codeRepositories": "Code Repositories",
       "services": "Services & Components",
       "storage": "Storage Management",
       "maintenance": "System Maintenance"
@@ -341,6 +342,7 @@
       "authConfigDesc": "Maintain system authentication policy.",
       "auditDesc": "Query redacted administrative audit records across domains.",
       "infrastructureDesc": "Review runtimes, nodes, and runtime profiles.",
+      "codeRepositoriesDesc": "Manage GitLab repository connections and projects.",
       "servicesDesc": "Future scope: OmniMAM service instances, versions, health, and logs.",
       "storageDesc": "Future scope: Blob Storage Backends and capacity policies.",
       "maintenanceDesc": "Future scope: migrations, backup/restore, upgrades, and diagnostics."

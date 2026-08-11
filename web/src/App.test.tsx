@@ -3,11 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getMe } = vi.hoisted(() => ({ getMe: vi.fn() }));
+const { getMe, listGitLabRepositories } = vi.hoisted(() => ({ getMe: vi.fn(), listGitLabRepositories: vi.fn() }));
 
 vi.mock("@omnimam/shared", async () => {
   const actual = await vi.importActual<typeof import("@omnimam/shared")>("@omnimam/shared");
   return { ...actual, getMe };
+});
+
+vi.mock("./shared/api/generated/gitlab-client", async () => {
+  const actual = await vi.importActual<typeof import("./shared/api/generated/gitlab-client")>("./shared/api/generated/gitlab-client");
+  return { ...actual, list_gitlab_servers: listGitLabRepositories };
 });
 
 import { App } from "./App";
@@ -92,6 +97,7 @@ describe("AuthenticatedApp primary navigation", () => {
       permissions: ["agent.read", "appstudio.application.read", "infra.runtime.read", "platform.overview.read"],
       feature_flags: {},
     });
+    listGitLabRepositories.mockReset().mockResolvedValue({ total: 0, items: [] });
     window.sessionStorage.setItem("omnimam-auth-session", JSON.stringify({
       accessToken: "access-token",
       refreshToken: "refresh-token",
@@ -149,6 +155,7 @@ describe("AuthenticatedApp primary navigation", () => {
 
   it.each([
     "/platform/overview",
+    "/platform/code-repositories",
     "/platform/auth-config",
     "/platform/audit-logs",
   ])("redirects an unauthorized platform route %s to the dashboard", async (path) => {
@@ -162,6 +169,24 @@ describe("AuthenticatedApp primary navigation", () => {
     renderApp(path);
 
     expect(await screen.findByRole("heading", { level: 1, name: "从素材出发，组织你的全部创作能力。" })).toBeInTheDocument();
+  });
+
+  it("shows one code repository entry for GitLab administrators", async () => {
+    getMe.mockResolvedValue({
+      user: { id: "user-1", name: "代码仓库管理员" },
+      roles: ["ADMIN"],
+      permissions: ["gitlab.server.read", "gitlab.server.manage", "gitlab.project.read", "gitlab.project.manage"],
+      feature_flags: {},
+    });
+
+    renderApp("/platform/code-repositories");
+
+    const navigation = await screen.findByRole("navigation", { name: "主导航" });
+    expect(within(navigation).getByText("领域导航")).toBeInTheDocument();
+    const links = within(navigation).getAllByRole("link", { name: /代码仓库/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/platform/code-repositories");
+    expect(within(navigation).queryByRole("link", { name: /^项目$/ })).not.toBeInTheDocument();
   });
 
   it.each([

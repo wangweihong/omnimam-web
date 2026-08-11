@@ -1,0 +1,87 @@
+{
+  "nav": {
+    "repositories": "代码仓库",
+    "repositoriesDesc": "管理 GitLab 代码仓库连接和项目"
+  },
+  "title": "代码仓库",
+  "fields": {
+    "name": "代码仓库名称",
+    "description": "描述",
+    "apiUrl": "API 地址",
+    "externalUrl": "External 地址",
+    "namespacePath": "Namespace Path",
+    "credential": "Personal Access Token",
+    "status": "状态",
+    "lastCheckedAt": "最近检测",
+    "projectName": "项目名称",
+    "projectPath": "项目路径",
+    "pathWithNamespace": "完整路径",
+    "repository": "代码仓库",
+    "defaultBranch": "默认分支",
+    "updatedAt": "更新时间"
+  },
+  "placeholders": {
+    "searchRepositories": "搜索代码仓库名称",
+    "searchProjects": "搜索项目名称或路径",
+    "name": "例如：生产 GitLab",
+    "namespacePath": "例如：omnimam",
+    "apiUrl": "https://gitlab.example.com/api/v4",
+    "externalUrl": "https://gitlab.example.com",
+    "credentialOptional": "留空则保留现有凭据",
+    "projectName": "例如：media-worker",
+    "projectPath": "例如：media-worker"
+  },
+  "status": {
+    "all": "全部",
+    "UNKNOWN": "未检测",
+    "READY": "就绪",
+    "ERROR": "异常"
+  },
+  "actions": {
+    "refreshRepositories": "刷新代码仓库列表",
+    "refreshProjects": "刷新项目列表",
+    "createRepository": "新建代码仓库",
+    "editRepository": "编辑代码仓库",
+    "testConnection": "检测连接",
+    "deleteRepository": "删除代码仓库",
+    "createProject": "新建项目",
+    "openProject": "在 GitLab 中打开项目",
+    "deleteProject": "删除项目",
+    "back": "返回代码仓库列表",
+    "save": "保存"
+  },
+  "sections": {
+    "basic": "基本信息",
+    "connection": "连接配置"
+  },
+  "hints": {
+    "namespace": "新建项目固定归属此 Namespace。",
+    "credentialCreate": "凭据仅写入，保存后不再展示。",
+    "credentialEdit": "凭据不会回显；留空表示保留现有凭据。",
+    "projectRequiresReady": "只有状态为就绪的代码仓库可以新建项目。"
+  },
+  "empty": {
+    "repositories": "暂无代码仓库",
+    "projects": "该代码仓库暂无项目"
+  },
+  "confirm": {
+    "deleteRepositoryTitle": "删除代码仓库",
+    "deleteRepositoryDescription": "确认删除代码仓库“{{name}}”？有关联项目时服务端会拒绝删除。",
+    "deleteProjectTitle": "删除项目",
+    "deleteProjectDescription": "确认删除项目“{{name}}”？该操作会先删除远端 GitLab 项目。"
+  },
+  "toast": {
+    "repositoryCreated": "代码仓库已创建",
+    "repositoryUpdated": "代码仓库已更新",
+    "repositoryDeleted": "代码仓库已删除",
+    "connectionReady": "连接检测成功",
+    "connectionError": "连接检测完成，当前状态异常",
+    "projectCreated": "项目已创建",
+    "projectDeleted": "项目已删除"
+  },
+  "validation": {
+    "required": "此项为必填项",
+    "url": "请输入有效的 HTTP(S) 地址",
+    "projectPath": "仅允许字母、数字、下划线、点和连字符"
+  }
+}

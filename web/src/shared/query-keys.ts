@@ -76,6 +76,12 @@ export const queryKeys = {
     nodes: (params: unknown) => ["infrastructure", "nodes", params] as const,
     profiles: ["infrastructure", "runtime-profiles"] as const
   },
+  gitlab: {
+    root: ["gitlab"] as const,
+    repositories: (params: unknown) => ["gitlab", "repositories", params] as const,
+    repository: (id: string) => ["gitlab", "repositories", id] as const,
+    projects: (id: string, params: unknown) => ["gitlab", "repositories", id, "projects", params] as const
+  },
   agents: {
     root: ["agents"] as const,
     profiles: ["agents", "profiles"] as const,

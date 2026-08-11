@@ -1,0 +1,98 @@
+@layer components {
+  .root {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .header {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+
+  .header h1 {
+    margin: 0;
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: 0;
+  }
+
+  .titleRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mono {
+    font-family: var(--font-code);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .dialogForm {
+    display: grid;
+    gap: 16px;
+  }
+
+  .formSection {
+    display: grid;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+
+  .formSection h2 {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+
+  .formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .field {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .field small {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .field p,
+  .formError {
+    margin: 0;
+    color: var(--destructive);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .fullField {
+    grid-column: 1 / -1;
+  }
+
+  .required {
+    margin-left: 2px;
+    color: #ff3838;
+  }
+
+  @media (max-width: 640px) {
+    .formGrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fullField {
+      grid-column: auto;
+    }
+  }
+}

@@ -21,6 +21,8 @@ import zhIdentity from "./locales/zh-CN/identity.json";
 import enIdentity from "./locales/en-US/identity.json";
 import zhPlatformManagement from "./locales/zh-CN/platform-management.json";
 import enPlatformManagement from "./locales/en-US/platform-management.json";
+import zhGitLab from "./locales/zh-CN/gitlab.json";
+import enGitLab from "./locales/en-US/gitlab.json";
 import zhAgent from "./locales/zh-CN/agent.json";
 import enAgent from "./locales/en-US/agent.json";
 import zhAppStudio from "./locales/zh-CN/appstudio.json";
@@ -34,8 +36,8 @@ export const languageStorageKey = "omnimam-language";
 const legacyLanguageStorageKey = "omnimam-ui-language";
 
 const resources = {
-  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "user-model": zhUserModel, "notification-center": zhNotificationCenter, identity: zhIdentity, "platform-management": zhPlatformManagement, agent: zhAgent, appstudio: zhAppStudio, infrastructure: zhInfrastructure },
-  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "user-model": enUserModel, "notification-center": enNotificationCenter, identity: enIdentity, "platform-management": enPlatformManagement, agent: enAgent, appstudio: enAppStudio, infrastructure: enInfrastructure }
+  "zh-CN": { common: zhCommon, canvas: zhCanvas, "application-platform": zhApplicationPlatform, "task-center": zhTaskCenter, "asset-library": zhAssetLibrary, "ai-chat": zhAIChat, "user-model": zhUserModel, "notification-center": zhNotificationCenter, identity: zhIdentity, "platform-management": zhPlatformManagement, gitlab: zhGitLab, agent: zhAgent, appstudio: zhAppStudio, infrastructure: zhInfrastructure },
+  "en-US": { common: enCommon, canvas: enCanvas, "application-platform": enApplicationPlatform, "task-center": enTaskCenter, "asset-library": enAssetLibrary, "ai-chat": enAIChat, "user-model": enUserModel, "notification-center": enNotificationCenter, identity: enIdentity, "platform-management": enPlatformManagement, gitlab: enGitLab, agent: enAgent, appstudio: enAppStudio, infrastructure: enInfrastructure }
 } as const;
 
 export function resolveBrowserLocale(language?: string | null): SupportedLocale {
@@ -71,7 +73,7 @@ export const i18nReady = i18n
     fallbackLng: "zh-CN",
     supportedLngs: ["zh-CN", "en-US"],
     defaultNS: "common",
-    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "user-model", "notification-center", "identity", "platform-management", "agent", "appstudio", "infrastructure"],
+    ns: ["common", "canvas", "application-platform", "task-center", "asset-library", "ai-chat", "user-model", "notification-center", "identity", "platform-management", "gitlab", "agent", "appstudio", "infrastructure"],
     initAsync: false,
     interpolation: { escapeValue: false },
     detection: { order: ["navigator"], caches: [] }

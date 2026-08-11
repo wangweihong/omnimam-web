@@ -11,7 +11,7 @@ import { translate } from "./i18n";
 import { useLanguage } from "./i18n/LanguageProvider";
 import { PageHeader } from "./components/PageHeader";
 import { WorkspaceHeaderProvider, useWorkspaceHeaderState, type WorkspaceHeaderConfig, type WorkspaceLayoutMode } from "./components/WorkspaceHeaderContext";
-import { AgentDetailPage, AgentOverview, AgentSessionPage, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorBoundary, IconButton, InfrastructureOverview, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type InfrastructurePermissions, type SidebarDomain, type StudioDomainPermissions } from "./components/ui";
+import { AgentDetailPage, AgentOverview, AgentSessionPage, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, ErrorBoundary, GitLabRepositoryPage, IconButton, InfrastructureOverview, Modal, NavigationItem, NavigationItemDescription, NavigationItemIcon, NavigationItemLabel, NavigationItemTail, NavigationItemTitle, NotificationCenterBell, NotificationCenterPage, NotificationCenterProvider, SearchInput, SidebarDomainNavigation, Tooltip, TooltipContent, TooltipTrigger, type GitLabPermissions, type InfrastructurePermissions, type SidebarDomain, type StudioDomainPermissions } from "./components/ui";
 import { useToast } from "./components/ToastViewport";
 import { Dashboard, type DashboardModule } from "./pages/Dashboard";
 import { ArtifactsPage, AssetDetailPage, Assets, RecycleBinPage, type AssetPermissions } from "./pages/Assets";
@@ -173,11 +173,12 @@ const navItems: NavEntry[] = [
     labelKey: "platform-management.nav.platform",
     descriptionKey: "platform-management.nav.platformDesc",
     icon: Settings2,
-    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read", "infra.runtime.read", "infra.node.read", "infra.profile.read"],
+    permission: ["platform.overview.read", "platform.auth_config.read", "platform.auth_config.manage", "platform.audit.read", "infra.runtime.read", "infra.node.read", "infra.profile.read", "gitlab.server.read", "gitlab.server.manage", "gitlab.project.read", "gitlab.project.manage"],
     basePath: "/platform",
     children: [
       { type: "item", path: "/platform/overview", labelKey: "platform-management.nav.overview", descriptionKey: "platform-management.pages.overviewDesc", icon: LayoutDashboard, permission: "platform.overview.read" },
       { type: "item", path: "/platform/infrastructure", labelKey: "nav.infrastructure", descriptionKey: "navDescriptions.infrastructure", icon: Server, permission: ["infra.runtime.read", "infra.node.read", "infra.profile.read"] },
+      { type: "item", path: "/platform/code-repositories", labelKey: "platform-management.nav.codeRepositories", descriptionKey: "platform-management.pages.codeRepositoriesDesc", icon: GitBranch, permission: "gitlab.server.read" },
       { type: "item", path: "/platform/auth-config", labelKey: "platform-management.nav.authConfig", descriptionKey: "platform-management.pages.authConfigDesc", icon: ShieldCheck, permission: ["platform.auth_config.read", "platform.auth_config.manage"] },
       { type: "item", path: "/platform/audit-logs", labelKey: "platform-management.nav.audit", descriptionKey: "platform-management.pages.auditDesc", icon: FileSearch, permission: "platform.audit.read" }
     ]
@@ -681,6 +682,8 @@ function AuthenticatedApp() {
             <Route path="/identity/*" element={<IdentityRoute me={me} permissions={identityPermissions(me)} />} />
             <Route path="/platform/overview" element={hasPermission(me, "platform.overview.read") ? <PlatformOverviewPage /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/infrastructure" element={hasNavPermission(me, ["infra.runtime.read", "infra.node.read", "infra.profile.read"]) ? <InfrastructureOverview permissions={infrastructurePermissions} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/platform/code-repositories" element={hasPermission(me, "gitlab.server.read") ? <GitLabRepositoryPage permissions={gitlabPermissions(me)} /> : <Navigate to="/dashboard" replace />} />
+            <Route path="/platform/code-repositories/:repositoryId" element={hasPermission(me, "gitlab.server.read") && hasPermission(me, "gitlab.project.read") ? <GitLabRepositoryPage permissions={gitlabPermissions(me)} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/auth-config" element={hasNavPermission(me, ["platform.auth_config.read", "platform.auth_config.manage"]) ? <PlatformAuthConfigPage canManage={hasPermission(me, "platform.auth_config.manage")} /> : <Navigate to="/dashboard" replace />} />
             <Route path="/platform/audit-logs" element={hasPermission(me, "platform.audit.read") ? <PlatformAuditLogsPage /> : <Navigate to="/dashboard" replace />} />
             <Route path="/studio" element={<Navigate to={studioLandingPath(studioPermissions)} replace />} />
@@ -793,6 +796,15 @@ function identityPermissions(me: MeResponse | null): IdentityPermissions {
     canManageServiceAccounts: hasPermission(me, "identity.service_account.manage"),
     canReviewRegistrations: hasPermission(me, "identity.registration.review"),
     canManageSessions: hasPermission(me, "identity.auth.session")
+  };
+}
+
+function gitlabPermissions(me: MeResponse | null): GitLabPermissions {
+  return {
+    canReadRepositories: hasPermission(me, "gitlab.server.read"),
+    canManageRepositories: hasPermission(me, "gitlab.server.manage"),
+    canReadProjects: hasPermission(me, "gitlab.project.read"),
+    canManageProjects: hasPermission(me, "gitlab.project.manage")
   };
 }
 
@@ -959,6 +971,7 @@ function getRouteWorkspaceMeta(pathname: string): RouteWorkspaceMeta {
   }
   if (pathname === "/platform/overview") return { title: path("platform-management.nav.platform", "platform-management.nav.overview"), layoutMode: "management" };
   if (pathname === "/platform/infrastructure") return { title: path("platform-management.nav.platform", "nav.infrastructure"), layoutMode: "management" };
+  if (pathname === "/platform/code-repositories" || pathname.startsWith("/platform/code-repositories/")) return { title: path("platform-management.nav.platform", "platform-management.nav.codeRepositories"), layoutMode: "management" };
   if (pathname === "/platform/auth-config") return { title: path("platform-management.nav.platform", "platform-management.nav.authConfig"), layoutMode: "management" };
   if (pathname === "/platform/audit-logs") return { title: path("platform-management.nav.platform", "platform-management.nav.audit"), layoutMode: "management" };
   if (pathname.startsWith("/platform/")) {

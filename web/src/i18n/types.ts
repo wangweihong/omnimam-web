@@ -13,6 +13,7 @@ export type TranslationNamespace =
   | "notification-center"
   | "identity"
   | "platform-management"
+  | "gitlab"
   | "agent"
   | "appstudio"
   | "infrastructure";
