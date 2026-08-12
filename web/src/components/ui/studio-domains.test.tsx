@@ -141,6 +141,11 @@ const createdApplication = {
   description: "新应用。应用描述",
 } satisfies StudioApplication;
 
+const createdReservation = {
+  ...createdApplication,
+  status: "CREATING",
+} satisfies StudioApplication;
+
 const codingModel = {
   id: "model-coding-1",
   owner_user_id: "user-1",
@@ -298,7 +303,7 @@ beforeEach(() => {
   agentApi.listProfiles.mockReset().mockResolvedValue({ total: 1, items: [profile] });
   agentApi.createAgent.mockReset().mockResolvedValue(createdAgent);
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
-  appStudioApi.createApplication.mockReset().mockResolvedValue({ application: createdApplication, coding_agent: studioAgent, initial_invocation: studioInvocation });
+  appStudioApi.createApplication.mockReset().mockResolvedValue({ application: createdReservation, dag_task_group_id: "dag-appstudio-init-1" });
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
   appStudioApi.getSourceState.mockReset().mockResolvedValue(sourceState);
   appStudioApi.listSourceFiles.mockReset().mockResolvedValue({ total: 3, items: [
@@ -405,6 +410,8 @@ describe("Studio domain pages", () => {
       name: "新应用",
       description: "新应用。应用描述",
       initial_requirement: "新应用。应用描述",
+      application_type: "STATIC_WEB",
+      backend_required: false,
       coding_model_selection: { source_type: "USER_PROVIDER_MODEL", source_ref: codingModel.id },
       idempotency_key: expect.any(String),
     }));
@@ -438,8 +445,19 @@ describe("Studio domain pages", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "开发一个 AI 图片对比工具" }));
     expect(screen.getByPlaceholderText(/描述你想创建的应用/)).toHaveValue("开发一个 AI 图片对比工具");
-    expect(screen.queryByRole("heading", { level: 2, name: "最新项目" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "全部项目" })).toHaveAttribute("href", "/studio/appstudio/projects");
+    expect(screen.getByRole("heading", { level: 2, name: "最新项目" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /AI 图片对比工具/ })).toHaveAttribute("href", `/studio/appstudio/${application.id}`);
+    expect(screen.getByRole("link", { name: "查看全部" })).toHaveAttribute("href", "/studio/appstudio/projects");
+  });
+
+  it("keeps CREATING applications out of the workbench until initialization completes", async () => {
+    appStudioApi.getApplication.mockResolvedValue(createdReservation);
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${createdReservation.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByRole("heading", { level: 1, name: createdReservation.name })).toBeInTheDocument();
+    expect(screen.getByText(/应用初始化正在后台进行/)).toBeInTheDocument();
+    expect(appStudioApi.getSourceState).not.toHaveBeenCalled();
+    expect(appStudioApi.getAgentStatus).not.toHaveBeenCalled();
   });
 
   it("renders AppStudio project table fields and current-page status statistics", async () => {

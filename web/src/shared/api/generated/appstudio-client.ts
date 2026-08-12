@@ -45,8 +45,21 @@ export interface StudioApplicationCreateRequest {
 
 export interface StudioApplicationCreateResponse {
   application: StudioApplication;
-  coding_agent: StudioAgentStatus;
-  initial_invocation: StudioAgentInvocation;
+  dag_task_group_id: string;
+}
+
+export interface GitLabWebhookPayload {
+  project: { id: number; };
+  ref?: string | null;
+  checkout_sha?: string | null;
+  object_attributes?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+export interface GitLabWebhookAccepted {
+  accepted: true;
+  duplicate: boolean;
+  dag_task_group_id?: string | null;
 }
 
 export interface StudioCodingModelSelection {
@@ -337,6 +350,8 @@ export interface StudioSourceSnapshot {
   id: string;
   studio_application_id: string;
   source_revision: number;
+  commit_sha?: string;
+  git_ref?: string;
   status: "PENDING" | "READY" | "FAILED";
   content_digest: string | null;
   manifest_digest: string | null;
@@ -365,6 +380,9 @@ export interface StudioBuild {
   studio_application_id: string;
   source_snapshot_id: string;
   atomic_task_id?: string | null;
+  pipeline_id?: number | null;
+  pipeline_url?: string | null;
+  commit_sha?: string;
   artifact_id?: string | null;
   artifact_digest?: string | null;
   status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELED";
@@ -549,6 +567,12 @@ export interface ErrorResponse {
   message: string;
   retryable?: boolean;
   data?: Record<string, unknown>;
+}
+
+export interface ReceiveAppstudioGitlabWebhookParams {
+  "X-Gitlab-Token": string;
+  "X-Gitlab-Event": "Push Hook" | "Pipeline Hook";
+  "X-Gitlab-Event-UUID"?: string;
 }
 
 export interface ListStudioApplicationsParams {
@@ -769,6 +793,10 @@ export interface GetStudioRuntimeLogsParams {
   studio_runtime_instance_id: string;
   page_num?: number;
   page_size?: number;
+}
+
+export async function receive_appstudio_gitlab_webhook(params: ReceiveAppstudioGitlabWebhookParams, body: GitLabWebhookPayload, options: RequestOptions = {}): Promise<GitLabWebhookAccepted> {
+  return apiClient.post<GitLabWebhookAccepted>("/appstudio/webhook", body, { ...options, headers: mergeHeaders(options.headers, pickHeaders(params, ["X-Gitlab-Token","X-Gitlab-Event","X-Gitlab-Event-UUID"])) });
 }
 
 export async function list_studio_applications(params: ListStudioApplicationsParams = {}, options: RequestOptions = {}): Promise<StudioApplicationListResponse> {

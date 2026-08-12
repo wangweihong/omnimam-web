@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   ArrowUp,
+  ArrowUpRight,
   Archive,
   Braces,
   CirclePlay,
@@ -17,7 +18,6 @@ import {
   Rocket,
   Server,
   Send,
-  Sparkles,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -113,7 +113,11 @@ type ConfirmTarget =
 
 const codingModelSchema = z.string().trim().min(1, translate("validation.model", {}, "appstudio"));
 const codingModelPreferenceKey = "omnimam-appstudio-coding-model";
-const quickCreateSchema = z.object({ requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")), coding_model_id: codingModelSchema });
+const quickCreateSchema = z.object({
+  requirement: z.string().trim().min(1, translate("validation.requirement", {}, "appstudio")),
+  application_type: z.enum(["STATIC_WEB", "WEB_WITH_LIGHT_BACKEND"]),
+  coding_model_id: codingModelSchema,
+});
 const appCreateSchema = z.object({
   name: z.string().trim().min(1, translate("validation.name", {}, "appstudio")),
   description: z.string().trim(),
@@ -149,22 +153,29 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
   const toast = useToast();
   const queryClient = useQueryClient();
   const [suggestionOffset, setSuggestionOffset] = useState(0);
-  const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "", coding_model_id: "" } });
+  const quickForm = useForm<z.infer<typeof quickCreateSchema>>({ resolver: zodResolver(quickCreateSchema), defaultValues: { requirement: "", application_type: "STATIC_WEB", coding_model_id: "" } });
   const codingModelQuery = useQuery({
     queryKey: queryKeys.appStudio.codingModels,
     enabled: permissions.canManageStudioApplications,
     queryFn: () => listModelOptions({ usage: "agent.coding", sort_field: "display_name", sort_order: "asc" }),
   });
+  const recentApplicationsQuery = useQuery({
+    queryKey: queryKeys.appStudio.applications({ page_num: 0, page_size: 4 }),
+    enabled: permissions.canReadStudioApplications,
+    queryFn: async () => unwrapAppStudio(await list_studio_applications({ page_num: 0, page_size: 4 })),
+  });
   const codingModels = codingModelQuery.data?.items ?? [];
   const suggestionKeys = ["imageTool", "contentDashboard", "reviewWorkspace", "eventWebsite", "dataViewer", "portfolio"];
   const visibleSuggestionKeys = Array.from({ length: 4 }, (_, index) => suggestionKeys[(suggestionOffset + index) % suggestionKeys.length]);
   const quickCreate = useMutation({
-    mutationFn: async ({ requirement, coding_model_id }: z.infer<typeof quickCreateSchema>) => {
+    mutationFn: async ({ requirement, application_type, coding_model_id }: z.infer<typeof quickCreateSchema>) => {
       const description = requirement.trim();
       return unwrapAppStudio(await create_studio_application({
         name: deriveApplicationName(description),
         description,
         initial_requirement: description,
+        application_type,
+        backend_required: application_type === "WEB_WITH_LIGHT_BACKEND",
         coding_model_selection: { source_type: "USER_PROVIDER_MODEL", source_ref: coding_model_id },
         idempotency_key: createIdempotencyKey(),
       }));
@@ -183,36 +194,42 @@ export function AppStudioOverview({ permissions }: { permissions: StudioDomainPe
       <AppStudioLocalToolbar context={translate("quickCreate.context", {}, "appstudio")} />
       <div className={styles.quickCreateView}>
         <div className={styles.quickCreateHero}>
-        <div className={styles.quickCreateHeading}>
-          <span><Sparkles />AppStudio</span>
-          <h1>{translate("quickCreate.title", {}, "appstudio")}</h1>
-        </div>
-        {permissions.canManageStudioApplications ? <>
-          <form className={styles.quickCreateForm} aria-label={translate("quickCreate.formLabel", {}, "appstudio")} onSubmit={quickForm.handleSubmit((values) => quickCreate.mutate(values))}>
-            <Textarea
-              className={styles.quickCreateInput}
-              rows={4}
-              placeholder={translate("quickCreate.placeholder", {}, "appstudio")}
-              aria-invalid={Boolean(quickForm.formState.errors.requirement)}
-              {...quickForm.register("requirement")}
-            />
-            <div className={styles.quickCreateControls}>
-              <Controller control={quickForm.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading || quickCreate.isPending} canvasTone />} />
-              <Button className={styles.quickCreateSubmit} size="icon-lg" type="submit" aria-label={translate("quickCreate.submit", {}, "appstudio")} title={translate("quickCreate.submit", {}, "appstudio")} disabled={quickCreate.isPending || codingModelQuery.isLoading || !codingModels.length}>
-                {quickCreate.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-              </Button>
+          <div className={styles.quickCreateHeading}>
+            <h1>{translate("quickCreate.title", {}, "appstudio")}</h1>
+          </div>
+          {permissions.canManageStudioApplications ? <>
+            <form className={styles.quickCreateForm} aria-label={translate("quickCreate.formLabel", {}, "appstudio")} onSubmit={quickForm.handleSubmit((values) => quickCreate.mutate(values))}>
+              <Textarea
+                className={styles.quickCreateInput}
+                rows={4}
+                placeholder={translate("quickCreate.placeholder", {}, "appstudio")}
+                aria-invalid={Boolean(quickForm.formState.errors.requirement)}
+                {...quickForm.register("requirement")}
+              />
+              <div className={styles.quickCreateControls}>
+                <Controller control={quickForm.control} name="application_type" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={quickCreate.isPending}><SelectTrigger className={styles.applicationTypeTrigger} variant="toolbar" aria-label={translate("fields.applicationType", {}, "appstudio")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="STATIC_WEB">{translate("applicationTypes.staticWeb", {}, "appstudio")}</SelectItem><SelectItem value="WEB_WITH_LIGHT_BACKEND">{translate("applicationTypes.lightBackend", {}, "appstudio")}</SelectItem></SelectContent></Select>} />
+                <span className={styles.quickCreateControlSpacer} />
+                <Controller control={quickForm.control} name="coding_model_id" render={({ field }) => <CodingModelSelect models={codingModels} value={field.value} onValueChange={field.onChange} disabled={codingModelQuery.isLoading || quickCreate.isPending} canvasTone />} />
+                <Button className={styles.quickCreateSubmit} size="icon-lg" type="submit" aria-label={translate("quickCreate.submit", {}, "appstudio")} title={translate("quickCreate.submit", {}, "appstudio")} disabled={quickCreate.isPending || codingModelQuery.isLoading || !codingModels.length}>
+                  {quickCreate.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
+                </Button>
+              </div>
+              {quickForm.formState.errors.requirement ? <span className={styles.quickCreateError}>{quickForm.formState.errors.requirement.message}</span> : null}
+              {quickForm.formState.errors.coding_model_id ? <span className={styles.quickCreateError}>{quickForm.formState.errors.coding_model_id.message}</span> : null}
+            </form>
+            {quickCreate.isPending ? <div className={styles.quickCreatePending} role="status"><LoaderCircle className="animate-spin" />{translate("quickCreate.pending", {}, "appstudio")}</div> : null}
+            <div className={styles.suggestionBar}>
+              <span>{translate("quickCreate.suggestionHint", {}, "appstudio")}</span>
+              <Button className={styles.canvasGhostButton} variant="ghost" size="sm" type="button" onClick={() => setSuggestionOffset((offset) => (offset + 4) % suggestionKeys.length)}><RefreshCw />{translate("quickCreate.refreshSuggestions", {}, "appstudio")}</Button>
             </div>
-            {quickForm.formState.errors.requirement ? <span className={styles.quickCreateError}>{quickForm.formState.errors.requirement.message}</span> : null}
-            {quickForm.formState.errors.coding_model_id ? <span className={styles.quickCreateError}>{quickForm.formState.errors.coding_model_id.message}</span> : null}
-          </form>
-          {quickCreate.isPending ? <div className={styles.quickCreatePending} role="status"><LoaderCircle className="animate-spin" />{translate("quickCreate.pending", {}, "appstudio")}</div> : null}
-          <div className={styles.suggestionBar}>
             <div className={styles.suggestionActions}>
               {visibleSuggestionKeys.map((key) => <Button key={key} variant="outline" size="sm" type="button" onClick={() => quickForm.setValue("requirement", translate(`quickCreate.suggestions.${key}`, {}, "appstudio"), { shouldValidate: true })}>{translate(`quickCreate.suggestions.${key}`, {}, "appstudio")}</Button>)}
             </div>
-            <Button className={styles.canvasGhostButton} variant="ghost" size="sm" type="button" onClick={() => setSuggestionOffset((offset) => (offset + 4) % suggestionKeys.length)}><RefreshCw />{translate("quickCreate.refreshSuggestions", {}, "appstudio")}</Button>
-          </div>
-        </> : null}
+          </> : null}
+          <section className={styles.recentApplications} aria-label={translate("sections.recent", {}, "appstudio")}>
+            <header className={styles.sectionHeading}><h2>{translate("sections.recent", {}, "appstudio")}</h2><Button className={styles.canvasGhostButton} asChild variant="ghost" size="sm"><Link to="/studio/appstudio/projects">{translate("quickCreate.showAll", {}, "appstudio")}<ArrowUpRight /></Link></Button></header>
+            {recentApplicationsQuery.isLoading ? <div className={styles.recentApplicationsState}><LoaderCircle className="animate-spin" />{translate("loading", {}, "appstudio")}</div> : recentApplicationsQuery.error ? <ListErrorState message={getLocalizedErrorMessage(recentApplicationsQuery.error)} onRetry={() => void recentApplicationsQuery.refetch()} /> : recentApplicationsQuery.data?.items.length ? <div className={styles.recentApplicationGrid}>{recentApplicationsQuery.data.items.map((application) => <Link className={styles.recentApplicationCard} key={application.id} to={`/studio/appstudio/${encodeURIComponent(application.id)}`}><span className={styles.recentApplicationPreview}><Braces /><StatusBadge value={application.status} /></span><strong>{application.name}</strong><small>{translate("fields.updatedAt", {}, "appstudio")} {formatDateTime(application.updated_at)}</small></Link>)}</div> : <ListEmptyState title={translate("empty", {}, "appstudio")} />}
+          </section>
         </div>
       </div>
     </section>
@@ -324,72 +341,74 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     queryKey: queryKeys.appStudio.application(studioApplicationId),
     enabled: Boolean(studioApplicationId),
     queryFn: async () => unwrapAppStudio(await get_studio_application({ studio_application_id: studioApplicationId })),
+    refetchInterval: (query) => query.state.data?.status === "CREATING" ? 2_000 : false,
   });
+  const application = applicationQuery.data;
+  const applicationInitialized = Boolean(application && application.status !== "CREATING" && application.status !== "ERROR");
   const sourceStateQuery = useQuery({
     queryKey: queryKeys.appStudio.source(studioApplicationId),
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioSource,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioSource,
     queryFn: async () => unwrapAppStudio(await get_studio_source_state({ studio_application_id: studioApplicationId })),
   });
   const studioAgentQuery = useQuery({
     queryKey: queryKeys.appStudio.agent(studioApplicationId),
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await get_studio_agent_status({ studio_application_id: studioApplicationId })),
   });
   const studioRuntimeQuery = useQuery({
     queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime"],
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await get_studio_agent_runtime({ studio_application_id: studioApplicationId })),
   });
   const studioRuntimeHistoryQuery = useQuery({
     queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtimes"],
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await list_studio_agent_runtimes({ studio_application_id: studioApplicationId, page_num: 0, page_size: 20 })),
   });
   const studioRuntimeLogsQuery = useQuery({
     queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime-logs"],
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioRuntimeLogs !== false,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioRuntimeLogs !== false,
     queryFn: async () => unwrapAppStudio(await list_studio_agent_runtime_logs({ studio_application_id: studioApplicationId, page_num: 0, page_size: 50 })),
   });
   const studioRuntimeHealthQuery = useQuery({
     queryKey: [...queryKeys.appStudio.agent(studioApplicationId), "runtime-health"],
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await get_studio_agent_runtime_health({ studio_application_id: studioApplicationId, probe: false })),
   });
   const studioMessageQuery = useQuery({
     queryKey: queryKeys.appStudio.messages(studioApplicationId, { page_num: 0, page_size: 100 }),
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await list_studio_agent_messages({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const studioInvocationQuery = useQuery({
     queryKey: queryKeys.appStudio.invocations(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canReadStudioAgents,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canReadStudioAgents,
     queryFn: async () => unwrapAppStudio(await list_studio_agent_invocations({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const buildQuery = useQuery({
     queryKey: queryKeys.appStudio.builds(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canManageBuilds,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canManageBuilds,
     queryFn: async () => unwrapAppStudio(await list_studio_builds({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const releaseQuery = useQuery({
     queryKey: queryKeys.appStudio.releases(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canManageReleases,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canManageReleases,
     queryFn: async () => unwrapAppStudio(await list_studio_releases({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const versionQuery = useQuery({
     queryKey: queryKeys.appStudio.versions(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canManageSnapshots,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canManageSnapshots,
     queryFn: async () => unwrapAppStudio(await list_studio_application_versions({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
   const runtimeQuery = useQuery({
     queryKey: queryKeys.appStudio.runtimes(studioApplicationId, { detail: true }),
-    enabled: Boolean(studioApplicationId) && permissions.canManageReleases,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canManageReleases,
     queryFn: async () => unwrapAppStudio(await list_studio_runtime_instances({ studio_application_id: studioApplicationId, page_num: 0, page_size: 100 })),
   });
-  const application = applicationQuery.data;
   const sourceState = sourceStateQuery.data;
   const previewQuery = useQuery({
     queryKey: queryKeys.appStudio.preview(studioApplicationId),
-    enabled: Boolean(studioApplicationId) && permissions.canOperatePreview,
+    enabled: Boolean(studioApplicationId) && applicationInitialized && permissions.canOperatePreview,
     queryFn: async () => unwrapAppStudio(await get_studio_preview_runtime({ studio_application_id: studioApplicationId })),
   });
   const builds = buildQuery.data?.items ?? [];
@@ -440,7 +459,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     applicationId: studioApplicationId,
     invocationId: activeInvocation?.id,
     initialSequence: activeInvocation?.last_event_sequence ?? 0,
-    enabled: permissions.canReadStudioAgents,
+    enabled: applicationInitialized && permissions.canReadStudioAgents,
     onEvent: handleStudioAgentEvent,
   });
   const canPollStudioMessages = shouldPollStudioAgentQuery(studioMessageQuery.error);
@@ -579,6 +598,7 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
 
   if (applicationQuery.isLoading) return <div className={styles.pageState}><LoaderCircle className="animate-spin" />{translate("states.loading")}</div>;
   if (applicationQuery.error || !application) return <ListErrorState message={applicationQuery.error ? getLocalizedErrorMessage(applicationQuery.error) : translate("notFound", {}, "appstudio")} onRetry={() => void applicationQuery.refetch()} />;
+  if (application.status === "CREATING" || application.status === "ERROR") return <AppStudioInitializationState application={application} onRefresh={() => void applicationQuery.refetch()} />;
 
   return (
     <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
@@ -667,6 +687,23 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
 
 function LifecycleListDialog({ title, open, onOpenChange, children }: { title: string; open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) {
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent variant="panel" className={`sm:max-w-[calc(100vw-32px)] xl:max-w-[1180px] ${styles.appstudioDialog} ${styles.lifecycleListDialog}`} aria-describedby={undefined}><DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader><div className={styles.lifecycleListDialogBody}>{children}</div></DialogContent></Dialog>;
+}
+
+function AppStudioInitializationState({ application, onRefresh }: { application: StudioApplication; onRefresh: () => void }) {
+  const creating = application.status === "CREATING";
+  return <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
+    <AppStudioLocalToolbar context={application.name} />
+    <div className={styles.initializationState}>
+      <span className={creating ? styles.initializationIcon : `${styles.initializationIcon} ${styles.initializationIconError}`}>{creating ? <LoaderCircle className="animate-spin" /> : <Braces />}</span>
+      <StatusBadge value={application.status} />
+      <h1>{application.name}</h1>
+      <p>{translate(creating ? "initialization.creating" : "initialization.error", {}, "appstudio")}</p>
+      <div className={styles.initializationActions}>
+        <Button asChild variant="outline"><Link to="/studio/appstudio/projects">{translate("sections.all", {}, "appstudio")}</Link></Button>
+        <Button type="button" variant={creating ? "outline" : "default"} onClick={onRefresh}><RefreshCw />{translate("actions.refreshApplication", {}, "appstudio")}</Button>
+      </div>
+    </div>
+  </section>;
 }
 
 

@@ -2,22 +2,20 @@
 
 ## Current Goal And Status
 
-- Goal: implement the confirmed `spec-v1.22.0` code repository management UI under Platform Management, using `docs/demos/spec-v1.22.0-gitlab.html` as the visual source of truth.
-- Status: implementation and browser verification are complete. Production build passes. Two corrected targeted test files were not rerun after reaching the task retry limit; see Verification.
-- SSOT: `spec-v1.22.0` at `edcdbcebf8daecec8eaefd129338e829512b00fe`; `ssot` and `SSOT_VERSION` match.
+- Goal: refactor the production AppStudio frontend from the approved `docs/demos/new-appstudio.html` prototype while conforming to released `spec-v1.23.0`, `spec-v1.23.1`, and `spec-v1.23.2` behavior.
+- Status: current AppStudio overview/creation refactor slice is implemented and verified; authenticated production-page browser QA remains unavailable without a local login session.
+- SSOT pin expected: `spec-v1.23.2` at `9e1bf2291dd1925e982a5dd728e05a27c334f8d9`.
 
 ## Work Completed In This Session
 
-- Updated the `ssot` submodule and `SSOT_VERSION` from `spec-v1.21.0` to released `spec-v1.22.0`.
-- Added the generated GitLab API client and its generator script/package command.
-- Added one Platform Management navigation entry named `代码仓库`; no separate Project entry and no user-facing `GitLab 服务` label exist.
-- Added `/platform/code-repositories` for repository management and `/platform/code-repositories/:repositoryId` for the selected repository's projects.
-- Implemented repository list/search/status filter/pagination, create, edit, connection test, and guarded delete.
-- Implemented repository-row navigation to project list/search/pagination, READY-only project creation, external GitLab open, and guarded delete.
-- Implemented permission gates for `gitlab.server.read/manage` and `gitlab.project.read/manage`.
-- Implemented credential write-only behavior: PAT is accepted in create/update forms, never read from responses, and is not prefilled on edit.
-- Added Chinese and English GitLab localization, query keys, exports, CSS Module styling, and targeted tests.
-- Kept the approved standalone HTML Demo and added formal implementation screenshots under `docs/demos/`.
+- Read the required SSOT workflow and Web frontend rules.
+- Classified the work as an S0-to-production UI refactor plus released creation-state behavior integration; mock contracts and internal identifiers will not be copied into production.
+- Established a focused implementation plan restricted to AppStudio source and directly related tests.
+- Re-verified the `ssot` submodule and `SSOT_VERSION` both point to released `spec-v1.23.2` commit `9e1bf2291dd1925e982a5dd728e05a27c334f8d9`.
+- Regenerated the AppStudio API client from the pinned OpenAPI, including the released `StudioApplicationCreateResponse` shape (`application` plus `dag_task_group_id`).
+- Refactored the AppStudio creation canvas toward `docs/demos/new-appstudio.html`: full-width composer, supported application-type control, suggestion strip, and four-item recent application grid.
+- Added a production initialization state that polls a `CREATING` application and prevents workbench queries until initialization reaches an editable state.
+- Added missing AppStudio localization keys and focused tests for the new create payload, recent applications, and `CREATING` query gating.
 
 ## Current In-Progress Work
 
@@ -25,51 +23,50 @@
 
 ## Files Added, Modified, Renamed, Or Removed
 
-- Modified: `SSOT_VERSION`, `ssot`, `web/package.json`, `web/src/App.tsx`, `web/src/App.test.tsx`, `web/src/components/ui/index.ts`, `web/src/i18n/index.ts`, `web/src/i18n/types.ts`, common locale files, `web/src/shared/index.ts`, and `web/src/shared/query-keys.ts`.
-- Added: `web/scripts/generate-gitlab-client.mjs` and `web/src/shared/api/generated/gitlab-client.ts`.
-- Added: `web/src/components/ui/gitlab-domain-pages.tsx`, `gitlab-domain-pages.module.css`, and `gitlab-domain-pages.test.tsx`.
-- Added: `web/src/i18n/locales/zh-CN/gitlab.json` and `web/src/i18n/locales/en-US/gitlab.json`.
-- Added/updated: `docs/demos/spec-v1.22.0-gitlab*.html/png` visual reference and browser screenshots.
+- Modified: `docs/HANDOFF.md`.
+- Modified: `web/src/components/ui/appstudio-domain-pages.tsx`.
+- Modified: `web/src/components/ui/studio-domains.module.css`.
+- Modified: `web/src/components/ui/studio-domains.test.tsx`.
+- Modified: `web/src/i18n/locales/en-US/appstudio.json`.
+- Modified: `web/src/i18n/locales/zh-CN/appstudio.json`.
+- Modified/regenerated: `web/src/shared/api/generated/appstudio-client.ts`.
+- Existing prototype retained: `docs/demos/new-appstudio.html`.
 
 ## Key Architectural Or Design Decisions
 
-- The HTML Demo controls layout and navigation; released GitLab S1/S2 controls business behavior, permissions, request fields, states, and errors.
-- GitLab remains an independent domain. Platform Management is only its navigation location; the platform-management API contract was not changed.
-- Repository projects are a detail route reached by clicking a repository row, not a separate navigation module or repeated content tab.
-- Repository list access requires `gitlab.server.read`; project detail additionally requires `gitlab.project.read`. Mutations use their corresponding manage permissions.
-- Only a READY repository can expose the create-project action as enabled.
+- Reuse the current AppStudio page/component architecture, shadcn controls, TanStack Query, generated client, toast, and list system.
+- Treat the standalone demo strictly as an S0 visual reference; formal behavior and types come only from released S1/S2 and the generated client.
+- Keep user-facing terminology at StudioApplication / 应用 / Source Revision level; do not expose Workspace, GitLab Project IDs, DAG internals, credentials, or handler names.
+- Preserve the approved light current-frontend styling while adopting the prototype's composed creation surface and recent-application layout.
+- The standalone demo's creation canvas is visually refined to the current AppStudio 980px content baseline, with a full-width composer and balanced recent-application preview cards.
 
 ## API, Schema, Dependency, Or Configuration Changes
 
-- Added generated calls for GitLabServer list/create/get/update/delete/test and GitLabProject list/create/get/delete from the released OpenAPI.
-- Added `generate:gitlab-client` and included it in `generate:clients`.
-- Added no runtime dependency, private API field, schema, error code, permission code, or business state.
+- Generated client now matches released `spec-v1.23.2`: create returns `application` and `dag_task_group_id`; no handwritten API, schema, permission, error code, dependency, or configuration was introduced.
 
 ## Verification Performed And Remaining Checks
 
-- Passed: `npm run typecheck -- --pretty false`.
-- Passed: `npx stylelint src/components/ui/gitlab-domain-pages.module.css`.
-- Passed: `npm run check:i18n` for 14 namespaces and 2 locales.
-- Passed: `npm run build`, including Vite production build and list-table contract check.
-- Passed: task-file `git diff --check` before the final handoff refresh.
-- Browser QA passed on `http://localhost:4174/platform/code-repositories` with intercepted released-contract responses: repository list, row-to-detail navigation, project list, no separate Project nav, no `GitLab 服务` text, and no desktop horizontal overflow.
-- Dialog QA passed at `1440x900` and `390x844`; dialog widths were approximately 730px and 344px with no document overflow.
-- `gitlab-domain-pages.test.tsx`: first run had two test-environment/assertion failures; second run had two remaining timing/label matcher failures. Both assertions were corrected, but the file was not rerun because the task permits at most two retries of the same failing test.
-- `App.test.tsx`: two runs each had one navigation-query assertion failure. The final assertion now targets the actual `aria-label=主导航` and checks the `领域导航` section, but the file was not rerun because the retry limit was reached.
+- Passed for the standalone demo refinement: light AppStudio canvas, full-width 946px composer within the current viewport, four recent-application cards, and no horizontal document overflow.
+- Passed: clicking a recent application opens the expected READY application workbench.
+- Passed: final browser visual review and console check with zero console errors.
+- Passed: AppStudio client generation, i18n namespace parity, and `src/components/ui/studio-domains.test.tsx` (17 tests).
+- Passed: focused Stylelint for `studio-domains.module.css`, Web TypeScript typecheck, production Web build, and list-table contract check.
+- Browser check reached the real OmniMAM login page with no authenticated local session; the production AppStudio route itself could not be visually inspected without bypassing authentication.
 
 ## Outstanding Tasks
 
-- In a fresh verification task, run `npm test -- src/components/ui/gitlab-domain-pages.test.tsx` and `npm test -- src/App.test.tsx` once to confirm the corrected assertions.
+- Perform authenticated browser QA for the production AppStudio overview and `CREATING` state when a local test session is available.
+- Continue the next AppStudio workbench/list parity slice only after selecting a concrete prototype surface and matching released behavior.
 
 ## Known Issues And Risks
 
-- The backend/server implementation for `spec-v1.22.0` must be available for live non-intercepted GitLab API verification.
-- The corrected targeted tests have strong build/type/browser coverage but do not yet have a final green rerun due to the explicit retry cap.
-- Existing unrelated worktree changes must not be reverted.
+- The worktree already contains user changes in `SSOT_VERSION`, `ssot`, `web/tsconfig.tsbuildinfo`, and the untracked prototype; unrelated changes must remain untouched.
+- The prototype contains mock-only controls and automation visualization; only formally supported behavior may move into production.
+- Browser QA is currently limited by the real login boundary; no authentication bypass or fabricated session was used.
 
 ## Exact Recommended Next Step
 
-Run the two corrected targeted test files in a fresh task. If green, perform an authenticated live check against a server implementing `spec-v1.22.0`; do not repeat the completed Web implementation.
+With an authenticated local session, visually verify `/studio/appstudio` and a `CREATING` application at desktop and narrow widths; otherwise choose the next concrete AppStudio prototype surface for the following refactor slice.
 
 Next Prompt:
 
