@@ -49,6 +49,7 @@ const repository: GitLabServer = {
   external_url: "https://gitlab.example.com",
   namespace_path: "omnimam",
   status: "READY",
+  is_appstudio_default: false,
   last_checked_at: "2026-08-11T06:32:00Z",
   created_at: "2026-08-11T05:00:00Z",
   updated_at: "2026-08-11T06:32:00Z",
@@ -100,6 +101,19 @@ describe("GitLabRepositoryPage", () => {
     expect(within(table).getByText("omnimam")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "项目" })).not.toBeInTheDocument();
     expect(api.listRepositories).toHaveBeenCalledWith({ page_num: 0, page_size: 20, keyword: undefined, status: undefined });
+  });
+
+  it("shows and updates the READY AppStudio default repository", async () => {
+    api.updateRepository.mockResolvedValue({ ...repository, is_appstudio_default: true, resource_version: 2 });
+    renderPage();
+
+    expect(await screen.findByRole("columnheader", { name: "AppStudio 默认" })).toBeInTheDocument();
+    await screen.findByText("生产 GitLab");
+    fireEvent.click(screen.getByRole("button", { name: "设为 AppStudio 默认" }));
+    await waitFor(() => expect(api.updateRepository).toHaveBeenCalledWith(
+      { server_id: repository.id },
+      { is_appstudio_default: true, resource_version: repository.resource_version },
+    ));
   });
 
   it("opens repository projects from the repository row", async () => {

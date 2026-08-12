@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ToastProvider } from "@/components/ToastViewport";
 import { i18n } from "@/i18n";
 import type { Agent, AgentProfile } from "@/shared/api/generated/agent-client";
-import type { StudioAgentInvocation, StudioAgentMessage, StudioAgentStatus, StudioApplication, StudioApplicationVersion, StudioBuild, StudioPreviewRuntime, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
+import type { StudioAgentInvocation, StudioAgentMessage, StudioAgentStatus, StudioApplication, StudioApplicationInitialization, StudioApplicationVersion, StudioBuild, StudioPreviewRuntime, StudioRuntimeInstance, StudioSourceState } from "@/shared/api/generated/appstudio-client";
 import type { ProviderModel } from "@/shared/api/generated/user-model-client";
 import { TooltipProvider } from "./tooltip";
 import { AgentOverview, AppStudioDetailPage, AppStudioOverview, AppStudioProjectsPage, type StudioDomainPermissions } from "./studio-domains";
@@ -22,6 +22,8 @@ const appStudioApi = vi.hoisted(() => ({
   listApplications: vi.fn(),
   createApplication: vi.fn(),
   getApplication: vi.fn(),
+  getInitialization: vi.fn(),
+  retryInitialization: vi.fn(),
   getSourceState: vi.fn(),
   listSourceFiles: vi.fn(),
   getFileContent: vi.fn(),
@@ -57,6 +59,8 @@ vi.mock("@/shared/api/generated/appstudio-client", async (importOriginal) => ({
   list_studio_applications: appStudioApi.listApplications,
   create_studio_application: appStudioApi.createApplication,
   get_studio_application: appStudioApi.getApplication,
+  get_studio_application_initialization: appStudioApi.getInitialization,
+  retry_studio_application_initialization: appStudioApi.retryInitialization,
   get_studio_source_state: appStudioApi.getSourceState,
   list_studio_source_files: appStudioApi.listSourceFiles,
   get_studio_file_content: appStudioApi.getFileContent,
@@ -145,6 +149,20 @@ const createdReservation = {
   ...createdApplication,
   status: "CREATING",
 } satisfies StudioApplication;
+
+const initialization = {
+  studio_application_id: createdReservation.id,
+  dag_task_group_id: "dag-appstudio-init-1",
+  status: "RUNNING",
+  progress: 0.5,
+  stages: [
+    { stage: "GITLAB_PROJECT", status: "SUCCESS", attempt_count: 1, updated_at: "2026-08-12T01:00:00Z" },
+    { stage: "GITLAB_WEBHOOK", status: "SUCCESS", attempt_count: 1, updated_at: "2026-08-12T01:01:00Z" },
+    { stage: "APPLICATION_INITIALIZATION", status: "RUNNING", attempt_count: 1, updated_at: "2026-08-12T01:02:00Z" },
+    { stage: "FIRST_CODING_INVOCATION", status: "PENDING", attempt_count: 0, updated_at: "2026-08-12T01:02:00Z" },
+  ],
+  updated_at: "2026-08-12T01:02:00Z",
+} satisfies StudioApplicationInitialization;
 
 const codingModel = {
   id: "model-coding-1",
@@ -287,6 +305,7 @@ const fullPermissions: StudioDomainPermissions = {
   canManageRuntimeConfigs: true,
   canManageReleases: true,
   canOperateAtomicTasks: true,
+  canOperateTaskGroups: true,
 };
 
 const previousLanguage = i18n.resolvedLanguage;
@@ -305,6 +324,8 @@ beforeEach(() => {
   appStudioApi.listApplications.mockReset().mockResolvedValue({ total: 1, items: [application] });
   appStudioApi.createApplication.mockReset().mockResolvedValue({ application: createdReservation, dag_task_group_id: "dag-appstudio-init-1" });
   appStudioApi.getApplication.mockReset().mockResolvedValue(createdApplication);
+  appStudioApi.getInitialization.mockReset().mockResolvedValue(initialization);
+  appStudioApi.retryInitialization.mockReset().mockResolvedValue({ ...initialization, status: "RUNNING", progress: 0 });
   appStudioApi.getSourceState.mockReset().mockResolvedValue(sourceState);
   appStudioApi.listSourceFiles.mockReset().mockResolvedValue({ total: 3, items: [
     { path: "src/app.ts", content_digest: "sha256:app", size_bytes: 48, deleted: false, protected: true },
@@ -456,8 +477,45 @@ describe("Studio domain pages", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: createdReservation.name })).toBeInTheDocument();
     expect(screen.getByText(/应用初始化正在后台进行/)).toBeInTheDocument();
+    expect(await screen.findByText("总进度 50%")).toBeInTheDocument();
+    expect(screen.getByText("GitLab Project")).toBeInTheDocument();
+    expect(screen.getByText("首次 Coding Invocation")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /查看 DAG 详情/ })).toHaveAttribute("href", "/task-center/dags/dag-appstudio-init-1");
     expect(appStudioApi.getSourceState).not.toHaveBeenCalled();
     expect(appStudioApi.getAgentStatus).not.toHaveBeenCalled();
+  });
+
+  it("keeps ERROR diagnostics, links GitLab configuration, and retries the original reservation", async () => {
+    const failedApplication = { ...createdReservation, status: "ERROR" as const };
+    const failedInitialization: StudioApplicationInitialization = {
+      ...initialization,
+      status: "ERROR",
+      progress: 0,
+      stages: initialization.stages.map((stage) => stage.stage === "GITLAB_PROJECT" ? {
+        ...stage,
+        status: "ERROR",
+        attempt_count: 5,
+        failed_at: "2026-08-12T01:05:00Z",
+        latest_error: {
+          code: "ERR_GITLAB_APPSTUDIO_DEFAULT_SERVER_UNAVAILABLE",
+          message: "No READY GitLabServer is configured as the AppStudio default.",
+          messages: { "zh-CN": "没有 READY 且标记为 AppStudio 默认的 GitLabServer，请先完成代码仓库配置和连接检测。", "en-US": "No READY GitLabServer is configured as the AppStudio default." },
+          occurred_at: "2026-08-12T01:05:00Z",
+        },
+      } : { ...stage, status: "PENDING", attempt_count: 0 }) as StudioApplicationInitialization["stages"],
+    };
+    appStudioApi.getApplication.mockResolvedValue(failedApplication);
+    appStudioApi.getInitialization.mockResolvedValue(failedInitialization);
+    render(providers(<MemoryRouter initialEntries={[`/studio/appstudio/${failedApplication.id}`]}><Routes><Route path="/studio/appstudio/:studioApplicationId" element={<AppStudioDetailPage permissions={fullPermissions} />} /></Routes></MemoryRouter>));
+
+    expect(await screen.findByText(/没有 READY 且标记为 AppStudio 默认/)).toBeInTheDocument();
+    expect(screen.getByText("已尝试 5 次")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /前往代码仓库配置/ })).toHaveAttribute("href", "/platform/code-repositories");
+    fireEvent.click(screen.getByRole("button", { name: /重试初始化/ }));
+    await waitFor(() => expect(appStudioApi.retryInitialization).toHaveBeenCalledWith(
+      { studio_application_id: failedApplication.id },
+      { idempotency_key: expect.any(String) },
+    ));
   });
 
   it("renders AppStudio project table fields and current-page status statistics", async () => {
@@ -505,15 +563,30 @@ describe("Studio domain pages", () => {
     expect(within(details).getByRole("button", { name: "查看 Runtime Instance" })).toBeEnabled();
     expect(screen.queryByText(build.name)).not.toBeInTheDocument();
     expect(screen.queryByText(build.id)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(appStudioApi.listBuilds).toHaveBeenCalledTimes(1);
+      expect(appStudioApi.listReleases).toHaveBeenCalledTimes(1);
+      expect(appStudioApi.listRuntimes).toHaveBeenCalledTimes(1);
+    });
+    appStudioApi.listBuilds.mockClear();
+    appStudioApi.listReleases.mockClear();
+    appStudioApi.listRuntimes.mockClear();
+
     fireEvent.click(within(details).getByRole("button", { name: "查看 Build" }));
+    await waitFor(() => expect(appStudioApi.listBuilds).toHaveBeenCalledWith({ studio_application_id: application.id, page_num: 0, page_size: 100 }));
     const buildDialog = await screen.findByRole("dialog");
     expect(within(buildDialog).getByText(build.name)).toBeInTheDocument();
     fireEvent.click(within(buildDialog).getByRole("button", { name: "关闭" }));
 
     fireEvent.click(within(details).getByRole("button", { name: "查看 Runtime Instance" }));
+    await waitFor(() => expect(appStudioApi.listRuntimes).toHaveBeenCalledWith({ studio_application_id: application.id, page_num: 0, page_size: 100 }));
     const runtimeDialog = await screen.findByRole("dialog");
     expect(await within(runtimeDialog).findByRole("link", { name: "打开访问入口" })).toHaveAttribute("href", "https://app.example.test");
     fireEvent.click(within(runtimeDialog).getByRole("button", { name: "关闭" }));
+
+    fireEvent.click(within(details).getByRole("button", { name: "查看 Release" }));
+    await waitFor(() => expect(appStudioApi.listReleases).toHaveBeenCalledWith({ studio_application_id: application.id, page_num: 0, page_size: 100 }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "关闭" }));
 
     fireEvent.click(within(details).getByRole("button", { name: "创建 Release" }));
     const releaseDialog = await screen.findByRole("dialog");

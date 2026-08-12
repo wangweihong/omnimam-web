@@ -2,7 +2,26 @@
   "hero": { "eyebrow": "APPSTUDIO · SOURCE TO RELEASE", "title": "生成、验证并发布独立应用。", "description": "AppStudio 管理 StudioApplication、Source Revision、Preview、不可变 Snapshot、Build、Release 与 RuntimeInstance。" },
   "quickCreate": { "context": "创建应用", "title": "一句话，创建你的应用", "formLabel": "快捷创建 AppStudio 项目", "placeholder": "描述你想创建的应用，例如：开发一个可以对比多张生成图片的工具。", "submit": "创建项目", "pending": "正在创建项目...", "suggestionHint": "不知道从哪开始？试试这些", "refreshSuggestions": "换一批", "showAll": "查看全部", "suggestions": { "imageTool": "开发一个 AI 图片对比工具", "contentDashboard": "创建一个内容运营数据看板", "reviewWorkspace": "制作一个视频审片应用", "eventWebsite": "生成一个活动报名网站", "dataViewer": "开发一个素材元数据浏览器", "portfolio": "创建一个作品集网站" } },
   "applicationTypes": { "staticWeb": "静态 Web", "lightBackend": "Web + 轻量后端" },
-  "initialization": { "creating": "应用初始化正在后台进行。源码、Coding Agent 与首次开发任务准备完成后即可进入工作台。", "error": "应用初始化未完成。reservation 已保留，可刷新查看恢复结果。" },
+  "initialization": {
+    "title": "初始化流程",
+    "creating": "应用初始化正在后台进行。完成以下四个阶段后即可进入工作台。",
+    "error": "应用初始化未完成。原应用及已创建对象均已保留，请根据诊断修复配置后重试。",
+    "loading": "正在读取初始化进度...",
+    "progress": "总进度 {{value}}%",
+    "attempts": "已尝试 {{count}} 次",
+    "failedAt": "失败时间：{{value}}",
+    "updatedAt": "最近更新：{{value}}",
+    "configureGitLab": "前往代码仓库配置",
+    "viewDAG": "查看 DAG 详情",
+    "retry": "重试初始化",
+    "retryFailed": "重试初始化失败",
+    "stages": {
+      "GITLAB_PROJECT": "GitLab Project",
+      "GITLAB_WEBHOOK": "Webhook",
+      "APPLICATION_INITIALIZATION": "应用初始化完成",
+      "FIRST_CODING_INVOCATION": "首次 Coding Invocation"
+    }
+  },
   "conversation": { "projects": "AppStudio 项目", "newProject": "新建项目", "projectSummary": "项目摘要", "projectDetails": "项目详情与发布", "codingAgent": "Coding Agent · 第 {{generation}} 代", "loadingInvocations": "正在加载构建会话...", "loadingMessages": "正在加载对话历史...", "noMessages": "暂无对话消息", "agentWorking": "Coding Agent 正在处理...", "streamDegraded": "实时连接暂不可用，正在通过轮询同步。", "messagePlaceholder": "告诉 Coding Agent 下一步要修改什么", "revisionReady": "已生成源码 Revision {{revision}}，可以预览、发布或恢复到这一阶段。", "invocationState": "当前执行状态：{{status}}" },
   "runtimeDiagnostics": { "title": "Coding Agent Runtime 诊断", "summary": "状态 {{state}} · 健康 {{health}} · 运行 {{uptime}} 秒", "health": "健康 {{status}}（{{source}}）", "currentTask": "当前任务 {{type}} · {{status}}", "logs": "已加载 {{count}} 条脱敏日志", "history": "Runtime 历史 {{count}} 条", "unavailable": "当前 generation 暂无可见 Runtime" },
   "workbench": { "views": "工作台视图", "rightPane": "右侧工作区", "source": "源码", "conversation": "对话", "preview": "Preview" },

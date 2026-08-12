@@ -48,6 +48,38 @@ export interface StudioApplicationCreateResponse {
   dag_task_group_id: string;
 }
 
+export interface StudioApplicationInitializationRetryRequest {
+  idempotency_key: string;
+}
+
+export interface StudioApplicationInitialization {
+  studio_application_id: string;
+  dag_task_group_id: string;
+  status: StudioApplicationInitializationStatus;
+  progress: number;
+  stages: StudioApplicationInitializationStage[];
+  updated_at: string;
+}
+
+export const StudioApplicationInitializationStatusValues = ["PENDING","RUNNING","SUCCESS","ERROR"] as const;
+export type StudioApplicationInitializationStatus = typeof StudioApplicationInitializationStatusValues[number];
+
+export interface StudioApplicationInitializationStage {
+  stage: "GITLAB_PROJECT" | "GITLAB_WEBHOOK" | "APPLICATION_INITIALIZATION" | "FIRST_CODING_INVOCATION";
+  status: StudioApplicationInitializationStatus;
+  attempt_count: number;
+  failed_at?: string | null;
+  latest_error?: StudioApplicationInitializationSafeError | null;
+  updated_at: string;
+}
+
+export interface StudioApplicationInitializationSafeError {
+  code: string;
+  message: string;
+  messages: { "zh-CN": string; "en-US": string; };
+  occurred_at: string;
+}
+
 export interface GitLabWebhookPayload {
   project: { id: number; };
   ref?: string | null;
@@ -589,6 +621,14 @@ export interface UpdateStudioApplicationParams {
   studio_application_id: string;
 }
 
+export interface GetStudioApplicationInitializationParams {
+  studio_application_id: string;
+}
+
+export interface RetryStudioApplicationInitializationParams {
+  studio_application_id: string;
+}
+
 export interface ArchiveStudioApplicationParams {
   studio_application_id: string;
 }
@@ -813,6 +853,14 @@ export async function get_studio_application(params: GetStudioApplicationParams,
 
 export async function update_studio_application(params: UpdateStudioApplicationParams, body: StudioApplicationUpdateRequest, options: RequestOptions = {}): Promise<StudioApplication> {
   return apiClient.patch<StudioApplication>("/studio-applications/" + encodeURIComponent(params.studio_application_id), body, { ...options });
+}
+
+export async function get_studio_application_initialization(params: GetStudioApplicationInitializationParams, options: RequestOptions = {}): Promise<StudioApplicationInitialization> {
+  return apiClient.get<StudioApplicationInitialization>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/initialization", { ...options });
+}
+
+export async function retry_studio_application_initialization(params: RetryStudioApplicationInitializationParams, body: StudioApplicationInitializationRetryRequest, options: RequestOptions = {}): Promise<StudioApplicationInitialization> {
+  return apiClient.post<StudioApplicationInitialization>("/studio-applications/" + encodeURIComponent(params.studio_application_id) + "/initialization/retry", body, { ...options });
 }
 
 export async function archive_studio_application(params: ArchiveStudioApplicationParams, body: ActionRequest, options: RequestOptions = {}): Promise<StudioApplication> {

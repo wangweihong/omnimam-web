@@ -126,11 +126,23 @@ function RepositoryList({ permissions }: { permissions: GitLabPermissions }) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.gitlab.root });
     },
   });
+  const defaultMutation = useMutation({
+    mutationFn: (repository: GitLabServer) => update_gitlab_server(
+      { server_id: repository.id },
+      { is_appstudio_default: true, resource_version: repository.resource_version },
+    ),
+    onSuccess: () => {
+      toast.success(translate("toast.appStudioDefaultUpdated", {}, "gitlab"));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gitlab.root });
+    },
+    onError: (error) => toast.error(translate("actions.setAppStudioDefault", {}, "gitlab"), error),
+  });
   const rows = repositoriesQuery.data?.items ?? [];
-  const busy = testMutation.isPending || deleteMutation.isPending;
+  const busy = testMutation.isPending || deleteMutation.isPending || defaultMutation.isPending;
   const rowActions = permissions.canManageRepositories
     ? (repository: GitLabServer): RowAction<GitLabServer>[] => [
       { id: "test", label: translate("actions.testConnection", {}, "gitlab"), disabled: busy, onSelect: (item) => testMutation.mutate(item) },
+      { id: "appstudio-default", label: translate("actions.setAppStudioDefault", {}, "gitlab"), disabled: busy || repository.status !== "READY" || repository.is_appstudio_default, onSelect: (item) => defaultMutation.mutate(item) },
       { id: "edit", label: translate("actions.editRepository", {}, "gitlab"), disabled: busy, onSelect: setFormTarget },
       { id: "delete", label: translate("actions.deleteRepository", {}, "gitlab"), variant: "danger", disabled: busy, onSelect: setDeleteTarget },
     ]
@@ -288,6 +300,7 @@ function repositoryColumns(): DataTableColumn<GitLabServer>[] {
     { id: "api_url", header: translate("fields.apiUrl", {}, "gitlab"), width: "minmax(260px, 1.6fr)", render: (repository) => <span className={styles.mono}>{repository.api_url}</span> },
     { id: "namespace", header: translate("fields.namespacePath", {}, "gitlab"), width: "minmax(140px, 0.8fr)", render: (repository) => <span className={styles.mono}>{repository.namespace_path}</span> },
     { id: "status", header: translate("fields.status", {}, "gitlab"), width: "110px", render: (repository) => <StatusBadge value={repository.status} label={translate(`status.${repository.status}`, {}, "gitlab")} /> },
+    { id: "appstudio-default", header: translate("fields.appStudioDefault", {}, "gitlab"), width: "140px", render: (repository) => repository.is_appstudio_default ? <strong>{translate("fields.defaultYes", {}, "gitlab")}</strong> : "-" },
     { id: "checked", header: translate("fields.lastCheckedAt", {}, "gitlab"), width: "180px", render: (repository) => repository.last_checked_at ? formatDateTime(repository.last_checked_at) : "-" },
   ];
 }

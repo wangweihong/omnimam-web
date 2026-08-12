@@ -38,6 +38,7 @@ import {
   get_studio_agent_runtime,
   get_studio_agent_runtime_health,
   get_studio_application,
+  get_studio_application_initialization,
   get_studio_preview_runtime,
   get_studio_source_snapshot,
   get_studio_source_state,
@@ -54,12 +55,15 @@ import {
   refresh_studio_preview,
   replace_studio_agent,
   restore_studio_source_revision,
+  retry_studio_application_initialization,
   resume_studio_agent,
   send_studio_agent_message,
   suspend_studio_agent,
   update_studio_application,
   type ErrorResponse as AppStudioErrorResponse,
   type StudioApplication,
+  type StudioApplicationInitialization,
+  type StudioApplicationInitializationStage,
   type StudioApplicationVersion,
   type StudioAgentInvocationEventEnvelope,
   type StudioAgentInvocation,
@@ -77,7 +81,7 @@ import {
   type StudioSourceState,
 } from "@/shared/api/generated/appstudio-client";
 import { listModelOptions, type ProviderModel } from "@/shared/api/generated/user-model-client";
-import { formatDateTime, formatNumber, getLocalizedErrorMessage, translate } from "@/i18n";
+import { formatDateTime, formatNumber, getLocalizedErrorMessage, i18n, translate } from "@/i18n";
 import { queryKeys } from "@/shared/query-keys";
 import { Button } from "./button";
 import { Card, CardContent, CardHeader, CardTitle } from "./card";
@@ -344,6 +348,23 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
     refetchInterval: (query) => query.state.data?.status === "CREATING" ? 2_000 : false,
   });
   const application = applicationQuery.data;
+  const initializationQuery = useQuery({
+    queryKey: [...queryKeys.appStudio.application(studioApplicationId), "initialization"],
+    enabled: Boolean(studioApplicationId && application && (application.status === "CREATING" || application.status === "ERROR")),
+    queryFn: async () => unwrapAppStudio(await get_studio_application_initialization({ studio_application_id: studioApplicationId })),
+    refetchInterval: (query) => application?.status === "CREATING" && query.state.data?.status !== "ERROR" ? 2_000 : false,
+  });
+  const retryInitialization = useMutation({
+    mutationFn: async () => unwrapAppStudio(await retry_studio_application_initialization(
+      { studio_application_id: studioApplicationId },
+      { idempotency_key: createIdempotencyKey() },
+    )),
+    onSuccess: (initialization) => {
+      queryClient.setQueryData([...queryKeys.appStudio.application(studioApplicationId), "initialization"], initialization);
+      void applicationQuery.refetch();
+    },
+    onError: (error) => toast.error(translate("initialization.retryFailed", {}, "appstudio"), error),
+  });
   const applicationInitialized = Boolean(application && application.status !== "CREATING" && application.status !== "ERROR");
   const sourceStateQuery = useQuery({
     queryKey: queryKeys.appStudio.source(studioApplicationId),
@@ -423,6 +444,12 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
   const activeInvocation = currentInvocation && isStudioInvocationActive(currentInvocation)
     ? currentInvocation
     : [...studioInvocations].reverse().find(isStudioInvocationActive);
+  function openLifecycleList(kind: "builds" | "releases" | "runtimes") {
+    setLifecycleList(kind);
+    if (kind === "builds") void buildQuery.refetch();
+    if (kind === "releases") void releaseQuery.refetch();
+    if (kind === "runtimes") void runtimeQuery.refetch();
+  }
   const handleStudioAgentEvent = useCallback((event: StudioAgentInvocationEventEnvelope) => {
     const invocationKey = queryKeys.appStudio.invocations(studioApplicationId, { detail: true });
     queryClient.setQueryData<StudioAgentInvocationListResponse>(invocationKey, (current) => updateInvocationFromEvent(current, event));
@@ -598,7 +625,17 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
 
   if (applicationQuery.isLoading) return <div className={styles.pageState}><LoaderCircle className="animate-spin" />{translate("states.loading")}</div>;
   if (applicationQuery.error || !application) return <ListErrorState message={applicationQuery.error ? getLocalizedErrorMessage(applicationQuery.error) : translate("notFound", {}, "appstudio")} onRetry={() => void applicationQuery.refetch()} />;
-  if (application.status === "CREATING" || application.status === "ERROR") return <AppStudioInitializationState application={application} onRefresh={() => void applicationQuery.refetch()} />;
+  if (application.status === "CREATING" || application.status === "ERROR") return <AppStudioInitializationState
+    application={application}
+    initialization={initializationQuery.data}
+    loading={initializationQuery.isLoading}
+    error={initializationQuery.error}
+    canManage={permissions.canManageStudioApplications}
+    canViewDAG={Boolean(permissions.canOperateTaskGroups)}
+    retrying={retryInitialization.isPending}
+    onRefresh={() => { void applicationQuery.refetch(); void initializationQuery.refetch(); }}
+    onRetry={() => retryInitialization.mutate()}
+  />;
 
   return (
     <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
@@ -659,9 +696,9 @@ export function AppStudioDetailPage({ permissions }: { permissions: StudioDomain
             {permissions.canManageBuilds ? <Button variant="outline" type="button" disabled={!versions.length} onClick={() => setBuildOpen(true)}><Plus />{translate("actions.createBuild", {}, "appstudio")}</Button> : null}
             {permissions.canManageRuntimeConfigs ? <Button variant="outline" type="button" disabled={!versions.length} onClick={() => setRuntimeConfigOpen(true)}><Plus />{translate("actions.configureRuntime", {}, "appstudio")}</Button> : null}
             {permissions.canManageReleases ? <Button type="button" disabled={!builds.some((build) => build.status === "SUCCEEDED") || !versions.length} onClick={() => setReleaseOpen(true)}><Plus />{translate("actions.createRelease", {}, "appstudio")}</Button> : null}
-            {permissions.canManageBuilds ? <Button variant="outline" type="button" onClick={() => setLifecycleList("builds")}><Hammer />{translate("actions.viewBuilds", {}, "appstudio")}</Button> : null}
-            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => setLifecycleList("releases")}><Rocket />{translate("actions.viewReleases", {}, "appstudio")}</Button> : null}
-            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => setLifecycleList("runtimes")}><Server />{translate("actions.viewRuntimes", {}, "appstudio")}</Button> : null}
+            {permissions.canManageBuilds ? <Button variant="outline" type="button" onClick={() => openLifecycleList("builds")}><Hammer />{translate("actions.viewBuilds", {}, "appstudio")}</Button> : null}
+            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => openLifecycleList("releases")}><Rocket />{translate("actions.viewReleases", {}, "appstudio")}</Button> : null}
+            {permissions.canManageReleases ? <Button variant="outline" type="button" onClick={() => openLifecycleList("runtimes")}><Server />{translate("actions.viewRuntimes", {}, "appstudio")}</Button> : null}
           </div>
           <div className={styles.detailColumns}>
             <Card><CardHeader><CardTitle>{translate("sections.source", {}, "appstudio")}</CardTitle></CardHeader><CardContent className={styles.detailList}><Detail label={translate("fields.revision", {}, "appstudio")} value={sourceState?.current_revision ?? "-"} /><Detail label={translate("fields.status", {}, "appstudio")} value={sourceState ? <StatusBadge value={sourceState.status} /> : "-"} /><Detail label={translate("fields.snapshot", {}, "appstudio")} value={latestSnapshot ? <StatusBadge value={latestSnapshot.status} /> : "-"} /><Detail label={translate("fields.updatedAt", {}, "appstudio")} value={formatDateTime(sourceState?.updated_at ?? application.updated_at)} /></CardContent></Card>
@@ -689,8 +726,19 @@ function LifecycleListDialog({ title, open, onOpenChange, children }: { title: s
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent variant="panel" className={`sm:max-w-[calc(100vw-32px)] xl:max-w-[1180px] ${styles.appstudioDialog} ${styles.lifecycleListDialog}`} aria-describedby={undefined}><DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader><div className={styles.lifecycleListDialogBody}>{children}</div></DialogContent></Dialog>;
 }
 
-function AppStudioInitializationState({ application, onRefresh }: { application: StudioApplication; onRefresh: () => void }) {
+function AppStudioInitializationState({ application, initialization, loading, error, canManage, canViewDAG, retrying, onRefresh, onRetry }: {
+  application: StudioApplication;
+  initialization?: StudioApplicationInitialization;
+  loading: boolean;
+  error: unknown;
+  canManage: boolean;
+  canViewDAG: boolean;
+  retrying: boolean;
+  onRefresh: () => void;
+  onRetry: () => void;
+}) {
   const creating = application.status === "CREATING";
+  const missingDefaultServer = initialization?.stages.some((stage) => stage.latest_error?.code === "ERR_GITLAB_APPSTUDIO_DEFAULT_SERVER_UNAVAILABLE") ?? false;
   return <section className={`${styles.root} ${styles.appstudio} ${styles.appstudioCanvas}`}>
     <AppStudioLocalToolbar context={application.name} />
     <div className={styles.initializationState}>
@@ -698,12 +746,43 @@ function AppStudioInitializationState({ application, onRefresh }: { application:
       <StatusBadge value={application.status} />
       <h1>{application.name}</h1>
       <p>{translate(creating ? "initialization.creating" : "initialization.error", {}, "appstudio")}</p>
+      {loading ? <div className={styles.initializationLoading}><LoaderCircle className="animate-spin" />{translate("initialization.loading", {}, "appstudio")}</div> : null}
+      {error ? <ListErrorState message={getLocalizedErrorMessage(error)} onRetry={onRefresh} /> : null}
+      {initialization ? <InitializationProgress initialization={initialization} /> : null}
       <div className={styles.initializationActions}>
         <Button asChild variant="outline"><Link to="/studio/appstudio/projects">{translate("sections.all", {}, "appstudio")}</Link></Button>
+        {missingDefaultServer ? <Button asChild variant="outline"><Link to="/platform/code-repositories"><Server />{translate("initialization.configureGitLab", {}, "appstudio")}</Link></Button> : null}
+        {canViewDAG && initialization ? <Button asChild variant="outline"><Link to={`/task-center/dags/${encodeURIComponent(initialization.dag_task_group_id)}`}><ExternalLink />{translate("initialization.viewDAG", {}, "appstudio")}</Link></Button> : null}
+        {!creating && canManage ? <Button type="button" disabled={retrying} onClick={onRetry}>{retrying ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{translate("initialization.retry", {}, "appstudio")}</Button> : null}
         <Button type="button" variant={creating ? "outline" : "default"} onClick={onRefresh}><RefreshCw />{translate("actions.refreshApplication", {}, "appstudio")}</Button>
       </div>
     </div>
   </section>;
+}
+
+function InitializationProgress({ initialization }: { initialization: StudioApplicationInitialization }) {
+  const progress = Math.max(0, Math.min(1, initialization.progress));
+  return <Card className={styles.initializationProgress}>
+    <CardHeader className={styles.initializationProgressHeader}>
+      <CardTitle>{translate("initialization.title", {}, "appstudio")}</CardTitle>
+      <strong>{translate("initialization.progress", { value: Math.round(progress * 100) }, "appstudio")}</strong>
+    </CardHeader>
+    <CardContent className={styles.initializationProgressBody}>
+      <div className={styles.initializationProgressTrack} aria-label={translate("initialization.progress", { value: Math.round(progress * 100) }, "appstudio")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ width: `${progress * 100}%` }} /></div>
+      <ol className={styles.initializationStages}>{initialization.stages.map((stage) => <InitializationStageRow key={stage.stage} stage={stage} />)}</ol>
+      <small>{translate("initialization.updatedAt", { value: formatDateTime(initialization.updated_at) }, "appstudio")}</small>
+    </CardContent>
+  </Card>;
+}
+
+function InitializationStageRow({ stage }: { stage: StudioApplicationInitializationStage }) {
+  const localizedError = stage.latest_error?.messages[i18n.resolvedLanguage === "en-US" ? "en-US" : "zh-CN"] ?? stage.latest_error?.message;
+  return <li className={styles.initializationStage}>
+    <div><strong>{translate(`initialization.stages.${stage.stage}`, {}, "appstudio")}</strong><StatusBadge value={stage.status} /></div>
+    <span>{translate("initialization.attempts", { count: stage.attempt_count }, "appstudio")}</span>
+    {localizedError ? <p role="alert">{localizedError}</p> : null}
+    {stage.failed_at ? <small>{translate("initialization.failedAt", { value: formatDateTime(stage.failed_at) }, "appstudio")}</small> : null}
+  </li>;
 }
 
 

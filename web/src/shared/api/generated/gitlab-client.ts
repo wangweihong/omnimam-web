@@ -29,6 +29,7 @@ export interface GitLabServer {
   external_url: string;
   namespace_path: string;
   status: "UNKNOWN" | "READY" | "ERROR";
+  is_appstudio_default: boolean;
   last_checked_at?: string | null;
   last_error?: string;
   created_at: string;
@@ -60,6 +61,7 @@ export interface CreateGitLabServerRequest {
   external_url: string;
   namespace_path: string;
   credential: string;
+  is_appstudio_default?: boolean;
 }
 
 export interface UpdateGitLabServerRequest {
@@ -69,6 +71,7 @@ export interface UpdateGitLabServerRequest {
   external_url?: string;
   namespace_path?: string;
   credential?: string;
+  is_appstudio_default?: boolean;
   resource_version?: number;
 }
 

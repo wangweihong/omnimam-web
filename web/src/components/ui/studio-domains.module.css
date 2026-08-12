@@ -374,6 +374,87 @@
     gap: var(--space-2);
   }
 
+  .initializationLoading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ui-muted-foreground);
+  }
+
+  .initializationLoading svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .initializationProgress {
+    width: min(760px, 100%);
+    text-align: left;
+  }
+
+  .initializationProgressHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .initializationProgressBody {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .initializationProgressTrack {
+    height: 8px;
+    overflow: hidden;
+    background: var(--ui-muted);
+    border-radius: var(--radius-full);
+  }
+
+  .initializationProgressTrack span {
+    display: block;
+    height: 100%;
+    background: var(--ui-primary);
+    border-radius: inherit;
+    transition: width 160ms ease;
+  }
+
+  .initializationStages {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .initializationStage {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--ui-muted);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--radius-md);
+  }
+
+  .initializationStage > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .initializationStage > span,
+  .initializationStage > small,
+  .initializationProgressBody > small {
+    color: var(--ui-muted-foreground);
+    font-size: var(--font-size-xs);
+  }
+
+  .initializationStage > p {
+    max-width: none;
+    color: var(--ui-destructive);
+  }
+
   .quickCreatePending {
     display: flex;
     align-items: center;

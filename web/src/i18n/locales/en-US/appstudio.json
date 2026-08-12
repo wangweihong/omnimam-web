@@ -2,7 +2,26 @@
   "hero": { "eyebrow": "APPSTUDIO · SOURCE TO RELEASE", "title": "Generate, validate and release standalone applications.", "description": "AppStudio owns StudioApplications, source revisions, previews, immutable snapshots, builds, releases and runtime instances." },
   "quickCreate": { "context": "Create app", "title": "Describe it. Build your app.", "formLabel": "Quick-create an AppStudio project", "placeholder": "Describe the app you want to create, for example: build a tool that compares generated images.", "submit": "Create project", "pending": "Creating project...", "suggestionHint": "Not sure where to start? Try these", "refreshSuggestions": "More ideas", "showAll": "View all", "suggestions": { "imageTool": "Build an AI image comparison tool", "contentDashboard": "Create a content operations dashboard", "reviewWorkspace": "Make a video review app", "eventWebsite": "Generate an event registration website", "dataViewer": "Build an asset metadata browser", "portfolio": "Create a portfolio website" } },
   "applicationTypes": { "staticWeb": "Static Web", "lightBackend": "Web + light backend" },
-  "initialization": { "creating": "Application initialization is continuing in the background. The workbench becomes available after source, Coding Agent, and the first development task are prepared.", "error": "Application initialization did not complete. The reservation is retained; refresh to check its recovery state." },
+  "initialization": {
+    "title": "Initialization flow",
+    "creating": "Application initialization is continuing in the background. The workbench becomes available after all four stages complete.",
+    "error": "Application initialization did not complete. The original application and completed objects are retained; fix the configuration and retry.",
+    "loading": "Loading initialization progress...",
+    "progress": "Overall progress {{value}}%",
+    "attempts": "{{count}} attempts",
+    "failedAt": "Failed at: {{value}}",
+    "updatedAt": "Last updated: {{value}}",
+    "configureGitLab": "Configure code repositories",
+    "viewDAG": "View DAG details",
+    "retry": "Retry initialization",
+    "retryFailed": "Initialization retry failed",
+    "stages": {
+      "GITLAB_PROJECT": "GitLab Project",
+      "GITLAB_WEBHOOK": "Webhook",
+      "APPLICATION_INITIALIZATION": "Application initialization",
+      "FIRST_CODING_INVOCATION": "First Coding Invocation"
+    }
+  },
   "conversation": { "projects": "AppStudio projects", "newProject": "New project", "projectSummary": "Project summary", "projectDetails": "Project details and release", "codingAgent": "Coding Agent · generation {{generation}}", "loadingInvocations": "Loading build sessions...", "loadingMessages": "Loading conversation history...", "noMessages": "No conversation messages yet", "agentWorking": "The Coding Agent is working...", "streamDegraded": "The real-time connection is unavailable; updates are being polled.", "messagePlaceholder": "Tell the Coding Agent what to change next", "revisionReady": "Source Revision {{revision}} is ready to preview, release, or restore later.", "invocationState": "Current execution state: {{status}}" },
   "runtimeDiagnostics": { "title": "Coding Agent Runtime diagnostics", "summary": "State {{state}} · Health {{health}} · Uptime {{uptime}} seconds", "health": "Health {{status}} ({{source}})", "currentTask": "Current task {{type}} · {{status}}", "logs": "Loaded {{count}} sanitized log entries", "history": "Runtime history: {{count}}", "unavailable": "No visible Runtime for the current generation" },
   "workbench": { "views": "Workbench views", "rightPane": "Right workspace", "source": "Source", "conversation": "Conversation", "preview": "Preview" },

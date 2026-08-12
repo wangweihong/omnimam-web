@@ -1,6 +1,6 @@
 repo: github.com/wangweihong/omnimam-spec
-commit: edcdbcebf8daecec8eaefd129338e829512b00fe
-tag: spec-v1.22.0
+commit: 6e292e8387e35c678c8bdc94777a8d19d6e5e59c
+tag: spec-v1.23.3
 domains:
   - platform-management
   - identity
@@ -9,7 +9,7 @@ domains:
   - appstudio
   - gitlab
   - task-center
-updated_at: 2026-08-11
+updated_at: 2026-08-12
 notes:
   - spec-v1.5.0 moves Artifact and AssetVersion processing facts to asset-library and adds the user SSE contract
   - spec-v1.5.1 completes the asset-library OpenAPI, permission, upload, collection, content, and recycle-bin contracts
@@ -52,3 +52,5 @@ notes:
   - spec-v1.20.0 publishes the AppStudio real-time Coding Agent stream contracts
   - spec-v1.21.0 publishes AppStudio Coding Agent Runtime diagnostics contracts
   - spec-v1.22.0 publishes GitLab server, project, and recoverable pipeline task contracts
+  - spec-v1.23.2 publishes asynchronous AppStudio initialization and GitLab webhook contracts
+  - spec-v1.23.3 publishes AppStudio initialization diagnostics and explicit reservation recovery

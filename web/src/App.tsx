@@ -401,7 +401,8 @@ function AuthenticatedApp() {
     canOperatePreview: hasPermission(me, "appstudio.preview.operate"),
     canManageRuntimeConfigs: hasPermission(me, "appstudio.runtime_config.manage"),
     canManageReleases: hasPermission(me, "appstudio.release.manage"),
-    canOperateAtomicTasks: hasPermission(me, "task.atomic.operate")
+    canOperateAtomicTasks: hasPermission(me, "task.atomic.operate"),
+    canOperateTaskGroups: hasPermission(me, "task.group.operate")
   };
   const infrastructurePermissions: InfrastructurePermissions = {
     canReadRuntimes: hasPermission(me, "infra.runtime.read"),

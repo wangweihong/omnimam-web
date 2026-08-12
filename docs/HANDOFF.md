@@ -1,72 +1,93 @@
 # Handoff
 
-## Current Goal And Status
+## Current goal and status
 
-- Goal: refactor the production AppStudio frontend from the approved `docs/demos/new-appstudio.html` prototype while conforming to released `spec-v1.23.0`, `spec-v1.23.1`, and `spec-v1.23.2` behavior.
-- Status: current AppStudio overview/creation refactor slice is implemented and verified; authenticated production-page browser QA remains unavailable without a local login session.
-- SSOT pin expected: `spec-v1.23.2` at `9e1bf2291dd1925e982a5dd728e05a27c334f8d9`.
+- Goal: make the AppStudio “View Build”, “View Release”, and “View Runtime Instance” actions actively refresh their corresponding API-backed lists when clicked.
+- Status: complete; each lifecycle view action now refreshes its matching API-backed list before displaying the dialog.
 
-## Work Completed In This Session
+## Work completed in this session
 
-- Read the required SSOT workflow and Web frontend rules.
-- Classified the work as an S0-to-production UI refactor plus released creation-state behavior integration; mock contracts and internal identifiers will not be copied into production.
-- Established a focused implementation plan restricted to AppStudio source and directly related tests.
-- Re-verified the `ssot` submodule and `SSOT_VERSION` both point to released `spec-v1.23.2` commit `9e1bf2291dd1925e982a5dd728e05a27c334f8d9`.
-- Regenerated the AppStudio API client from the pinned OpenAPI, including the released `StudioApplicationCreateResponse` shape (`application` plus `dag_task_group_id`).
-- Refactored the AppStudio creation canvas toward `docs/demos/new-appstudio.html`: full-width composer, supported application-type control, suggestion strip, and four-item recent application grid.
-- Added a production initialization state that polls a `CREATING` application and prevents workbench queries until initialization reaches an editable state.
-- Added missing AppStudio localization keys and focused tests for the new create payload, recent applications, and `CREATING` query gating.
+- Changed “View Build”, “View Release”, and “View Runtime Instance” to call the matching React Query `refetch()` when clicked, while retaining the existing cached-data dialog behavior during refresh.
+- Extended the existing AppStudio lifecycle test to assert the exact list API call made by each of the three buttons.
+- Verified the `ssot` submodule and `SSOT_VERSION` both resolve to released `spec-v1.23.3` commit `6e292e8387e35c678c8bdc94777a8d19d6e5e59c`.
+- Read the required SSOT workflow, Web rules, AppStudio context, relevant S1 page/lifecycle sections, and the directly related OpenAPI operations.
+- Confirmed the screenshot's Preview, Snapshot, Version, Build, RuntimeConfig, Release, Build/Release/Runtime list, and archive capabilities remain defined by released S1/S2; the GitLab Push DAG adds automation but does not abolish the manual/exploratory contracts.
+- Inspected the supplied screenshot and traced it to `ListPagination` using `input[type="number"]`.
+- Confirmed this is a pure UI control defect and does not require SSOT product/API changes.
+- Replaced `input[type="number"]` with a numeric-keyboard text input, eliminating browser-native spinner controls while preserving validation and page jumping.
+- Updated the existing List System pagination test for the spinner-free input contract.
+- Built and deployed `frontend:codex-dag-no-spinner` to `127.0.0.1:9990`; the authenticated dashboard loads without console errors.
+- Read the required SSOT workflow, Web UI rules, OmniMAM design-system rules, and in-app browser instructions.
+- Located the target implementation in `web/src/components/ui/dag-run-workbench.tsx`, its direct test, and the existing DAG styles in `web/src/styles/legacy/components.css`.
+- Fixed the shared `ReadOnlyCodeViewer` used by graph input/output and Run Data so CodeMirror follows the resolved OmniMAM light/dark theme.
+- Migrated the viewer's Legacy CSS into a component-owned CSS Module, switched it to semantic color/font tokens, and raised code text to the readable small-text token.
+- Added a direct theme/readability regression test.
+- Built and deployed `frontend:codex-dag-readability` to `127.0.0.1:9990`; the refreshed frontend reached the authenticated dashboard without console errors.
+- Preserved all pre-existing AppStudio/GitLab work listed below; it is outside this task.
+- Reproduced the AppStudio ERROR page and confirmed it only renders a generic reservation message.
+- Confirmed the current AppStudio detail component does not query Task Center or an AppStudio initialization projection.
+- Confirmed generated GitLab client currently omits the released `is_appstudio_default` field from the checked-in generated result.
+- Pinned `ssot` and `SSOT_VERSION` to released `spec-v1.23.3` commit `6e292e8387e35c678c8bdc94777a8d19d6e5e59c`.
+- Regenerated only the AppStudio and GitLab clients.
+- Added four-stage initialization progress, Attempt count, failure time, localized safe reason, ERROR retention, GitLab configuration link, permission-gated DAG link, and explicit retry to the AppStudio detail page.
+- Added GitLab default marker and READY-only default selection action; connection test/edit invalidation refreshes the server-owned marker.
+- Extended existing AppStudio/GitLab component tests without adding a test file.
 
-## Current In-Progress Work
+## Current in-progress work
 
-- None.
+- None for the lifecycle refresh task.
 
-## Files Added, Modified, Renamed, Or Removed
+## Files added, modified, renamed, or removed
 
-- Modified: `docs/HANDOFF.md`.
-- Modified: `web/src/components/ui/appstudio-domain-pages.tsx`.
-- Modified: `web/src/components/ui/studio-domains.module.css`.
-- Modified: `web/src/components/ui/studio-domains.test.tsx`.
-- Modified: `web/src/i18n/locales/en-US/appstudio.json`.
-- Modified: `web/src/i18n/locales/zh-CN/appstudio.json`.
-- Modified/regenerated: `web/src/shared/api/generated/appstudio-client.ts`.
-- Existing prototype retained: `docs/demos/new-appstudio.html`.
+- Modified for the lifecycle refresh task: `web/src/components/ui/appstudio-domain-pages.tsx`, `web/src/components/ui/studio-domains.test.tsx`, `docs/HANDOFF.md`.
+- Modified for spinner removal: `web/src/components/ui/list-system/ListPagination.tsx`, `web/src/components/ui/list-system/list-system.test.tsx`, `docs/HANDOFF.md`.
+- Added for the current task: `web/src/components/ui/read-only-code-viewer.module.css`, `web/src/components/ui/read-only-code-viewer.test.tsx`.
+- Modified for the current task: `web/src/components/ui/read-only-code-viewer.tsx`, `web/src/styles/legacy/components.css`, `docs/HANDOFF.md`.
+- Pre-existing modified files: `SSOT_VERSION`, `ssot`, generated AppStudio/GitLab clients, AppStudio/GitLab pages and tests, AppStudio/GitLab locale files, `App.tsx`, `studio-domain-types.ts`, and `studio-domains.module.css`.
+- Pre-existing `web/tsconfig.tsbuildinfo` and untracked `docs/demos/new-appstudio.html` remain preserved.
 
-## Key Architectural Or Design Decisions
+## Key architectural or design decisions
 
-- Reuse the current AppStudio page/component architecture, shadcn controls, TanStack Query, generated client, toast, and list system.
-- Treat the standalone demo strictly as an S0 visual reference; formal behavior and types come only from released S1/S2 and the generated client.
-- Keep user-facing terminology at StudioApplication / 应用 / Source Revision level; do not expose Workspace, GitLab Project IDs, DAG internals, credentials, or handler names.
-- Preserve the approved light current-frontend styling while adopting the prototype's composed creation surface and recent-application layout.
-- The standalone demo's creation canvas is visually refined to the current AppStudio 980px content baseline, with a full-width composer and balanced recent-application preview cards.
+- AppStudio reads a safe application-owned initialization DTO; raw Task Center details are only linked when permitted.
+- CREATING polls; ERROR remains stable until refresh or explicit retry.
+- GitLab default selection is available only for READY connections.
 
-## API, Schema, Dependency, Or Configuration Changes
+## API, schema, dependency, or configuration changes
 
-- Generated client now matches released `spec-v1.23.2`: create returns `application` and `dag_task_group_id`; no handwritten API, schema, permission, error code, dependency, or configuration was introduced.
+- No API, schema, dependency, or configuration change was made for the AppStudio deprecation review.
+- Generated clients now include initialization GET/retry DTOs and `GitLabServer.is_appstudio_default` create/update fields.
+- No new frontend dependency.
 
-## Verification Performed And Remaining Checks
+## Verification performed and remaining checks
 
-- Passed for the standalone demo refinement: light AppStudio canvas, full-width 946px composer within the current viewport, four recent-application cards, and no horizontal document overflow.
-- Passed: clicking a recent application opens the expected READY application workbench.
-- Passed: final browser visual review and console check with zero console errors.
-- Passed: AppStudio client generation, i18n namespace parity, and `src/components/ui/studio-domains.test.tsx` (17 tests).
-- Passed: focused Stylelint for `studio-domains.module.css`, Web TypeScript typecheck, production Web build, and list-table contract check.
-- Browser check reached the real OmniMAM login page with no authenticated local session; the production AppStudio route itself could not be visually inspected without bypassing authentication.
+- Passed the focused AppStudio lifecycle action test and `npm run typecheck`.
+- The complete `studio-domains.test.tsx` run passed 17/18 tests; its unrelated source-browser test fails because the pre-existing `ReadOnlyCodeViewer` theme change now requires a `ThemeProvider`. This task did not modify that unrelated component/test setup.
+- Verified the relevant AppStudio S1 sections and S2 OpenAPI operations contain no deprecation marker for any control shown in the screenshot; no test/build was necessary because no AppStudio source was changed.
+- Passed current spinner-removal target: 8 List System tests and `npm run typecheck`.
+- Passed the production image's full lint/style governance, production build, and list-table contract check; deployed frontend health check showed no console errors.
+- Passed target Vitest files: 22 tests.
+- Passed current-task target Vitest files: 10 tests across `read-only-code-viewer.test.tsx` and `dag-run-workbench.test.tsx`.
+- Passed `npm run typecheck`, target CSS Stylelint, and `npm run check:i18n`.
+- Passed the production image's full frontend lint/style governance (including 16 style tests), production build, and list-table contract check.
+- Deployed the new image and verified `127.0.0.1:9990` loads the authenticated dashboard with no console errors.
+- The in-app browser timed out when opening the DAG list both before and after the change; automated visual inspection of a specific live DAG was therefore not completed. The shared viewer's resolved-theme behavior is covered directly by the new regression test.
 
-## Outstanding Tasks
+## Outstanding tasks
 
-- Perform authenticated browser QA for the production AppStudio overview and `CREATING` state when a local test session is available.
-- Continue the next AppStudio workbench/list parity slice only after selecting a concrete prototype surface and matching released behavior.
+- If manual Snapshot/Build/Preview or another currently released AppStudio capability should be retired as a new product decision, update and release AppStudio S1/S2 first, then remove the matching Web entry points and tests.
+- After this task, the pre-existing AppStudio work still needs frontend image rebuild and browser acceptance.
 
-## Known Issues And Risks
+## Known issues and risks
 
-- The worktree already contains user changes in `SSOT_VERSION`, `ssot`, `web/tsconfig.tsbuildinfo`, and the untracked prototype; unrelated changes must remain untouched.
-- The prototype contains mock-only controls and automation visualization; only formally supported behavior may move into production.
-- Browser QA is currently limited by the real login boundary; no authentication bypass or fabricated session was used.
+- `studio-domains.test.tsx` still has the unrelated `useTheme must be used within ThemeProvider` failure in “browses the current source revision without exposing write actions”.
+- GitLab Push now automates Revision -> Snapshot -> Build -> Preview, but released S1/S2 still retains manual/exploratory lifecycle operations; treating automation as implicit deprecation would conflict with the current contract.
+- The worktree already contains broad AppStudio/GitLab and SSOT changes. Do not overwrite, revert, or attribute those changes to this DAG task.
+- `web/tsconfig.tsbuildinfo` was already modified before this task and must not be treated as this task's source change.
+- Direct browser navigation to `/task-center/dags` currently stalls in the in-app browser, which limited live DAG visual acceptance; this was also reproduced before the code change.
 
-## Exact Recommended Next Step
+## Exact recommended next step
 
-With an authenticated local session, visually verify `/studio/appstudio` and a `CREATING` application at desktop and narrow widths; otherwise choose the next concrete AppStudio prototype surface for the following refactor slice.
+Rebuild/deploy the frontend and verify in the browser Network panel that each AppStudio lifecycle view button issues its corresponding list request.
 
 Next Prompt:
 

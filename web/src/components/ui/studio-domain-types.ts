@@ -17,4 +17,5 @@ export interface StudioDomainPermissions {
   canManageRuntimeConfigs: boolean;
   canManageReleases: boolean;
   canOperateAtomicTasks: boolean;
+  canOperateTaskGroups?: boolean;
 }
