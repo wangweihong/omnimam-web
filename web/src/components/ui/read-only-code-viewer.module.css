@@ -1,0 +1,35 @@
+@layer components {
+  .root {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-foreground);
+    background: var(--ui-muted);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-code);
+  }
+
+  .root :global(.cm-editor) {
+    max-height: 360px;
+    color: var(--ui-foreground);
+    background: transparent;
+    font-size: var(--font-size-sm);
+  }
+
+  .root :global(.cm-scroller) {
+    overflow: auto;
+    font-family: var(--font-code);
+    line-height: var(--line-height-relaxed);
+  }
+
+  .root :global(.cm-gutters) {
+    color: var(--ui-muted-foreground);
+    background: var(--ui-muted);
+    border-right-color: var(--ui-border-subtle);
+  }
+
+  .root :global(.cm-activeLine),
+  .root :global(.cm-activeLineGutter) {
+    background: transparent;
+  }
+}

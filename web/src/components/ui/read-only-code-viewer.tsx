@@ -4,9 +4,11 @@ import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
+import styles from "./read-only-code-viewer.module.css";
 
 export function ReadOnlyCodeViewer({
   value,
@@ -21,14 +23,28 @@ export function ReadOnlyCodeViewer({
   label: string;
   height?: string;
 }) {
+  const { theme } = useTheme();
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => {
+    if (theme !== "system") return undefined;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = () => setSystemDark(media.matches);
+    updateSystemTheme();
+    media.addEventListener("change", updateSystemTheme);
+    return () => media.removeEventListener("change", updateSystemTheme);
+  }, [theme]);
+  const resolvedTheme = theme === "system"
+    ? (systemDark ? "dark" : "light")
+    : theme;
   const text = typeof value === "string" ? value : JSON.stringify(value ?? {}, null, 2);
   const extensions = useMemo(() => languageExtension(language), [language]);
   return (
-    <div className={cn("read-only-code-viewer", className)} aria-label={label}>
+    <div className={cn(styles.root, className)} data-theme={resolvedTheme} aria-label={label}>
       <CodeMirror
         value={text}
         extensions={extensions}
         height={height}
+        theme={resolvedTheme}
         readOnly
         editable={false}
         basicSetup={{

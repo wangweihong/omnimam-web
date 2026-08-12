@@ -86,16 +86,17 @@ function ListPagination({
         <div className={styles.pageJump}>
           <span>{t("list.pagePrefix")}</span>
           <Input
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={1}
-            max={pageCount}
+            pattern="[0-9]*"
             variant="compact"
             value={draftPage}
             aria-label={t("list.pageInput")}
             disabled={loading || pagination.total === 0}
             className={styles.pageInput}
-            onChange={(event) => setDraftPage(event.target.value)}
+            onChange={(event) => {
+              if (/^\d*$/.test(event.target.value)) setDraftPage(event.target.value)
+            }}
             onBlur={commitDraftPage}
             onKeyDown={(event) => {
               if (event.key === "Enter") commitDraftPage()

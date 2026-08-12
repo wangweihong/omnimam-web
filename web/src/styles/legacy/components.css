@@ -3133,18 +3133,6 @@
 .dag-log-table-row > span:last-child{ overflow: visible; text-overflow: clip; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--text-xs); }
 .dag-log-cursors{ display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .dag-log-cursors span{ color: var(--muted); font-size: var(--text-xs); }
-.read-only-code-viewer{
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-soft);
-}
-.read-only-code-viewer .cm-editor{ max-height: 360px; background: transparent; color: var(--text); font-size: 12px; }
-.read-only-code-viewer .cm-scroller{ overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.read-only-code-viewer .cm-gutters{ border-right-color: var(--border); background: var(--panel-soft); color: var(--muted); }
-.read-only-code-viewer .cm-activeLine,
-.read-only-code-viewer .cm-activeLineGutter{ background: transparent; }
 .dag-task-list-view,
 .dag-run-data,
 .dag-timeline-view{
